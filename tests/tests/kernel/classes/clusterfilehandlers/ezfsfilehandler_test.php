@@ -8,6 +8,11 @@
  * @package tests
  */
 
+/**
+ * eZFSFileHandler tests
+ * @group cluster
+ * @group eZFS
+ */
 class eZFSFileHandlerTest extends eZClusterFileHandlerAbstractTest
 {
     /**
