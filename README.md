@@ -322,8 +322,13 @@ and installs into an empty database.
 sudo -u postgres psql <<'SQL'
 CREATE ROLE diggclone LOGIN PASSWORD 'choose-a-long-password';
 CREATE DATABASE diggclone OWNER diggclone ENCODING 'UTF8' TEMPLATE template0;
+\c diggclone
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 SQL
 ```
+
+Exponential uses the `pgcrypto` extension (part of PostgreSQL's contrib package). The dump creates it too; on
+PostgreSQL 13 and later a database owner may do that, on older servers create it as above.
 
 **MariaDB / MySQL:**
 

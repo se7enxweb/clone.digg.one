@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict mcdPPPaIes2xjaHdH8tJEnbZDobLMSrgsvPlfR07OH8s9hjJ2xGRQqFviOOSkAb
+\restrict 6Rq7xn0jfnPKvUXG6pyDOX8GS8DRAO8T894pH8bqGvN15YRptUROYXQxxGg9SYp
 
 
 SET statement_timeout = 0;
@@ -16,6 +16,20 @@ SET check_function_bodies = false;
 SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
+
+--
+-- Name: pgcrypto; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
+
+
+--
+-- Name: EXTENSION pgcrypto; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON EXTENSION pgcrypto IS 'cryptographic functions';
+
 
 SET default_tablespace = '';
 
@@ -31653,5 +31667,5 @@ CREATE INDEX xrowextract_schedule_next ON public.xrowextract_schedule USING btre
 -- PostgreSQL database dump complete
 --
 
-\unrestrict mcdPPPaIes2xjaHdH8tJEnbZDobLMSrgsvPlfR07OH8s9hjJ2xGRQqFviOOSkAb
+\unrestrict 6Rq7xn0jfnPKvUXG6pyDOX8GS8DRAO8T894pH8bqGvN15YRptUROYXQxxGg9SYp
 
