@@ -63,6 +63,7 @@ ActiveExtensions[]=exp_request_shield
 
 [URLTranslator]
 TransformationGroup=urlalias_compat
+CompatWordSeparator=dash
 
 [UserSettings]
 LogoutRedirect=/

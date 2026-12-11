@@ -34,7 +34,7 @@ Source=node/view/full.tpl
 MatchFile=full/category_images.tpl
 Subdir=templates
 Match[class_identifier]=category
-Match[object]=469
+Match[object]=1344
 
 [full_category_videos]
 Source=node/view/full.tpl
