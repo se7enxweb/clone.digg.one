@@ -5,19 +5,25 @@ product.** Members submit links and stories, digg the ones they like, discuss th
 categories and members they care about. The community decides what rises to the top, not an editor.
 
 This repository is the whole solution, ready to install and ship to production: the Exponential 6.0.15 kernel, the
-diggClone site settings and design, a Composer project that pulls in the two digg extensions and every other
-package the site uses, and a clean starter database with categories, demo stories and an administrator account.
-Install it, import the database, point a host name at it and you run your own digg-style community.
+same shared design and extensions digg.one runs, the site settings, a Composer project that pulls in every package
+the site uses, and a clean starter database for PostgreSQL, MariaDB/MySQL and SQLite with digg.one's category tree,
+generic about pages and made-up demo stories. Install it, import the database, point a host name at it and you run
+your own digg-style community. A fresh install looks like digg.one's design, with its own diggClone name, wordmark
+and accent: rename it in one settings file and it is yours.
 
 | | |
 |---|---|
 | **Product** | diggClone, the engine of [digg.one](https://digg.one) |
-| **Reference installation** | [clone.digg.one](https://clone.digg.one) |
-| **Live demo** | [demo.digg.one](https://demo.digg.one), rebuilt every night from this repository |
+| **Live demo** | [demo.digg.one](https://demo.digg.one): this repository as installed, on PHP 8.5 and PostgreSQL, rebuilt every night |
 | **Platform** | [Exponential](https://exponential.earth) 6.0.15 (PHP content management system and application platform) |
-| **Extensions** | [sevenx_diggclone](https://github.com/se7enxweb/sevenx_diggclone) (site design, lists, spy, categories, members, REST API) and [sevenx_digg](https://github.com/se7enxweb/sevenx_digg) (votes, moderation) |
+| **Shared design** | [sevenx_diggclone](https://github.com/se7enxweb/sevenx_diggclone) (design "digg", lists, spy, categories, members, REST API) and [sevenx_digg](https://github.com/se7enxweb/sevenx_digg) (votes, moderation), from Composer |
+| **Recommended stack** | PHP 8.5 and PostgreSQL; MariaDB/MySQL supported; SQLite for a quick local try |
 | **Install** | `composer create-project se7enxweb/clone.digg.one` |
 | **License** | GNU General Public License, version 2 or any later version |
+
+> **This repository is the distribution, not a website.** The project is named after clone.digg.one, but the page
+> [clone.digg.one](https://clone.digg.one) is a section of digg.one's own installation that presents the project;
+> it is maintained separately. Everything you need to run your own site is in this repository.
 
 The Exponential kernel's own README is kept with the distribution as [README.default.md](README.default.md).
 
@@ -38,7 +44,7 @@ The Exponential kernel's own README is kept with the distribution as [README.def
 11. [Moderation](#moderation)
 12. [Going to production](#going-to-production)
 13. [Upgrading with xne](#upgrading-with-xne)
-14. [Customizing the theme](#customizing-the-theme)
+14. [Rebranding and customizing the theme](#rebranding-and-customizing-the-theme)
 15. [Troubleshooting](#troubleshooting)
 16. [FAQ](#faq)
 17. [Open source, license and credits](#open-source-license-and-credits)
@@ -72,8 +78,12 @@ install and operate a copy:
 | [digg.one/about/terms](https://digg.one/about/terms) | Terms of service (an example to adapt for your own site) |
 | [digg.one/about/privacy-policy](https://digg.one/about/privacy-policy) | Privacy policy (an example to adapt for your own site) |
 
-The terms and privacy pages are written for digg.one. A site of your own needs its own: use them as a starting point
-and have them reviewed for your jurisdiction and the services you embed.
+The starter database ships digg.one's about pages as they are, under the diggClone name: `/about`,
+`/about/introductions`, `/about/algorithm` with its diagrams, `/about/rest` (the bot guide), `/about/moderation`,
+`/about/open-source`, `/about/credits` and `/about/license`, and digg.one's `/tools` pages (sitemap, search, e-mail
+alerts, top users, top stories, users). The terms of service and the privacy policy (`/about/terms`,
+`/about/privacy-policy`) are **placeholders** that say so on the page: replace them with your own, reviewed for your
+jurisdiction and the services you embed, before you open the site to the public; review the moderation policy too.
 
 ---
 
@@ -94,15 +104,13 @@ Everything below is part of the shipped code and settings.
 
 ### Lists
 
-- **Stories** (`/stories`): the story list of the site.
-- **All** (`/all`): every story.
-- **Top stories** (`/tools/topstories`): the most dugg stories.
-- **Categories** (`/c`) and **category pages** (`/c/<category>`).
+- **Upcoming** (`/all/upcoming`, which leads to `/all/(dir)/1`): the newest stories first. This is where voting
+  starts.
+- **Popular** (the front page and `/stories`): stories the community liked while they were new, most dugg first.
+- **All** (`/all`): every story, sorted by diggs.
+- **Top stories** (`/tools/top-stories`) and **top users** (`/tools/top-users`).
+- **Categories** (`/c`): category cards with filter and activity figures, and a page per category (`/c/<category>`).
 - **Spy** (`/spy/overview`): the newest diggs as they happen, updating itself.
-
-The paths above are the ones a new installation serves. digg.one, which runs the same extensions with its own
-settings and content tree, also has an upcoming list (`/all/upcoming`); the lists follow your content tree and the
-node ids in `digg.ini`.
 
 ### Categories and following
 
@@ -124,7 +132,9 @@ node ids in `digg.ini`.
 
 ### Feeds
 
-- **Atom feeds**: the site feeds at `/rss/feed/all` and `/rss/feed/digg`, plus a feed button on every category and every member page.
+- **Atom feeds**, as on digg.one: the site feed `/rss/feed/digg`, `/rss/feed/all`, one feed per category
+  (`/rss/feed/<category>`) and per member, all defined under RSS in the administration. Their links use the address
+  the visitor came by, so they need no setting per installation.
 - **Sitemap**: `sitemap.xml` at the site root, generated by bcgooglesitemaps.
 
 ### Developers and bots
@@ -141,10 +151,14 @@ node ids in `digg.ini`.
 
 ### Design
 
-- **Light and dark mode**: a switch in the header, remembered in the browser; without a stored choice the site
-  follows the system setting. Dark mode covers every page.
-- **Responsive** layout with a mobile menu, a mega menu of categories and a sidebar of site statistics.
-- **Print layout**: every page has a print version under `/layout/set/print/...`, linked from the footer.
+- **The same design as digg.one**: design "digg" of sevenx_diggclone, with its header, mega menu of categories,
+  sidebar, story cards, footer, widgets and pager; the site's name, wordmark and accent color come from
+  `settings/override/diggbrand.ini.append.php` (see [Rebranding](#rebranding-and-customizing-the-theme)).
+- **Light and dark mode**, on by default: a switch in the header, remembered in the browser; without a stored choice
+  the site follows the system setting. Dark mode covers every page.
+- **Responsive** layout with a mobile menu.
+- **Layout sets**: every page also exists as a print version (`/layout/set/print/...`), as OPML (`/layout/set/opml/...`)
+  and as an outline (`/layout/set/outline/...`), linked from the footer.
 - **Search** with the kernel's built-in search engine.
 
 ### Platform features you get with Exponential 6.0.15
@@ -203,8 +217,8 @@ diggClone (this repository, Composer type "project")
 |
 +-- Exponential 6.0.15 kernel            kernel/, lib/, bin/, design/{standard,base,admin*}, settings/*.ini, doc/
 |
-+-- diggClone site files                 settings/override/, settings/siteaccess/, design/clone/, var/site/storage/
-|                                         dba/diggclone.database.sql, config.php, .htaccess
++-- diggClone site files                 settings/override/, settings/siteaccess/, settings/request-shield/, var/site/storage/
+|                                         dba/diggclone.{postgresql,mysql}.sql, dba/diggclone.sqlite, config.php, .htaccess
 |
 +-- extensions (installed by Composer into extension/)
     +-- sevenx_diggclone                 design "digg": page layout, lists, category cards, spy, follow, members,
@@ -221,19 +235,24 @@ diggClone (this repository, Composer type "project")
 
 | Siteaccess | Purpose | Default host (`HostMatchMapItems[]`) | Design |
 |---|---|---|---|
-| `clone` | the public site | `clone.digg.one` | `clone`, then `simple`, `digg`, `ezwebin`, `standard`, `base` |
-| `edit` | the administration | `edit.clone.digg.one` | `sevenx_site_admin`, then `admin3`, `admin2`, `admin` |
-| `digg`, `sevenx_site_admin` | the settings the two above build on (kept for compatibility) | not matched | as `clone` and `edit` |
+| `clone` | the public site | `clone.digg.one` (change it to yours) | `digg`, then `digg_account`, `ezwebin`, `standard`, `base`: digg.one's public design list |
+| `edit` | the administration | `edit.clone.digg.one` (change it to yours) | `sevenx_site_admin`, then `admin3`, `admin2`, `admin` |
+| `digg`, `sevenx_site_admin` | the settings the two above build on (kept for compatibility) | not matched | |
 | `base`, `mysite`, `plain` | kernel defaults | not matched | |
 
 Siteaccesses are matched by host name (`[SiteAccessSettings] MatchOrder=host`). The public site uses the path prefix
-`digg` (`PathPrefix=digg`), so the content tree under the `digg` folder is served from the root of the host.
+`digg` (`PathPrefix=digg`), so the content tree under the `digg` folder is served from the root of the host. Its
+settings files (`settings/siteaccess/clone/`) are those of digg.one's public siteaccess: the design and its
+stylesheet and script lists, the overrides of the views, the menu (contact left out of the header, about last) and
+the view cache rules; only the brand, the host names and the mail addresses are the distribution's own.
 
 ### Designs
 
-- `design/clone`: the site's own overrides (templates, stylesheets, images, JavaScript). Highest priority.
-- `design/digg` and `design/simple`: links to the designs of sevenx_diggclone and sevenx_themes_simple.
-- `design/standard`, `design/base`: the kernel's fallbacks.
+- `design/digg` and `design/digg_account` (sevenx_diggclone, installed by Composer): the page layout, header,
+  navigation, lists, cards, spy, members, account pages and dark mode, exactly as digg.one uses them.
+- `design/simple` (sevenx_themes_simple): the styles the digg design builds on.
+- `ezwebin`, `standard`, `base`: the kernel's and ezwebin's fallbacks.
+- Your own design for changes: see [Rebranding and customizing the theme](#rebranding-and-customizing-the-theme).
 
 ### Data
 
@@ -248,15 +267,13 @@ Siteaccesses are matched by host name (`[SiteAccessSettings] MatchOrder=host`). 
 
 | | |
 |---|---|
-| **PHP** | 8.0 to 8.5 (the kernel also runs on 7.4). PHP 8.3 is what digg.one runs. Extensions: `dom`, `libxml`, `mbstring`, `pcre`, `json`, `iconv`, `reflection`, `session`, `spl`, `simplexml`, `mysqli`, `gd` or ImageMagick, `curl`, `openssl`, `intl` recommended |
+| **PHP** | **8.5 recommended**; 8.0 to 8.5 supported (the kernel also runs on 7.4). Extensions: `dom`, `libxml`, `mbstring`, `pcre`, `json`, `iconv`, `reflection`, `session`, `spl`, `simplexml`, `gd` or ImageMagick, `curl`, `openssl`, `intl`, and the one of your database: `pgsql`, `mysqli` or `sqlite3` |
 | **Composer** | 2.x |
-| **Database** | MariaDB 10.5 or later, or MySQL 8 (the included dump is a MariaDB/MySQL dump). Exponential also supports SQLite, PostgreSQL, MongoDB, Oracle and Microsoft SQL Server; moving the starter database to one of them is described in the kernel's [database support](doc/eng-us/help/database-support.md) |
-| **Web server** | Apache 2.4 with `mod_rewrite` (a `.htaccess` is included), nginx, LiteSpeed or OpenLiteSpeed, or Exponential Velocity (built in) |
+| **Database** | **PostgreSQL recommended** (13 or later; the dump is tested on PostgreSQL 19), MariaDB 10.5 or later or MySQL 8, or SQLite 3 for a quick local try. Each has its own starter dump in `dba/`. Exponential also supports Oracle, MongoDB and Microsoft SQL Server ([database support](doc/eng-us/help/database-support.md)) |
+| **Web server** | Apache 2.4 with `mod_rewrite` (a `.htaccess` is included) or Exponential Velocity (built in); nginx and LiteSpeed are described below |
 | **Mail** | a local `sendmail` or an SMTP server, for registration, password and moderation mail |
 | **Cron** | cron or systemd timers, for the kernel's cronjobs |
 | **Disk** | about 1.5 GB for the code with all packages, plus room for uploads and caches |
-
----
 
 ## Installation
 
@@ -290,6 +307,26 @@ composer config --global 'preferred-install.se7enxweb/*' source
 
 ### 2. Create the database
 
+The starter database exists for three engines; each dump was made on and for its engine from the same clean source,
+and installs into an empty database.
+
+| Engine | Dump | Notes |
+|---|---|---|
+| PostgreSQL (recommended) | `dba/diggclone.postgresql.sql` | plain SQL for `psql`, no owner or grant statements |
+| MariaDB / MySQL | `dba/diggclone.mysql.sql` | `mysqldump` format, utf8mb4 |
+| SQLite 3 | `dba/diggclone.sqlite` (and `dba/diggclone.sqlite.sql`, its text dump) | a ready database file |
+
+**PostgreSQL:**
+
+```bash
+sudo -u postgres psql <<'SQL'
+CREATE ROLE diggclone LOGIN PASSWORD 'choose-a-long-password';
+CREATE DATABASE diggclone OWNER diggclone ENCODING 'UTF8' TEMPLATE template0;
+SQL
+```
+
+**MariaDB / MySQL:**
+
 ```bash
 mysql -u root -p <<'SQL'
 CREATE DATABASE diggclone CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
@@ -299,30 +336,34 @@ FLUSH PRIVILEGES;
 SQL
 ```
 
+**SQLite:** nothing to create; the file is copied in the next step.
+
 ### 3. Import the starter database
 
 ```bash
-mysql -u diggclone -p diggclone < dba/diggclone.database.sql
+# PostgreSQL
+psql -h localhost -U diggclone -d diggclone -v ON_ERROR_STOP=1 -f dba/diggclone.postgresql.sql
+
+# MariaDB / MySQL
+mysql -u diggclone -p diggclone < dba/diggclone.mysql.sql
+
+# SQLite
+mkdir -p var/storage/sqlite3 && cp dba/diggclone.sqlite var/storage/sqlite3/diggclone.sqlite
 ```
 
-Then create the tables of the follow and moderation features (they ship with the extensions):
+Every dump already holds the tables of the follow and moderation features of the digg extensions.
 
-```bash
-mysql -u diggclone -p diggclone < extension/sevenx_diggclone/sql/mysql/category_follow.sql
-mysql -u diggclone -p diggclone < extension/sevenx_diggclone/sql/mysql/member_follow.sql
-mysql -u diggclone -p diggclone < extension/sevenx_digg/sql/diggmoderation-schema.sql
-```
-
-The starter database is Exponential 6.0.15's schema with: the full category tree, demo stories, comments and votes,
-the classes, roles and sections the site uses, a search index, and these accounts:
+The starter database is Exponential 6.0.15's schema with: digg.one's full category tree, the stories, all, top
+stories and top users lists, the tools, about and contact pages, the RSS feeds and the short addresses (URL wildcards),
+45 made-up demo stories with 84 comments and 211 diggs by 8 fictional members, the classes, roles and sections the site uses, a search index, and these accounts:
 
 | Login | Password | Notes |
 |---|---|---|
 | `admin` | `publish` | the administrator. **This is the well-known demo password: change it right after installing.** |
 | `anonymous` | none | the visitor account |
-| `memberN` | none | demo members, addresses `memberN@example.invalid`, no usable password |
+| fictional members | none | demo members with `@example.invalid` addresses and no usable password |
 
-The dump carries no personal data, no sessions, no API keys, no secrets and no keys of any kind: a new installation
+The dumps carry no personal data, no sessions, no API keys, no secrets and no keys of any kind: a new installation
 creates its own.
 
 ### 4. Configure the database connection
@@ -331,9 +372,24 @@ creates its own.
 cp settings/override/site.ini-dist settings/override/site.ini
 ```
 
-Edit `settings/override/site.ini`:
+`settings/override/site.ini-dist` holds one block per engine; keep the one of your database (PostgreSQL is active in
+the file) and fill in your values:
 
 ```ini
+# PostgreSQL
+[DatabaseSettings]
+DatabaseImplementation=ezpostgresql
+Server=localhost
+Port=5432
+User=diggclone
+Password=choose-a-long-password
+Database=diggclone
+Charset=utf8
+Socket=disabled
+```
+
+```ini
+# MariaDB / MySQL
 [DatabaseSettings]
 DatabaseImplementation=ezmysqli
 Server=localhost
@@ -343,6 +399,13 @@ Password=choose-a-long-password
 Database=diggclone
 Charset=utf8mb4
 Socket=disabled
+```
+
+```ini
+# SQLite (a name without a slash is a file in var/storage/sqlite3/)
+[DatabaseSettings]
+DatabaseImplementation=sqlite3
+Database=diggclone.sqlite
 ```
 
 `settings/override/site.ini` is listed in `.gitignore`, so the password never reaches a commit.
@@ -394,8 +457,12 @@ Secret=<the value>
 
 ### 7. Configure the web server
 
-Point both host names at the installation directory. For Apache, the included `.htaccess` holds the rewrite rules;
-the virtual host needs `AllowOverride All`:
+Apache and Exponential Velocity are both first-class ways to serve diggClone; pick one. nginx and LiteSpeed follow.
+
+#### Apache
+
+Point both host names at the installation directory. The included `.htaccess` holds the rewrite rules (with
+`/all` leading to the upcoming list); the virtual host needs `AllowOverride All`:
 
 ```apache
 <VirtualHost *:443>
@@ -413,22 +480,60 @@ the virtual host needs `AllowOverride All`:
 </VirtualHost>
 ```
 
-For other servers the kernel ships complete examples:
+Run PHP through PHP-FPM ([php-fpm.md](doc/eng-us/examples/web-servers/php-fpm.md)); the kernel's guides are
+[apache-virtual-host.md](doc/eng-us/examples/web-servers/apache-virtual-host.md) and
+[apache-htaccess.md](doc/eng-us/examples/web-servers/apache-htaccess.md).
 
-| Server | Guide |
-|---|---|
-| Apache | [apache-virtual-host.md](doc/eng-us/examples/web-servers/apache-virtual-host.md), [apache-htaccess.md](doc/eng-us/examples/web-servers/apache-htaccess.md) |
-| nginx | [nginx.md](doc/eng-us/examples/web-servers/nginx.md), [nginx.conf](doc/eng-us/examples/web-servers/nginx.conf) |
-| LiteSpeed / OpenLiteSpeed | [litespeed.md](doc/eng-us/examples/web-servers/litespeed.md), [openlitespeed-vhost.conf](doc/eng-us/examples/web-servers/openlitespeed-vhost.conf) |
-| PHP-FPM | [php-fpm.md](doc/eng-us/examples/web-servers/php-fpm.md) |
-| Exponential Velocity | [velocity.md](doc/eng-us/examples/web-servers/velocity.md) |
-| Caddy, FrankenPHP, IIS | [caddy.md](doc/eng-us/examples/web-servers/caddy.md), [frankenphp.md](doc/eng-us/examples/web-servers/frankenphp.md), [iis.md](doc/eng-us/examples/web-servers/iis.md) |
+#### Exponential Velocity
 
-To try it without a web server, Exponential Velocity serves the site directly:
+Velocity is Exponential's own application server: it keeps the application loaded between requests and serves HTTP
+and HTTPS itself, with a response cache. Start it for a first look:
 
 ```bash
 php bin/php/console exp:velocity start --engine=php
 ```
+
+For production, run it as a service and give it your host names and certificates as
+[velocity.md](doc/eng-us/examples/web-servers/velocity.md) describes (an example unit file is
+[exponential-velocity.service](doc/eng-us/examples/web-servers/exponential-velocity.service), the engines are in
+[velocity-engines.md](doc/eng-us/bc/6.0/velocity-engines.md)). Velocity does not read `.htaccess`, and needs not:
+the short addresses are URL wildcards inside Exponential (see [Short addresses](#short-addresses)).
+
+#### nginx
+
+nginx serves the static files and passes the rest to PHP-FPM. The kernel's complete example is
+[nginx.conf](doc/eng-us/examples/web-servers/nginx.conf), explained in
+[nginx.md](doc/eng-us/examples/web-servers/nginx.md). No diggClone-specific rules are needed.
+
+#### LiteSpeed and OpenLiteSpeed
+
+LiteSpeed reads the included `.htaccess`. OpenLiteSpeed needs the rules in its virtual host:
+[litespeed.md](doc/eng-us/examples/web-servers/litespeed.md) and
+[openlitespeed-vhost.conf](doc/eng-us/examples/web-servers/openlitespeed-vhost.conf). With the LiteSpeed page
+cache, enable the purge settings of the digg extensions ([Caching](#caching)) and see
+[litespeed-page-cache.conf](doc/eng-us/examples/web-servers/litespeed-page-cache.conf).
+
+#### Short addresses
+
+diggClone's short addresses are **URL wildcards** in the starter database, so they work on every web server and on
+Velocity without any server rule, and an administrator can change them in the administration under
+**Setup > URL wildcards**:
+
+| Address | Leads to (301) |
+|---|---|
+| `/all/upcoming` | `/all/(dir)/1`, the upcoming list |
+| `/all/upcomming` | `/all/(dir)/1` (the old spelling) |
+| `/news` | `/c/news` |
+
+They need `[URLTranslator] WildcardTranslation=enabled` in `site.ini`, the kernel's default. `/all` itself is the
+"all" list's own address: a wildcard applies only where no address of content matches, so `/all` shows that list
+on Velocity and nginx, and the included `.htaccess` sends it to `/all/(dir)/1` on Apache and LiteSpeed, as on
+digg.one.
+
+#### Others
+
+Caddy, FrankenPHP and IIS: [caddy.md](doc/eng-us/examples/web-servers/caddy.md),
+[frankenphp.md](doc/eng-us/examples/web-servers/frankenphp.md), [iis.md](doc/eng-us/examples/web-servers/iis.md).
 
 ### 8. File permissions
 
@@ -571,14 +676,18 @@ The administration shows what runs under Setup > Cronjobs, and `php runcronjobs.
    EmailSender=webmaster@example.com
    ```
 
-4. **Add reCAPTCHA keys** for the registration and comment forms. Get a key pair at
-   [google.com/recaptcha](https://www.google.com/recaptcha) and put it in `settings/override/recaptcha.ini.append.php`:
+4. **Turn on reCAPTCHA with your own keys.** It ships off: the starter database lets visitors pass the captcha
+   (the Anonymous role has the policy `recaptcha/bypass_captcha`), because no keys are set. Get a key pair at
+   [google.com/recaptcha](https://www.google.com/recaptcha), put it in `settings/override/recaptcha.ini.append.php`:
 
    ```ini
    [Keys]
    PublicKey=<your site key>
    PrivateKey=<your secret key>
    ```
+
+   then remove `recaptcha/bypass_captcha` from the Anonymous role (administration, Roles and policies) and clear
+   the caches. Until then, registration and comments are protected by the request shield and the form tokens only.
 
 5. **Review the request shield.** It is installed in enforce mode and switched on in `config.php`; its rules are
    in `settings/request-shield/` (`request-shield.rules` includes `exponential.rules` for the public site and
@@ -588,10 +697,14 @@ The administration shows what runs under Setup > Cronjobs, and `php runcronjobs.
 6. **Remove or replace the demo content** you do not want: demo stories, comments and demo members are ordinary
    content in the administration.
 
-7. **Write your own terms and privacy pages**, using digg.one's [terms](https://digg.one/about/terms) and
-   [privacy policy](https://digg.one/about/privacy-policy) as a starting point.
+7. **Replace the placeholder legal pages**: `/about/terms` and `/about/privacy-policy` say they are placeholders;
+   review `/about/moderation` as well. Write your own (digg.one's [terms](https://digg.one/about/terms),
+   [privacy policy](https://digg.one/about/privacy-policy) and [moderation policy](https://digg.one/about/moderation)
+   show what such pages cover) and have them reviewed.
 
-8. **Analytics (optional)**: bcwebsitestatistics adds Google Analytics when you set
+8. **Rename the site**: see [Rebranding](#rebranding-and-customizing-the-theme).
+
+9. **Analytics (optional)**: bcwebsitestatistics adds Google Analytics when you set
    `[BCWebsiteStatisticsSettings] Urchin=<your measurement id>` in
    `settings/override/bcwebsitestatistics.ini.append.php`. It ships empty.
 
@@ -614,16 +727,29 @@ php bin/php/ezcache.php --clear-tag=template
 | `[DatabaseSettings]` | `Server`, `Port`, `User`, `Password`, `Database` | in `settings/override/site.ini` | the database connection |
 | `[SiteAccessSettings]` | `MatchOrder`, `HostMatchMapItems[]` | `host`; `clone.digg.one;clone`, `edit.clone.digg.one;edit` | which host serves which siteaccess |
 | `[SiteSettings]` | `DefaultAccess`, `SiteList[]` | `clone`; `clone`, `edit` | the default siteaccess |
-| `[SiteSettings]` (clone) | `SiteName`, `SiteURL`, `SiteDescription`, `MetaDataArray[]` | DiggClone | name, host and metadata of the public site |
-| `[SiteSettings]` (clone) | `IndexPage`, `DefaultPage`, `RootNodeDepth` | `/content/view/full/814`, `2` | the front page |
+| `[SiteSettings]` (clone) | `SiteName`, `SiteURL`, `SiteDescription`, `MetaDataArray[]` | diggClone | name, host and metadata of the public site |
+| `[SiteSettings]` (clone) | `IndexPage`, `DefaultPage`, `RootNodeDepth` | `/content/view/full/707` (the stories list), `2` | the front page |
 | `[SiteAccessSettings]` (clone) | `PathPrefix`, `PathPrefixExclude[]` | `digg`; `media`, `users` | the content folder served at the root |
-| `[DesignSettings]` | `SiteDesign`, `AdditionalSiteDesignList[]` | `clone`; `simple`, `digg`, `ezwebin`, `standard`, `base` | the design stack |
+| `[DesignSettings]` (clone) | `SiteDesign`, `AdditionalSiteDesignList[]` | `digg`; `digg_account`, `ezwebin`, `standard`, `base` | the design stack, as on digg.one |
 | `[ExtensionSettings]` | `ActiveExtensions[]` | see the file | active extensions |
 | `[MailSettings]` | `Transport`, `AdminEmail`, `EmailSender`, `Transport*` | `sendmail`, `info@example.invalid` | mail |
 | `[UserSettings]` | `RegistrationEmail`, `VerifyUserType` | | where registrations are reported; account verification |
 | `[HTMLForms]` | `Secret` | set it yourself | the form-token secret |
 | `[DebugSettings]` | `DebugOutput` | `disabled` | debug output (enable only on a development copy) |
 | `[TemplateSettings]` | `TemplateCache`, `ShowUsedTemplates` | `enabled`, `disabled` | template compilation cache |
+
+### diggbrand.ini (`settings/override/diggbrand.ini.append.php`, sevenx_diggclone 1.1.15 and later)
+
+| Block | Setting | diggClone value | Meaning |
+|---|---|---|---|
+| `[BrandSettings]` | `Name` | `diggClone` | the site's name in the footer, search page, introduction box, sign-up form and account pages |
+| | `ShortName` | `diggClone` | "about ...", "New Stories on ...", "E-mail from ..." |
+| | `WhatsTitle` | `What's diggClone?` | the heading of the introduction box |
+| | `FooterTagline` | `diggClone` | the words before "Powered by diggClone and Exponential" |
+| | `LogoType` | `wordmark` | `wordmark` (the diggClone mark and text) or `image` |
+| | `WordmarkText` | `diggClone` | the text of the wordmark |
+| | `LogoImage`, `LogoImageWidth`, `LogoImageHeight`, `LogoAlt` | (unused with the wordmark) | an image logo from a design's images folder |
+| | `Accent` | `default` | `default` (digg's palette), `green`, `teal`, `orange`, `purple` or `red`, in light and dark mode |
 
 ### digg.ini (`settings/override/digg.ini.append.php`)
 
@@ -672,7 +798,9 @@ The node ids match the starter database. If you rebuild the content tree, set th
 | `recaptcha.ini.append.php` | `[Keys] PublicKey`, `PrivateKey`; `[Display] Theme`; `[PublishSettings] NewObjectsOnly` |
 | `bcgooglesitemaps.ini.append.php` | `[BCGoogleSitemapSettings] SitemapRootNodeID`, `Protocol`, `Filename` |
 | `bcwebsitestatistics.ini.append.php` | `[BCWebsiteStatisticsSettings] Urchin` (analytics id) |
-| `rest.ini.append.php` | REST providers, authentication and API key scopes |
+| `design.ini.append.php`, `ezjscore.ini.append.php` | the stylesheets and scripts of the design (as digg.one), packed by ezjscore with the file time in their names |
+| `sevenx_digg.ini.append.php` | where a vote leads back to, LiteSpeed purge paths |
+| `rest.ini.append.php` | REST providers (the digg API provider is on), authentication and API key scopes |
 | `content.ini.append.php`, `collect.ini.append.php` | content and information collection (votes, forms) |
 | `viewcache.ini.append.php` | smart view-cache clearing |
 | `ezxml.ini.append.php`, `ezoe_attributes.ini.append.php` | rich text |
@@ -682,8 +810,9 @@ The node ids match the starter database. If you rebuild the content tree, set th
 
 ## The REST API and bots
 
-diggClone welcomes bots that act for a member, with the member's own rights. The full guide for members, with
-examples in bash, Python, Node.js and PHP, is [digg.one/about/rest](https://digg.one/about/rest) and
+diggClone welcomes bots that act for a member, with the member's own rights. The starter database's
+`/about/rest` page is the guide for your members; the full guide with examples in bash, Python, Node.js and PHP is
+[digg.one/about/rest](https://digg.one/about/rest) and
 [build-your-own-agent.md](https://github.com/se7enxweb/sevenx_diggclone/blob/main/doc/build-your-own-agent.md).
 
 ### Endpoints
@@ -714,14 +843,11 @@ a revoked key answers 401 at once.
 
 ### Enabling the digg API provider
 
-The kernel's REST layer serves `/api/`. To serve the digg routes, register the provider and its scopes in
-`settings/override/rest.ini.append.php`:
+The digg API is **on by default**: `settings/override/rest.ini.append.php` registers the provider and its scopes
+as digg.one does:
 
 ```ini
 [ApiProvider]
-ProviderClass[]
-ProviderClass[auth]=ezpRestAuthProvider
-ProviderClass[ezp]=ezpRestApiProvider
 ProviderClass[digg]=sevenxDiggRestProvider
 
 [ApiKeySettings]
@@ -730,13 +856,11 @@ ScopeNames[vote]=Digg and undigg stories
 RouteScopes[sevenxDiggRestController_submit]=publish
 RouteScopes[sevenxDiggRestController_digg]=vote
 RouteScopes[sevenxDiggRestController_undigg]=vote
-
-[sevenxDiggRestController_CacheSettings]
-ApplicationCache=disabled
 ```
 
-Give the members' role the policy to create API keys (administration, Roles and policies, the role of the Members
-group, add the `apikey` module's `create` function), then clear the caches.
+The Member role of the starter database lets members create keys (`apikey/create` with the scopes `read`,
+`publish` and `vote`). To turn the API off, remove the `ProviderClass[digg]` line, or the policy from the role, and
+clear the caches. `[Authentication] RequireHTTPS=enabled` keeps the API on HTTPS.
 
 ### Rules for bots
 
@@ -767,7 +891,7 @@ diggClone's moderation follows the [moderation policy of digg.one](https://digg.
 
 ### Setting it up
 
-1. Create the tables (step 3 of the installation).
+1. The tables are in the starter database already.
 2. In `settings/override/diggmoderation.ini.append.php`, set the moderator and the signing secret:
 
    ```ini
@@ -829,7 +953,7 @@ Back up the database and the files that are not in Git: uploads and your setting
 
 ```bash
 mysqldump --single-transaction --routines --triggers -u diggclone -p diggclone | gzip > diggclone-$(date +%F).sql.gz
-tar -czf diggclone-files-$(date +%F).tar.gz var/site/storage settings/override settings/siteaccess design/clone
+tar -czf diggclone-files-$(date +%F).tar.gz var/site/storage settings/override settings/siteaccess settings/request-shield design/mysite_theme
 ```
 
 Keep copies off the server and test a restore now and then.
@@ -888,40 +1012,74 @@ After an upgrade, `php bin/php/console exp:upgrade:status` shows what the kernel
 
 ---
 
-## Customizing the theme
+## Rebranding and customizing the theme
 
-The public site's design stack, from highest to lowest priority:
+### Rebranding
 
-1. `design/clone`: your own overrides. Put every change here.
-2. `design/digg` (sevenx_diggclone): the digg page layout, lists, cards, spy, members and dark mode.
-3. `design/simple` (sevenx_themes_simple): the base theme.
-4. `ezwebin`, `standard`, `base`: the kernel's and ezwebin's fallbacks.
+A fresh install uses digg.one's design with its own brand: the name and wordmark **diggClone** and digg's color
+palette. Make it yours in three files, then clear the caches:
 
-A template in `design/clone/templates/` with the same path as one in `design/digg/templates/` replaces it. Keep your
-changes in `design/clone` and the extensions stay upgradable.
-
-### Stylesheets and scripts
-
-`settings/siteaccess/clone/design.ini.append.php` lists the stylesheets (`[StylesheetSettings] CSSFileList[]`) and
-scripts (`[JavaScriptSettings] JavaScriptList[]`) the site loads. Add your own file:
-
-```ini
-[StylesheetSettings]
-CSSFileList[]=my-site.css
-```
-
-and put it in `design/clone/stylesheets/my-site.css`. Then clear the caches:
+1. `settings/override/diggbrand.ini.append.php`: `Name`, `ShortName`, `WhatsTitle`, `FooterTagline`,
+   `WordmarkText`, and `Accent` (`default`, `green`, `teal`, `orange`, `purple`, `red`). For a logo image of your
+   own, set `LogoType=image`, put the file in your design's `images` folder (below) and set `LogoImage`,
+   `LogoImageWidth`, `LogoImageHeight` and `LogoAlt`.
+2. `settings/siteaccess/clone/site.ini.append.php`: `[SiteSettings] SiteName`, `SiteURL`, `SiteDescription`,
+   `MetaDataArray[...]`.
+3. The texts in the content: the welcome text above the story list (the stories list's short description), the
+   about pages, the placeholder legal pages, and the category descriptions, in the administration.
 
 ```bash
+php bin/php/ezcache.php --clear-tag=ini
 php bin/php/ezcache.php --clear-tag=template
 php bin/php/ezcache.php --clear-id=template-block
 ```
 
+Settings that templates read are compiled into them, so the template caches must be cleared after a change.
+
+### Your own design
+
+Keep the shared design untouched so it stays upgradable with Composer, and put your changes in a design of your own,
+placed first in the list:
+
+```bash
+mkdir -p design/mysite_theme/{templates,stylesheets,images,javascript}
+```
+
+```ini
+# settings/siteaccess/clone/site.ini.append.php
+[DesignSettings]
+SiteDesign=mysite_theme
+AdditionalSiteDesignList[]
+AdditionalSiteDesignList[]=digg
+AdditionalSiteDesignList[]=digg_account
+AdditionalSiteDesignList[]=ezwebin
+AdditionalSiteDesignList[]=standard
+AdditionalSiteDesignList[]=base
+```
+
+A template in `design/mysite_theme/templates/` with the same path as one in sevenx_diggclone's
+`design/digg/templates/` replaces it.
+
+### Stylesheets and scripts
+
+`settings/override/design.ini.append.php` lists the design's main stylesheets and scripts
+(`[StylesheetSettings] CSSFileList[]`, `[JavaScriptSettings] JavaScriptList[]`), and
+`settings/siteaccess/clone/design.ini.append.php` the digg design's own (`FrontendCSSFileList[]`,
+`FrontendJavaScriptList[]`). Add your file at the end:
+
+```ini
+[StylesheetSettings]
+FrontendCSSFileList[]=my-site.css
+```
+
+and put it in `design/mysite_theme/stylesheets/my-site.css`. ezjscore packs the files with their modification time
+in the name, so browsers fetch a changed file at once.
+
 ### Colors and dark mode
 
-The digg design reads design tokens: `--dg-*` (page, surface, ink, links, the toggle) in sevenx_diggclone's
-`digg_theme.css`, `--dw-*` in `digg_widgets.css` and `--dc-*` in `digg_category_cards.css`. Override them in your
-stylesheet for both modes:
+Beyond `Accent`, the digg design reads design tokens: `--dg-*` (page, surface, ink, links, the toggle) in
+sevenx_diggclone's `digg_theme.css`, `--dw-*` in `digg_widgets.css` and `--dc-*` in `digg_category_cards.css`.
+Override them in your stylesheet for both modes:
 
 ```css
 :root { --dg-link: #b00020; }
@@ -931,18 +1089,11 @@ html[data-digg-theme="dark"] { --dg-link: #ff8a80; }
 The mode is `html[data-digg-theme]` = `light` or `dark`, chosen with the header switch and remembered in the browser;
 without a choice the site follows the system setting.
 
-### Logo, site name and look
-
-The logo, site name and site settings of the public site are content: in the administration, the "DiggClone" look
-and feel object (class `template_look`) under Setup. Replace the logo image there.
-
 ### Category icons
 
 `diggstats.ini` `[CategoryCards] Icon[<category identifier>]=<file>` maps a category to an icon in
-sevenx_diggclone's design; add your own in `design/clone/images/` and override the setting in
+sevenx_diggclone's design; add your own in your design's `images` folder and override the setting in
 `settings/override/diggstats.ini.append.php`.
-
----
 
 ## Troubleshooting
 
@@ -956,7 +1107,7 @@ sevenx_diggclone's design; add your own in `design/clone/images/` and override t
 | A stylesheet change has no effect | Clear the template-block cache (`--clear-id=template-block`) and hard-reload the browser. |
 | Votes do not count | Check that the vote form posts with its form token (`[HTMLForms] Secret` set, ezformtoken active) and that the request shield does not refuse the post (its dashboard shows refusals). |
 | Registration mail does not arrive | Check `[MailSettings]`, the mail log of your server, and that `EmailSender` is an address your server may send as. |
-| The follow buttons or moderation fail | The extension tables are missing: run the three SQL files of installation step 3. |
+| The follow buttons or moderation fail | The extension tables are missing (a database not made from the included dumps): create them with `extension/sevenx_diggclone/sql/mysql/*.sql` and `extension/sevenx_digg/sql/diggmoderation-schema.sql` (MariaDB/MySQL). |
 | "Permission denied" in var/ | The PHP user must own `var/` and `settings/override/` (installation step 8). |
 | The administration answers 404 for `/content/view/full/2` or `/setup/...` | The request shield does not know your administration host yet: set it in `settings/request-shield/exponential-admin-host.rules` (installation step 5). |
 | The request shield blocks something it should not | Pause it at once by creating `var/request-shield/PAUSED`, then read its log and [troubleshooting guide](doc/eng-us/help/request-shield/troubleshooting.md). |
@@ -976,12 +1127,18 @@ tail -f var/log/error.log var/site/log/*.log    # logs
 ## FAQ
 
 **Is diggClone the same software as digg.one?**
-Yes. digg.one runs the same kernel and the same two digg extensions; this repository adds the site settings, the
-design overrides and a clean starter database so that a copy runs out of the box.
+Yes. digg.one runs the same kernel and the same shared design and extensions; this repository adds the site
+settings, the brand settings and a clean starter database so that a copy runs out of the box. A fresh install looks
+like digg.one's design with its own name and wordmark: we encourage unique sites, so rename it and make it yours.
 
-**Can I run it on SQLite or PostgreSQL?**
-The included dump is for MariaDB and MySQL. Exponential supports SQLite, PostgreSQL and other databases; move the
-installed database with the kernel's tools described in [database support](doc/eng-us/help/database-support.md).
+**Is this repository the clone.digg.one website?**
+No. The repository is the distribution. The page clone.digg.one is a section of digg.one's own installation that
+presents the project, and is maintained separately.
+
+**Which database should I use?**
+PostgreSQL is recommended, and demo.digg.one runs on it. MariaDB and MySQL are fully supported. SQLite is for a quick
+local try on one machine. Each has its own starter dump in `dba/`; other engines are described in
+[database support](doc/eng-us/help/database-support.md).
 
 **Can I rename the categories or build my own category tree?**
 Yes, categories are content. If you replace the root nodes, update `[DiggSettings]` in `digg.ini` and
@@ -1040,8 +1197,11 @@ platform in the kernel. Contributions are accepted under GPL 2.0 or later; for t
 
 **Security.** Do not report security problems in public. Follow the [security policy](SECURITY.md).
 
-**Credits.** diggClone and digg.one are made by [7x](https://se7enx.com). Exponential is developed by 7x and the
-Exponential Foundation, continuing the kernel first released as eZ Publish (1999 to 2021). The footer's OPML icon is
+**Credits.** diggClone is maintained by [7x (se7enx)](https://se7enx.com), who also run digg.one. It is built on
+the [Exponential](https://exponential.earth) project, developed by 7x and the Exponential Foundation, continuing the
+kernel first released as eZ Publish (1999 to 2021). Its idea of a community that decides what rises to the top is
+inspired by the original digg social news site. The demo content is made up: any likeness of its fictional members
+to real people is unintended. The footer's OPML icon is
 adapted from "OPML icon" by Ken Rossi, The OPML Icon Project (CC BY-SA 3.0); the printer and outline icons are
 Bootstrap Icons (MIT). Copyright notices are in [COPYRIGHT.md](COPYRIGHT.md).
 
@@ -1049,7 +1209,7 @@ Bootstrap Icons (MIT). Copyright notices are in [COPYRIGHT.md](COPYRIGHT.md).
 
 ## Links
 
-- diggClone: [clone.digg.one](https://clone.digg.one), demo [demo.digg.one](https://demo.digg.one),
+- diggClone: demo [demo.digg.one](https://demo.digg.one), project page [clone.digg.one](https://clone.digg.one) (a section of digg.one),
   [GitHub](https://github.com/se7enxweb/clone.digg.one), [Packagist](https://packagist.org/packages/se7enxweb/clone.digg.one)
 - digg.one: [digg.one](https://digg.one), [about](https://digg.one/about), [algorithm](https://digg.one/about/algorithm),
   [REST API](https://digg.one/about/rest), [moderation](https://digg.one/about/moderation),
