@@ -1,42 +1,39 @@
 <?php /* #?ini charset="utf-8"?
 
 [TemplateSettings]
-ShowUsedTemplates=enabled
-TemplateCache=disabled
+ShowUsedTemplates=disabled
+TemplateCache=enabled
 
 [DebugSettings]
-DebugOutput=enabled
-DebugByUser=enabled
-DebugUserIDList[]=741
-DebugUserIDList[]=287
+DebugOutput=disabled
+DebugByUser=disabled
 DebugByIP=disabled
-#DebugIPList[]=***REMOVED***
 
 [InformationCollectionSettings]
-EmailReceiver=info@example.com
+EmailReceiver=info@example.invalid
 
 [Session]
 SessionNamePerSiteAccess=disabled
 
 [SiteSettings]
 SiteName=Digg [Sigma] Social News and Networking
-SiteURL=example.com
+SiteURL=digg.one
 LoginPage=embedded
-AdditionalLoginFormActionURL=https://edit.example.com/user/login
+AdditionalLoginFormActionURL=https://edit.digg.one/user/login
 SiteDescription=Digg is a social news and social bookmarking website.
 RootNodeDepth=2
 IndexPage=/content/view/full/707
 DefaultPage=/content/view/full/707
 MetaDataArray[author]=7x
-MetaDataArray[copyright]=example.com
+MetaDataArray[copyright]=Digg.one
 MetaDataArray[description]=Digg is a social news and social bookmarking website.
 MetaDataArray[keywords]=Digg, Social, Network, Bookmarking, News, Sharing, Promotion, Making, Change, Progress
 
 #Digg - The social news and networking website for everyone
-#Digg Sigma is the evolution of the social news and networking website example.com! Digg our stories and submit your own!
+#Digg Sigma is the evolution of the social news and networking website digg.one! Digg our stories and submit your own!
 
 [UserSettings]
-RegistrationEmail=info@example.com
+RegistrationEmail=info@example.invalid
 
 [SiteAccessSettings]
 RequireUserLogin=false
@@ -74,7 +71,7 @@ TextTranslation=enabled
 VarDir=var/site
 
 [MailSettings]
-AdminEmail=info@example.com
-EmailSender=info@example.com
+AdminEmail=info@example.invalid
+EmailSender=info@example.invalid
 
 */ ?>

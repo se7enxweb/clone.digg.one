@@ -1,21 +1,23 @@
 <?php /* #?ini charset="utf-8"?
 
 [InformationCollectionSettings]
-EmailReceiver=info@example.com
+EmailReceiver=info@example.invalid
 
 [SiteSettings]
-SiteName=example.com : Web Editor
-SiteURL=edit.example.com
+SiteName=DiggClone : Web Editor
+SiteURL=edit.clone.digg.one
 DefaultPage=content/dashboard
 LoginPage=custom
 
 [UserSettings]
-RegistrationEmail=info@example.com
+RegistrationEmail=info@example.invalid
 
 [SiteAccessSettings]
 RequireUserLogin=true
 RelatedSiteAccessList[]=sevenx_site_user
 RelatedSiteAccessList[]=sevenx_site_admin
+RelatedSiteAccessList[]=digg
+RelatedSiteAccessList[]=edit
 ShowHiddenNodes=true
 
 [DesignSettings]
@@ -39,15 +41,15 @@ CachedViewPreferences[full]=admin_navigation_content=1;admin_children_viewmode=l
 TranslationList=
 
 [MailSettings]
-AdminEmail=info@example.com
-EmailSender=info@example.com
+AdminEmail=info@example.invalid
+EmailSender=info@example.invalid
 
 [DebugSettings]
-DebugOutput=enabled
+DebugOutput=disabled
 DebugRedirection=disabled
 
 [TemplateSettings]
 Debug=disabled
 ShowXHTMLCode=enabled
-ShowUsedTemplates=enabled
+ShowUsedTemplates=disabled
 */ ?>
