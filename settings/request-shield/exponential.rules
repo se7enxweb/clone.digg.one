@@ -1,0 +1,227 @@
+# request-shield for an Exponential site: the frontend (the base).
+# A proposal, with the reason for each rule in docs/use-cases/exponential.md
+# (the same IDs).
+#
+# Not loaded on its own, but included by the file for your admin:
+#   exponential-admin-uri.rules   the admin is the siteaccess /admin (URI matching)
+#   exponential-admin-host.rules  the admin has a host of its own (admin.example.org)
+#
+# Written for a site with:
+#   - a frontend under its own host (www.example.org), optionally with
+#     URI siteaccesses in front (/ger/…, /eng/…);
+#   - the .htaccess / nginx rules Exponential ships, so that design/, var/storage
+#     and the like are served by the web server, everything else by index.php.
+#
+# Try it with the log first: "set mode monitor" below logs every decision as
+# it would be taken and refuses nobody; read the log (or /rs/waf/live) for a
+# few days, then switch to "enforce". Single rules can stay watched with
+# "monitor" in front.
+
+ids EXP
+version 2026-11-16.1
+
+# --------------------------------------------------------------------------
+# 0. The site
+# --------------------------------------------------------------------------
+#host       www.example.org example.org admin.example.org     # the site's names; any other Host: 404
+#trust      10.0.0.0/8                                         # the load balancer, if there is one
+set         mode monitor                                       # first: log only. Then: enforce
+include     @tracking                                          # utm_*, gclid, fbclid … are known parameters
+include     @attacks                                           # attack patterns in the query and the headers (SQL, scripts, paths …)
+include     @devtools                                          # built in like the scanner paths, named so it is seen: build files, debug pages, API consoles, source maps
+expect GET /package.json                           404 by DEV-BUILD     # tells a scanner what the site is built with
+expect GET /_profiler/latest                       404 by DEV-DEBUG     # another framework's debug page
+expect GET /swagger-ui.html                        404 by DEV-APIDOCS   # an API console Exponential does not have
+
+# --------------------------------------------------------------------------
+# 1. System URLs in the frontend
+# --------------------------------------------------------------------------
+# Every page has its URL alias; /content/view/full/<node> is the same page
+# under a number. Visitors never see those links, scrapers count through them
+# (1, 2, 3 … every node, also those no menu links to), and every number is a
+# page a cache keeps twice. The admin needs them: taken back in its file.
+[EXP-SYSVIEW]   block regex (?i)/content/view(/|$)                                  # /content/view/…: pages by node number (only the admin needs them)
+expect GET /content/view/full/2                    404
+expect GET /Content/View/Full/2                    404   # in any case
+expect GET /ger/content/view/full/89               404   # behind a URI siteaccess
+expect GET /index.php/content/view/full/89         404
+expect GET /layout/set/print/content/view/full/89  404
+expect GET /news/2026/fit-and-healthy              answered   # a page by its alias
+[EXP-SYSVIEW-OK] unblock [EXP-SYSVIEW] at **/content/view/sitemap/* **/content/view/tagcloud/*   # the sitemap and tag cloud the page header links to
+expect GET /content/view/sitemap/2                 answered
+expect GET /content/view/tagcloud/2                answered
+
+# Modules only the admin uses. In the frontend they answer with a login form or
+# "access denied" -- better not at all: 404, and a scanner's signal.
+# Anchored at the root, with the URI siteaccesses that may come first -- write
+# your own instead of ger|eng (a page alias "/shop/package" stays untouched).
+[EXP-MODULES]   block regex (?i)^(/(ger|eng))?/(setup|class|section|role|state|workflow|trigger|visual|package|infocollector|url|ezinfo|collaboration|pdf)(/|$)   # admin modules: setup, class, role, workflow … (404 in the frontend)
+expect GET /class/grouplist                       404
+expect GET /eng/setup/info                         404
+expect GET /shop/package                           answered   # a near miss: an alias that names a module
+expect GET /news/setup-guide                       answered
+
+# Exponential's own files. The web server's rules keep them away already; a
+# request for them reaches index.php only from someone who tries -- counted as
+# a refusal (the bans below).
+[EXP-INTERNAL]  block regex ^/(settings|kernel|lib|bin|autoload|cronjobs|update|tests|doc|var/[^/]+/(cache|log))(/|$)   # settings/, kernel/, var/<site>/cache, var/<site>/log …
+expect GET /settings/site.ini                     404
+expect GET /var/site/cache/expiry.php              404
+expect GET /var/site/storage/images/a.jpg          answered   # uploaded files stay open
+# The public part of the cache: packed stylesheets and scripts, text images. On a
+# cluster site the cluster gateway (index_cluster.php) serves them, so they reach
+# PHP and must not be refused; elsewhere the web server serves them directly.
+[EXP-PUBLIC-CACHE] unblock [EXP-INTERNAL] at /var/*/cache/public/** /var/*/cache/texttoimage/**
+expect GET /var/site/cache/public/stylesheets/a_all.css    answered
+expect GET /var/site/cache/public/javascript/a.js          answered
+expect GET /var/site/cache/texttoimage/a.png               answered
+expect GET /var/site/cache/template/a.php                  404 by EXP-INTERNAL   # the rest of the cache stays refused
+[EXP-INI]       block *.ini *.ini.append *.ini.append.php *.tpl                    # configuration and template sources, anywhere
+expect GET /extension/shop/settings/shop.ini.append.php  404
+
+# The built-in SCAN-BACKUP refuses .zip, .tar.gz, .sql … -- on an Exponential
+# site those are files editors upload, sent by content/download.
+[EXP-DOWNLOAD]  unblock [SCAN-BACKUP@1] at **/content/download/** /var/*/storage/**   # downloads of uploaded files (.zip, .tar.gz …)
+expect GET /content/download/12/34/file/report.zip  answered
+expect GET /backup.zip                             404 by SCAN-BACKUP   # anywhere else: still refused
+
+# View parameters (/(offset)/20, /(year)/2026) are numbers. Anything else is
+# an attack or a cache filler; a page number past a million is an enumeration.
+[EXP-VIEWPARAMS] block regex (?i)/\((offset|limit|year|month|day)\)/(?![0-9]{1,6}(/|$))   # (offset), (year), (month), (day): numbers only, up to 6 digits
+expect GET /news/(offset)/20                     answered
+expect GET /blog/(year)/2026/(month)/9             answered
+expect GET /news/(offset)/1%27or1                  404
+expect GET /news/(offset)/99999999                 404   # counting through a list
+
+# --------------------------------------------------------------------------
+# 2. Forms
+# --------------------------------------------------------------------------
+# A POST only where Exponential takes one. Anything else: 405 -- a bot that
+# posts to every address it finds gets nowhere. Add your extensions' modules.
+[EXP-POST]      allow POST **/paypal/notify_url/** **/user/login **/user/register **/user/forgotpassword **/user/password/** **/user/edit/** **/user/preferences/** **/user/passkeys **/user/passkeys/** **/user/sessions **/user/sessions/** **/user/security **/user/security/** **/user/deactivate **/user/deactivate/** **/user2fa/** **/content/action **/content/edit/** **/content/collectedinfo/** **/content/tipafriend/** **/content/search **/content/advancedsearch **/comment/** **/shop/** **/ezjscore/** **/notification/** **/newsletter/** /api/**   # forms: login, register, collect information, comments, basket, AJAX, REST (the admin: in its own file)
+expect POST /news/2026/fit-and-healthy            405   # no form lives at a page's alias
+expect POST /ezjscore/call/ezstarrating::rate      answered
+expect POST /user/passkeys with pass               answered   # add or remove a passkey (account page)
+expect POST /user/sessions with pass               answered   # sign out other sessions
+expect POST /user2fa/verify with pass               answered   # the second sign-in step
+expect POST /user2fa/setup with pass               answered   # set up two-step sign-in
+
+# The login and everything around it: every visitor is checked first (an
+# invisible task the browser solves in about a second). A pass from the last
+# 15 minutes is enough, so the form sends without a second check.
+[EXP-LOGIN]     challenge **/user/login **/user/register **/user/forgotpassword **/user/password/** max-age 15m   # login, registration, password: the browser check first
+expect GET /user/login                            check
+expect POST /user/login header Origin:https://www.example.org   check
+expect GET /user/login with pass                  answered   # checked once: the form
+
+# Forms that send something: information collection (contact forms post to
+# /content/action), "tip a friend", comments. A POST without a pass gets the
+# check page, and the form is sent again by itself -- nothing typed is lost.
+# (The check can also sit inside the form, solved while typing: the widget,
+# docs/features/RSF03-03-browser-check-in-the-form.md -- one line in the template.)
+[EXP-FORMS]     challenge **/content/action **/content/tipafriend/** **/comment/add/** **/newsletter/subscribe/** max-age 30m   # contact forms, tip a friend, comments, newsletter: checked once per half hour
+expect POST /content/action header Origin:https://www.example.org   check
+expect POST /bold_ger/content/action header Origin:https://www.example.org   check
+expect POST /content/action with pass             answered
+
+# Forms only from the website's own pages: a foreign page cannot send one in a
+# visitor's name (cross-site request forgery) -- Exponential's form tokens
+# protect signed-in users, this covers every form. Origin, else Referer;
+# neither (privacy settings): the browser check. Payment callbacks post from
+# the provider: left out. The API and ezjscore (api-path) authenticate otherwise.
+[EXP-ORIGIN]    post-origin same                                                  # forms only from this website's pages
+expect POST /content/action header Origin:https://www.example.org      check by EXP-FORMS   # its own page: on to the form check
+expect POST /content/action header Origin:https://evil.example         403        # sent from another website
+expect POST /user/login header Referer:https://evil.example/login      403        # no Origin: the Referer says it
+expect POST /news/2026/fit-and-healthy header Origin:https://evil.example   405 by EXP-POST   # no form there: 405 first
+[EXP-ORIGIN-X]  post-origin except **/paypal/notify_url/** **/xrowpaypal/notify/**   # payment providers' callbacks post from elsewhere
+expect POST /paypal/notify_url/123 header Origin:https://ipn.paypal.example   answered
+
+
+[EXP-API]       api-path **/ezjscore/** /api/**                                    # ezjscore calls and the REST API
+expect GET /ezjscore/call/ezjsc::time                answered   # an AJAX call: answered; a check here comes as JSON with a header
+
+# --------------------------------------------------------------------------
+# 3. Search
+# --------------------------------------------------------------------------
+# What content/search and content/advancedsearch take, with their types --
+# the time filter included (SearchDate: -1 all, 1 day, 2 week, 3 month,
+# 4 three months, 5 year). Only SearchText is free text and goes to the attack
+# patterns; a value not of its type is refused once "query strict" is on.
+# A search is the most expensive page there is: no cache, a full-text query.
+# Ten a minute per visitor (searching, paging through results), then the
+# check -- solved, the counter starts again. Counted here only: a budget
+# inside a match block counts the requests to its area.
+match regex (?i)/content/(advanced)?search(/|$) {
+  [EXP-SEARCHES] limit searches 10/min on-exceeded challenge                      # searches: 10 a minute per visitor, then the browser check
+  expect GET /content/search?SearchText=yoga  times 10   uncached
+  expect GET /content/search?SearchText=yoga  times 11   check
+  expect GET /news  times 20                         answered   # reading pages does not use it up
+  [EXP-SEARCH-Q] query SearchText text   PhraseSearchText text   SearchButton any   SubTreeArray int   SearchContentClassID int   SearchContentClassAttributeID int   SearchSectionID int   SearchDate /-1|[1-5]/   SearchTimestamp int   SearchPageLimit int   BrowsePageLimit int   Mode word   # the search form's fields, the time filter included
+  expect GET /content/search?SearchText=yoga&SearchDate=3   uncached
+  expect GET /content/advancedsearch?SearchText=a&SubTreeArray[]=2&SearchContentClassID=-1&SearchDate=-1  uncached
+  expect GET /content/search?SearchText=yoga&SearchDate=9   404 by EXP-STRICT   # a time filter the search does not know
+}
+
+# Search results are never kept by a cache: only addresses without a query
+# are (view parameters are part of the path).
+[EXP-CACHE-Q]   cache-query none                                                   # a cache keeps addresses without a query only
+expect GET /news?utm_source=newsletter             uncached
+expect GET /news/(offset)/20                       passes
+
+# Under attack (thousands of searches from many addresses): every searcher
+# checked once an hour. Take the "#" away while it lasts.
+#[EXP-SEARCH-CHECK] challenge **/content/search **/content/advancedsearch max-age 1h   # under attack: every search checked
+
+# --------------------------------------------------------------------------
+# 4. Pace and bans
+# --------------------------------------------------------------------------
+# One page view is one request through PHP (CSS and JS come from the web
+# server). 120 pages a minute is no person: the check; past 300 the check
+# again, and the counter starts anew when it is solved.
+# Images are not page views. Exponential 6.0.15 makes image aliases on demand:
+# a page with hundreds of new images asks content/image (or index_image.php,
+# for a storage file that is not there yet) once per image, all at once. So
+# the default budget is replaced by a pace over everything but those
+# addresses (same numbers), and the images have a budget of their own, sized
+# for a page of a few thousand new images.
+no-limit    requests                                           # the default budget counts every request; the pace below leaves the images out
+# The administration's background calls are not page views either: the layout
+# editor (/admin/explayouts_ui_api/app/api/...) asks 10 to 30 times for one
+# opening, one drag or one publish, and the admin's ezjscore calls poll. As
+# pages, an editor at work met the check and every call of the editor failed
+# with 429. They count in a budget of their own (EXP-ADMIN-API), sized for
+# editors; in the admin, its browser check comes first anyway.
+[EXP-PACE]      limit pages 300/min challenge-at 120 on-exceeded challenge at regex ^(?!(/[a-z0-9_]+)?/content/image/|/index_image\.php|/var/([^/]+/)?storage/images(-versioned)?/|/admin/(explayouts_ui_api/app/api/|ezjscore/call(/|$)))   # per visitor: the check past 120 pages a minute, images and the admin's background calls left out
+expect GET /news  times 120                        answered
+expect GET /news  times 121                        check by EXP-PACE
+expect GET /explayouts_ui_api/app/api/config  times 121   check by EXP-PACE   # a frontend's editor calls: pages
+[EXP-ADMIN-API] limit adminapi 1800/min challenge-at 900 on-exceeded challenge at regex ^/admin/(explayouts_ui_api/app/api/|ezjscore/call(/|$))   # the admin's background calls: 1800 a minute per visitor
+expect GET /admin/explayouts_ui_api/app/api/config with pass  times 400   answered   # an editor at work
+expect POST /admin/ezjscore/call with pass  times 400           answered
+[EXP-IMAGES]    limit images 3000/min on-exceeded challenge at regex ^((/[a-z0-9_]+)?/content/image/|/index_image\.php|/var/([^/]+/)?storage/images(-versioned)?/)   # image aliases made on demand: 3000 a minute per visitor
+expect GET /content/image/abc/x.jpg  times 600     answered   # a page of 600 new images
+expect GET /eng/content/image/abc/x.jpg  times 600  answered  # behind a URI siteaccess
+expect GET /var/site/storage/images/a/b/1-1-eng-GB/x_large.jpg  times 600   answered   # a storage file not made yet
+expect GET /index_image.php  times 600             answered
+expect GET /content/image/abc/x.jpg  times 3001    check by EXP-IMAGES   # past 3000 a minute: the check
+# Ten refusals in ten minutes (system URLs, admin modules, internal files,
+# made-up view parameters …) is a scanner: an hour off the site. Watched first.
+[EXP-BAN]       monitor ban after 10 refusals in 10m for 1h                       # a scanner: 10 refusals in 10 minutes, an hour off (watched first)
+expect GET /settings/site.ini  times 10            404 by EXP-INTERNAL
+expect GET /settings/site.ini  times 11            429
+
+# Unknown query parameters: logged first (monitor), refused (404) once the log
+# is clean. The admin knows all of its own (its file: query * text).
+[EXP-STRICT]    monitor query strict                                               # any other parameter: 404 (watched first)
+expect GET /news?debug=1                         404
+expect GET /news?utm_source=newsletter             uncached   # marketing tags are known (@tracking)
+
+# --------------------------------------------------------------------------
+# 5. The shield itself
+# --------------------------------------------------------------------------
+set         pass-ttl 2h                                       # a passed check lasts two hours
+set         store-dir ${EXP_VAR:-/var/lib/request-shield}     # counters, the secret: outside the document root
+set         log ${EXP_VAR:-/var/lib/request-shield}/shield.log
+set         log-level flag
+set         home /

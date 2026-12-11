@@ -1,0 +1,59 @@
+# request-shield for an Exponential site whose admin has a host of its own
+# (admin.example.org, host matching). The main file: load this one.
+#
+#   CjwNetwork\RequestShield\Shield::protectFile('/path/to/exponential-admin-host.rules');
+#
+# The frontend's rules come from exponential.rules; the admin's host gets its
+# own block (picked by the web server's server name, so a visitor cannot pick
+# it with a Host header). Reasons: docs/use-cases/exponential.md.
+
+ids EXP
+version 2026-11-16.1
+
+
+# The login (/user/login) is checked by EXP-LOGIN: a fresh check, from the last 15 minutes.
+# On the visitors' host, /admin is no admin: a system URL like any other.
+expect GET https://www.example.org/admin/content/view/full/2   404 by EXP-SYSVIEW
+
+# The layout editor (Exponential Layouts) saves with PUT and PATCH and discards a draft with DELETE.
+method      GET HEAD POST OPTIONS PUT PATCH DELETE
+
+site edit.clone.digg.one {
+  [EXP-AH-SYS]    unblock [EXP-SYSVIEW] [EXP-MODULES]         # the admin uses system URLs (/content/view/full/2) and its modules
+  expect GET /content/view/full/2 with pass          answered
+  expect GET /class/grouplist with pass               answered
+  # Setup > Ini settings (/settings/view/admin/site.ini) is the settings module here, not the settings/ folder,
+  # and it and the template views are named after a file: EXP-INTERNAL and EXP-INI taken back there only.
+  [EXP-AH-SETTINGS] unblock [EXP-INTERNAL] at /settings/view/** /settings/edit/**
+  [EXP-AH-INI]    unblock [EXP-INI] at /settings/view/** /settings/edit/** /visual/templateview/** /visual/templateedit/** /visual/templatecreate/**
+  expect GET /settings/view/admin/site.ini with pass  answered
+  expect GET /settings/edit/admin/site.ini/DebugSettings/DebugOutput/siteaccess with pass   answered
+  expect GET /visual/templateview/node/view/full.tpl with pass   answered
+  expect GET /settings/site.ini with pass             404 by EXP-INTERNAL
+  expect GET /settings/override/site.ini.append.php with pass   404 by EXP-INTERNAL
+  expect GET /extension/shop/settings/shop.ini.append.php with pass   404 by EXP-INI
+  [EXP-AH-POST]   allow POST /**                              # editors save everywhere in the admin
+  expect POST /class/edit/1 with pass               answered
+  [EXP-AH-SPA]    allow PUT PATCH DELETE /explayouts_ui_api/**   # the layout editor's API: PUT, PATCH and DELETE, nowhere else
+  expect DELETE /explayouts_ui_api/app/api/layouts/19/draft with pass   answered
+  expect DELETE /content/view/full/2 with pass       405   # anywhere else in the admin: still refused
+  [EXP-AH-BG]     api-path /user/megamenu/**                  # the admin's background fragments (the mega menu): the check as JSON, never the page
+  expect GET /user/megamenu/setup with pass           answered
+  expect GET /user/megamenu/setup header X-Requested-With:XMLHttpRequest   json-check by EXP-AH-CHECK   # no pass: JSON, not the HTML check page
+  [EXP-AH-CHECK]  challenge /**                               # every editor: the browser check once per pass
+  expect GET /dashboard                               check
+  expect GET /content/view/full/2 header Sec-Fetch-Dest:empty   json-check   # any fetch of the admin's: the check as JSON
+  expect GET /user/login                              check by EXP-LOGIN
+  [EXP-AH-AREA]   backend /**                                 # the editors' area: its forms counted apart in the statistics
+  [EXP-AH-Q]      query * text                                # the admin's parameters: all known, free text scanned for attacks
+  expect GET /dashboard?anything=goes with pass       answered
+  #[EXP-AH-NET]   restrict /** to 192.0.2.0/24                # the office only (or a VPN): take the "#" away
+  set             pass-ttl 8h                                 # editors: one check a working day (visitors keep 2 hours)
+  # The editors' background calls (the layout editor's API, ezjscore) are not page views: a budget of their own.
+  no-limit        pages
+  [EXP-AH-PAGES]  limit ahpages 300/min challenge-at 120 on-exceeded challenge at regex ^(?!/content/image/|/index_image\.php|/var/([^/]+/)?storage/images(-versioned)?/|/explayouts_ui_api/app/api/|/ezjscore/call(/|$))
+  expect GET /dashboard with pass  times 301          check by EXP-AH-PAGES
+  [EXP-AH-API]    limit ahapi 1800/min challenge-at 900 on-exceeded challenge at regex ^/(explayouts_ui_api/app/api/|ezjscore/call(/|$))
+  expect GET /explayouts_ui_api/app/api/config with pass  times 400   answered   # an editor at work
+  expect GET /explayouts_ui_api/app/api/config with pass  times 1801  check by EXP-AH-API
+}
