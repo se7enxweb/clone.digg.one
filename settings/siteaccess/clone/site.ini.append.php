@@ -1,5 +1,16 @@
 <?php /* #?ini charset="utf-8"?
 
+# diggClone: the public site. Its design and settings are those of digg.one's public siteaccess (design "digg"
+# of the sevenx_diggclone extension); the brand and the addresses are this site's own: change them here and in
+# settings/override/diggbrand.ini.append.php (see README.md, "Rebranding").
+
+[TemplateSettings]
+ShowUsedTemplates=disabled
+TemplateCache=enabled
+
+[DebugSettings]
+DebugOutput=disabled
+
 [InformationCollectionSettings]
 EmailReceiver=info@example.invalid
 
@@ -7,21 +18,18 @@ EmailReceiver=info@example.invalid
 SessionNamePerSiteAccess=disabled
 
 [SiteSettings]
-SiteName=DiggClone : Social News and Networking Project Downloads
+SiteName=diggClone
 SiteURL=clone.digg.one
 LoginPage=embedded
 AdditionalLoginFormActionURL=https://edit.clone.digg.one/user/login
-SiteDescription=DiggClone is a social news and social bookmarking website powered by the enterprise grade cms eZ Publish 6
+SiteDescription=diggClone is a community news site: members submit stories, digg the ones they like and discuss them.
 RootNodeDepth=2
-IndexPage=/content/view/full/814
-DefaultPage=/content/view/full/814
-MetaDataArray[author]=7x
-MetaDataArray[copyright]=Digg.one
-MetaDataArray[description]=Digg is a social news and social bookmarking website.
-MetaDataArray[keywords]=Digg, Social, Network, Bookmarking, News, Sharing, Promotion, Making, Change, Progress
-
-#Digg - The social news and networking website for everyone
-#Digg Sigma is the evolution of the social news and networking website digg.one! Digg our stories and submit your own!
+IndexPage=/content/view/full/707
+DefaultPage=/content/view/full/707
+MetaDataArray[author]=diggClone
+MetaDataArray[copyright]=diggClone
+MetaDataArray[description]=diggClone is a community news site: members submit stories, digg the ones they like and discuss them.
+MetaDataArray[keywords]=diggClone, social news, community, stories, voting, news
 
 [UserSettings]
 RegistrationEmail=info@example.invalid
@@ -30,13 +38,9 @@ RegistrationEmail=info@example.invalid
 CheckValidity=false
 RequireUserLogin=false
 RelatedSiteAccessList[]
-RelatedSiteAccessList[]=sevenx_site_user
-RelatedSiteAccessList[]=sevenx_site_admin
-RelatedSiteAccessList[]=digg
 RelatedSiteAccessList[]=clone
 RelatedSiteAccessList[]=edit
 ShowHiddenNodes=false
-#PathPrefix=kracker-org
 PathPrefix=digg
 PathPrefixExclude[]
 PathPrefixExclude[]=media
@@ -45,13 +49,11 @@ PathPrefixExclude[]=users
 [ContentSettings]
 TranslationList=
 StaticCache=disabled
-#ViewCaching=disabled
 
 [DesignSettings]
-SiteDesign=clone
+SiteDesign=digg
 AdditionalSiteDesignList[]
-AdditionalSiteDesignList[]=simple
-AdditionalSiteDesignList[]=digg
+AdditionalSiteDesignList[]=digg_account
 AdditionalSiteDesignList[]=ezwebin
 AdditionalSiteDesignList[]=standard
 AdditionalSiteDesignList[]=base
@@ -70,5 +72,4 @@ VarDir=var/site
 [MailSettings]
 AdminEmail=info@example.invalid
 EmailSender=info@example.invalid
-
 */ ?>

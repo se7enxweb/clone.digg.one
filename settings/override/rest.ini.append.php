@@ -14,9 +14,12 @@ PrefixFilterClass=ezpRestDefaultRegexpPrefixFilter
 ApiPrefix=/api
 
 [ApiProvider]
-ProviderClass[]
+#ProviderClass[]
 ProviderClass[auth]=ezpRestAuthProvider
+ProviderClass[ezpl]=ezp7xRestApiProvider
 ProviderClass[ezp]=ezpRestApiProvider
+# digg.one: members' own agents (sevenx_diggclone, doc/build-your-own-agent.md), /api/digg/v1/...
+ProviderClass[digg]=sevenxDiggRestProvider
 
 [DebugSettings]
 Debug=enabled
@@ -61,10 +64,11 @@ RouteApcCache=enabled
 RouteApcCacheTTL=3600
 
 [Authentication]
-RequireAuthentication=disabled
-#AuthenticationStyle=ezpRestOauthAuthenticationStyle
-AuthenticationStyle=ezpRestBasicAuthStyle
-# RequireHTTPS=enabled
+# RequireAuthentication=disabled
+RequireAuthentication=enabled
+AuthenticationStyle=ezpRestOauthAuthenticationStyle
+# AuthenticationStyle=ezpRestBasicAuthStyle
+RequireHTTPS=enabled
 # Default user to authenticate when authentication is disabled or the route used doesn't need authentication
 # If left empty, site.ini/[UserSettings].AnonymousUserID will be used
 DefaultUserID=
@@ -72,6 +76,7 @@ DefaultUserID=
 [OAuthSettings]
 # OAuth token/authcode time to live, in seconds
 # Default is one hour
+# TokenTTL=3600
 TokenTTL=3600
 
 [RouteSettings]
@@ -109,3 +114,24 @@ Filters[]
 # Custom filters implementing ezpRestResponseFilterInterface, to be executed,
 # after the view has generated a response.
 Filters[]
+
+[ApiKeySettings]
+# digg.one (2026-11-29): the routes of members' own agents (sevenxDiggRestProvider). GET routes need DefaultReadScope
+# (read); submit needs publish (content/create, the web submit's policy); digg and undigg need vote, the web vote's
+# policy contextual/read. Members' keys get read, publish and vote (Member role: apikey/create, Scope limitation).
+Scopes[vote]=contextual/read
+ScopeNames[vote]=Digg and undigg stories
+RouteScopes[sevenxDiggRestController_submit]=publish
+RouteScopes[sevenxDiggRestController_digg]=vote
+RouteScopes[sevenxDiggRestController_undigg]=vote
+# The old generic create route (ezprestapi's /api/ezpl/v2/content/node/create) creates through nxc_powercontent
+# without the member's subtree and class limitations: a key needs a scope of its own for it, which members' keys
+# are never given. Members post stories through /api/digg/v1/story/submit, which checks them.
+Scopes[legacy_create]=content/create
+ScopeNames[legacy_create]=Create content anywhere through the old generic create route (administrators only)
+RouteScopes[ezp7xRestContentController_CreateContentNode]=legacy_create
+
+[sevenxDiggRestController_CacheSettings]
+# The answer cache keys an answer by route, user and URL parameters, not by the query string: /stories?category=&limit=
+# would answer every query with the first one's result. digg's routes are read fresh (they are cheap).
+ApplicationCache=disabled

@@ -1,13 +1,32 @@
 #?ini charset="utf-8"?
-# diggClone database connection. Copy this file to settings/override/site.ini (that name is ignored
-# by git, so your password never reaches a commit) and fill in your own values.
+# diggClone database connection. Copy this file to settings/override/site.ini (that name is ignored by git, so
+# your password never reaches a commit), keep the block of your database engine and fill in your own values.
+# The matching starter database is in dba/ (README.md, "Installation").
 
+# PostgreSQL (recommended; dba/diggclone.postgresql.sql)
 [DatabaseSettings]
-DatabaseImplementation=ezmysqli
+DatabaseImplementation=ezpostgresql
 Server=localhost
-Port=3306
+Port=5432
 User=diggclone
 Password=
 Database=diggclone
-Charset=utf8mb4
+Charset=utf8
 Socket=disabled
+
+# MariaDB or MySQL (dba/diggclone.mysql.sql): use this block instead of the one above
+#[DatabaseSettings]
+#DatabaseImplementation=ezmysqli
+#Server=localhost
+#Port=3306
+#User=diggclone
+#Password=
+#Database=diggclone
+#Charset=utf8mb4
+#Socket=disabled
+
+# SQLite 3 for a quick local try (dba/diggclone.sqlite copied to var/storage/sqlite3/diggclone.sqlite; a name
+# without a slash is a file in var/storage/sqlite3/): use this block instead
+#[DatabaseSettings]
+#DatabaseImplementation=sqlite3
+#Database=diggclone.sqlite

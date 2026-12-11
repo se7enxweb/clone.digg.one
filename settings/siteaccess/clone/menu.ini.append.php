@@ -46,4 +46,15 @@ TopIdentifierList[]=feedback_form
 LeftIdentifierList[]
 LeftIdentifierList[]=folder
 LeftIdentifierList[]=feedback_form
+
+# digg.one header menu (design digg, templates/menu/dropdown.tpl; owner request 2026-12-10)
+[TopMenuSettings]
+# Top-level entries left out of the header menu; their pages keep working and the footer still links them
+# (94: contact)
+HiddenNodeIDs[]
+HiddenNodeIDs[]=94
+# Top-level entries moved to the end of the header menu, in this order, without changing the content's order
+# (71: about)
+LastNodeIDs[]
+LastNodeIDs[]=71
 */ ?>

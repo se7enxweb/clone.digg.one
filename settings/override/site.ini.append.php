@@ -11,14 +11,20 @@ TemplateCache=enabled
 
 [ExtensionSettings]
 ActiveExtensions[]
+ActiveExtensions[]=bcrssfeeds
+ActiveExtensions[]=createmultiplelocationruleevent
+ActiveExtensions[]=ezssp
+ActiveExtensions[]=autorss
+ActiveExtensions[]=powercontent
+ActiveExtensions[]=ezownerchange
 ActiveExtensions[]=sevenx_digg
 ActiveExtensions[]=sevenx_diggclone
-ActiveExtensions[]=sevenx_themes_simple
-ActiveExtensions[]=jvembedtag
 ActiveExtensions[]=ezpm
+ActiveExtensions[]=jvembedtag
 ActiveExtensions[]=ezjscore
 ActiveExtensions[]=ezoe
 ActiveExtensions[]=recaptcha
+# ezformtoken: every POST of a signed-in member carries and is checked against a session token
 ActiveExtensions[]=ezformtoken
 ##ActiveExtensions[]=ezwt
 ActiveExtensions[]=ezstarrating
@@ -26,8 +32,11 @@ ActiveExtensions[]=ezgmaplocation
 ActiveExtensions[]=ezautosave
 ActiveExtensions[]=ezodf
 ##ActiveExtensions[]=ezie
-ActiveExtensions[]=ezprestapiprovider
+#ActiveExtensions[]=owsimpleoperator
+ActiveExtensions[]=ezprestapi
+##ActiveExtensions[]=ezprestapiprovider
 ActiveExtensions[]=bcurlaliaswithdash
+ActiveExtensions[]=sevenx_themes_simple
 ActiveExtensions[]=ezpaypal
 ActiveExtensions[]=owsimpleoperator
 ActiveExtensions[]=swark
@@ -90,6 +99,53 @@ VarDir=var/site
 Transport=sendmail
 AdminEmail=info@example.invalid
 EmailSender=info@example.invalid
+
+[ContentSettings]
+# EditDirtyObjectAction=showversions
+EditDirtyObjectAction=usecurrent
+
+[RSSSettings]
+# RSS import handler Extension settings
+# Must be placed in <extension directory>/<active extension>/rss/ezrssimporthandler.php
+# ActiveExtensions[]
+
+# List of numbers of objects being included in the RSS feed.
+# This list is being shown in the RSS export edit admin interface.
+NumberOfObjectsList[]
+NumberOfObjectsList[]=5
+NumberOfObjectsList[]=10
+NumberOfObjectsList[]=20
+NumberOfObjectsList[]=30
+NumberOfObjectsList[]=40
+NumberOfObjectsList[]=50
+NumberOfObjectsList[]=100
+NumberOfObjectsList[]=150
+NumberOfObjectsList[]=250
+NumberOfObjectsList[]=350
+
+# Selected by default in the RSS export edit GUI.
+NumberOfObjectsDefault=20
+
+# Cache Time in Seconds
+#
+# The timespan a RSS feed is served from the cache in seconds.
+# After the end of the timespan, the RSS feed is regenerated and
+# again served from the cache.
+#
+# This means that changes to the content being fed show up
+# after the maximum cache time at the latest.
+#
+# "CacheTime = 0" turns off cacheing.
+CacheTime=1200
+
+# The list of available RSS versions.
+AvailableVersionList[]
+AvailableVersionList[]=1.0
+AvailableVersionList[]=2.0
+AvailableVersionList[]=ATOM
+# Selected by default in the RSS export edit GUI.
+# DefaultVersion=2.0
+DefaultVersion=ATOM
 
 [EmbedViewModeSettings]
 AvailableViewModes[]

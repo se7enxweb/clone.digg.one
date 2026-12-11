@@ -7,6 +7,14 @@ Subdir=templates
 Match[class_identifier]=folder
 Match[parent_class_identifier]=user
 
+# A member's own category (url .../submitted): the stories the member submitted, by owner
+[full_user_submitted]
+Source=node/view/full.tpl
+MatchFile=full/user_submitted.tpl
+Subdir=templates
+Match[class_identifier]=category
+Match[parent_class_identifier]=user
+
 [full_user]
 Source=node/view/full.tpl
 MatchFile=full/user.tpl
@@ -26,7 +34,7 @@ Source=node/view/full.tpl
 MatchFile=full/category_images.tpl
 Subdir=templates
 Match[class_identifier]=category
-Match[object]=374
+Match[object]=469
 
 [full_category_videos]
 Source=node/view/full.tpl
@@ -41,9 +49,10 @@ MatchFile=full/bug_report_form.tpl
 Subdir=templates
 Match[class_identifier]=bug_report_form
 
+# /c: the category cards (owner request 2026-12-09); was full/category.tpl
 [full_category_root_folder]
 Source=node/view/full.tpl
-MatchFile=full/category.tpl
+MatchFile=full/category_index.tpl
 Subdir=templates
 Match[class_identifier]=folder
 Match[object]=721
@@ -67,14 +76,14 @@ Source=node/view/full.tpl
 MatchFile=full/stories-recent-range-based.tpl
 Subdir=templates
 Match[class_identifier]=category
-Match[object]=757
+Match[object]=758
 
 [full_category_top_users]
 Source=node/view/full.tpl
 MatchFile=full/topusers.tpl
 Subdir=templates
 Match[class_identifier]=category
-Match[object]=758
+Match[object]=757
 
 [full_category]
 Source=node/view/full.tpl
