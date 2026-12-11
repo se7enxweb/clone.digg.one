@@ -143,7 +143,7 @@
         "se7enxweb/sevenx-themes-react": "~0.0.1.7",
         "symfony/notifier": "^5.4 || ^6.4 || ^7.4 || ^8.0",
         "se7enxweb/sevenx_digg": "^1.1.8",
-        "se7enxweb/sevenx_diggclone": "^1.1.24"
+        "se7enxweb/sevenx_diggclone": "^1.1.25"
     },
     "replace": {
         "se7enxweb/ezpublish": "6.0.15",
