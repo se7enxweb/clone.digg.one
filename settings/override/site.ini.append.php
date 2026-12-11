@@ -77,6 +77,7 @@ SiteList[]=edit
 #RootNodeDepth=1
 
 [SiteAccessSettings]
+ForceVirtualHost=true
 CheckValidity=false
 AvailableSiteAccessList[]
 AvailableSiteAccessList[]=clone
