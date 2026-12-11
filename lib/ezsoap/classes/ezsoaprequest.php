@@ -2,6 +2,7 @@
 /**
  * File containing the eZSOAPRequest class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -81,7 +82,6 @@ class eZSOAPRequest extends eZSOAPEnvelope
     function payload()
     {
         $doc = new DOMDocument( "1.0" );
-        $doc->name = 'eZSOAP message';
 
         $root = $doc->createElementNS( eZSOAPEnvelope::ENV, eZSOAPEnvelope::ENV_PREFIX . ':Envelope' );
 

@@ -2,6 +2,7 @@
 /**
  * File containing the eZSerializedObjectNameList class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -12,6 +13,8 @@ class eZSerializedObjectNameList
 {
     public $nameList;
     const ALWAYS_AVAILABLE_STR = 'always-available';
+    /** The fallback locale when site.ini [RegionalSettings] ContentObjectFallbackLocale is not set. */
+    const DEFAULT_FALLBACK_LOCALE = 'eng-US';
 
     public function __construct( $serializedNamesString = false )
     {
@@ -74,7 +77,9 @@ class eZSerializedObjectNameList
 
     function isEmpty()
     {
-        return ( count( $this->NameList ) == 0 );
+        // A list made without a serialized string (an old class definition, <= 3.8, has only <name>)
+        // has no NameList yet: it is empty, not an error
+        return ( !is_array( $this->NameList ) || count( $this->NameList ) == 0 );
     }
 
     function unserializeNames( $serializedNamesString )
@@ -194,8 +199,9 @@ class eZSerializedObjectNameList
 
         if ( !$this->hasNameInLocale( $alwaysAvailableLocale ) )
         {
-            $languageLocaleList = array_keys( $this->nameList() );
-            $alwaysAvailableLocale = $languageLocaleList[0];
+            // the first name; none at all: no always available language
+            $languageLocaleList = $this->languageLocaleList();
+            $alwaysAvailableLocale = $languageLocaleList[0] ?? false;
         }
 
         $this->setAlwaysAvailableLanguage( $alwaysAvailableLocale );
@@ -305,7 +311,7 @@ class eZSerializedObjectNameList
 
     function nameListCount()
     {
-        return count( $this->nameList );
+        return is_array( $this->NameList ) ? count( $this->NameList ) : 0;
     }
 
     function setNameList( $nameListArray )
@@ -335,7 +341,54 @@ class eZSerializedObjectNameList
         if ( is_object( $language ) )
             $languageLocale = $language->attribute( 'locale' );
 
+        // No prioritized language yet: the setup wizard creates classes and
+        // attributes before the site's languages exist, and
+        // prioritizedLanguages() keeps that empty answer for the request. A
+        // false locale stored the name under key 0 with always-available false,
+        // which no language lookup finds, so the admin showed the name blank.
+        // The configured content locale is the language the site will have.
+        if ( !$languageLocale )
+            $languageLocale = self::configuredLanguageLocale();
+
         return $languageLocale;
+    }
+
+    /**
+     * The locale a name is stored in when no content language is prioritized yet:
+     * site.ini [RegionalSettings] ContentObjectLocale, else the fallback locale
+     * (see fallbackLanguageLocale()).
+     *
+     * @param eZINI|null $ini site.ini; the current instance when not given
+     * @return string
+     */
+    public static function configuredLanguageLocale( $ini = null )
+    {
+        if ( $ini === null )
+            $ini = eZINI::instance();
+        $languageLocale = '';
+        if ( $ini->hasVariable( 'RegionalSettings', 'ContentObjectLocale' ) )
+            $languageLocale = trim( (string)$ini->variable( 'RegionalSettings', 'ContentObjectLocale' ) );
+        return $languageLocale !== '' ? $languageLocale : self::fallbackLanguageLocale( $ini );
+    }
+
+    /**
+     * The last resort locale, used when neither a prioritized content language
+     * nor ContentObjectLocale is set: site.ini [RegionalSettings]
+     * ContentObjectFallbackLocale, and eng-US when that setting is missing or
+     * empty. It used to be a hard-coded eng-GB, which left class names and
+     * descriptions in a language the site did not have.
+     *
+     * @param eZINI|null $ini site.ini; the current instance when not given
+     * @return string
+     */
+    public static function fallbackLanguageLocale( $ini = null )
+    {
+        if ( $ini === null )
+            $ini = eZINI::instance();
+        $languageLocale = '';
+        if ( $ini->hasVariable( 'RegionalSettings', 'ContentObjectFallbackLocale' ) )
+            $languageLocale = trim( (string)$ini->variable( 'RegionalSettings', 'ContentObjectFallbackLocale' ) );
+        return $languageLocale !== '' ? $languageLocale : self::DEFAULT_FALLBACK_LOCALE;
     }
 
     function defaultLanguage()
@@ -527,6 +580,7 @@ class eZSerializedObjectNameList
             //                            'ger-DE' => 'skip_language' )
             // will produce different results.
             $nameList = clone $this;
+            $alwaysAvailableLocale = $this->alwaysAvailableLanguageLocale();
             $this->resetNameList();
 
             foreach ( $languageInfo['map_table'] as $fromLanguageLocale => $toLanguageLocale )
@@ -546,11 +600,16 @@ class eZSerializedObjectNameList
                 $nameList->removeName( $fromLanguageLocale );
             }
 
-            // copy names which were not transformed
-            $this->mergeNameList( $nameList );
+            // copy names which were not transformed (the names only: the always-available entry is set below)
+            $this->mergeNameList( $nameList->cleanNameList() );
 
-            // update always-available(probably original 'always-available' was skiped)
-            $this->updateAlwaysAvailable();
+            // the always available language follows its mapping; if it was skipped, the first name takes its place
+            if ( isset( $languageInfo['map_table'][$alwaysAvailableLocale] ) &&
+                 $languageInfo['map_table'][$alwaysAvailableLocale] != 'skip_language' )
+            {
+                $alwaysAvailableLocale = $languageInfo['map_table'][$alwaysAvailableLocale];
+            }
+            $this->updateAlwaysAvailable( $alwaysAvailableLocale );
         }
     }
 

@@ -2,6 +2,7 @@
 /**
  * File containing ezpRestDebug class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -109,12 +110,14 @@ final class ezpRestDebug
                          'warning' => eZDebug::LEVEL_WARNING,
                          'error' => eZDebug::LEVEL_ERROR,
                          'debug' => eZDebug::LEVEL_DEBUG,
-                         'strict' => eZDebug::LEVEL_STRICT );
+                         'strict' => eZDebug::LEVEL_STRICT,
+                         'deprecated' => eZDebug::LEVEL_DEPRECATED );
         $debugSettings['always-log'] = array();
         foreach ( $logMap as $name => $level )
         {
             $debugSettings['always-log'][$level] = in_array( $name, $logList );
         }
+        $debugSettings['deprecated-log'] = ( $ini->hasVariable( 'DebugSettings', 'DeprecatedLog' ) && $ini->variable( 'DebugSettings', 'DeprecatedLog' ) === 'disabled' ) ? 'disabled' : 'enabled';
         eZDebug::updateSettings( $debugSettings );
     }
 

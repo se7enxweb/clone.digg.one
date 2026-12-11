@@ -2,6 +2,7 @@
 /**
  * File containing the eZUserFunctionCollection class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -14,6 +15,8 @@
 
 */
 
+
+if ( !class_exists( 'eZUserFunctionCollection', false ) ) {
 class eZUserFunctionCollection
 {
     function fetchCurrentUser()
@@ -35,6 +38,27 @@ class eZUserFunctionCollection
     {
         $isLoggedIn = eZUser::isUserLoggedIn( $userID );
         return array( 'result' => $isLoggedIn );
+    }
+
+    /**
+     * The account status of a user object (expUserAccountStatus::forObjectID()): 'enabled', 'disabled',
+     * 'locked', or false.
+     */
+    function fetchAccountStatus( $userID )
+    {
+        return array( 'result' => expUserAccountStatus::forObjectID( $userID ) );
+    }
+
+    /**
+     * fetch( 'user', 'deactivation_offers', hash( 'object_id', ... ) ): whether to offer Deactivate and move and
+     * Reactivate and move back for the object (expUserDeactivation::offers()).
+     *
+     * @param int $objectID
+     * @return array
+     */
+    function fetchDeactivationOffers( $objectID )
+    {
+        return array( 'result' => expUserDeactivation::offers( (int)$objectID ) );
     }
 
     function fetchLoggedInCount()
@@ -185,6 +209,19 @@ class eZUserFunctionCollection
             return array( 'result' => false );
         }
     }
+
+    /**
+     * Whether the current user can open the address (fetch 'user', 'can_open'). See expViewAccess.
+     *
+     * @param string $uri
+     * @return array
+     */
+    function canOpen( $uri )
+    {
+        return array( 'result' => class_exists( 'expViewAccess' ) ? expViewAccess::canOpen( $uri ) : true );
+    }
 }
+}
+
 
 ?>

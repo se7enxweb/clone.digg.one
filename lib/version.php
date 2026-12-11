@@ -1,7 +1,8 @@
 <?php
 /**
- * File containing the eZPublishSDK class.
+ * File containing the ExponentialSDK class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -9,18 +10,23 @@
  */
 
 /*!
-  \brief contains the eZ Publish SDK version.
+  \brief contains the Exponential SDK version.
+
+  Until 6.0.15 this class was called eZPublishSDK. That name still works:
+  lib/ezpublishsdk.php declares it as an empty subclass, and this file loads
+  it at the end, so code that includes lib/version.php directly (instead of
+  going through the autoloader) sees both names.
 */
 
-class eZPublishSDK
+class ExponentialSDK
 {
     const VERSION_MAJOR = 6;
     const VERSION_MINOR = 0;
-    const VERSION_RELEASE = 5;
+    const VERSION_RELEASE = 15;
     const VERSION_STATE = 'stable';
     const VERSION_DEVELOPMENT = false;
     const VERSION_ALIAS = '6.0';
-    const EDITION = 'eZ Publish';
+    const EDITION = 'Exponential';
 
     /*!
       \return the SDK version as a string
@@ -31,20 +37,20 @@ class eZPublishSDK
     {
         if ( $asAlias )
         {
-            $versionText = eZPublishSDK::alias();
-            if ( $withState && eZPublishSDK::state() )
-                $versionText .= "-" . eZPublishSDK::state();
+            $versionText = self::alias();
+            if ( $withState && self::state() )
+                $versionText .= "-" . self::state();
         }
         else
         {
-            $versionText = eZPublishSDK::majorVersion() . '.' . eZPublishSDK::minorVersion();
-//            $development = eZPublishSDK::developmentVersion();
+            $versionText = self::majorVersion() . '.' . self::minorVersion();
+//            $development = self::developmentVersion();
 //            if ( $development !== false )
 //                $versionText .= '.' . $development;
             if ( $withRelease )
-                $versionText .= "." . eZPublishSDK::release();
+                $versionText .= "." . self::release();
             if ( $withState )
-                $versionText .= eZPublishSDK::state();
+                $versionText .= self::state();
         }
         return $versionText;
     }
@@ -54,7 +60,7 @@ class eZPublishSDK
     */
     static function majorVersion()
     {
-        return eZPublishSDK::VERSION_MAJOR;
+        return self::VERSION_MAJOR;
     }
 
     /*!
@@ -62,7 +68,7 @@ class eZPublishSDK
     */
     static function minorVersion()
     {
-        return eZPublishSDK::VERSION_MINOR;
+        return self::VERSION_MINOR;
     }
 
     /*!
@@ -70,7 +76,7 @@ class eZPublishSDK
     */
     static function state()
     {
-        return eZPublishSDK::VERSION_STATE;
+        return self::VERSION_STATE;
     }
 
     /*!
@@ -78,7 +84,7 @@ class eZPublishSDK
     */
     static function developmentVersion()
     {
-        return eZPublishSDK::VERSION_DEVELOPMENT;
+        return self::VERSION_DEVELOPMENT;
     }
 
     /*!
@@ -86,7 +92,23 @@ class eZPublishSDK
     */
     static function release()
     {
-        return eZPublishSDK::VERSION_RELEASE;
+        return self::VERSION_RELEASE;
+    }
+
+    /*!
+     \return the directory of this release on a package server, relative to
+             [RepositorySettings] RemotePackagesIndexURLBase in package.ini: "x.y/x.y.z" for a
+             stable release (6.0/6.0.15), "x.y/x.y.z<state>" otherwise (6.0/6.0.16alpha1).
+             Before 6.0.15 the state was always appended, so the fallback asked for
+             6.0/6.0.15stable/index.xml, which the package server does not have.
+    */
+    static function packageServerPath()
+    {
+        $path = self::version( false, false, false ) . '/' . self::version( true, false, false );
+        $state = (string)self::state();
+        if ( $state !== '' and strtolower( $state ) !== 'stable' )
+            $path .= $state;
+        return $path;
     }
 
     /*!
@@ -94,7 +116,7 @@ class eZPublishSDK
     */
     static function alias()
     {
-        return eZPublishSDK::VERSION_ALIAS;
+        return self::VERSION_ALIAS;
     }
 
     /*!
@@ -111,7 +133,7 @@ class eZPublishSDK
             $version = $rows[0]['version'];
             if ( $withRelease )
             {
-                $release = eZPublishSDK::databaseRelease();
+                $release = self::databaseRelease();
                 $version .= '-' . $release;
             }
         }
@@ -133,5 +155,8 @@ class eZPublishSDK
         return $release;
     }
 }
+
+// Former name, kept for compatibility (see lib/ezpublishsdk.php).
+require_once __DIR__ . '/ezpublishsdk.php';
 
 ?>

@@ -1,0 +1,169 @@
+# Copy this file to a new file called .htaccess in your Exponential root
+# to secure your installation by turning on .htaccess based virtual host mode
+# AND serve the static cache ahead of the CMS.
+#
+# This is .htaccess_root with the static cache offload rules added. Use it
+# instead of .htaccess_root when you generate a static cache from
+# Setup > Cache > Static content cache. Everything else in the two files is the
+# same, so switching between them is a matter of copying the other one over
+# .htaccess.
+#
+# Two things have to be true for a request to be answered from a file:
+#
+#   1. Pages have been generated. Setup > Cache > Static content cache, choose
+#      a site, press Create new. Or ./bin/php/makestaticcache.php --site=<name>.
+#   2. EZ_VAR_SITE below names your var directory. It is the value of
+#      site.ini [FileSettings] VarDir without the leading "var/", so a default
+#      installation with VarDir=var/site needs no change.
+#
+# Nothing is served from the cache to a visitor with a session, to a request
+# carrying a query string, or to anything that is not a GET or HEAD, so an
+# editor and a logged in member always get the live page.
+#
+# An installation served from a vhost does not read .htaccess at all. The same
+# rules for that case are in doc/eng-us/examples/staticcache_offload.conf.
+
+DirectoryIndex index.php
+
+RewriteEngine On
+# LiteSpeed (Enterprise and OpenLiteSpeed) stops a PHP request when the client closes the connection, and
+# a client closes it as soon as it has the whole answer: a feed or a download sent with its length was
+# stopped while Exponential still wrote its request log and audit, and was logged as "Fatal error". noabort
+# lets the request finish. Other web servers skip this block.
+<IfModule LiteSpeed>
+RewriteRule .* - [E=noabort:1]
+</IfModule>
+# No dot file or dot directory (.git, .env, .htaccess ...) is served or
+# run, whatever folder it lies in; .well-known stays reachable.
+RewriteRule (^|/)\.(?!well-known(/|$)) - [R=404,L]
+# No script runs because its path was asked for, except the front
+# controllers at the root: a .php below them (in the package store,
+# an extension, var/) answers 404 instead of being executed.
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^.+/[^/]+\.(php[0-9]?|phtml|phar)$ - [R=404,L]
+
+# The var directory this installation uses, as named by
+# site.ini [FileSettings] VarDir, without the leading "var/". Generated static
+# pages are written to var/<this>/static, and the offload rules at the foot of
+# this file read it from here so there is one place to change.
+RewriteRule ^ - [E=EZ_VAR_SITE:site]
+RewriteRule ^api/ index_rest.php [L]
+RewriteRule ^index_rest\.php - [L]
+# The SOAP server (settings/soap.ini EnableSOAP=true) is index_soap.php since
+# Exponential 6.0.15; soap.php, its old name, only forwards to it. Uncomment
+# when SOAP is switched on, and let the SOAP clients call index_soap.php:
+#RewriteRule ^index_soap\.php - [L]
+RewriteRule ^([^/]+/)?content/treemenu.* index_treemenu.php [L]
+# WebDAV (settings/webdav.ini [GeneralSettings] EnableWebDAV=true): the server is
+# index_webdav.php, reached as https://www.example.com/index_webdav.php/<siteaccess>/.
+# Uncomment to let it answer on this host, or give it a host of its own that sends
+# every request to index_webdav.php. webdav.php, its old name, only forwards to it
+# and will be removed in a later major version: name index_webdav.php in new rules.
+#RewriteRule ^index_webdav\.php - [L]
+# A database cluster (eZDFS or eZDB, file.ini [ClusteringSettings]) keeps the
+# storage files and the public cache (packed scripts and stylesheets, text images)
+# elsewhere, so they are answered by index_cluster.php: uncomment the three lines
+# below, which have to stand before the index_image.php
+# rule. The cluster gateway hands an image it has no file for (an image alias
+# not made yet) on to index_image.php, which makes it in the cluster.
+#RewriteRule ^var/([^/]+/)?storage/images(-versioned)?/.* index_cluster.php [L]
+#RewriteRule ^var/([^/]+/)?cache/(texttoimage|public)/.* index_cluster.php [L]
+#RewriteRule ^index_cluster\.php - [L]
+# An image of the storage that is not there (an image alias not made yet, see
+# settings/image.ini [AliasSettings]) goes to index_image.php, which makes the
+# alias or answers a placeholder; the files that exist are served as they are.
+# content/image, the address of an image alias made on demand, is answered by
+# the same script, without the page kernel.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^var/([^/]+/)?storage/images(-versioned)?/.* index_image.php [L]
+RewriteRule ^([^/]+/)?content/image/ index_image.php [L]
+RewriteRule ^index_image\.php - [L]
+RewriteRule ^var/([^/]+/)?storage/images(-versioned)?/.* - [L]
+# The WebP and AVIF variants of image aliases (settings/image.ini Formats[]) are
+# named after their alias, foo_large.jpg.avif: a server that does not know .avif
+# would send such a file as image/jpeg, after its inner .jpg.
+<IfModule mod_mime.c>
+    AddType image/webp .webp
+    AddType image/avif .avif
+</IfModule>
+# Of the originals only the images (SVG images are shown from there);
+# other uploads stay behind content/download and its permissions.
+RewriteRule ^var/([^/]+/)?storage/original/image/.+\.(png|jpe?g|gif|webp|svg)$ - [L]
+# The stored files of PDF exports generated once (Setup > PDF export): only
+# names of letters, digits, ".", "_" and "-" ending in .pdf, as the export writes them.
+RewriteRule ^var/([^/]+/)?storage/pdf/[A-Za-z0-9][A-Za-z0-9._-]*\.pdf$ - [L]
+RewriteRule ^var/([^/]+/)?cache/(texttoimage|public)/.* - [L]
+# With site.ini [FileSettings] CacheVarDir=var_cache (the caches of the sites in a
+# tree of their own, multi-site hosting) their public caches are served from there:
+#RewriteRule ^var_cache/([^/]+/)?cache/(texttoimage|public)/.* - [L]
+RewriteRule ^design/[^/]+/(stylesheets|images|javascript|fonts)/.* - [L]
+RewriteRule ^share/icons/.* - [L]
+# Icon themes shipped by extensions (icon.ini [ExtensionSettings] IconExtensions[],
+# extension/<name>/icons/). Only images with exactly one extension: a name like
+# a.php.svg could otherwise be handed to PHP by an AddHandler mapping.
+RewriteRule ^extension/[^/]+/icons/[A-Za-z0-9_/-]+\.(svg|png|gif)$ - [L]
+RewriteRule ^extension/[^/]+/design/[^/]+/(stylesheets|flash|images|lib|javascripts?|fonts|vendor|media)/.* - [L]
+RewriteRule ^packages/styles/.+/(stylesheets|images|javascript)/[^/]+/.* - [L]
+RewriteRule ^packages/styles/.+/thumbnail/.* - [L]
+# Only the preview images of imported packages: their XML, SQL and
+# settings are not for the web.
+RewriteRule ^var/storage/packages/.+\.(png|jpe?g|gif|webp)$ - [L]
+
+# Let a generated static page be served as the file it is. Needed because the
+# rule at the foot of this file sends everything else to index.php, and because
+# the static cache offload below rewrites to a path under here.
+RewriteRule ^var/([^/]+/)?static/.* - [L]
+
+#  Makes it possible to placed your favicon at the root of your
+#  Exponential instance. It will then be served directly.
+RewriteRule ^favicon\.ico - [L]
+#  Uncomment the line below if you want you favicon be served from the standard design.
+#  You can customize the path to favicon.ico by replacing design/standard/images/favicon.ico
+#  by the adequate path.
+#RewriteRule ^favicon\.ico /design/standard/images/favicon.ico [L]
+RewriteRule ^design/standard/images/favicon\.ico - [L]
+
+# Give direct access to robots.txt for use by crawlers (Google, Bing, Spammers..)
+RewriteRule ^robots\.txt - [L]
+
+# The site's service workers, which have to be served from the root: index.js, the
+# Exponential Service Workers Index, and sw.js, its old name, kept for browsers registered before.
+RewriteRule ^index\.js$ - [L]
+RewriteRule ^sw\.js$ - [L]
+
+# Uncomment the following lines when using popup style debug.
+# RewriteRule ^var/cache/debug\.html.* - [L]
+# RewriteRule ^var/[^/]+/cache/debug\.html.* - [L]
+
+# Platform for Privacy Preferences Project ( P3P ) related files for Internet Explorer
+# More info here : http://en.wikipedia.org/wiki/P3p
+RewriteRule ^w3c/p3p\.xml - [L]
+
+# --- Static cache offload ---------------------------------------------------
+# Answer the request from a page generated by Setup > Cache > Static content
+# cache, when one exists for exactly this request, instead of starting the CMS.
+#
+# Only for a plain GET or HEAD with no query string from a visitor with no
+# session: anything else is either a form, a search, or somebody logged in, and
+# none of those may be served a page that was generated for somebody else.
+#
+# Two layouts because a siteaccess can be selected two ways, and the generator
+# writes whichever applies. Host matched sites are stored under the host name,
+# url matched sites under the first url segment, which is already part of
+# REQUEST_URI. The host form is tried first because it is the more specific.
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{QUERY_STRING} ^$
+RewriteCond %{HTTP_COOKIE} !eZSESSID
+RewriteCond %{HTTP_COOKIE} !is_logged_in=true
+RewriteCond %{DOCUMENT_ROOT}/var/%{ENV:EZ_VAR_SITE}/static/%{HTTP_HOST}%{REQUEST_URI}/index.html -f
+RewriteRule ^ /var/%{ENV:EZ_VAR_SITE}/static/%{HTTP_HOST}%{REQUEST_URI}/index.html [L]
+
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{QUERY_STRING} ^$
+RewriteCond %{HTTP_COOKIE} !eZSESSID
+RewriteCond %{HTTP_COOKIE} !is_logged_in=true
+RewriteCond %{DOCUMENT_ROOT}/var/%{ENV:EZ_VAR_SITE}/static%{REQUEST_URI}/index.html -f
+RewriteRule ^ /var/%{ENV:EZ_VAR_SITE}/static%{REQUEST_URI}/index.html [L]
+# --- End static cache offload -----------------------------------------------
+
+RewriteRule .* index.php

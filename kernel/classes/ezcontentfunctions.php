@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentFunctions class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -83,9 +84,14 @@ class eZContentFunctions
      *                      - 'storage_dir'      :
      *                      - 'remote_id'        : The value for the remoteID  (optional)
      *                      - 'section_id'       : The value for the sectionID (optional)
-     * @return eZContentObject|false An eZContentObject object if success, false otherwise
+     * @param bool $notify False publishes without notification (the publish operation's parameter notify): no
+     *                     notification event is made, as with "Publish without notification" in content/edit. The
+     *                     default notifies, as every call without the argument did before it existed; false, 0 and
+     *                     "0" mean no (eZContentOperationCollection::notifyRequested())
+     * @return eZContentObject|false An eZContentObject object if success, false otherwise; after the publish
+     *                               operation ran, the object as it is now (published, its current version)
      */
-    static function createAndPublishObject( $params )
+    static function createAndPublishObject( $params, $notify = true )
     {
         $parentNodeID = $params['parent_node_id'];
         $classIdentifier = $params['class_identifier'];
@@ -104,61 +110,81 @@ class eZContentFunctions
             {
                 $db = eZDB::instance();
                 $db->begin();
-
-                $languageCode = isset( $params['language'] ) ? $params['language'] : false;
-                $sectionID = isset( $params['section_id'] ) ? $params['section_id'] : 0;
-                $contentObject = $contentClass->instantiate( $creatorID , $sectionID, false, $languageCode );
-
-                if ( array_key_exists( 'remote_id', $params ) )
-                    $contentObject->setAttribute( 'remote_id', $params['remote_id'] );
-
-                $contentObject->store();
-
-                $nodeAssignment = eZNodeAssignment::create( array( 'contentobject_id' => $contentObject->attribute( 'id' ),
-                                                                   'contentobject_version' => $contentObject->attribute( 'current_version' ),
-                                                                   'parent_node' => $parentNodeID,
-                                                                   'is_main' => 1,
-                                                                   'sort_field' => $contentClass->attribute( 'sort_field' ),
-                                                                   'sort_order' => $contentClass->attribute( 'sort_order' ) ) );
-                $nodeAssignment->store();
-
-                $version = $contentObject->version( 1 );
-                $version->setAttribute( 'modified', eZDateTime::currentTimeStamp() );
-                $version->setAttribute( 'status', eZContentObjectVersion::STATUS_DRAFT );
-                $version->store();
-
-                if ( is_array( $attributesData ) && !empty( $attributesData ) )
+                try
                 {
-                    $attributes = $contentObject->attribute( 'contentobject_attributes' );
 
-                    foreach( $attributes as $attribute )
+                    $languageCode = isset( $params['language'] ) ? $params['language'] : false;
+                    $sectionID = isset( $params['section_id'] ) ? $params['section_id'] : 0;
+                    $contentObject = $contentClass->instantiate( $creatorID , $sectionID, false, $languageCode );
+
+                    if ( array_key_exists( 'remote_id', $params ) )
+                        $contentObject->setAttribute( 'remote_id', $params['remote_id'] );
+
+                    $contentObject->store();
+
+                    $nodeAssignment = eZNodeAssignment::create( array( 'contentobject_id' => $contentObject->attribute( 'id' ),
+                                                                       'contentobject_version' => $contentObject->attribute( 'current_version' ),
+                                                                       'parent_node' => $parentNodeID,
+                                                                       'is_main' => 1,
+                                                                       'sort_field' => $contentClass->attribute( 'sort_field' ),
+                                                                       'sort_order' => $contentClass->attribute( 'sort_order' ) ) );
+                    $nodeAssignment->store();
+
+                    $version = $contentObject->version( 1 );
+                    $version->setAttribute( 'modified', eZDateTime::currentTimeStamp() );
+                    $version->setAttribute( 'status', eZContentObjectVersion::STATUS_DRAFT );
+                    $version->store();
+
+                    if ( is_array( $attributesData ) && !empty( $attributesData ) )
                     {
-                        $attributeIdentifier = $attribute->attribute( 'contentclass_attribute_identifier' );
-                        if ( isset( $attributesData[$attributeIdentifier] ) )
-                        {
-                            $dataString = $attributesData[$attributeIdentifier];
-                            switch ( $datatypeString = $attribute->attribute( 'data_type_string' ) )
-                            {
-                                case 'ezimage':
-                                case 'ezbinaryfile':
-                                case 'ezmedia':
-                                {
-                                    $dataString = $storageDir . $dataString;
-                                    break;
-                                }
-                                default:
-                            }
+                        $attributes = $contentObject->attribute( 'contentobject_attributes' );
 
-                            $attribute->fromString( $dataString );
-                            $attribute->store();
+                        foreach( $attributes as $attribute )
+                        {
+                            $attributeIdentifier = $attribute->attribute( 'contentclass_attribute_identifier' );
+                            if ( isset( $attributesData[$attributeIdentifier] ) )
+                            {
+                                $dataString = $attributesData[$attributeIdentifier];
+                                switch ( $datatypeString = $attribute->attribute( 'data_type_string' ) )
+                                {
+                                    case 'ezimage':
+                                    case 'ezbinaryfile':
+                                    case 'ezmedia':
+                                    {
+                                        $dataString = $storageDir . $dataString;
+                                        break;
+                                    }
+                                    default:
+                                }
+
+                                $attribute->fromString( $dataString );
+                                $attribute->store();
+                            }
                         }
                     }
-                }
 
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
                 $db->commit();
 
                 $operationResult = eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $contentObject->attribute( 'id' ),
-                                                                                             'version' => 1 ) );
+                                                                                             'version' => 1,
+                                                                                             'notify' => eZContentOperationCollection::notifyRequested( $notify ) ) );
+
+                // The object instantiated above still says draft and version 1 of nothing published; the publish
+                // operation changed the stored one, so the caller gets that (status, current version, main node)
+                eZContentObject::clearCache( array( $contentObject->attribute( 'id' ) ) );
+                $published = eZContentObject::fetch( $contentObject->attribute( 'id' ) );
+                if ( $published instanceof eZContentObject )
+                {
+                    $contentObject = $published;
+                }
             }
             else
             {
@@ -222,11 +248,16 @@ class eZContentFunctions
      * @param eZContentObject an eZContentObject object
      * @param array an array with the attributes to update
      * @static
+     * @param bool $notify False publishes without notification (the publish operation's parameter notify); the
+     *                     default notifies, as before (eZContentOperationCollection::notifyRequested())
      * @return bool true if the object has been successfully updated, false otherwise
      */
-    public static function updateAndPublishObject( eZContentObject $object, array $params )
+    public static function updateAndPublishObject( eZContentObject $object, array $params, $notify = true )
     {
-        if ( !array_key_exists( 'attributes', $params ) and !is_array( $params['attributes'] ) and count( $params['attributes'] ) > 0 )
+        // Refused before anything changes: a missing or empty list was meant to be
+        // refused here, but the check (joined with and) let both through, and a list
+        // that is no array failed only after a version was made, in an open transaction
+        if ( !isset( $params['attributes'] ) || !is_array( $params['attributes'] ) || count( $params['attributes'] ) == 0 )
         {
             eZDebug::writeError( 'No attributes specified for object' . $object->attribute( 'id' ), __METHOD__ );
             return false;
@@ -267,52 +298,63 @@ class eZContentFunctions
 
         $db = eZDB::instance();
         $db->begin();
-
-        $newVersion = $object->createNewVersion( false, true, $languageCode );
-
-        if ( !$newVersion instanceof eZContentObjectVersion )
+        try
         {
-            eZDebug::writeError( 'Unable to create a new version for object ' . $object->attribute( 'id' ), __METHOD__ );
 
-            $db->rollback();
+            $newVersion = $object->createNewVersion( false, true, $languageCode );
 
-            return false;
-        }
-
-        $newVersion->setAttribute( 'modified', time() );
-        $newVersion->store();
-
-        $attributeList = $newVersion->attribute( 'contentobject_attributes' );
-
-        $attributesData = $params['attributes'];
-
-        foreach( $attributeList as $attribute )
-        {
-            $attributeIdentifier = $attribute->attribute( 'contentclass_attribute_identifier' );
-            if ( array_key_exists( $attributeIdentifier, $attributesData ) )
+            if ( !$newVersion instanceof eZContentObjectVersion )
             {
-                $dataString = $attributesData[$attributeIdentifier];
-                switch ( $datatypeString = $attribute->attribute( 'data_type_string' ) )
-                {
-                    case 'ezimage':
-                    case 'ezbinaryfile':
-                    case 'ezmedia':
-                    {
-                        $dataString = $storageDir . $dataString;
-                        break;
-                    }
-                    default:
-                }
+                eZDebug::writeError( 'Unable to create a new version for object ' . $object->attribute( 'id' ), __METHOD__ );
 
-                $attribute->fromString( $dataString );
-                $attribute->store();
+                $db->rollback();
+
+                return false;
             }
-        }
 
+            $newVersion->setAttribute( 'modified', time() );
+            $newVersion->store();
+
+            $attributeList = $newVersion->attribute( 'contentobject_attributes' );
+
+            $attributesData = $params['attributes'];
+
+            foreach( $attributeList as $attribute )
+            {
+                $attributeIdentifier = $attribute->attribute( 'contentclass_attribute_identifier' );
+                if ( array_key_exists( $attributeIdentifier, $attributesData ) )
+                {
+                    $dataString = $attributesData[$attributeIdentifier];
+                    switch ( $datatypeString = $attribute->attribute( 'data_type_string' ) )
+                    {
+                        case 'ezimage':
+                        case 'ezbinaryfile':
+                        case 'ezmedia':
+                        {
+                            $dataString = $storageDir . $dataString;
+                            break;
+                        }
+                        default:
+                    }
+
+                    $attribute->fromString( $dataString );
+                    $attribute->store();
+                }
+            }
+
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
 
         $operationResult = eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $newVersion->attribute( 'contentobject_id' ),
-                                                                                     'version'   => $newVersion->attribute( 'version' ) ) );
+                                                                                     'version'   => $newVersion->attribute( 'version' ),
+                                                                                     'notify'    => eZContentOperationCollection::notifyRequested( $notify ) ) );
 
         if( $operationResult['status'] == eZModuleOperationInfo::STATUS_CONTINUE )
             return true;

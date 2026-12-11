@@ -2,6 +2,7 @@
     eZ Online Editor MCE popup : common js code used in popups
     Created on: <06-Feb-2008 00:00:00 ar>
     
+    Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
     Copyright (c) 1999-2014 eZ Systems AS
     Licensed under the GPL 2.0 License:
     http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt 
@@ -80,10 +81,10 @@ var eZOEPopupUtils = {
         if ( !s.selectedTag ) s.selectedTag = s.tagName;
 
         if ( s.form && (s.form = jQuery( '#' + s.form )) )
-            s.form.submit( eZOEPopupUtils.save );
+            s.form.on( 'submit', eZOEPopupUtils.save );
 
         if ( s.cancelButton && (s.cancelButton = jQuery( '#' + s.cancelButton )) )
-            s.cancelButton.click( eZOEPopupUtils.cancel );
+            s.cancelButton.on( 'click', eZOEPopupUtils.cancel );
 
         if ( el && el.nodeName )
         {
@@ -96,7 +97,7 @@ var eZOEPopupUtils = {
                 {
                     // set title on inline popup if inlinepopup tinyMCE plugin is used
                     var tinyInlinePopupsTitle = window.parent.jQuery('div.clearlooks2');
-                    if ( tinyInlinePopupsTitle && tinyInlinePopupsTitle.size() ) 
+                    if ( tinyInlinePopupsTitle && tinyInlinePopupsTitle.length ) 
                         window.parent.document.getElementById( tinyInlinePopupsTitle[0].id + '_title').innerHTML = s.tagEditTitleText;
                 }
             }
@@ -104,11 +105,11 @@ var eZOEPopupUtils = {
         else
         {
             var selectedHtml = ed.selection.getContent( {format:'text'} );
-            if ( !/\n/.test( selectedHtml ) && jQuery.trim( selectedHtml ) !== '' )
+            if ( !/\n/.test( selectedHtml ) && String( ( selectedHtml ) ?? '' ).trim() !== '' )
                 s.editorSelectedText = selectedHtml;
 
             selectedHtml = ed.selection.getContent( {format:'html'} );
-            if ( jQuery.trim( selectedHtml ) !== '' )
+            if ( String( ( selectedHtml ) ?? '' ).trim() !== '' )
                 s.editorSelectedHtml = selectedHtml;
         }
         s.editorSelectedNode = ed.selection.getNode();
@@ -116,7 +117,7 @@ var eZOEPopupUtils = {
         if ( s.onInit && s.onInit.call )
             s.onInit.call( eZOEPopupUtils, s.editorElement, s.tagName, ed );
 
-        if ( s.tagSelector && ( s.tagSelector = jQuery( '#' + s.tagSelector ) ) && s.tagSelector.size() && s.tagSelector[0].value
+        if ( s.tagSelector && ( s.tagSelector = jQuery( '#' + s.tagSelector ) ) && s.tagSelector.length && s.tagSelector[0].value
         && ( s.tagSelector[0].checked === undefined || s.tagSelector[0].checked === true ) )
             s.selectedTag = s.tagSelector[0].value;
 
@@ -126,7 +127,7 @@ var eZOEPopupUtils = {
             eZOEPopupUtils.initCustomAttributeValue( s.selectedTag + '_customattributes', s.editorElement.getAttribute('customattributes'))
         }
         
-        if ( s.tagSelector && s.tagSelector.size() )
+        if ( s.tagSelector && s.tagSelector.length )
         {
             // toggle custom attributes based on selected custom tag
             if ( s.tagSelectorCallBack && s.tagSelectorCallBack.call )
@@ -135,13 +136,13 @@ var eZOEPopupUtils = {
                 // 'this' is jQuery object of selector
                 // first param is event/false and second is element of selector
                 s.tagSelectorCallBack.call( s.tagSelector, false, s.tagSelector[0]  );
-                s.tagSelector.change( s.tagSelectorCallBack );
+                s.tagSelector.on( 'change', s.tagSelectorCallBack );
             }
             else
             {
                 // by default tag selector refreshes custom attribute values
                 eZOEPopupUtils.toggleCustomAttributes.call( s.tagSelector );
-                s.tagSelector.change( eZOEPopupUtils.toggleCustomAttributes );
+                s.tagSelector.on( 'change', eZOEPopupUtils.toggleCustomAttributes );
             }
         }
         if ( s.onInitDone && s.onInitDone.call )
@@ -164,7 +165,7 @@ var eZOEPopupUtils = {
     {
         var ed = tinyMCEPopup.editor, s = eZOEPopupUtils.settings, n, arr, tmp, f = document.forms[0];
 
-        if ( s.tagSelector && s.tagSelector.size() && s.tagSelector[0].value )
+        if ( s.tagSelector && s.tagSelector.length && s.tagSelector[0].value )
         {
             if ( s.tagSelector[0].checked === undefined || s.tagSelector[0].checked === true )
                 s.selectedTag = s.tagSelector[0].value;
@@ -543,6 +544,14 @@ var eZOEPopupUtils = {
             else
                 el.hide();
         });
+        // the example image of the chosen custom tag (images/editor/custom_tags_thumbs/<name>.png), if it has one
+        jQuery('div.ezoe-custom-tag-preview').each(function( i, el ){
+            el = jQuery( el );
+            if ( el.attr('id') === node[0].value + '_preview' )
+                el.show();
+            else
+                el.hide();
+        });
     },
 
     /**
@@ -611,7 +620,7 @@ var eZOEPopupUtils = {
             var o = jQuery( el ), name = el.name, v;
             if ( o.hasClass('mceItemSkip') ) return;
             if ( name === 'class' )
-                v = jQuery.trim( cssReplace( editorElement.className ) );
+                v = String( ( cssReplace( editorElement.className ) ) ?? '' ).trim();
             else {
                 v = tinyMCEPopup.editor.dom.getAttrib( editorElement, name );
                 if ( !v && tinymce.DOM.getAttrib(editorElement, 'style') && editorElement.style[name.toLowerCase()]  ) {
@@ -731,7 +740,7 @@ var eZOEPopupUtils = {
     search: function( offset )
     {
         // serach for nodes with input and select form elements inside a 'search_box' container element
-        if ( jQuery.trim( jQuery('#SearchText').val() ) )
+        if ( String( ( jQuery('#SearchText').val() ) ?? '' ).trim() )
         {
             var postData = eZOEPopupUtils.jqSafeSerilizer('search_box'), o = offset ? offset : 0;
             jQuery.ez('ezjsc::search::x::' + o, postData, eZOEPopupUtils.searchCallBack );
@@ -798,8 +807,28 @@ var eZOEPopupUtils = {
 
             if ( data.content['list'] )
             {
+               var lastFolder = null, hasFolders = data.content['folders'] && data.content['folders'].length;
                jQuery.each( data.content['list'], function( i, n )
                {
+                   if ( mode === 'bookmarks' && hasFolders && n.folder_path !== undefined )
+                   {
+                       // bookmark folders: a heading row where the folder changes
+                       var folderKey = n.folder_path.join( '/' );
+                       if ( folderKey !== lastFolder )
+                       {
+                           lastFolder = folderKey;
+                           var fr = document.createElement('tr'), fd = document.createElement('td'), fs = document.createElement('strong');
+                           fr.className = 'bookmark-folder-row';
+                           fr.appendChild( document.createElement('td') );
+                           fd.setAttribute('colspan', '3');
+                           fd.style.paddingLeft = ( Math.max( n.folder_path.length - 1, 0 ) * 14 + 4 ) + 'px';
+                           fs.appendChild( document.createTextNode( ( n.folder_path.length ? n.folder_path[n.folder_path.length - 1] : ed.getLang('ez.bookmarks_top_level') ) ) );
+                           fd.appendChild( fs );
+                           if ( n.folder_path.length > 1 ) fd.title = n.folder_path.join(' / ');
+                           fr.appendChild( fd );
+                           tbody.appendChild( fr );
+                       }
+                   }
                    tr = document.createElement("tr"), td = document.createElement("td"), tag = document.createElement("input"), isImage = false;
                    tag.setAttribute('type', 'radio');
                    tag.setAttribute('name', 'selectembedobject');

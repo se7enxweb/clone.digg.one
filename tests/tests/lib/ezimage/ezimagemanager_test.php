@@ -2,6 +2,7 @@
 /**
  * File containing the eZImageManagerTest class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -34,14 +35,14 @@ class eZImageManagerTest extends ezpTestCase
         return $returnValue === 0;
     }
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 
         $this->imageIni = eZINI::instance( 'image.ini' );
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         $filename = 'tests/tests/lib/ezimage/data/andernach_multihandler.jpg';
         if ( is_file( $filename ) )

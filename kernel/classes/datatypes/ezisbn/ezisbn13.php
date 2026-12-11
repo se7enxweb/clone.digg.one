@@ -2,6 +2,7 @@
 /**
  * File containing the eZISBN13 class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -135,8 +136,10 @@ class eZISBN13
      \param $separator is the separator used to make the ISBN number visible. Could be either a space or hyphen.
      \return A formated ISBN number or the original value if it was not possible to find the structure.
     */
-    function formatedISBNValue( $isbnNr = false, &$error, $separator = '-' )
+    function formatedISBNValue( $isbnNr, &$error, $separator = '-' )
     {
+        // $isbnNr has no default any more: a default before the required $error
+        // is deprecated on PHP 8 and could never be used, every caller passes it
         if ( $isbnNr !== false )
         {
             $formatedISBN13 = preg_replace( "/[\s|\-]+/", "-", $isbnNr );
@@ -222,7 +225,7 @@ class eZISBN13
 
       \return true if the ISBN-13 number was successfully extracted and false if not.
     */
-    function extractISBNNumber( $isbnNr = false, &$error )
+    function extractISBNNumber( $isbnNr, &$error )
     {
         $ini = eZINI::instance( 'content.ini' );
         $ean = preg_replace( "/[\s|\-]+/", "", $isbnNr );
@@ -367,8 +370,8 @@ class eZISBN13
         $val = 0;
         for ( $i = 0; $i < self::LENGTH; $i++ )
         {
-            $val = $isbnNr{$i};
-            if ( !is_numeric( $isbnNr{$i} ) )
+            $val = $isbnNr[$i];
+            if ( !is_numeric( $isbnNr[$i] ) )
             {
                 $error = ezpI18n::tr( 'kernel/classes/datatypes', 'All ISBN 13 characters need to be numeric' );
                 return false;

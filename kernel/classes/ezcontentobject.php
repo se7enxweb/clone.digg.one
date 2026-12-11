@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentObject class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -15,6 +16,9 @@
  */
 class eZContentObject extends eZPersistentObject
 {
+    /** @var array ids of the objects removeThis() is archiving now, to archive each once */
+    private static $objectIDsBeingTrashed = array();
+
     public $ContentObjectAttributeArray;
     const STATUS_DRAFT = 0;
     const STATUS_PUBLISHED = 1;
@@ -38,6 +42,29 @@ class eZContentObject extends eZPersistentObject
     const RELATION_EMBED = 2;
     const RELATION_LINK = 4;
     const RELATION_ATTRIBUTE = 8;
+
+    /**
+     * The columns the locations list may be sorted on.
+     *
+     * The keys are what a url may say; the values are sql. Nothing outside
+     * this table reaches a query, which is the whole point of holding it in
+     * one place: the template sends whatever the address bar contains.
+     *
+     * 'children' and 'main' are not columns of ezcontentobject_tree, so
+     * assignedNodes() adds them to the select when they are asked for, and
+     * only then - counting the children of every location is not free.
+     *
+     * @return array
+     */
+    static function sortColumnsForAssignedNodes()
+    {
+        return array(
+            'path'       => 'ezcontentobject_tree.path_identification_string',
+            'children'   => 'sort_children_count',
+            'visibility' => 'ezcontentobject_tree.is_invisible, ezcontentobject_tree.is_hidden',
+            'main'       => 'sort_is_main',
+        );
+    }
 
     /**
      * Initializes the object with $row.
@@ -269,8 +296,28 @@ class eZContentObject extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-        $this->storeNodeModified();
-        parent::store( $fieldFilters );
+        try
+        {
+            try
+            {
+                $this->storeNodeModified();
+                parent::store( $fieldFilters );
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -322,9 +369,29 @@ class eZContentObject extends eZPersistentObject
 
             $db = eZDB::instance();
             $db->begin();
-            foreach ( array_keys( $nodeArray ) as $key )
+            try
             {
-                $nodeArray[$key]->updateAndStoreModified();
+                try
+                {
+                    foreach ( array_keys( $nodeArray ) as $key )
+                    {
+                        $nodeArray[$key]->updateAndStoreModified();
+                    }
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
             $db->commit();
         }
@@ -368,7 +435,17 @@ class eZContentObject extends eZPersistentObject
         $id = $this->attribute( 'id' );
 
         $db = eZDB::instance();
-        $rows = $db->arrayQuery( "SELECT name, real_translation FROM ezcontentobject_name WHERE contentobject_id = '$id' AND content_version='$version'" );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentobject_name', [
+                [ '$match' => [ 'contentobject_id' => (int)$id, 'content_version' => (int)$version ] ],
+                [ '$project' => [ 'name' => 1, 'real_translation' => 1, '_id' => 0 ] ],
+            ] );
+        }
+        else
+        {
+            $rows = $db->arrayQuery( "SELECT name, real_translation FROM ezcontentobject_name WHERE contentobject_id = '$id' AND content_version='$version'" );
+        }
         $names = array();
         foreach ( $rows as $row )
         {
@@ -388,9 +465,12 @@ class eZContentObject extends eZPersistentObject
     function versionLanguageName( $version, $lang = false )
     {
         $name = false;
-        if ( !$version > 0 )
+        if ( !( $version > 0 ) ) // was !$version > 0, i.e. (!$version) > 0: a negative version ran on to the database
         {
-            eZDebug::writeNotice( "There is no object name for version($version) of the content object ($contentObjectID) in language($lang)", __METHOD__ );
+            // $contentObjectID is not set yet here (it is set below this early return); with version 0 every call
+            // raised "Undefined variable $contentObjectID".
+            $contentObjectID = $this->attribute( 'id' );
+            eZDebug::writeDebug( "There is no object name for version($version) of the content object ($contentObjectID) in language($lang)", __METHOD__ );
             return $name;
         }
         $db = eZDB::instance();
@@ -398,8 +478,16 @@ class eZContentObject extends eZPersistentObject
         if ( !$lang )
         {
             // If $lang not given we will use the initial language of the object
-            $query = "SELECT initial_language_id FROM ezcontentobject WHERE id='$contentObjectID'";
-            $rows = $db->arrayQuery( $query );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $row = $db->findOne( 'ezcontentobject', [ 'id' => (int)$contentObjectID ], [ 'initial_language_id' => 1, '_id' => 0 ] );
+                $rows = $row ? [ [ 'initial_language_id' => is_array($row) ? $row['initial_language_id'] : $row->initial_language_id ] ] : [];
+            }
+            else
+            {
+                $query = "SELECT initial_language_id FROM ezcontentobject WHERE id='$contentObjectID'";
+                $rows = $db->arrayQuery( $query );
+            }
             if ( $rows )
             {
                 $languageID = $rows[0]['initial_language_id'];
@@ -418,7 +506,7 @@ class eZContentObject extends eZPersistentObject
                 return $name;
             }
         }
-        $lang = $db->escapeString( $lang );
+        $lang = $db->databaseName() === 'mongo' ? $lang : $db->escapeString( $lang );
         $version = (int) $version;
 
         $languageID = $this->attribute( 'initial_language_id' );
@@ -427,17 +515,37 @@ class eZContentObject extends eZPersistentObject
             $languageID = (int) $languageID | 1;
         }
 
-        $query= "SELECT name, content_translation
-                 FROM ezcontentobject_name
-                 WHERE contentobject_id = '$contentObjectID'
-                       AND content_version = '$version'
-                       AND ( content_translation = '$lang' OR language_id = '$languageID' )";
-        $result = $db->arrayQuery( $query );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            // Use aggregate so the filter is passed directly without translateConditions() mangling $or
+            $pipeline = [
+                [ '$match' => [
+                    'contentobject_id' => (int)$contentObjectID,
+                    'content_version'  => $version,
+                    '$or'             => [
+                        [ 'content_translation' => $lang ],
+                        [ 'language_id'         => (int)$languageID ],
+                    ],
+                ] ],
+                [ '$project' => [ '_id' => 0, 'name' => 1, 'content_translation' => 1 ] ],
+            ];
+            $result = $db->aggregate( 'ezcontentobject_name', $pipeline );
+            if ( $result === false ) $result = [];
+        }
+        else
+        {
+            $query= "SELECT name, content_translation
+                     FROM ezcontentobject_name
+                     WHERE contentobject_id = '$contentObjectID'
+                           AND content_version = '$version'
+                           AND ( content_translation = '$lang' OR language_id = '$languageID' )";
+            $result = $db->arrayQuery( $query );
+        }
 
         $resCount = count( $result );
         if( $resCount < 1 )
         {
-            eZDebug::writeNotice( "There is no object name for version($version) of the content object ($contentObjectID) in language($lang)", __METHOD__ );
+            eZDebug::writeDebug( "There is no object name for version($version) of the content object ($contentObjectID) in language($lang)", __METHOD__ );
         }
         else if( $resCount > 1 )
         {
@@ -493,7 +601,7 @@ class eZContentObject extends eZPersistentObject
         {
             $languageCode = $initialLanguageCode;
         }
-        $languageCode = $db->escapeString( $languageCode );
+        $languageCode = $db->databaseName() === 'mongo' ? $languageCode : $db->escapeString( $languageCode );
         if ( $languageCode == $initialLanguageCode )
         {
             $this->Name = $objectName;
@@ -508,26 +616,41 @@ class eZContentObject extends eZPersistentObject
 
         $languageID =(int) eZContentLanguage::idByLocale( $languageCode );
 
-        $objectName = $db->escapeString( $objectName );
+        $objectName = $db->databaseName() === 'mongo' ? $objectName : $db->escapeString( $objectName );
 
         $db->begin();
-
-        // Check if name is already set before setting/changing it.
-        // This helps to avoid deadlocks in mysql: a pair of DELETE/INSERT might cause deadlock here
-        // in case of concurrent execution.
-        $rows = $db->arrayQuery( "SELECT COUNT(*) AS count FROM ezcontentobject_name WHERE contentobject_id = '$objectID'
-                                 AND content_version = '$versionNum' AND content_translation ='$languageCode'" );
-        if ( $rows[0]['count'] )
+        try
         {
-            $db->query( "UPDATE ezcontentobject_name SET name='$objectName'
+            try
+            {
+
+                if ( $db->databaseName() === 'mongo' )
+                {
+                    $db->upsert(
+                        'ezcontentobject_name',
+                        [ 'contentobject_id' => $objectID, 'content_version' => $versionNum, 'content_translation' => $languageCode ],
+                        [ 'contentobject_id' => $objectID, 'content_version' => $versionNum, 'content_translation' => $languageCode,
+                          'real_translation' => $languageCode, 'language_id' => $languageID, 'name' => $objectName ]
+                    );
+                }
+                else
+                {
+                // Check if name is already set before setting/changing it.
+                // This helps to avoid deadlocks in mysql: a pair of DELETE/INSERT might cause deadlock here
+                // in case of concurrent execution.
+                $rows = $db->arrayQuery( "SELECT COUNT(*) AS count FROM ezcontentobject_name WHERE contentobject_id = '$objectID'
+                                 AND content_version = '$versionNum' AND content_translation ='$languageCode'" );
+                if ( $rows[0]['count'] )
+                {
+                    $db->query( "UPDATE ezcontentobject_name SET name='$objectName'
                          WHERE
                          contentobject_id = '$objectID'  AND
                          content_version = '$versionNum' AND
                          content_translation ='$languageCode'" );
-        }
-        else
-        {
-            $db->query( "INSERT INTO ezcontentobject_name( contentobject_id,
+                }
+                else
+                {
+                    $db->query( "INSERT INTO ezcontentobject_name( contentobject_id,
                                                            name,
                                                            content_version,
                                                            content_translation,
@@ -539,8 +662,25 @@ class eZContentObject extends eZPersistentObject
                                         '$languageCode',
                                         '$languageCode',
                                         '$languageID' )" );
-        }
+                }
+                }
 
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -585,9 +725,11 @@ class eZContentObject extends eZPersistentObject
         foreach( $contentObjectAttributes as $attribute )
         {
             $classAttribute      = $attribute->contentClassAttribute();
-            $attributeCategory   = $classAttribute->attribute('category');
+            // No category is '' -- or NULL where the database stores '' as NULL
+            // (Oracle): looked up as an array key, NULL is deprecated.
+            $attributeCategory   = (string)$classAttribute->attribute('category');
             $attributeIdentifier = $classAttribute->attribute( 'identifier' );
-            if ( !isset( $categorys[ $attributeCategory ] ) || !$attributeCategory )
+            if ( $attributeCategory === '' || !isset( $categorys[ $attributeCategory ] ) )
                 $attributeCategory = $defaultCategory;
 
             if ( !isset( $groupedDataMap[ $attributeCategory ] ) )
@@ -619,25 +761,30 @@ class eZContentObject extends eZPersistentObject
             $language = $this->CurrentLanguage;
         }
 
-        if ( !$language || !isset( $eZContentObjectDataMapCache[$this->ID][$version][$language] ) )
+        // The root node's empty object has neither a version nor a language: key it by '' as PHP did for null,
+        // without the null array offset PHP 8.5 deprecates.
+        $versionKey = $version ?? '';
+        $languageKey = $language ?? '';
+        if ( !$language || !isset( $eZContentObjectDataMapCache[$this->ID][$versionKey][$languageKey] ) )
         {
             $data = $this->contentObjectAttributes( true, $version, $language );
 
             if ( !$language )
             {
                 $language = $this->CurrentLanguage;
+                $languageKey = $language ?? '';
             }
 
             // Store the attributes for later use
-            $this->ContentObjectAttributeArray[$version][$language] = $data;
-            $eZContentObjectDataMapCache[$this->ID][$version][$language] = $data;
+            $this->ContentObjectAttributeArray[$versionKey][$languageKey] = $data;
+            $eZContentObjectDataMapCache[$this->ID][$versionKey][$languageKey] = $data;
         }
         else
         {
-            $data = $eZContentObjectDataMapCache[$this->ID][$version][$language];
+            $data = $eZContentObjectDataMapCache[$this->ID][$versionKey][$languageKey];
         }
 
-        if ( !isset( $this->DataMap[$version][$language] ) )
+        if ( !isset( $this->DataMap[$versionKey][$languageKey] ) )
         {
             $ret = array();
             /* @var eZContentObjectAttribute[] $data */
@@ -646,11 +793,11 @@ class eZContentObject extends eZPersistentObject
                 $identifier = $item->contentClassAttributeIdentifier();
                 $ret[$identifier] = $data[$key];
             }
-            $this->DataMap[$version][$language] = $ret;
+            $this->DataMap[$versionKey][$languageKey] = $ret;
         }
         else
         {
-            $ret = $this->DataMap[$version][$language];
+            $ret = $this->DataMap[$versionKey][$languageKey];
         }
         return $ret;
     }
@@ -738,6 +885,78 @@ class eZContentObject extends eZPersistentObject
                 ";
 
         $query .= $db->generateSQLINStatement( $identifierQuotedString, 'identifier' );
+
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $attrRows = $db->aggregate( 'ezcontentobject_attribute', [ [ '$match' => [
+                'contentobject_id' => (int) $this->ID,
+                'version'          => (int) $version,
+            ] ] ] );
+            if ( empty( $attrRows ) ) return null;
+            // The languages, as the SQL path filters them: the ones asked for, else the one translation
+            // eZContentLanguage::sqlFilter() picks (the first prioritized language the version has, else the
+            // always-available one). Without it every translation came back and the last one read won, so a
+            // name pattern gave the German name to the English translation and another translation's value to
+            // the object (the package's About component was published as "12K Tik Tok followers in 12 days").
+            $wanted = array();
+            foreach ( is_array( $languageArray ) ? $languageArray : array() as $langCode )
+            {
+                if ( is_string( $langCode ) )
+                    $wanted[$langCode] = true;
+            }
+            if ( !$wanted )
+            {
+                $present = array();
+                foreach ( $attrRows as $ar )
+                    $present[(string)$ar['language_code']] = (int)$ar['language_id'];
+                foreach ( eZContentLanguage::prioritizedLanguages() as $language )
+                {
+                    if ( isset( $present[$language->attribute( 'locale' )] ) )
+                    {
+                        $wanted[$language->attribute( 'locale' )] = true;
+                        break;
+                    }
+                }
+                if ( !$wanted )
+                {
+                    foreach ( $present as $locale => $languageID )
+                    {
+                        if ( $languageID & 1 )
+                        {
+                            $wanted[$locale] = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if ( $wanted )
+            {
+                $attrRows = array_values( array_filter( $attrRows, function ( $ar ) use ( $wanted )
+                {
+                    return isset( $wanted[(string)$ar['language_code']] );
+                } ) );
+                if ( empty( $attrRows ) ) return null;
+            }
+            $classAttrIDs = array_values( array_unique( array_map( 'intval', array_column( $attrRows, 'contentclassattribute_id' ) ) ) );
+            $classAttrRows = $db->aggregate( 'ezcontentclass_attribute', [ [ '$match' => [
+                'id'      => [ '$in' => $classAttrIDs ],
+                'version' => 0,
+            ] ] ] );
+            $classAttrMap = [];
+            foreach ( $classAttrRows as $ca ) $classAttrMap[(int)$ca['id']] = $ca;
+            $returnArray = [];
+            foreach ( $attrRows as $ar )
+            {
+                $caID = (int)$ar['contentclassattribute_id'];
+                if ( !isset( $classAttrMap[$caID] ) ) continue;
+                $identifier = $classAttrMap[$caID]['identifier'] ?? null;
+                if ( !in_array( $identifier, $identifierArray ) ) continue;
+                $row = array_merge( $ar, [ 'identifier' => $identifier ] );
+                $obj = new eZContentObjectAttribute( $row );
+                $returnArray[$ar['id']] = $asObject ? $obj : $row;
+            }
+            return empty( $returnArray ) ? null : $returnArray;
+        }
 
         $rows = $db->arrayQuery( $query );
 
@@ -865,13 +1084,51 @@ class eZContentObject extends eZPersistentObject
     static function fetchByRemoteID( $remoteID, $asObject = true )
     {
         $db = eZDB::instance();
-        $remoteID =$db->escapeString( $remoteID );
-        $resultArray = $db->arrayQuery( 'SELECT id FROM ezcontentobject WHERE remote_id=\'' . $remoteID . '\'' );
-        if ( count( $resultArray ) != 1 )
+        $remoteID = $db->databaseName() === 'mongo' ? $remoteID : $db->escapeString( $remoteID );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $resultArray = $db->aggregate( 'ezcontentobject', [
+                [ '$match' => [ 'remote_id' => $remoteID ] ],
+                [ '$project' => [ 'id' => 1, '_id' => 0 ] ],
+            ] );
+        }
+        else
+        {
+            $resultArray = $db->arrayQuery( 'SELECT id FROM ezcontentobject WHERE remote_id=\'' . $remoteID . '\'' );
+        }
+        if ( !is_array( $resultArray ) || count( $resultArray ) != 1 )
             $object = null;
         else
             $object = eZContentObject::fetch( $resultArray[0]['id'], $asObject );
         return $object;
+    }
+
+    /**
+     * Formats a "not found" error with the object id and the caller file/line.
+     */
+    private static function fetchErrorMessage( $id )
+    {
+        $message = "Object not found (id=" . var_export( $id, true ) . ")";
+        $backtrace = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS );
+        foreach ( $backtrace as $trace )
+        {
+            if ( !isset( $trace['file'] ) )
+            {
+                continue;
+            }
+            $class = isset( $trace['class'] ) ? $trace['class'] : '';
+            if ( $class === 'eZContentObject' )
+            {
+                continue;
+            }
+            $message .= " from " . $trace['file'] . ':' . $trace['line'];
+            if ( $class !== '' || isset( $trace['function'] ) )
+            {
+                $message .= ' [' . $class . ( isset( $trace['type'] ) ? $trace['type'] : '' ) . ( isset( $trace['function'] ) ? $trace['function'] : '' ) . ']';
+            }
+            break;
+        }
+        return $message;
     }
 
     /**
@@ -897,7 +1154,39 @@ class eZContentObject extends eZPersistentObject
         {
             $db = eZDB::instance();
 
-            $resArray = $db->arrayQuery( eZContentObject::createFetchSQLString( $id ) );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $id = (int) $id;
+                $pipeline = [
+                    [ '$match' => [ 'id' => $id ] ],
+                    [
+                        '$lookup' => [
+                            'from'         => 'ezcontentclass',
+                            'localField'   => 'contentclass_id',
+                            'foreignField' => 'id',
+                            'as'           => '_cls',
+                        ],
+                    ],
+                    [ '$unwind' => '$_cls' ],
+                    [ '$match' => [ '_cls.version' => 0 ] ],
+                    [
+                        '$addFields' => [
+                            'serialized_name_list'  => '$_cls.serialized_name_list',
+                            'contentclass_identifier' => '$_cls.identifier',
+                            'is_container'          => '$_cls.is_container',
+                        ],
+                    ],
+                    [ '$project' => [ '_id' => 0, '_cls' => 0 ] ],
+                ];
+                $rows = $db->aggregate( 'ezcontentobject', $pipeline );
+                $resArray = [];
+                foreach ( $rows as $doc )
+                    $resArray[] = is_array( $doc ) ? $doc : iterator_to_array( $doc );
+            }
+            else
+            {
+                $resArray = $db->arrayQuery( eZContentObject::createFetchSQLString( $id ) );
+            }
 
             $objectArray = array();
             if ( count( $resArray ) == 1 && $resArray !== false )
@@ -906,7 +1195,7 @@ class eZContentObject extends eZPersistentObject
             }
             else
             {
-                eZDebug::writeError( "Object not found ($id)", __METHOD__ );
+                eZDebug::writeError( self::fetchErrorMessage( $id ), __METHOD__ );
                 $retValue = null;
                 return $retValue;
             }
@@ -947,20 +1236,72 @@ class eZContentObject extends eZPersistentObject
         $db = eZDB::instance();
         $id = (int) $id;
 
-        if ( $db->DatabaseName() === 'sqlite' )
+        if ( $db->databaseName() === 'mongo' )
         {
-            // Select for update, to lock the row
-            $resArray = $db->arrayQuery( "SELECT * FROM ezcontentobject WHERE id='$id'" );
+            $rows = $db->aggregate( 'ezcontentobject', [
+                [ '$match' => [ 'id' => $id ] ],
+                [
+                    '$lookup' => [
+                        'from'         => 'ezcontentclass',
+                        'let'          => [ 'cid' => '$contentclass_id' ],
+                        'pipeline'     => [
+                            [ '$match' => [ '$expr' => [ '$and' => [
+                                [ '$eq' => [ '$id', '$$cid' ] ],
+                                [ '$eq' => [ '$version', 0 ] ],
+                            ] ] ] ],
+                            [ '$project' => [
+                                '_id'                    => 0,
+                                'serialized_name_list'   => 1,
+                                'contentclass_identifier' => '$identifier',
+                                'is_container'           => 1,
+                            ] ],
+                        ],
+                        'as'           => '_class',
+                    ],
+                ],
+                [ '$unwind' => [ 'path' => '$_class', 'preserveNullAndEmptyArrays' => true ] ],
+                [
+                    '$project' => [
+                        '_id'                    => 0,
+                        'id'                     => 1,
+                        'contentclass_id'        => 1,
+                        'section_id'             => 1,
+                        'owner_id'               => 1,
+                        'current_version'        => 1,
+                        'initial_language_id'    => 1,
+                        'language_mask'          => 1,
+                        'status'                 => 1,
+                        'name'                   => 1,
+                        'published'              => 1,
+                        'modified'               => 1,
+                        'remote_id'              => 1,
+                        'serialized_name_list'   => '$_class.serialized_name_list',
+                        'contentclass_identifier' => '$_class.contentclass_identifier',
+                        'is_container'           => '$_class.is_container',
+                    ],
+                ],
+            ] );
+            if ( !is_array( $rows ) || count( $rows ) !== 1 )
+            {
+                eZDebug::writeError( self::fetchErrorMessage( $id ), __METHOD__ );
+                return null;
+            }
+            $objectArray = $rows[0];
+            if ( !$asObject )
+                return $objectArray;
+            $obj = new eZContentObject( $objectArray );
+            $eZContentObjectContentObjectCache[$id] = $obj;
+            return $obj;
         }
         else
         {
             // Select for update, to lock the row
-            $resArray = $db->arrayQuery( "SELECT * FROM ezcontentobject WHERE id='$id' FOR UPDATE" );
+            $resArray = $db->arrayQuery( $db->sqlForUpdate( "SELECT * FROM ezcontentobject WHERE id='$id'" ) );
         }
 
         if ( !is_array( $resArray ) || count( $resArray ) !== 1 )
         {
-            eZDebug::writeError( "Object not found ($id)", __METHOD__ );
+            eZDebug::writeError( self::fetchErrorMessage( $id ), __METHOD__ );
             return null;
         }
 
@@ -1006,6 +1347,12 @@ class eZContentObject extends eZPersistentObject
 
         // If the object is not cached we need to check the DB
         $db = eZDB::instance();
+
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentobject', [ [ '$match' => [ 'id' => (int) $id ] ] ] );
+            return !empty( $rows );
+        }
 
         $resArray = $db->arrayQuery( eZContentObject::createFetchSQLString( $id ) );
 
@@ -1077,6 +1424,37 @@ class eZContentObject extends eZPersistentObject
 
         $db = eZDB::instance();
 
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $nodeIDs = array_map( 'intval', $nodeID );
+            $treeRows = $db->find( 'ezcontentobject_tree',
+                [ 'node_id' => [ '$in' => $nodeIDs ] ],
+                [ 'node_id' => 1, 'contentobject_id' => 1, '_id' => 0 ]
+            );
+            if ( empty( $treeRows ) )
+            {
+                eZDebug::writeError( 'A problem occured while fetching objects with following NodeIDs : ' . implode( ', ', $nodeID ), __METHOD__ );
+                return $resultAsArray ? array() : null;
+            }
+            $objectArray = array();
+            foreach ( $treeRows as $treeRow )
+            {
+                $objID = (int)( is_array( $treeRow ) ? $treeRow['contentobject_id'] : $treeRow->contentobject_id );
+                $nid   = (int)( is_array( $treeRow ) ? $treeRow['node_id']          : $treeRow->node_id );
+                $obj   = eZContentObject::fetch( $objID );
+                if ( $obj )
+                    $objectArray[$nid] = $asObject ? $obj : $obj;
+            }
+            if ( empty( $objectArray ) )
+            {
+                eZDebug::writeError( 'A problem occured while fetching objects with following NodeIDs : ' . implode( ', ', $nodeID ), __METHOD__ );
+                return $resultAsArray ? array() : null;
+            }
+            if ( !$resultAsArray )
+                return reset( $objectArray );
+            return $objectArray;
+        }
+
         $resArray = $db->arrayQuery(
             "SELECT co.*, con.name as name, con.real_translation, cot.node_id
              FROM ezcontentobject co
@@ -1135,20 +1513,62 @@ class eZContentObject extends eZPersistentObject
 
         $db = eZDB::instance();
 
-        $resRowArray = $db->arrayQuery(
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $intIDs = array_values( array_map( 'intval', $idArray ) );
+            $pipeline = [
+                [ '$match' => [ 'id' => [ '$in' => $intIDs ] ] ],
+                [ '$lookup' => [
+                    'from'         => 'ezcontentclass',
+                    'localField'   => 'contentclass_id',
+                    'foreignField' => 'id',
+                    'as'           => '_cls',
+                ] ],
+                [ '$unwind' => [ 'path' => '$_cls', 'preserveNullAndEmptyArrays' => true ] ],
+                [ '$match' => [ '$or' => [ [ '_cls.version' => 0 ], [ '_cls' => [ '$exists' => false ] ] ] ] ],
+                [ '$lookup' => [
+                    'from'         => 'ezcontentobject_name',
+                    'let'          => [ 'oid' => '$id', 'ver' => '$current_version' ],
+                    'pipeline'     => [
+                        [ '$match' => [ '$expr' => [ '$and' => [
+                            [ '$eq' => [ '$contentobject_id', '$$oid' ] ],
+                            [ '$eq' => [ '$content_version', '$$ver' ] ],
+                        ] ] ] ],
+                        [ '$limit' => 1 ],
+                    ],
+                    'as'           => '_name',
+                ] ],
+                [ '$unwind' => [ 'path' => '$_name', 'preserveNullAndEmptyArrays' => true ] ],
+                [ '$addFields' => [
+                    'class_serialized_name_list' => '$_cls.serialized_name_list',
+                    'name'                       => '$_name.name',
+                    'real_translation'           => '$_name.real_translation',
+                    'contentclass_identifier'    => '$_cls.identifier',
+                    'is_container'               => '$_cls.is_container',
+                ] ],
+                [ '$project' => [ '_id' => 0, '_cls' => 0, '_name' => 0 ] ],
+            ];
+            $resRowArray = $db->aggregate( 'ezcontentobject', $pipeline );
+            if ( $resRowArray === false ) $resRowArray = [];
+        }
+        else
+        {
+        // any number of ids: asked in IN lists of expDBInList::chunkSize() (cast to int), each row once
+        $resRowArray = expDBInList::rows( $db,
             "SELECT ezcontentclass.serialized_name_list as class_serialized_name_list, ezcontentobject.*, ezcontentobject_name.name as name,  ezcontentobject_name.real_translation
              FROM
                 ezcontentclass,
                 ezcontentobject,
                 ezcontentobject_name
              WHERE
-                ezcontentclass.id=ezcontentobject.contentclass_id AND " .
-                // All elements from $idArray should be casted to (int)
-                $db->generateSQLINStatement( $idArray, 'ezcontentobject.id', false, true, 'int' ) . " AND
-                ezcontentobject.id = ezcontentobject_name.contentobject_id AND
+                ezcontentclass.id=ezcontentobject.contentclass_id AND", (array)$idArray, 'ezcontentobject.id', 'int',
+            "AND ezcontentobject.id = ezcontentobject_name.contentobject_id AND
                 ezcontentobject.current_version = ezcontentobject_name.content_version AND " .
                 eZContentLanguage::sqlFilter( 'ezcontentobject_name', 'ezcontentobject', 'language_id', 'language_mask', $lang )
         );
+        if ( $resRowArray === false )
+            $resRowArray = array();
+        } // end mongo/sql branch
 
         $objectRetArray = array();
         foreach ( $resRowArray as $resRow )
@@ -1309,6 +1729,12 @@ class eZContentObject extends eZPersistentObject
      */
     function version( $version, $asObject = true )
     {
+        // version=0 is a sentinel meaning "current version"
+        if ( (int) $version === 0 )
+        {
+            $version = $this->attribute( 'current_version' );
+        }
+
         if ( $asObject )
         {
             global $eZContentObjectVersionCache;
@@ -1428,91 +1854,111 @@ class eZContentObject extends eZPersistentObject
     {
         $db = eZDB::instance();
         $db->begin();
-
-        // get the next available version number
-        $nextVersionNumber = $this->nextVersion();
-
-        if ( $copyFromVersion == false )
+        try
         {
-            $version = $this->currentVersion();
-        }
-        else
-        {
-            $version = $this->version( $copyFromVersion );
-        }
-
-        if ( !$languageCode )
-        {
-            $initialLanguage = $version->initialLanguage();
-            if ( !$initialLanguage )
+            try
             {
-                $initialLanguage = $this->initialLanguage();
-            }
 
-            if ( $initialLanguage )
-            {
-                $languageCode = $initialLanguage->attribute( 'locale' );
-            }
-        }
+                // get the next available version number
+                $nextVersionNumber = $this->nextVersion();
 
-        $copiedVersion = $this->copyVersion( $this, $version, $nextVersionNumber, false, $status, $languageCode, $copyFromLanguageCode );
-
-        // We need to make sure the copied version contains node-assignment for the existing nodes.
-        // This is required for BC since scripts might traverse the node-assignments and mark
-        // some of them for removal.
-        $parentMap = array();
-        $copiedNodeAssignmentList = $copiedVersion->attribute( 'node_assignments' );
-        foreach ( $copiedNodeAssignmentList as $copiedNodeAssignment )
-        {
-            $parentMap[$copiedNodeAssignment->attribute( 'parent_node' )] = $copiedNodeAssignment;
-        }
-        $nodes = $this->assignedNodes();
-        foreach ( $nodes as $node )
-        {
-            $remoteID = 0;
-            // Remove assignments which conflicts with existing nodes, but keep remote_id
-            if ( isset( $parentMap[$node->attribute( 'parent_node_id' )] ) )
-            {
-                $copiedNodeAssignment = $parentMap[$node->attribute( 'parent_node_id' )];
-                $remoteID = $copiedNodeAssignment->attribute( 'remote_id' );
-                $copiedNodeAssignment->purge();
-            }
-            $newNodeAssignment = $copiedVersion->assignToNode( $node->attribute( 'parent_node_id' ), $node->attribute( 'is_main' ), 0,
-                                                               $node->attribute( 'sort_field' ), $node->attribute( 'sort_order' ),
-                                                               $remoteID, $node->attribute( 'remote_id' ) );
-            // Reset execution bit
-            $newNodeAssignment->setAttribute( 'op_code', $newNodeAssignment->attribute( 'op_code' ) & ~1 );
-            $newNodeAssignment->store();
-        }
-
-        // Removing last item if we don't have enough space in version list
-        if ( $versionCheck )
-        {
-            $versionlimit = eZContentClass::versionHistoryLimit( $this->attribute( 'contentclass_id' ) );
-            $versionCount = $this->getVersionCount();
-            if ( $versionCount > $versionlimit )
-            {
-                // Remove oldest archived version
-                $params = array( 'conditions'=> array( 'status' => eZContentObjectVersion::STATUS_ARCHIVED ) );
-                $versions = $this->versions( true, $params );
-                if ( count( $versions ) > 0 )
+                if ( $copyFromVersion == false )
                 {
-                    $modified = $versions[0]->attribute( 'modified' );
-                    $removeVersion = $versions[0];
-                    foreach ( $versions as $version )
+                    $version = $this->currentVersion();
+                }
+                else
+                {
+                    $version = $this->version( $copyFromVersion );
+                }
+
+                if ( !$languageCode )
+                {
+                    $initialLanguage = $version->initialLanguage();
+                    if ( !$initialLanguage )
                     {
-                        $currentModified = $version->attribute( 'modified' );
-                        if ( $currentModified < $modified )
+                        $initialLanguage = $this->initialLanguage();
+                    }
+
+                    if ( $initialLanguage )
+                    {
+                        $languageCode = $initialLanguage->attribute( 'locale' );
+                    }
+                }
+
+                $copiedVersion = $this->copyVersion( $this, $version, $nextVersionNumber, false, $status, $languageCode, $copyFromLanguageCode );
+
+                // We need to make sure the copied version contains node-assignment for the existing nodes.
+                // This is required for BC since scripts might traverse the node-assignments and mark
+                // some of them for removal.
+                $parentMap = array();
+                $copiedNodeAssignmentList = $copiedVersion->attribute( 'node_assignments' );
+                foreach ( $copiedNodeAssignmentList as $copiedNodeAssignment )
+                {
+                    $parentMap[$copiedNodeAssignment->attribute( 'parent_node' )] = $copiedNodeAssignment;
+                }
+                $nodes = $this->assignedNodes();
+                foreach ( $nodes as $node )
+                {
+                    $remoteID = 0;
+                    // Remove assignments which conflicts with existing nodes, but keep remote_id
+                    if ( isset( $parentMap[$node->attribute( 'parent_node_id' )] ) )
+                    {
+                        $copiedNodeAssignment = $parentMap[$node->attribute( 'parent_node_id' )];
+                        $remoteID = $copiedNodeAssignment->attribute( 'remote_id' );
+                        $copiedNodeAssignment->purge();
+                    }
+                    $newNodeAssignment = $copiedVersion->assignToNode( $node->attribute( 'parent_node_id' ), $node->attribute( 'is_main' ), 0,
+                                                                       $node->attribute( 'sort_field' ), $node->attribute( 'sort_order' ),
+                                                                       $remoteID, $node->attribute( 'remote_id' ) );
+                    // Reset execution bit
+                    $newNodeAssignment->setAttribute( 'op_code', $newNodeAssignment->attribute( 'op_code' ) & ~1 );
+                    $newNodeAssignment->store();
+                }
+
+                // Removing last item if we don't have enough space in version list
+                if ( $versionCheck )
+                {
+                    $versionlimit = eZContentClass::versionHistoryLimit( $this->attribute( 'contentclass_id' ) );
+                    $versionCount = $this->getVersionCount();
+                    if ( $versionCount > $versionlimit )
+                    {
+                        // Remove oldest archived version
+                        $params = array( 'conditions'=> array( 'status' => eZContentObjectVersion::STATUS_ARCHIVED ) );
+                        $versions = $this->versions( true, $params );
+                        if ( count( $versions ) > 0 )
                         {
-                            $modified = $currentModified;
-                            $removeVersion = $version;
+                            $modified = $versions[0]->attribute( 'modified' );
+                            $removeVersion = $versions[0];
+                            foreach ( $versions as $version )
+                            {
+                                $currentModified = $version->attribute( 'modified' );
+                                if ( $currentModified < $modified )
+                                {
+                                    $modified = $currentModified;
+                                    $removeVersion = $version;
+                                }
+                            }
+                            $removeVersion->removeThis();
                         }
                     }
-                    $removeVersion->removeThis();
                 }
+
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
         }
-
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
         return $copiedVersion;
     }
@@ -1544,112 +1990,143 @@ class eZContentObject extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-
-        // This is part of the new 3.8 code.
-        foreach ( $nodeAssignmentList as $nodeAssignment )
+        try
         {
-            // Only copy assignments which has a remote_id since it will be used in template code.
-            if ( $nodeAssignment->attribute( 'remote_id' ) == 0 )
+            try
             {
-                continue;
-            }
-            $clonedAssignment = $nodeAssignment->cloneNodeAssignment( $newVersionNumber, $contentObjectID );
-            $clonedAssignment->setAttribute( 'op_code', eZNodeAssignment::OP_CODE_SET ); // Make sure op_code is marked to 'set' the data.
-            $clonedAssignment->store();
-        }
 
-        $currentVersionNumber = $version->attribute( "version" );
-        $contentObjectTranslations = $version->translations();
-
-        $clonedVersion = $version->cloneVersion( $newVersionNumber, $userID, $contentObjectID, $status );
-
-        if ( $contentObjectID != false )
-        {
-            if ( $clonedVersion->attribute( 'status' ) == eZContentObjectVersion::STATUS_PUBLISHED )
-                $clonedVersion->setAttribute( 'status', eZContentObjectVersion::STATUS_DRAFT );
-        }
-
-        $clonedVersion->store();
-
-        // We copy related objects before the attributes, this means that the related objects
-        // are available once the datatype code is run.
-        $this->copyContentObjectRelations( $currentVersionNumber, $newVersionNumber, $contentObjectID );
-
-        $languageCodeToCopy = false;
-        if ( $languageCode && in_array( $languageCode, $this->availableLanguages() ) )
-        {
-            $languageCodeToCopy = $languageCode;
-        }
-        if ( $copyFromLanguageCode && in_array( $copyFromLanguageCode, $this->availableLanguages() ) )
-        {
-            $languageCodeToCopy = $copyFromLanguageCode;
-        }
-
-        $haveCopied = false;
-        if ( !$languageCode || $languageCodeToCopy )
-        {
-            foreach ( $contentObjectTranslations as $contentObjectTranslation )
-            {
-                if ( $languageCode != false && $contentObjectTranslation->attribute( 'language_code' ) != $languageCodeToCopy )
+                // This is part of the new 3.8 code.
+                foreach ( $nodeAssignmentList as $nodeAssignment )
                 {
-                    continue;
-                }
-
-                $contentObjectAttributes = $contentObjectTranslation->objectAttributes();
-
-                foreach ( $contentObjectAttributes as $attribute )
-                {
-                    $clonedAttribute = $attribute->cloneContentObjectAttribute( $newVersionNumber, $currentVersionNumber, $contentObjectID, $languageCode );
-                    $clonedAttribute->sync();
-                    eZDebugSetting::writeDebug( 'kernel-content-object-copy', $clonedAttribute, 'copyVersion:cloned attribute' );
-                }
-
-                $haveCopied = true;
-            }
-        }
-
-        if ( !$haveCopied && $languageCode )
-        {
-            $class = $this->contentClass();
-            $classAttributes = $class->fetchAttributes();
-            foreach ( $classAttributes as $classAttribute )
-            {
-                if ( $classAttribute->attribute( 'can_translate' ) == 1 )
-                {
-                    $classAttribute->instantiate( $contentObjectID? $contentObjectID: $this->attribute( 'id' ), $languageCode, $newVersionNumber );
-                }
-                else
-                {
-                    // If attribute is NOT Translatable we should check isAlwaysAvailable(),
-                    // For example,
-                    // if initial_language_id is 4 and the attribute is always available
-                    // language_id will be 5 in ezcontentobject_version/ezcontentobject_attribute,
-                    // this means it uses language ID 4 but also has the bit 0 set to 1 (a reservered bit),
-                    // You can read about this in the document in doc/features/3.8/.
-                    $initialLangID = !$this->isAlwaysAvailable() ? $this->attribute( 'initial_language_id' ) : $this->attribute( 'initial_language_id' ) | 1;
-                    $contentAttribute = eZContentObjectAttribute::fetchByClassAttributeID( $classAttribute->attribute( 'id' ),
-                                                                                           $this->attribute( 'id' ),
-                                                                                           $this->attribute( 'current_version' ),
-                                                                                           $initialLangID );
-                    if ( $contentAttribute )
+                    // A location still to be created (CREATE without remote_id) of an object that was never published is copied
+                    // as it is: createNewVersion() rebuilds the assignments from the existing nodes, and such an object has none,
+                    // so the copy of a rejected first version lost its location and asked for one again on publishing. Objects
+                    // marked published without a node (object relation list) keep the old rule.
+                    if ( $nodeAssignment->attribute( 'remote_id' ) == 0 &&
+                         $nodeAssignment->attribute( 'op_code' ) == eZNodeAssignment::OP_CODE_CREATE &&
+                         $this->attribute( 'status' ) == eZContentObject::STATUS_DRAFT )
                     {
-                        $newAttribute = $contentAttribute->cloneContentObjectAttribute( $newVersionNumber, $currentVersionNumber, $contentObjectID, $languageCode );
-                        $newAttribute->sync();
+                        $nodeAssignment->cloneNodeAssignment( $newVersionNumber, $contentObjectID )->store();
+                        continue;
                     }
-                    else
+                    // Only copy assignments which has a remote_id since it will be used in template code.
+                    if ( $nodeAssignment->attribute( 'remote_id' ) == 0 )
                     {
-                        $classAttribute->instantiate( $contentObjectID? $contentObjectID: $this->attribute( 'id' ), $languageCode, $newVersionNumber );
+                        continue;
+                    }
+                    $clonedAssignment = $nodeAssignment->cloneNodeAssignment( $newVersionNumber, $contentObjectID );
+                    $clonedAssignment->setAttribute( 'op_code', eZNodeAssignment::OP_CODE_SET ); // Make sure op_code is marked to 'set' the data.
+                    $clonedAssignment->store();
+                }
+
+                $currentVersionNumber = $version->attribute( "version" );
+                $contentObjectTranslations = $version->translations();
+
+                $clonedVersion = $version->cloneVersion( $newVersionNumber, $userID, $contentObjectID, $status );
+
+                if ( $contentObjectID != false )
+                {
+                    if ( $clonedVersion->attribute( 'status' ) == eZContentObjectVersion::STATUS_PUBLISHED )
+                        $clonedVersion->setAttribute( 'status', eZContentObjectVersion::STATUS_DRAFT );
+                }
+
+                $clonedVersion->store();
+
+                // We copy related objects before the attributes, this means that the related objects
+                // are available once the datatype code is run.
+                $this->copyContentObjectRelations( $currentVersionNumber, $newVersionNumber, $contentObjectID );
+
+                $languageCodeToCopy = false;
+                if ( $languageCode && in_array( $languageCode, $this->availableLanguages() ) )
+                {
+                    $languageCodeToCopy = $languageCode;
+                }
+                if ( $copyFromLanguageCode && in_array( $copyFromLanguageCode, $this->availableLanguages() ) )
+                {
+                    $languageCodeToCopy = $copyFromLanguageCode;
+                }
+
+                $haveCopied = false;
+                if ( !$languageCode || $languageCodeToCopy )
+                {
+                    foreach ( $contentObjectTranslations as $contentObjectTranslation )
+                    {
+                        if ( $languageCode != false && $contentObjectTranslation->attribute( 'language_code' ) != $languageCodeToCopy )
+                        {
+                            continue;
+                        }
+
+                        $contentObjectAttributes = $contentObjectTranslation->objectAttributes();
+
+                        foreach ( $contentObjectAttributes as $attribute )
+                        {
+                            $clonedAttribute = $attribute->cloneContentObjectAttribute( $newVersionNumber, $currentVersionNumber, $contentObjectID, $languageCode );
+                            $clonedAttribute->sync();
+                            eZDebugSetting::writeDebug( 'kernel-content-object-copy', $clonedAttribute, 'copyVersion:cloned attribute' );
+                        }
+
+                        $haveCopied = true;
                     }
                 }
+
+                if ( !$haveCopied && $languageCode )
+                {
+                    $class = $this->contentClass();
+                    $classAttributes = $class->fetchAttributes();
+                    foreach ( $classAttributes as $classAttribute )
+                    {
+                        if ( $classAttribute->attribute( 'can_translate' ) == 1 )
+                        {
+                            $classAttribute->instantiate( $contentObjectID? $contentObjectID: $this->attribute( 'id' ), $languageCode, $newVersionNumber );
+                        }
+                        else
+                        {
+                            // If attribute is NOT Translatable we should check isAlwaysAvailable(),
+                            // For example,
+                            // if initial_language_id is 4 and the attribute is always available
+                            // language_id will be 5 in ezcontentobject_version/ezcontentobject_attribute,
+                            // this means it uses language ID 4 but also has the bit 0 set to 1 (a reservered bit),
+                            // You can read about this in the document in doc/eng-us/features/3.8/.
+                            $initialLangID = !$this->isAlwaysAvailable() ? $this->attribute( 'initial_language_id' ) : $this->attribute( 'initial_language_id' ) | 1;
+                            $contentAttribute = eZContentObjectAttribute::fetchByClassAttributeID( $classAttribute->attribute( 'id' ),
+                                                                                                   $this->attribute( 'id' ),
+                                                                                                   $this->attribute( 'current_version' ),
+                                                                                                   $initialLangID );
+                            if ( $contentAttribute )
+                            {
+                                $newAttribute = $contentAttribute->cloneContentObjectAttribute( $newVersionNumber, $currentVersionNumber, $contentObjectID, $languageCode );
+                                $newAttribute->sync();
+                            }
+                            else
+                            {
+                                $classAttribute->instantiate( $contentObjectID? $contentObjectID: $this->attribute( 'id' ), $languageCode, $newVersionNumber );
+                            }
+                        }
+                    }
+                }
+
+                if ( $languageCode )
+                {
+                    $clonedVersion->setAttribute( 'initial_language_id', eZContentLanguage::idByLocale( $languageCode ) );
+                    $clonedVersion->updateLanguageMask();
+                }
+
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
         }
-
-        if ( $languageCode )
+        catch ( Throwable $e )
         {
-            $clonedVersion->setAttribute( 'initial_language_id', eZContentLanguage::idByLocale( $languageCode ) );
-            $clonedVersion->updateLanguageMask();
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
-
         $db->commit();
 
         return $clonedVersion;
@@ -1717,6 +2194,8 @@ class eZContentObject extends eZPersistentObject
         $user = eZUser::currentUser();
         $userID = $user->attribute( 'contentobject_id' );
 
+        $originalObjectID = $this->attribute( 'id' );
+
         $contentObject = clone $this;
         $contentObject->setAttribute( 'current_version', 1 );
         $contentObject->setAttribute( 'owner_id', $userID );
@@ -1724,89 +2203,132 @@ class eZContentObject extends eZPersistentObject
         $contentObject->setAttribute( 'remote_id', eZRemoteIdUtility::generate( 'object' ) );
 
         $db = eZDB::instance();
+
+        // MongoDB: clear the cloned id so storeObject() does INSERT (nextSeqID) not UPSERT
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $contentObject->setAttribute( 'id', null );
+        }
+
         $db->begin();
-        $contentObject->store();
-
-        $originalObjectID = $this->attribute( 'id' );
-        $contentObjectID = $contentObject->attribute( 'id' );
-
-        $db->query( "INSERT INTO ezcobj_state_link (contentobject_state_id, contentobject_id)
-                     SELECT contentobject_state_id, $contentObjectID FROM ezcobj_state_link WHERE contentobject_id = $originalObjectID" );
-
-        $contentObject->setName( $this->attribute('name') );
-        eZDebugSetting::writeDebug( 'kernel-content-object-copy', $contentObject, 'contentObject' );
-
-
-        $versionList = array();
-        if ( $allVersions )
+        try
         {
-            $versions = $this->versions();
-            foreach( $versions as $version )
+            try
             {
-                $versionList[$version->attribute( 'version' )] = $version;
-            }
-        }
-        else
-        {
-            $versionList[1] = $this->currentVersion();
-        }
+                $contentObject->store();
 
-        foreach ( $versionList as $versionNumber => $currentContentObjectVersion )
-        {
-            $currentVersionNumber = $currentContentObjectVersion->attribute( 'version' );
-            $contentObject->setName( $currentContentObjectVersion->name(), $versionNumber );
-            foreach( $contentObject->translationStringList() as $languageCode )
-            {
-                $contentObject->setName( $currentContentObjectVersion->name( false, $languageCode ), $versionNumber, $languageCode );
-            }
+                $contentObjectID = $contentObject->attribute( 'id' );
 
-            $contentObjectVersion = $this->copyVersion( $contentObject, $currentContentObjectVersion,
-                                                        $versionNumber, $contentObject->attribute( 'id' ),
-                                                        false );
-
-            if ( $currentVersionNumber == $this->attribute( 'current_version' ) )
-            {
-                $parentMap = array();
-                $copiedNodeAssignmentList = $contentObjectVersion->attribute( 'node_assignments' );
-                foreach ( $copiedNodeAssignmentList as $copiedNodeAssignment )
+                if ( $db->databaseName() === 'mongo' )
                 {
-                    $parentMap[$copiedNodeAssignment->attribute( 'parent_node' )] = $copiedNodeAssignment;
-                }
-                // Create node-assignment from all current published nodes
-                $nodes = $this->assignedNodes();
-                foreach( $nodes as $node )
-                {
-                    $remoteID = eZRemoteIdUtility::generate( 'object' );
-                    // Remove assignments which conflicts with existing nodes, but keep remote_id
-                    if ( isset( $parentMap[$node->attribute( 'parent_node_id' )] ) )
+                    $stateLinks = $db->aggregate( 'ezcobj_state_link', [
+                        [ '$match' => [ 'contentobject_id' => (int)$originalObjectID ] ],
+                        [ '$project' => [ '_id' => 0, 'contentobject_state_id' => 1 ] ]
+                    ] );
+                    foreach ( $stateLinks as $link )
                     {
-                        $copiedNodeAssignment = $parentMap[$node->attribute( 'parent_node_id' )];
-                        unset( $parentMap[$node->attribute( 'parent_node_id' )] );
-                        $remoteID = $copiedNodeAssignment->attribute( 'remote_id' );
-                        $copiedNodeAssignment->purge();
+                        $db->insert( 'ezcobj_state_link', [
+                            'contentobject_state_id' => (int)$link['contentobject_state_id'],
+                            'contentobject_id'       => (int)$contentObjectID
+                        ] );
                     }
-                    $contentObjectVersion->assignToNode(
-                        $node->attribute( 'parent_node_id' ),
-                        $node->attribute( 'is_main' ),
-                        0,
-                        $node->attribute( 'sort_field' ),
-                        $node->attribute( 'sort_order' ),
-                        $remoteID
-                    );
                 }
+                else
+                {
+                    $db->query( "INSERT INTO ezcobj_state_link (contentobject_state_id, contentobject_id)
+                         SELECT contentobject_state_id, $contentObjectID FROM ezcobj_state_link WHERE contentobject_id = $originalObjectID" );
+                }
+
+                $contentObject->setName( $this->attribute('name') );
+                eZDebugSetting::writeDebug( 'kernel-content-object-copy', $contentObject, 'contentObject' );
+
+
+                $versionList = array();
+                if ( $allVersions )
+                {
+                    $versions = $this->versions();
+                    foreach( $versions as $version )
+                    {
+                        $versionList[$version->attribute( 'version' )] = $version;
+                    }
+                }
+                else
+                {
+                    $versionList[1] = $this->currentVersion();
+                }
+
+                foreach ( $versionList as $versionNumber => $currentContentObjectVersion )
+                {
+                    $currentVersionNumber = $currentContentObjectVersion->attribute( 'version' );
+                    $contentObject->setName( $currentContentObjectVersion->name(), $versionNumber );
+                    foreach( $contentObject->translationStringList() as $languageCode )
+                    {
+                        $contentObject->setName( $currentContentObjectVersion->name( false, $languageCode ), $versionNumber, $languageCode );
+                    }
+
+                    $contentObjectVersion = $this->copyVersion( $contentObject, $currentContentObjectVersion,
+                                                                $versionNumber, $contentObject->attribute( 'id' ),
+                                                                false );
+
+                    if ( $currentVersionNumber == $this->attribute( 'current_version' ) )
+                    {
+                        $parentMap = array();
+                        $copiedNodeAssignmentList = $contentObjectVersion->attribute( 'node_assignments' );
+                        foreach ( $copiedNodeAssignmentList as $copiedNodeAssignment )
+                        {
+                            $parentMap[$copiedNodeAssignment->attribute( 'parent_node' )] = $copiedNodeAssignment;
+                        }
+                        // Create node-assignment from all current published nodes
+                        $nodes = $this->assignedNodes();
+                        foreach( $nodes as $node )
+                        {
+                            $remoteID = eZRemoteIdUtility::generate( 'object' );
+                            // Remove assignments which conflicts with existing nodes, but keep remote_id
+                            if ( isset( $parentMap[$node->attribute( 'parent_node_id' )] ) )
+                            {
+                                $copiedNodeAssignment = $parentMap[$node->attribute( 'parent_node_id' )];
+                                unset( $parentMap[$node->attribute( 'parent_node_id' )] );
+                                $remoteID = $copiedNodeAssignment->attribute( 'remote_id' );
+                                $copiedNodeAssignment->purge();
+                            }
+                            $contentObjectVersion->assignToNode(
+                                $node->attribute( 'parent_node_id' ),
+                                $node->attribute( 'is_main' ),
+                                0,
+                                $node->attribute( 'sort_field' ),
+                                $node->attribute( 'sort_order' ),
+                                $remoteID
+                            );
+                        }
+                    }
+
+                    eZDebugSetting::writeDebug( 'kernel-content-object-copy', $contentObjectVersion, 'Copied version' );
+                }
+
+                // Set version number
+                if ( $allVersions )
+                    $contentObject->setAttribute( 'current_version', $this->attribute( 'current_version' ) );
+
+                $contentObject->setAttribute( 'status', eZContentObject::STATUS_DRAFT );
+
+                $contentObject->store();
+
             }
-
-            eZDebugSetting::writeDebug( 'kernel-content-object-copy', $contentObjectVersion, 'Copied version' );
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
         }
-
-        // Set version number
-        if ( $allVersions )
-            $contentObject->setAttribute( 'current_version', $this->attribute( 'current_version' ) );
-
-        $contentObject->setAttribute( 'status', eZContentObject::STATUS_DRAFT );
-
-        $contentObject->store();
-
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
 
         eZDebugSetting::writeDebug( 'kernel-content-object-copy', 'Copy done', 'copy' );
@@ -1877,215 +2399,298 @@ class eZContentObject extends eZPersistentObject
     function purge()
     {
         $delID = $this->ID;
-        // Who deletes which content should be logged.
-        eZAudit::writeAudit( 'content-delete', array( 'Object ID' => $delID, 'Content Name' => $this->attribute( 'name' ),
-                                                      'Comment' => 'Purged the current object: eZContentObject::purge()' ) );
+        // the live mirror of the data tables removes the object's rows at the end of the request
+        if ( class_exists( 'expDataSyncListener' ) )
+            expDataSyncListener::gone( (int)$delID );
+        // the GraphQL event journal (webhooks, subscriptions): described now, while the object is still there
+        if ( class_exists( 'expGraphQLEventListener' ) )
+            expGraphQLEventListener::deleted( $this );
+        // Who purges which object (doc/eng-us/bc/6.0/audit.md, content.object.purge); a subtree removal or the trash
+        // records it as its child, eZContentObjectTreeNode::removeNodeFromTree() as content.object.remove
+        if ( class_exists( 'expAuditHook' ) )
+        {
+            $self = $this;
+            expAuditHook::emit( 'content.object.purge', function () use ( $self ) {
+                return array( 'object' => expAuditHook::object( $self ),
+                              'before' => array( 'name' => (string)$self->attribute( 'name' ), 'class' => (string)$self->attribute( 'class_identifier' ),
+                                                 'status' => (int)$self->attribute( 'status' ), 'owner' => (int)$self->attribute( 'owner_id' ) ) );
+            } );
+        }
 
         $db = eZDB::instance();
 
         $db->begin();
-
-        $attrOffset = 0;
-        $attrLimit = 20;
-        while (
-            $contentobjectAttributes = $this->allContentObjectAttributes(
-                $delID, true, array( 'limit' => $attrLimit, 'offset' => $attrOffset )
-            )
-        )
+        try
         {
-            foreach ( $contentobjectAttributes as $contentobjectAttribute )
+            try
             {
-                $dataType = $contentobjectAttribute->dataType();
-                if ( !$dataType )
-                    continue;
-                $dataType->deleteStoredObjectAttribute( $contentobjectAttribute );
-            }
-            $attrOffset += $attrLimit;
-        }
 
-        eZInformationCollection::removeContentObject( $delID );
+                // Not paged with limit/offset: the attribute id is not unique across versions, so offset paging repeats or misses rows.
+                self::visitStoredAttributes( $delID, function( $dataType, $contentobjectAttribute )
+                {
+                    $dataType->deleteStoredObjectAttribute( $contentobjectAttribute );
+                } );
 
-        eZContentObjectTrashNode::purgeForObject( $delID );
+                eZInformationCollection::removeContentObject( $delID );
 
-        $db->query( "DELETE FROM ezcontentobject_tree
+                eZContentObjectTrashNode::purgeForObject( $delID );
+
+                // The URL aliases go with the locations, as in eZContentObjectTreeNode::removeThis().
+                foreach ( (array)eZContentObjectTreeNode::fetchByContentObjectID( $delID, false ) as $nodeRow )
+                {
+                    eZURLAliasML::removeByAction( 'eznode', (int)$nodeRow['node_id'] );
+                }
+
+                $db->query( "DELETE FROM ezcontentobject_tree
              WHERE contentobject_id='$delID'" );
 
-        $db->query( "DELETE FROM ezcontentobject_attribute
+                $db->query( "DELETE FROM ezcontentobject_attribute
              WHERE contentobject_id='$delID'" );
 
-        $db->query( "DELETE FROM ezcontentobject_version
+                $db->query( "DELETE FROM ezcontentobject_version
              WHERE contentobject_id='$delID'" );
 
-        $db->query( "DELETE FROM ezcontentobject_name
+                $db->query( "DELETE FROM ezcontentobject_name
              WHERE contentobject_id='$delID'" );
 
-        $db->query( "DELETE FROM ezcobj_state_link WHERE contentobject_id=$delID" );
+                $db->query( "DELETE FROM ezcobj_state_link WHERE contentobject_id=$delID" );
 
-        $db->query( "DELETE FROM ezcontentobject
+                $db->query( "DELETE FROM ezcontentobject
              WHERE id='$delID'" );
 
-        $db->query( "DELETE FROM eznode_assignment
+                $db->query( "DELETE FROM eznode_assignment
              WHERE contentobject_id = '$delID'" );
 
-        $db->query( "DELETE FROM ezuser_role
+                $db->query( "DELETE FROM ezuser_role
              WHERE contentobject_id = '$delID'" );
 
-        $db->query( "DELETE FROM ezuser_discountrule
+                $db->query( "DELETE FROM ezuser_discountrule
              WHERE contentobject_id = '$delID'" );
 
-        eZContentObject::fixReverseRelations( $delID, 'remove' );
+                eZContentObject::fixReverseRelations( $delID, 'remove' );
 
-        eZSearch::removeObjectById( $delID );
+                eZSearch::removeObjectById( $delID );
 
-        // Check if deleted object is in basket/wishlist
-        $sql = 'SELECT DISTINCT ezproductcollection_item.productcollection_id
+                // Check if deleted object is in basket/wishlist
+                $sql = 'SELECT DISTINCT ezproductcollection_item.productcollection_id
                 FROM   ezbasket, ezwishlist, ezproductcollection_item
                 WHERE  ( ezproductcollection_item.productcollection_id=ezbasket.productcollection_id OR
                          ezproductcollection_item.productcollection_id=ezwishlist.productcollection_id ) AND
                        ezproductcollection_item.contentobject_id=' . $delID;
-        $rows = $db->arrayQuery( $sql );
-        if ( count( $rows ) > 0 )
-        {
-            $countElements = 50;
-            $deletedArray = array();
-            // Create array of productCollectionID will be removed from ezwishlist and ezproductcollection_item
-            foreach ( $rows as $row )
-            {
-                $deletedArray[] = $row['productcollection_id'];
-            }
-            // Split $deletedArray into several arrays with $countElements values
-            $splitted = array_chunk( $deletedArray, $countElements );
-            // Remove eZProductCollectionItem and eZWishList
-            foreach ( $splitted as $value )
-            {
-                eZPersistentObject::removeObject( eZProductCollectionItem::definition(), array( 'productcollection_id' => array( $value, '' ) ) );
-                eZPersistentObject::removeObject( eZWishList::definition(), array( 'productcollection_id' => array( $value, '' ) ) );
-            }
-        }
-        $db->query( 'UPDATE ezproductcollection_item
+                $rows = $db->arrayQuery( $sql );
+                if ( count( $rows ) > 0 )
+                {
+                    $countElements = 50;
+                    $deletedArray = array();
+                    // Create array of productCollectionID will be removed from ezwishlist and ezproductcollection_item
+                    foreach ( $rows as $row )
+                    {
+                        $deletedArray[] = $row['productcollection_id'];
+                    }
+                    // Split $deletedArray into several arrays with $countElements values
+                    $splitted = array_chunk( $deletedArray, $countElements );
+                    // Remove eZProductCollectionItem and eZWishList
+                    foreach ( $splitted as $value )
+                    {
+                        eZPersistentObject::removeObject( eZProductCollectionItem::definition(), array( 'productcollection_id' => array( $value, '' ) ) );
+                        eZPersistentObject::removeObject( eZWishList::definition(), array( 'productcollection_id' => array( $value, '' ) ) );
+                    }
+                }
+                $db->query( 'UPDATE ezproductcollection_item
                      SET contentobject_id = 0
                      WHERE  contentobject_id = ' . $delID );
 
-        // Cleanup relations in two steps to avoid locking table for to long
-        $db->query( "DELETE FROM ezcontentobject_link
+                // Cleanup relations in two steps to avoid locking table for to long
+                $db->query( "DELETE FROM ezcontentobject_link
                      WHERE from_contentobject_id = '$delID'" );
 
-        $db->query( "DELETE FROM ezcontentobject_link
+                $db->query( "DELETE FROM ezcontentobject_link
                      WHERE to_contentobject_id = '$delID'" );
 
-        // Cleanup properties: LastVisit, Creator, Owner
-        $db->query( "DELETE FROM ezuservisit
+                // Cleanup properties: LastVisit, Creator, Owner
+                $db->query( "DELETE FROM ezuservisit
              WHERE user_id = '$delID'" );
 
-        $db->query( "UPDATE ezcontentobject_version
+                $db->query( "UPDATE ezcontentobject_version
              SET creator_id = 0
              WHERE creator_id = '$delID'" );
 
-        $db->query( "UPDATE ezcontentobject
+                $db->query( "UPDATE ezcontentobject
              SET owner_id = 0
              WHERE owner_id = '$delID'" );
 
-        if ( isset( $GLOBALS["eZWorkflowTypeObjects"] ) and is_array( $GLOBALS["eZWorkflowTypeObjects"] ) )
-        {
-            $registeredTypes =& $GLOBALS["eZWorkflowTypeObjects"];
-        }
-        else
-        {
-            $registeredTypes = eZWorkflowType::fetchRegisteredTypes();
-        }
+                // once any event type had been created in this request, only the types already in
+                // $GLOBALS["eZWorkflowTypeObjects"] were asked to clean up; the others kept their rows for the purged object.
+                // fetchRegisteredTypes() loads every type of workflow.ini and keeps those already loaded.
+                $registeredTypes = eZWorkflowType::fetchRegisteredTypes();
+                if ( !is_array( $registeredTypes ) )
+                {
+                    $registeredTypes = array();
+                }
 
-        // Cleanup ezworkflow_event etc...
-        foreach ( array_keys( $registeredTypes ) as $registeredTypeKey )
-        {
-            $registeredType = $registeredTypes[$registeredTypeKey];
-            $registeredType->cleanupAfterRemoving( array( 'DeleteContentObject' => $delID ) );
-        }
+                // Cleanup ezworkflow_event etc...
+                foreach ( array_keys( $registeredTypes ) as $registeredTypeKey )
+                {
+                    $registeredType = $registeredTypes[$registeredTypeKey];
+                    $registeredType->cleanupAfterRemoving( array( 'DeleteContentObject' => $delID ) );
+                }
 
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
     /**
      * Archives the current object and removes assigned nodes
      *
+     * The locations are read under lock inside the transaction, and the removal follows those rows, not a read from
+     * before: another request may have removed or moved a location meanwhile. Without a node id, or with the id of
+     * the main location or of the only location, every location goes and the object is archived. With the id of a
+     * secondary location only that location goes. A location that has nodes below it is not removed: a
+     * RuntimeException is thrown before anything is noted or changed, and the transaction is rolled back. Remove
+     * such a location with its subtree (eZContentObjectTreeNode::removeSubtrees()) instead.
+     *
      * Transaction unsafe. If you call several transaction unsafe methods you must enclose
      * the calls within a db transaction; thus within db->begin and db->commit.
      *
      * @param int $nodeID
+     * @throws RuntimeException when a location to remove has nodes below it
      */
     function removeThis( $nodeID = null )
     {
-        $delID = $this->ID;
+        $delID = (int)$this->ID;
+        // Removing the last location with removeNodeFromTree( true ) calls removeThis() of the object again. The
+        // outer call archives the object once, after the locations are gone.
+        if ( isset( self::$objectIDsBeingTrashed[$delID] ) )
+            return;
+        self::$objectIDsBeingTrashed[$delID] = true;
 
-        // Who deletes which content should be logged.
-        eZAudit::writeAudit( 'content-delete', array( 'Object ID' => $delID, 'Content Name' => $this->attribute( 'name' ),
-                                                      'Comment' => 'Setted archived status for the current object: eZContentObject::remove()' ) );
-
-        $nodes = $this->attribute( 'assigned_nodes' );
-
-        if ( $nodeID === null or count( $nodes ) <= 1 )
+        try
         {
             $db = eZDB::instance();
             $db->begin();
-            $mainNodeKey = false;
-            foreach ( $nodes as $key => $node )
+            try
             {
-                if ( $node->attribute( 'main_node_id' ) == $node->attribute( 'node_id' ) )
+                $locked = array();
+                foreach ( eZContentObjectTreeNode::lockObjectLocations( array( $delID ) ) as $row )
+                    $locked[(int)$row['node_id']] = $row;
+
+                if ( $nodeID !== null && !isset( $locked[(int)$nodeID] ) )
                 {
-                    $mainNodeKey = $key;
-                }
-                else
-                {
-                    $node->removeThis();
-                }
-            }
-
-            if ( $mainNodeKey !== false )
-            {
-                $nodes[$mainNodeKey]->removeNodeFromTree( true );
-            }
-
-
-            $this->setAttribute( 'status', eZContentObject::STATUS_ARCHIVED );
-            eZSearch::removeObjectById( $delID );
-            $this->store();
-            eZContentObject::fixReverseRelations( $delID, 'trash' );
-            // Delete stored attribute from other tables
-            $db->commit();
-
-        }
-        else if ( $nodeID !== null )
-        {
-            $node = eZContentObjectTreeNode::fetch( $nodeID , false );
-            if ( is_object( $node ) )
-            {
-                if ( $node->attribute( 'main_node_id' ) == $nodeID )
-                {
-                    $db = eZDB::instance();
-                    $db->begin();
-                    foreach ( $nodes as $additionalNode )
-                    {
-                        if ( $additionalNode->attribute( 'node_id' ) != $node->attribute( 'main_node_id' ) )
-                        {
-                            $additionalNode->remove();
-                        }
-                    }
-
-                    $node->removeNodeFromTree( true );
-                    $this->setAttribute( 'status', eZContentObject::STATUS_ARCHIVED );
-                    eZSearch::removeObjectById( $delID );
-                    $this->store();
-                    eZContentObject::fixReverseRelations( $delID, 'trash' );
+                    // already removed by someone else, nothing to do
                     $db->commit();
+                    eZDebug::writeWarning( "Node $nodeID is not a location of object $delID, nothing to remove", __METHOD__ );
+                    return;
                 }
-                else
+
+                // The main location as the rows name it; a dangling name falls back to the first location in path order
+                $first = reset( $locked );
+                $mainNodeID = $first ? (int)$first['main_node_id'] : 0;
+                if ( $locked && !isset( $locked[$mainNodeID] ) )
+                    $mainNodeID = (int)key( $locked );
+
+                $nodes = array();
+                foreach ( $locked as $lockedID => $row )
                 {
-                    eZContentObjectTreeNode::removeNode( $nodeID );
+                    $node = eZContentObjectTreeNode::fetchStructural( $lockedID );
+                    if ( !$node instanceof eZContentObjectTreeNode )
+                        throw new RuntimeException( "Location $lockedID of object $delID cannot be read" );
+                    $node->setAttribute( 'parent_node_id', (int)$row['parent_node_id'] );
+                    $node->setAttribute( 'main_node_id', $mainNodeID );
+                    $node->setAttribute( 'path_string', (string)$row['path_string'] );
+                    $nodes[$lockedID] = $node;
                 }
+
+                // A secondary location goes alone when another location stays; otherwise every location goes
+                $removesEveryLocation = $nodeID === null || count( $nodes ) <= 1 || (int)$nodeID === $mainNodeID;
+                $removedNodes = $removesEveryLocation ? $nodes : array( (int)$nodeID => $nodes[(int)$nodeID] );
+
+                // A location with nodes below it would take them along and leave their objects without a location.
+                // The refusal comes before the listeners below note anything, which a rollback would not undo.
+                foreach ( $removedNodes as $node )
+                {
+                    $below = eZContentObjectTreeNode::lockRowsBelow( $node );
+                    if ( $below )
+                    {
+                        eZDebug::writeError( "Refusing to remove object $delID: " . count( $below ) . " node(s) are below its location " .
+                                             $node->attribute( 'node_id' ) . ", remove the location with its subtree", __METHOD__ );
+                        throw new RuntimeException( "Object $delID has a location with nodes below it and cannot be removed" );
+                    }
+                }
+
+                // the live mirror of the data tables looks at the object again at the end of the request (in the
+                // trash: its rows go; another location left: they stay)
+                if ( class_exists( 'expDataSyncListener' ) )
+                    expDataSyncListener::removed( array( $delID ) );
+                // the GraphQL event journal (webhooks, subscriptions): the object goes to the trash (not only one of
+                // its locations); described now, while its nodes are still there
+                if ( class_exists( 'expGraphQLEventListener' ) && expGraphQLEventListener::active() && $removesEveryLocation )
+                    expGraphQLEventListener::trashed( $this );
+
+                // Who moves which object to the trash (doc/eng-us/bc/6.0/audit.md, content.node.remove.trash); inside
+                // eZContentObjectTreeNode::removeNodeFromTree() the node removal is the record and this one is muted
+                if ( class_exists( 'expAuditHook' ) )
+                {
+                    $self = $this;
+                    expAuditHook::emit( 'content.node.remove.trash', function () use ( $self, $nodeID ) {
+                        $node = $nodeID !== null ? eZContentObjectTreeNode::fetch( $nodeID ) : $self->attribute( 'main_node' );
+                        $desc = $node ? expAuditHook::node( $node ) : expAuditHook::object( $self );
+                        return array( 'object' => $desc, 'target' => array( 'type' => 'trash' ),
+                                      'before' => array( 'parent' => $node ? (int)$node->attribute( 'parent_node_id' ) : null,
+                                                         'path' => $node ? (string)$node->attribute( 'path_string' ) : null,
+                                                         'object_id' => (int)$self->attribute( 'id' ), 'name' => (string)$self->attribute( 'name' ),
+                                                         'class' => (string)$self->attribute( 'class_identifier' ) ) );
+                    } );
+                }
+
+                if ( !$removesEveryLocation )
+                {
+                    $nodes[(int)$nodeID]->removeThis();
+                    $db->commit();
+                    return;
+                }
+
+                // The secondary locations go first, with their URL aliases; the main one last, so that it takes the
+                // object to the trash as its last location.
+                foreach ( $nodes as $lockedID => $node )
+                {
+                    if ( $lockedID !== $mainNodeID )
+                        $node->removeThis();
+                }
+                if ( isset( $nodes[$mainNodeID] ) )
+                    $nodes[$mainNodeID]->removeNodeFromTree( true );
+
+                $this->setAttribute( 'status', eZContentObject::STATUS_ARCHIVED );
+                eZSearch::removeObjectById( $delID );
+                $this->store();
+                eZContentObject::fixReverseRelations( $delID, 'trash' );
             }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+            $db->commit();
         }
-        else
+        finally
         {
-            eZContentObjectTreeNode::removeNode( $nodeID );
+            unset( self::$objectIDsBeingTrashed[$delID] );
         }
     }
 
@@ -2174,6 +2779,55 @@ class eZContentObject extends eZPersistentObject
     }
 
     /**
+     * Hands every stored attribute row of the object, of all versions and translations, to a visitor once.
+     *
+     * The rows come ordered by attribute ID and version. Rows whose datatype is empty or unknown are skipped.
+     *
+     * The rows are not read in pages with LIMIT/OFFSET: the attribute ID is the same in every version of an
+     * attribute, so it is not a unique sort key and rows can repeat or be missed from one page to the next,
+     * and OFFSET gets slower with every page. Instead the attribute IDs are read once, and the rows of one
+     * attribute at a time (its versions and translations), so memory stays small for objects with many rows.
+     *
+     * @param int $contentObjectID
+     * @param callable $visitor function( eZDataType $dataType, eZContentObjectAttribute $attribute ), return value ignored
+     * @return void
+     */
+    public static function visitStoredAttributes( $contentObjectID, $visitor )
+    {
+        $definition = eZContentObjectAttribute::definition();
+        $idRows = eZPersistentObject::fetchObjectList( $definition,
+                                                       array( 'id' ),
+                                                       array( 'contentobject_id' => $contentObjectID ),
+                                                       array( 'id' => 'asc' ),
+                                                       null,
+                                                       false );
+        $attributeIDs = array();
+        foreach ( (array)$idRows as $idRow )
+        {
+            $attributeIDs[(int)$idRow['id']] = true;
+        }
+
+        foreach ( array_keys( $attributeIDs ) as $attributeID )
+        {
+            $attributes = eZPersistentObject::fetchObjectList( $definition,
+                                                               null,
+                                                               array( 'contentobject_id' => $contentObjectID,
+                                                                      'id' => $attributeID ),
+                                                               array( 'version' => 'asc' ),
+                                                               null,
+                                                               true );
+            foreach ( (array)$attributes as $attribute )
+            {
+                $dataType = $attribute->dataType();
+                if ( $dataType instanceof eZDataType )
+                {
+                    $visitor( $dataType, $attribute );
+                }
+            }
+        }
+    }
+
+    /**
      * Fetches the attributes for the current published version of the object.
      *
      * @todo fix using of $asObject parameter
@@ -2212,6 +2866,71 @@ class eZContentObject extends eZPersistentObject
 
         if ( !$language || !isset( $this->ContentObjectAttributes[$version][$language] ) )
         {
+            // --- MongoDB native path -----------------------------------------
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $attrMatch = [
+                    'contentobject_id' => (int) $this->ID,
+                    'version'          => (int) $version,
+                ];
+                if ( $language )
+                    $attrMatch['language_code'] = $language;
+                if ( $contentObjectAttributeID )
+                    $attrMatch['id'] = (int) $contentObjectAttributeID;
+
+                $pipeline = [
+                    [ '$match' => $attrMatch ],
+                    [
+                        '$lookup' => [
+                            'from'         => 'ezcontentclass_attribute',
+                            'localField'   => 'contentclassattribute_id',
+                            'foreignField' => 'id',
+                            'as'           => '_cls',
+                        ],
+                    ],
+                    [ '$unwind' => '$_cls' ],
+                    [ '$match' => [ '_cls.version' => 0 ] ],
+                    [
+                        '$addFields' => [
+                            'identifier'        => '$_cls.identifier',
+                            '_cls_placement'    => '$_cls.placement',
+                        ],
+                    ],
+                    [ '$sort' => [ '_cls_placement' => 1, 'language_code' => 1 ] ],
+                    [
+                        '$project' => [
+                            '_id'                      => 0,
+                            'id'                       => 1,
+                            'contentobject_id'         => 1,
+                            'version'                  => 1,
+                            'language_code'            => 1,
+                            'language_id'              => 1,
+                            'contentclassattribute_id' => 1,
+                            'attribute_original_id'    => 1,
+                            'sort_key_int'             => 1,
+                            'sort_key_string'          => 1,
+                            'data_type_string'         => 1,
+                            'data_text'                => 1,
+                            'data_int'                 => 1,
+                            'data_float'               => 1,
+                            'identifier'               => 1,
+                        ],
+                    ],
+                ];
+                $rawRows = $db->aggregate( 'ezcontentobject_attribute', $pipeline );
+                $attributeArray = [];
+                foreach ( $rawRows as $doc )
+                {
+                    $row = [];
+                    foreach ( $doc as $k => $v )
+                        $row[$k] = ( $v instanceof \MongoDB\Model\BSONDocument || $v instanceof \MongoDB\Model\BSONArray )
+                            ? (string) $v : $v;
+                    $attributeArray[] = $row;
+                }
+            }
+            else
+            {
+            // --- SQL path (MySQL) --------------------------------------------
             $versionText = "AND                    ezcontentobject_attribute.version = '$version'";
             if ( $language )
             {
@@ -2241,6 +2960,7 @@ class eZContentObject extends eZPersistentObject
                     ezcontentobject_attribute.language_code ASC";
 
             $attributeArray = $db->arrayQuery( $query );
+            } // end SQL path
 
             if ( !$language && $attributeArray )
             {
@@ -2282,6 +3002,48 @@ class eZContentObject extends eZPersistentObject
     }
 
     /**
+     * The WHERE conditions that select the attributes of the given objects, each in its given version and language,
+     * as few SQL fragments as the engines allow. The objects are grouped by (version, language) with their ids in
+     * IN lists of at most $idsPerList ids (Oracle refuses more than 1000), and at most $groupsPerQuery groups are
+     * joined with OR in one fragment, so the expression stays far below SQLite's depth limit of 1000 however many
+     * objects are passed. Every object is in exactly one fragment; run one query per fragment.
+     *
+     * @param array $keys list of array( 'id' => int, 'version' => int, 'language' => string )
+     * @param eZDBInterface|null $db escapes the language codes; null quotes them without a database
+     * @param int $groupsPerQuery
+     * @param int $idsPerList
+     * @return string[]
+     */
+    static function attributeListConditions( array $keys, $db = null, $groupsPerQuery = 100, $idsPerList = 500 )
+    {
+        $groups = array();
+        foreach ( $keys as $key )
+        {
+            $groups[(int) $key['version'] . '|' . $key['language']][(int) $key['id']] = (int) $key['id'];
+        }
+
+        $conditions = array();
+        foreach ( $groups as $groupKey => $ids )
+        {
+            list( $version, $language ) = explode( '|', $groupKey, 2 );
+            $language = $db ? $db->escapeString( $language ) : str_replace( "'", "''", $language );
+            foreach ( array_chunk( array_values( $ids ), max( 1, (int) $idsPerList ) ) as $idChunk )
+            {
+                $conditions[] = "( ezcontentobject_attribute.version = $version AND " .
+                    "ezcontentobject_attribute.language_code = '$language' AND " .
+                    "ezcontentobject_attribute.contentobject_id IN ( " . implode( ', ', $idChunk ) . " ) )";
+            }
+        }
+
+        $fragments = array();
+        foreach ( array_chunk( $conditions, max( 1, (int) $groupsPerQuery ) ) as $chunk )
+        {
+            $fragments[] = implode( ' OR ', $chunk );
+        }
+        return $fragments;
+    }
+
+    /**
      * Fetches the attributes for an array of objects or nodes
      *
      * @param eZContentObject[]|eZContentObjectTreeNode[] $objList
@@ -2293,11 +3055,8 @@ class eZContentObject extends eZPersistentObject
 
         if ( count( $objList ) > 0 )
         {
-            $objectArray = array();
             $tmpLanguageObjectList = array();
-            $whereSQL = '';
-            $count = count( $objList );
-            $i = 0;
+            $attributeKeys = array();
             foreach ( $objList as $obj )
             {
                 if ( $obj instanceOf eZContentObject )
@@ -2307,29 +3066,93 @@ class eZContentObject extends eZPersistentObject
 
                 $language = $object->currentLanguage();
                 $tmpLanguageObjectList[$object->attribute( 'id' )] = $language;
-                $objectArray = array( 'id' => $object->attribute( 'id' ),
-                                      'language' => $language,
-                                      'version' => $object->attribute( 'current_version' ) );
-
-                $whereSQL .= "( ezcontentobject_attribute.version = '" . $object->attribute( 'current_version' ) . "' AND
-                    ezcontentobject_attribute.contentobject_id = '" . $object->attribute( 'id' ) . "' AND
-                    ezcontentobject_attribute.language_code = '" . $language . "' ) ";
-
-                $i++;
-                if ( $i < $count )
-                    $whereSQL .= ' OR ';
+                $attributeKeys[] = array( 'id' => $object->attribute( 'id' ),
+                                          'version' => $object->attribute( 'current_version' ),
+                                          'language' => $language );
             }
 
-            $query = "SELECT ezcontentobject_attribute.*, ezcontentclass_attribute.identifier as identifier FROM
-                    ezcontentobject_attribute, ezcontentclass_attribute
-                  WHERE
-                    ezcontentclass_attribute.version = '0' AND
-                    ezcontentclass_attribute.id = ezcontentobject_attribute.contentclassattribute_id AND
-                    ( $whereSQL )
-                  ORDER BY
-                    ezcontentobject_attribute.contentobject_id, ezcontentclass_attribute.placement ASC";
-
-            $attributeArray = $db->arrayQuery( $query );
+            // --- MongoDB native path -----------------------------------------
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $orConditions = [];
+                foreach ( $objList as $obj )
+                {
+                    $object   = ( $obj instanceof eZContentObject ) ? $obj : $obj->attribute( 'object' );
+                    $language = $object->currentLanguage();
+                    $orConditions[] = [
+                        'contentobject_id' => (int) $object->attribute( 'id' ),
+                        'version'          => (int) $object->attribute( 'current_version' ),
+                        'language_code'    => $language,
+                    ];
+                }
+                $matchStage = count( $orConditions ) === 1 ? $orConditions[0] : [ '$or' => $orConditions ];
+                $rawRows = $db->aggregate( 'ezcontentobject_attribute', [
+                    [ '$match' => $matchStage ],
+                    [
+                        '$lookup' => [
+                            'from'         => 'ezcontentclass_attribute',
+                            'localField'   => 'contentclassattribute_id',
+                            'foreignField' => 'id',
+                            'as'           => '_cls',
+                        ],
+                    ],
+                    [ '$unwind' => '$_cls' ],
+                    [ '$match'  => [ '_cls.version' => 0 ] ],
+                    [
+                        '$addFields' => [
+                            'identifier'     => '$_cls.identifier',
+                            '_cls_placement' => '$_cls.placement',
+                        ],
+                    ],
+                    [ '$sort' => [ 'contentobject_id' => 1, '_cls_placement' => 1 ] ],
+                    [
+                        '$project' => [
+                            '_id'                      => 0,
+                            'id'                       => 1,
+                            'contentobject_id'         => 1,
+                            'version'                  => 1,
+                            'language_code'            => 1,
+                            'language_id'              => 1,
+                            'contentclassattribute_id' => 1,
+                            'attribute_original_id'    => 1,
+                            'sort_key_int'             => 1,
+                            'sort_key_string'          => 1,
+                            'data_type_string'         => 1,
+                            'data_text'                => 1,
+                            'data_int'                 => 1,
+                            'data_float'               => 1,
+                            'identifier'               => 1,
+                        ],
+                    ],
+                ] );
+                $attributeArray = [];
+                foreach ( $rawRows as $doc )
+                {
+                    $row = [];
+                    foreach ( $doc as $k => $v )
+                        $row[$k] = ( $v instanceof \MongoDB\Model\BSONDocument || $v instanceof \MongoDB\Model\BSONArray )
+                            ? (string) $v : $v;
+                    $attributeArray[] = $row;
+                }
+            }
+            else
+            {
+            // --- SQL path: one query per chunk of conditions ------------
+            $attributeArray = array();
+            foreach ( self::attributeListConditions( $attributeKeys, $db ) as $whereSQL )
+            {
+                $rows = $db->arrayQuery( "SELECT ezcontentobject_attribute.*, ezcontentclass_attribute.identifier as identifier FROM
+                        ezcontentobject_attribute, ezcontentclass_attribute
+                      WHERE
+                        ezcontentclass_attribute.version = '0' AND
+                        ezcontentclass_attribute.id = ezcontentobject_attribute.contentclassattribute_id AND
+                        ( $whereSQL )
+                      ORDER BY
+                        ezcontentobject_attribute.contentobject_id, ezcontentclass_attribute.placement ASC" );
+                if ( is_array( $rows ) )
+                    $attributeArray = array_merge( $attributeArray, $rows );
+            }
+            } // end SQL path
 
             $tmpAttributeObjectList = array();
             $returnAttributeArray = array();
@@ -2732,12 +3555,32 @@ class eZContentObject extends eZPersistentObject
     {
         $db = eZDB::instance();
         $db->begin();
-        foreach ( $contentObjectAttributes as $contentObjectAttribute )
+        try
         {
-            if ( isset( $attributeInputMap[$contentObjectAttribute->attribute('id')] ) )
+            try
             {
-                $contentObjectAttribute->store();
+                foreach ( $contentObjectAttributes as $contentObjectAttribute )
+                {
+                    if ( isset( $attributeInputMap[$contentObjectAttribute->attribute('id')] ) )
+                    {
+                        $contentObjectAttribute->store();
+                    }
+                }
             }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
         unset( $this->ContentObjectAttributes );
@@ -2751,10 +3594,18 @@ class eZContentObject extends eZPersistentObject
     function nextVersion()
     {
         $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentobject_version', [
+                [ '$match' => [ 'contentobject_id' => (int) $this->ID ] ],
+                [ '$group' => [ '_id' => null, 'maxVer' => [ '$max' => '$version' ] ] ],
+            ] );
+            $maxVer = ( !empty( $rows ) && isset( $rows[0]['maxVer'] ) ) ? (int) $rows[0]['maxVer'] : 0;
+            return $maxVer + 1;
+        }
         $versions = $db->arrayQuery( "SELECT ( MAX( version ) + 1 ) AS next_id FROM ezcontentobject_version
                        WHERE contentobject_id='$this->ID'" );
         return $versions[0]["next_id"];
-
     }
 
     /**
@@ -2765,6 +3616,16 @@ class eZContentObject extends eZPersistentObject
     function previousVersion()
     {
         $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentobject_version', [
+                [ '$match'   => [ 'contentobject_id' => (int) $this->ID ] ],
+                [ '$sort'    => [ 'version' => -1 ] ],
+                [ '$limit'   => 2 ],
+                [ '$project' => [ 'version' => 1, '_id' => 0 ] ],
+            ] );
+            return ( count( $rows ) > 1 && isset( $rows[1]['version'] ) ) ? $rows[1]['version'] : false;
+        }
         $versions = $db->arrayQuery( "SELECT version FROM ezcontentobject_version
                                       WHERE contentobject_id='$this->ID'
                                       ORDER BY version DESC", array( 'limit' => 2 ) );
@@ -2786,10 +3647,17 @@ class eZContentObject extends eZPersistentObject
     function getVersionCount()
     {
         $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentobject_version', [
+                [ '$match' => [ 'contentobject_id' => (int) $this->ID ] ],
+                [ '$count' => 'version_count' ],
+            ] );
+            return ( !empty( $rows ) && isset( $rows[0]['version_count'] ) ) ? (int) $rows[0]['version_count'] : 0;
+        }
         $versionCount = $db->arrayQuery( "SELECT ( COUNT( version ) ) AS version_count FROM ezcontentobject_version
                        WHERE contentobject_id='$this->ID'" );
         return $versionCount[0]["version_count"];
-
     }
 
     /**
@@ -2939,12 +3807,88 @@ class eZContentObject extends eZPersistentObject
         }
 
         $fromObjectID =(int) $fromObjectID;
+        $toObjectID   =(int) $toObjectID;
         $attributeID =(int) $attributeID;
         $fromObjectVersion =(int) $fromObjectVersion;
         $relationBaseType = ( $relationType & eZContentObject::RELATION_ATTRIBUTE ) ?
                                 eZContentObject::RELATION_ATTRIBUTE :
                                 eZContentObject::RELATION_COMMON | eZContentObject::RELATION_EMBED | eZContentObject::RELATION_LINK;
         $relationTypeMatch = $db->bitAnd( 'relation_type', $relationBaseType );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $existingRows = $db->aggregate( 'ezcontentobject_link', [ [ '$match' => [
+                'from_contentobject_id'      => $fromObjectID,
+                'from_contentobject_version' => $fromObjectVersion,
+                'to_contentobject_id'        => $toObjectID,
+                'contentclassattribute_id'   => $attributeID,
+            ] ] ] );
+            $existingCount = count( $existingRows );
+            if ( $existingCount == 0 )
+            {
+                $db->begin();
+                try
+                {
+                    try
+                    {
+                        $db->insert( 'ezcontentobject_link', [
+                            'from_contentobject_id'      => $fromObjectID,
+                            'from_contentobject_version' => $fromObjectVersion,
+                            'to_contentobject_id'        => $toObjectID,
+                            'contentclassattribute_id'   => $attributeID,
+                            'relation_type'              => $relationType,
+                        ] );
+                    }
+                    catch ( Throwable $e )
+                    {
+                        // nothing of a transaction that failed half way is committed by a later commit()
+                        if ( $db->transactionCounter() > 0 )
+                            $db->rollback();
+                        throw $e;
+                    }
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
+                $db->commit();
+            }
+            elseif ( $existingCount > 0 && $attributeID == 0 && ( eZContentObject::RELATION_ATTRIBUTE & $relationType ) == 0 )
+            {
+                $db->begin();
+                try
+                {
+                    try
+                    {
+                        $existingType = (int)( $existingRows[0]['relation_type'] ?? 0 );
+                        $db->upsert( 'ezcontentobject_link',
+                            [ 'from_contentobject_id' => $fromObjectID, 'from_contentobject_version' => $fromObjectVersion,
+                              'to_contentobject_id' => $toObjectID, 'contentclassattribute_id' => $attributeID ],
+                            [ 'relation_type' => $existingType | $relationType ]
+                        );
+                    }
+                    catch ( Throwable $e )
+                    {
+                        // nothing of a transaction that failed half way is committed by a later commit()
+                        if ( $db->transactionCounter() > 0 )
+                            $db->rollback();
+                        throw $e;
+                    }
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
+                $db->commit();
+            }
+        }
+        else
+        {
         $query = "SELECT count(*) AS count
                   FROM   ezcontentobject_link
                   WHERE  from_contentobject_id=$fromObjectID AND
@@ -2957,8 +3901,28 @@ class eZContentObject extends eZPersistentObject
         if ( !isset( $count[0]['count'] ) ||  $count[0]['count'] == '0'  )
         {
             $db->begin();
-            $db->query( "INSERT INTO ezcontentobject_link ( from_contentobject_id, from_contentobject_version, to_contentobject_id, contentclassattribute_id, relation_type )
+            try
+            {
+                try
+                {
+                    $db->query( "INSERT INTO ezcontentobject_link ( from_contentobject_id, from_contentobject_version, to_contentobject_id, contentclassattribute_id, relation_type )
                          VALUES ( $fromObjectID, $fromObjectVersion, $toObjectID, $attributeID, $relationType )" );
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
         }
         elseif ( isset( $count[0]['count'] ) &&
@@ -2967,14 +3931,35 @@ class eZContentObject extends eZPersistentObject
                  (eZContentObject::RELATION_ATTRIBUTE & $relationType) == 0 )
         {
             $db->begin();
-            $newRelationType = $db->bitOr( 'relation_type', $relationType );
-            $db->query( "UPDATE ezcontentobject_link
+            try
+            {
+                try
+                {
+                    $newRelationType = $db->bitOr( 'relation_type', $relationType );
+                    $db->query( "UPDATE ezcontentobject_link
                          SET    relation_type = $newRelationType
                          WHERE  from_contentobject_id=$fromObjectID AND
                                 from_contentobject_version=$fromObjectVersion AND
                                 to_contentobject_id=$toObjectID AND
                                 contentclassattribute_id=$attributeID" );
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
+        }
         }
     }
 
@@ -3020,49 +4005,84 @@ class eZContentObject extends eZPersistentObject
 
         $lastRelationType = 0;
         $db->begin();
-        if ( !$attributeID && ( $fromObjectVersion != $this->CurrentVersion || $this->CurrentVersion == 1 ) )
+        try
         {
-            // Querying only for object level relations.
-            $rows = $db->arrayQuery( "SELECT * FROM ezcontentobject_link
+            try
+            {
+                if ( !$attributeID && ( $fromObjectVersion != $this->CurrentVersion || $this->CurrentVersion == 1 ) )
+                {
+                    // Querying only for object level relations.
+                    if ( $db->databaseName() === 'mongo' )
+                    {
+                        $linkMatchMongo = [
+                            'from_contentobject_id'      => $fromObjectID,
+                            'from_contentobject_version' => $fromObjectVersion,
+                            'contentclassattribute_id'   => 0,
+                        ];
+                        if ( $toObjectID !== false ) $linkMatchMongo['to_contentobject_id'] = (int) $toObjectID;
+                        $rows = $db->aggregate( 'ezcontentobject_link', [
+                            [ '$match' => $linkMatchMongo ],
+                        ] );
+                    }
+                    else
+                    {
+                        $rows = $db->arrayQuery( "SELECT * FROM ezcontentobject_link
                                       WHERE from_contentobject_id=$fromObjectID
                                         AND from_contentobject_version=$fromObjectVersion
                                         AND contentclassattribute_id='0'
                                         $toObjectCondition" );
-            if ( !empty( $rows ) )
-            {
-                $lastRow = end( $rows );
-                // Remember type in order to later compare with given $relationType and determine if it is composite.
-                $lastRelationType = (int) $lastRow['relation_type'];
-            }
-        }
+                    }
+                    if ( !empty( $rows ) )
+                    {
+                        $lastRow = end( $rows );
+                        // Remember type in order to later compare with given $relationType and determine if it is composite.
+                        $lastRelationType = (int) $lastRow['relation_type'];
+                    }
+                }
 
-        if ( 0 !== ( eZContentObject::RELATION_ATTRIBUTE & $relationType ) ||
-             0 != $attributeID ||
-             $relationType == $lastRelationType )
-        {
-            $db->query( "DELETE FROM ezcontentobject_link
+                if ( 0 !== ( eZContentObject::RELATION_ATTRIBUTE & $relationType ) ||
+                     0 != $attributeID ||
+                     $relationType == $lastRelationType )
+                {
+                    $db->query( "DELETE FROM ezcontentobject_link
                          WHERE       from_contentobject_id=$fromObjectID AND
                                      from_contentobject_version=$fromObjectVersion $classAttributeCondition $toObjectCondition" );
-        }
-        else
-        {
-            if ( $db->databaseName() == 'oracle' )
-            {
-                $notRelationType = - ( $relationType + 1 );
-                $db->query( "UPDATE ezcontentobject_link
+                }
+                else
+                {
+                    if ( $db->databaseName() == 'oracle' )
+                    {
+                        $notRelationType = - ( $relationType + 1 );
+                        $db->query( "UPDATE ezcontentobject_link
                              SET    relation_type = " . $db->bitAnd( 'relation_type', $notRelationType ) . "
                              WHERE  from_contentobject_id=$fromObjectID AND
                                     from_contentobject_version=$fromObjectVersion $classAttributeCondition $toObjectCondition" );
-            }
-            else
-            {
-                $db->query( "UPDATE ezcontentobject_link
+                    }
+                    else
+                    {
+                        $db->query( "UPDATE ezcontentobject_link
                              SET    relation_type = ( relation_type & ".(~$relationType)." )
                              WHERE  from_contentobject_id=$fromObjectID AND
                                     from_contentobject_version=$fromObjectVersion $classAttributeCondition $toObjectCondition" );
+                    }
+                }
+
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
         }
-
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -3081,23 +4101,67 @@ class eZContentObject extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
+        try
+        {
+            try
+            {
 
-        $relations = $db->arrayQuery( "SELECT to_contentobject_id, relation_type FROM ezcontentobject_link
+                if ( $db->databaseName() === 'mongo' )
+                {
+                    $relations = $db->aggregate( 'ezcontentobject_link', [
+                        [ '$match'   => [
+                            'contentclassattribute_id'   => 0,
+                            'from_contentobject_id'      => (int) $objectID,
+                            'from_contentobject_version' => (int) $currentVersion,
+                        ] ],
+                        [ '$project' => [ 'to_contentobject_id' => 1, 'relation_type' => 1, '_id' => 0 ] ],
+                    ] );
+                    foreach ( $relations as $relation )
+                    {
+                        $db->insert( 'ezcontentobject_link', [
+                            'contentclassattribute_id'   => 0,
+                            'from_contentobject_id'      => (int) $newObjectID,
+                            'from_contentobject_version' => (int) $newVersion,
+                            'to_contentobject_id'        => (int) $relation['to_contentobject_id'],
+                            'relation_type'              => (int) $relation['relation_type'],
+                        ] );
+                    }
+                }
+                else
+                {
+                    $relations = $db->arrayQuery( "SELECT to_contentobject_id, relation_type FROM ezcontentobject_link
                                        WHERE contentclassattribute_id='0'
                                          AND from_contentobject_id='$objectID'
                                          AND from_contentobject_version='$currentVersion'" );
-        foreach ( $relations as $relation )
-        {
-            $toContentObjectID = $relation['to_contentobject_id'];
-            $relationType = $relation['relation_type'];
-            $db->query( "INSERT INTO ezcontentobject_link( contentclassattribute_id,
+                    foreach ( $relations as $relation )
+                    {
+                        $toContentObjectID = $relation['to_contentobject_id'];
+                        $relationType = $relation['relation_type'];
+                        $db->query( "INSERT INTO ezcontentobject_link( contentclassattribute_id,
                                                            from_contentobject_id,
                                                            from_contentobject_version,
                                                            to_contentobject_id,
                                                            relation_type )
                          VALUES ( '0', '$newObjectID', '$newVersion', '$toContentObjectID', '$relationType' )" );
-        }
+                    }
+                }
 
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -3300,6 +4364,9 @@ class eZContentObject extends eZPersistentObject
             {
                 $query .= "ezcontentobject_link.contentclassattribute_id, ";
             }
+            // ezcontentclass is the last table before the sorting joins: MySQL and PostgreSQL bind
+            // a JOIN tighter than a comma, so its ON clause (class_name sorting joins the class names
+            // on ezcontentclass.id) sees only the table right before it.
             $query .= "
                         ezcontentclass.serialized_name_list AS class_serialized_name_list,
                         ezcontentclass.identifier as contentclass_identifier,
@@ -3307,10 +4374,10 @@ class eZContentObject extends eZPersistentObject
                         ezcontentobject.*, ezcontentobject_name.name as name, ezcontentobject_name.real_translation
                         $sortingInfo[attributeTargetSQL]
                      FROM
-                        ezcontentclass,
                         ezcontentobject,
                         ezcontentobject_link,
-                        ezcontentobject_name
+                        ezcontentobject_name,
+                        ezcontentclass
                         $sortingInfo[attributeFromSQL]
                      WHERE
                         ezcontentclass.id=ezcontentobject.contentclass_id AND
@@ -3325,7 +4392,112 @@ class eZContentObject extends eZPersistentObject
                         ezcontentobject.current_version = ezcontentobject_name.content_version AND
                         " . eZContentLanguage::sqlFilter( 'ezcontentobject_name', 'ezcontentobject' ) . "
                         $sortingString";
-        if ( !$offset && !$limit )
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $linkMatch = [ 'relation_type' => [ '$bitsAnySet' => (int)$relationTypeMask ] ];
+            if ( $attributeID )
+                $linkMatch['contentclassattribute_id'] = (int)$attributeID;
+
+            if ( !$reverseRelatedObjects )
+            {
+                $linkMatch['from_contentobject_id']      = $objectID;
+                $linkMatch['from_contentobject_version'] = $fromObjectVersion;
+                $localField   = 'to_contentobject_id';
+            }
+            else
+            {
+                $linkMatch['to_contentobject_id'] = $objectID;
+                $localField   = 'from_contentobject_id';
+            }
+
+            $pipeline = [
+                [ '$match'  => $linkMatch ],
+                [ '$lookup' => [
+                    'from'         => 'ezcontentobject',
+                    'localField'   => $localField,
+                    'foreignField' => 'id',
+                    'as'           => '_obj',
+                ] ],
+                [ '$unwind' => '$_obj' ],
+                [ '$match'  => [ '_obj.status' => eZContentObject::STATUS_PUBLISHED ] ],
+                [ '$lookup' => [
+                    'from'         => 'ezcontentclass',
+                    'localField'   => '_obj.contentclass_id',
+                    'foreignField' => 'id',
+                    'as'           => '_cls',
+                ] ],
+                [ '$unwind' => '$_cls' ],
+                [ '$match'  => [ '_cls.version' => 0 ] ],
+                [ '$lookup' => [
+                    'from'     => 'ezcontentobject_name',
+                    'let'      => [ 'oid' => '$_obj.id', 'ver' => '$_obj.current_version' ],
+                    'pipeline' => [
+                        [ '$match' => [ '$expr' => [ '$and' => [
+                            [ '$eq' => [ '$contentobject_id', '$$oid' ] ],
+                            [ '$eq' => [ '$content_version',  '$$ver' ] ],
+                        ] ] ] ],
+                        [ '$limit' => 1 ],
+                    ],
+                    'as' => '_name',
+                ] ],
+                [ '$unwind' => [ 'path' => '$_name', 'preserveNullAndEmptyArrays' => true ] ],
+                [ '$addFields' => [
+                    'class_serialized_name_list' => '$_cls.serialized_name_list',
+                    'contentclass_identifier'    => '$_cls.identifier',
+                    'is_container'               => '$_cls.is_container',
+                    'name'                       => [ '$ifNull' => [ '$_name.name', '' ] ],
+                    'real_translation'           => [ '$ifNull' => [ '$_name.real_translation', '' ] ],
+                    'id'                         => '$_obj.id',
+                    'contentclass_id'            => '$_obj.contentclass_id',
+                    'current_version'            => '$_obj.current_version',
+                    'owner_id'                   => '$_obj.owner_id',
+                    'published'                  => '$_obj.published',
+                    'modified'                   => '$_obj.modified',
+                    'section_id'                 => '$_obj.section_id',
+                    'status'                     => '$_obj.status',
+                    'language_mask'              => '$_obj.language_mask',
+                    'initial_language_id'        => '$_obj.initial_language_id',
+                    'remote_id'                  => '$_obj.remote_id',
+                ] ],
+                [ '$project' => [ '_id' => 0, '_obj' => 0, '_cls' => 0, '_name' => 0 ] ],
+            ];
+
+            if ( isset( $params['RelatedClassIdentifiers'] ) && is_array( $params['RelatedClassIdentifiers'] ) && !empty( $params['RelatedClassIdentifiers'] ) )
+                $pipeline[] = [ '$match' => [ 'contentclass_identifier' => [ '$in' => $params['RelatedClassIdentifiers'] ] ] ];
+
+            $sortByParam = [];
+            if ( is_array( $params ) && isset( $params['SortBy'] ) && is_array( $params['SortBy'] ) )
+            {
+                $sortByParam = is_array( $params['SortBy'][0] ) ? $params['SortBy'] : [ $params['SortBy'] ];
+            }
+            if ( !empty( $sortByParam ) )
+            {
+                $sortMap = [
+                    'class_identifier' => 'contentclass_identifier',
+                    'modified'         => 'modified',
+                    'name'             => 'name',
+                    'published'        => 'published',
+                    'section'          => 'section_id',
+                ];
+                $mongoSort = [];
+                foreach ( $sortByParam as $t )
+                {
+                    // false means descending in eZ's SortBy arrays; a string
+                    // 'desc' means the same. Accept both.
+                    $direction = $t[1] ?? true;
+                    $mongoSort[$sortMap[$t[0]] ?? $t[0]] = is_bool( $direction )
+                        ? ( $direction ? 1 : -1 )
+                        : ( strtolower( (string)$direction ) === 'desc' ? -1 : 1 );
+                }
+                $pipeline[] = [ '$sort' => $mongoSort ];
+            }
+
+            if ( $offset ) $pipeline[] = [ '$skip'  => (int)$offset ];
+            if ( $limit  ) $pipeline[] = [ '$limit' => (int)$limit  ];
+
+            $relatedObjects = $db->aggregate( 'ezcontentobject_link', $pipeline );
+        }
+        elseif ( !$offset && !$limit )
         {
             $relatedObjects = $db->arrayQuery( $query );
         }
@@ -3710,6 +4882,32 @@ class eZContentObject extends eZPersistentObject
                     $relationTypeMasking
                     $showInvisibleNodesCond";
 
+        if ( $db->databaseName() === 'mongo' ) {
+            if ( $reverseRelatedObjects ) {
+                if ( is_array( $objectID ) ) {
+                    if ( count( $objectID ) === 0 ) return 0;
+                    $linkFilter = [ 'to_contentobject_id' => [ '$in' => array_map( 'intval', $objectID ) ] ];
+                } else {
+                    $linkFilter = [ 'to_contentobject_id' => (int)$objectID ];
+                }
+            } else {
+                $linkFilter = [
+                    'from_contentobject_id'      => (int)$objectID,
+                    'from_contentobject_version' => $version,
+                ];
+            }
+            if ( $attributeID ) {
+                $linkFilter['contentclassattribute_id'] = (int)$attributeID;
+            }
+            if ( $relationTypeMask ) {
+                $linkFilter['relation_type'] = [ '$bitsAnySet' => (int)$relationTypeMask ];
+            }
+            $rows = $db->aggregate( 'ezcontentobject_link', [
+                [ '$match' => $linkFilter ],
+                [ '$count' => 'count' ],
+            ] );
+            return !empty( $rows ) ? (int)$rows[0]['count'] : 0;
+        }
         $rows = $db->arrayQuery( $query );
         return $rows[0]['count'];
     }
@@ -3718,9 +4916,6 @@ class eZContentObject extends eZPersistentObject
      * Returns the number of objects to which this object is related.
      *
      * @see relatedObjectCount()
-     *
-     * @param int|bool $version
-     * @param int|bool $attributeID
      * @param array|bool $params
      * @return int
      */
@@ -3788,6 +4983,101 @@ class eZContentObject extends eZPersistentObject
     }
 
     /**
+     * Returns the parent node of the main location of the current version, for an object that was never published.
+     *
+     * Such an object has no nodes yet, so parentNodeIDArray() is empty; the node assignment of the current version
+     * names where it will be published.
+     *
+     * @return int[] One parent node ID, or none for a published object or a version without node assignment
+     */
+    function draftParentNodeIDArray()
+    {
+        $mainAssignment = $this->draftMainNodeAssignment();
+        return $mainAssignment ? array( (int)$mainAssignment->attribute( 'parent_node' ) ) : array();
+    }
+
+    /**
+     * Returns the main node assignment of the current version, for an object that was never published.
+     *
+     * It names the location the object will be published under. The access checks use it for the rules that apply to
+     * such an object only: someone who may create the object under that parent may edit it (at every version, a
+     * rejected first version is edited as version 2 and later), and for edit a Subtree or User_Subtree limitation
+     * counts that location.
+     *
+     * @return eZNodeAssignment|null null for a published object or a version without node assignment
+     */
+    function draftMainNodeAssignment()
+    {
+        if ( $this->attribute( 'status' ) != self::STATUS_DRAFT )
+        {
+            return null;
+        }
+        return self::mainNodeAssignmentOf( $this->currentVersionNodeAssignments() );
+    }
+
+    /**
+     * Returns the node assignments of the current version.
+     *
+     * @return eZNodeAssignment[]
+     */
+    function currentVersionNodeAssignments()
+    {
+        $assignments = eZNodeAssignment::fetchForObject( $this->attribute( 'id' ), $this->attribute( 'current_version' ) );
+        return is_array( $assignments ) ? $assignments : array();
+    }
+
+    /**
+     * Returns the main assignment of a list of node assignments: the one marked main, else the first.
+     *
+     * @param eZNodeAssignment[] $assignments
+     * @return eZNodeAssignment|null null for an empty list
+     */
+    static function mainNodeAssignmentOf( $assignments )
+    {
+        $mainAssignment = null;
+        foreach ( (array)$assignments as $assignment )
+        {
+            if ( !is_object( $assignment ) )
+            {
+                continue;
+            }
+            if ( $mainAssignment === null || ( $assignment->attribute( 'is_main' ) && !$mainAssignment->attribute( 'is_main' ) ) )
+            {
+                $mainAssignment = $assignment;
+            }
+        }
+        return $mainAssignment;
+    }
+
+    /**
+     * Returns whether the user (by default the current one) may create an object like this one under the parent of
+     * its main node assignment, for an object that was never published: 1 or 0, or null when the rule does not apply
+     * (a published object, or one without node assignment).
+     *
+     * The edit checks fall back to this rule, at every version of such an object.
+     *
+     * @param string|bool $language a language code, or false
+     * @param int|bool $userID the user to check the access for; false for the current user
+     * @return int|null
+     */
+    function draftCreateAccess( $language = false, $userID = false )
+    {
+        $mainAssignment = $this->draftMainNodeAssignment();
+        if ( !$mainAssignment )
+        {
+            return null;
+        }
+        $parentObj = $mainAssignment->attribute( 'parent_contentobject' );
+        if ( !$parentObj instanceof eZContentObject )
+        {
+            eZDebug::writeError( "Error retrieving parent object of main node for object id: " . $this->attribute( 'id' ), __METHOD__ );
+            return 0;
+        }
+        return $parentObj->checkAccess( 'create', $this->attribute( 'contentclass_id' ),
+                                        $parentObj->attribute( 'contentclass_id' ), false, $language, $userID ) ? 1 : 0;
+    }
+
+    /**
      * Creates and returns a new node assignment that will place the object as child of node $nodeID.
      *
      * The returned assignment will already be stored in the database
@@ -3842,11 +5132,31 @@ class eZContentObject extends eZPersistentObject
 
             $db = eZDB::instance();
             $db->begin();
-            $contentObject = $class->instantiateIn( $languageCode, false, $sectionID, false, eZContentObjectVersion::STATUS_INTERNAL_DRAFT );
-            $nodeAssignment = $contentObject->createNodeAssignment( $parentNode->attribute( 'node_id' ),
-                                                                    true, $remoteID,
-                                                                    $class->attribute( 'sort_field' ),
-                                                                    $class->attribute( 'sort_order' ) );
+            try
+            {
+                try
+                {
+                    $contentObject = $class->instantiateIn( $languageCode, false, $sectionID, false, eZContentObjectVersion::STATUS_INTERNAL_DRAFT );
+                    $nodeAssignment = $contentObject->createNodeAssignment( $parentNode->attribute( 'node_id' ),
+                                                                            true, $remoteID,
+                                                                            $class->attribute( 'sort_field' ),
+                                                                            $class->attribute( 'sort_order' ) );
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
             return $contentObject;
         }
@@ -3897,12 +5207,27 @@ class eZContentObject extends eZPersistentObject
         {
             return false;
         }
+        $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $filter = [ 'contentobject_id' => (int)$contentobjectID ];
+            if ( eZINI::instance()->variable( 'SiteAccessSettings', 'ShowHiddenNodes' ) !== 'true' )
+            {
+                $filter['is_invisible'] = 0;
+            }
+            $pipeline = [
+                [ '$match' => $filter ],
+                [ '$count' => 'node_count' ],
+            ];
+            $rows = $db->aggregate( 'ezcontentobject_tree', $pipeline );
+            return ( !empty( $rows ) && $rows[0]['node_count'] > 0 );
+        }
         $visibilitySQL = '';
         if ( eZINI::instance()->variable( 'SiteAccessSettings', 'ShowHiddenNodes' ) !== 'true' )
         {
             $visibilitySQL = "AND ezcontentobject_tree.is_invisible = 0 ";
         }
-        $rows = eZDB::instance()->arrayQuery(
+        $rows = $db->arrayQuery(
             "SELECT COUNT(ezcontentobject_tree.node_id) AS node_count " .
             "FROM ezcontentobject_tree " .
             "INNER JOIN ezcontentobject ON (ezcontentobject_tree.contentobject_id = ezcontentobject.id) " .
@@ -3912,20 +5237,46 @@ class eZContentObject extends eZPersistentObject
     }
 
     /**
-     * Returns the node assignments for the current object.
+     * The nodes this object is placed at.
+     *
+     * $offset and $limit are honoured by the query rather than by whatever
+     * reads the result. An object can have any number of locations - a widely
+     * reused piece of content can have tens of thousands - and loading them
+     * all to show twenty five is what takes a page down.
+     *
+     * $sortField sorts in the database for the same reason: with one page in
+     * hand there is nothing to sort afterwards. It is one of the keys of
+     * sortColumnsForAssignedNodes(), and anything else is ignored, so the
+     * value can come straight off a url without being able to reach the sql.
      *
      * @param boolean $asObject
      * @param boolean $checkVisibility if true, the visibility and the setting
      * site.ini/[SiteAccessSettings]/ShowHiddenNodes are taken into account.
+     * @param int|false $offset
+     * @param int|false $limit
+     * @param string|false $sortField
+     * @param string $sortOrder 'asc' or 'desc'
      * @return eZContentObjectTreeNode[]|array[]
      */
-    function assignedNodes( $asObject = true, $checkVisibility = false )
+    function assignedNodes( $asObject = true, $checkVisibility = false, $offset = false, $limit = false,
+                            $sortField = false, $sortOrder = 'asc' )
     {
         $contentobjectID = $this->attribute( 'id' );
         if ( $contentobjectID == null )
         {
             return array();
         }
+
+        $queryParameters = array();
+        if ( $limit !== false && (int) $limit > 0 )
+            $queryParameters = array( 'offset' => (int) $offset, 'limit' => (int) $limit );
+
+        // An unknown column sorts the way the list has always sorted, in tree
+        // order, rather than failing: the value arrives from a url.
+        $sortColumns = self::sortColumnsForAssignedNodes();
+        $sortField   = ( is_string( $sortField ) && isset( $sortColumns[$sortField] ) ) ? $sortField : false;
+        $sortOrder   = ( strtolower( (string) $sortOrder ) === 'desc' ) ? 'DESC' : 'ASC';
+
         $visibilitySQL = '';
         if (
             $checkVisibility === true
@@ -3934,7 +5285,127 @@ class eZContentObject extends eZPersistentObject
         {
             $visibilitySQL = "AND ezcontentobject_tree.is_invisible = 0 ";
         }
-        $nodesListArray = eZDB::instance()->arrayQuery(
+        $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $matchStage = [ 'contentobject_id' => (int)$contentobjectID ];
+            if ( $checkVisibility === true
+                 && eZINI::instance()->variable( 'SiteAccessSettings', 'ShowHiddenNodes' ) !== 'true' )
+            {
+                $matchStage['is_invisible'] = 0;
+            }
+            $pipeline = [
+                [ '$match' => $matchStage ],
+                [ '$lookup' => [
+                    'from'         => 'ezcontentobject',
+                    'localField'   => 'contentobject_id',
+                    'foreignField' => 'id',
+                    'as'           => '_obj',
+                ] ],
+                [ '$unwind' => [ 'path' => '$_obj', 'preserveNullAndEmptyArrays' => true ] ],
+                [ '$lookup' => [
+                    'from'         => 'ezcontentclass',
+                    'localField'   => '_obj.contentclass_id',
+                    'foreignField' => 'id',
+                    'as'           => '_cls',
+                ] ],
+                [ '$unwind' => [ 'path' => '$_cls', 'preserveNullAndEmptyArrays' => true ] ],
+                [ '$match' => [ '$or' => [ [ '_cls.version' => 0 ], [ '_cls' => [ '$exists' => false ] ] ] ] ],
+                [ '$addFields' => [
+                    'contentclass_id'            => '$_obj.contentclass_id',
+                    'current_version'            => '$_obj.current_version',
+                    'initial_language_id'        => '$_obj.initial_language_id',
+                    'language_mask'              => '$_obj.language_mask',
+                    'modified'                   => '$_obj.modified',
+                    'name'                       => '$_obj.name',
+                    'owner_id'                   => '$_obj.owner_id',
+                    'published'                  => '$_obj.published',
+                    'object_remote_id'           => '$_obj.remote_id',
+                    'section_id'                 => '$_obj.section_id',
+                    'status'                     => '$_obj.status',
+                    'class_serialized_name_list' => '$_cls.serialized_name_list',
+                    'class_identifier'           => '$_cls.identifier',
+                    'is_container'               => '$_cls.is_container',
+                ] ],
+                [ '$project' => [ '_id' => 0, '_obj' => 0, '_cls' => 0 ] ],
+            ];
+
+            // The same sort as the sql branch. path_string is appended for the
+            // same reason: a stable order while paging.
+            $mongoDirection = ( $sortOrder === 'DESC' ) ? -1 : 1;
+            $mongoSort      = [];
+
+            switch ( $sortField )
+            {
+                case 'path':
+                    $mongoSort['path_identification_string'] = $mongoDirection;
+                    break;
+
+                case 'visibility':
+                    $mongoSort['is_invisible'] = $mongoDirection;
+                    $mongoSort['is_hidden']    = $mongoDirection;
+                    break;
+
+                case 'main':
+                    $pipeline[] = [ '$addFields' => [
+                        'sort_is_main' => [ '$cond' => [
+                            [ '$eq' => [ '$node_id', '$main_node_id' ] ], 1, 0 ] ] ] ];
+                    $mongoSort['sort_is_main'] = $mongoDirection;
+                    break;
+
+                case 'children':
+                    $pipeline[] = [ '$lookup' => [
+                        'from'         => 'ezcontentobject_tree',
+                        'localField'   => 'node_id',
+                        'foreignField' => 'parent_node_id',
+                        'as'           => '_kids',
+                    ] ];
+                    $pipeline[] = [ '$addFields' => [ 'sort_children_count' => [ '$size' => '$_kids' ] ] ];
+                    $pipeline[] = [ '$project' => [ '_kids' => 0 ] ];
+                    $mongoSort['sort_children_count'] = $mongoDirection;
+                    break;
+            }
+
+            $mongoSort['path_string'] = 1;
+            $pipeline[] = [ '$sort' => $mongoSort ];
+
+            // The same window as the sql branch, so a caller asking for one
+            // page gets one page whichever database is underneath.
+            if ( $limit !== false && (int) $limit > 0 )
+            {
+                if ( (int) $offset > 0 )
+                    $pipeline[] = [ '$skip' => (int) $offset ];
+
+                $pipeline[] = [ '$limit' => (int) $limit ];
+            }
+
+            $nodesListArray = $db->aggregate( 'ezcontentobject_tree', $pipeline );
+            if ( $nodesListArray === false ) $nodesListArray = [];
+        }
+        else
+        {
+        // Two of the sortable columns are not stored. They are computed only
+        // when they are the one being sorted on, so the ordinary listing pays
+        // nothing for them - the per row count in particular is the expensive
+        // part of drawing this list and there is no reason to run it twice.
+        $extraColumnsSQL = '';
+        if ( $sortField === 'children' )
+            $extraColumnsSQL = ", ( SELECT COUNT(*) FROM ezcontentobject_tree ezchild "
+                             . "WHERE ezchild.parent_node_id = ezcontentobject_tree.node_id ) AS sort_children_count ";
+        else if ( $sortField === 'main' )
+            $extraColumnsSQL = ", CASE WHEN ezcontentobject_tree.node_id = ezcontentobject_tree.main_node_id "
+                             . "THEN 1 ELSE 0 END AS sort_is_main ";
+
+        // path_string is kept as the last key so that a sort on a column full
+        // of equal values - every location visible, one location main - stays
+        // in the same order from one page to the next instead of being left to
+        // the database to decide, which would drop and repeat rows while paging.
+        $orderSQL = "ORDER BY path_string";
+        if ( $sortField !== false )
+            $orderSQL = "ORDER BY " . implode( " $sortOrder, ", explode( ', ', $sortColumns[$sortField] ) )
+                      . " $sortOrder, path_string";
+
+        $nodesListArray = $db->arrayQuery(
             "SELECT " .
             "ezcontentobject.contentclass_id, ezcontentobject.current_version, ezcontentobject.initial_language_id, ezcontentobject.language_mask, " .
             "ezcontentobject.modified, ezcontentobject.name, ezcontentobject.owner_id, ezcontentobject.published, ezcontentobject.remote_id AS object_remote_id, ezcontentobject.section_id, " .
@@ -3944,19 +5415,64 @@ class eZContentObject extends eZPersistentObject
             "ezcontentobject_tree.sort_field, ezcontentobject_tree.sort_order, ezcontentclass.serialized_name_list as class_serialized_name_list, " .
             "ezcontentclass.identifier as class_identifier, " .
             "ezcontentclass.is_container as is_container " .
+            $extraColumnsSQL .
             "FROM ezcontentobject_tree " .
             "INNER JOIN ezcontentobject ON (ezcontentobject_tree.contentobject_id = ezcontentobject.id) " .
             "INNER JOIN ezcontentclass ON (ezcontentclass.version = 0 AND ezcontentclass.id = ezcontentobject.contentclass_id) " .
             "WHERE contentobject_id = $contentobjectID " .
             $visibilitySQL .
-            "ORDER BY path_string"
+            $orderSQL,
+            $queryParameters
         );
+        } // end mongo/sql branch
         if ( $asObject == true )
         {
             return eZContentObjectTreeNode::makeObjectsArray( $nodesListArray, true, array( "id" => $contentobjectID ) );
         }
         else
             return $nodesListArray;
+    }
+
+    /**
+     * How many nodes this object is placed at.
+     *
+     * Counted in the database. A pager needs the total to know how many pages
+     * there are, and fetching the rows to count them would undo the point of
+     * paging them.
+     *
+     * @param bool $checkVisibility
+     * @return int
+     */
+    function assignedNodeCount( $checkVisibility = false )
+    {
+        $contentobjectID = (int) $this->attribute( 'id' );
+
+        if ( !$contentobjectID )
+            return 0;
+
+        $db = eZDB::instance();
+
+        $visibilitySQL = '';
+        if ( $checkVisibility === true
+             && eZINI::instance()->variable( 'SiteAccessSettings', 'ShowHiddenNodes' ) !== 'true' )
+            $visibilitySQL = 'AND is_invisible = 0 ';
+
+        if ( $db->databaseName() === 'mongo' )
+        {
+            // The SQL below narrows to visible nodes when asked; this branch
+            // ignored that and counted every location, so a hidden one still
+            // added a page to the pager.
+            $conditions = array( 'contentobject_id' => $contentobjectID );
+            if ( $visibilitySQL !== '' )
+                $conditions['is_invisible'] = 0;
+
+            return $db->count( 'ezcontentobject_tree', $conditions );
+        }
+
+        $rows = $db->arrayQuery( "SELECT COUNT(*) AS count FROM ezcontentobject_tree "
+                               . "WHERE contentobject_id = $contentobjectID " . $visibilitySQL );
+
+        return isset( $rows[0]['count'] ) ? (int) $rows[0]['count'] : 0;
     }
 
     /**
@@ -4110,12 +5626,31 @@ class eZContentObject extends eZPersistentObject
      * @param int|bool $parentClassID Used to check access for object creation
      * @param bool $returnAccessList If true, returns access list instead of access result
      * @param string|bool $language
+     * @param int|bool $userID The user to check the access for; false for the current user
      * @return array|int 1 if has access, 0 if not, array if $returnAccessList is true
      */
-    function checkAccess( $functionName, $originalClassID = false, $parentClassID = false, $returnAccessList = false, $language = false )
+    function checkAccess( $functionName, $originalClassID = false, $parentClassID = false, $returnAccessList = false, $language = false, $userID = false )
+    {
+        $result = $this->checkAccessWithoutMemberGuard( $functionName, $originalClassID, $parentClassID, $returnAccessList, $language, $userID );
+        // An account with a location below a protected user group (membermanagement.ini) keeps an allowed function only
+        // when each such location allows it on its own (doc/eng-us/bc/6.0/member-management.md)
+        if ( !is_array( $result ) && $result == 1 && !$returnAccessList && class_exists( 'expMemberManagement' )
+             && !expMemberManagement::guardAllows( $this, $functionName, $userID ) )
+            return 0;
+        return $result;
+    }
+
+    /**
+     * checkAccess() without the member management guard; same parameters and result.
+     */
+    protected function checkAccessWithoutMemberGuard( $functionName, $originalClassID = false, $parentClassID = false, $returnAccessList = false, $language = false, $userID = false )
     {
         $classID = $originalClassID;
-        $user = eZUser::currentUser();
+        $user = eZUser::accessUser( $userID );
+        if ( !$user instanceof eZUser )
+        {
+            return 0;
+        }
         $userID = $user->attribute( 'contentobject_id' );
         $origFunctionName = $functionName;
 
@@ -4125,6 +5660,11 @@ class eZContentObject extends eZPersistentObject
         if ( is_string( $language ) && strlen( $language ) > 0 )
         {
             $language = eZContentLanguage::idByLocale( $language );
+            // An unknown language matches no Language limitation, instead of all of them.
+            if ( $language === false )
+            {
+                $language = 0;
+            }
         }
         else
         {
@@ -4194,24 +5734,15 @@ class eZContentObject extends eZPersistentObject
         {
             if ( $functionName == 'edit' )
             {
-                // Check if we have 'create' access under the main parent
-                if ( $this->attribute( 'current_version' ) == 1 && !$this->attribute( 'status' ) )
+                // Check if we have 'create' access under the main parent of an object that was never published,
+                // whatever version it is at (a rejected first version is edited as version 2 and later).
+                // When it is denied and the access list was asked for, the list is returned like for any
+                // other function: the access denied page reads it as an array.
+                $draftCreateAccess = (int)$this->draftCreateAccess( $originalLanguage, $userID );
+                if ( $draftCreateAccess || $returnAccessList === false )
                 {
-                    $mainNode = eZNodeAssignment::fetchForObject( $this->attribute( 'id' ), $this->attribute( 'current_version' ) );
-                    $parentObj = $mainNode[0]->attribute( 'parent_contentobject' );
-                    if ( $parentObj instanceof eZContentObject )
-                    {
-                        $result = $parentObj->checkAccess( 'create', $this->attribute( 'contentclass_id' ),
-                                                           $parentObj->attribute( 'contentclass_id' ), false, $originalLanguage );
-                        return $result;
-                    }
-                    else
-                    {
-                        eZDebug::writeError( "Error retrieving parent object of main node for object id: " . $this->attribute( 'id' ), __METHOD__ );
-                    }
+                    return $draftCreateAccess;
                 }
-
-                return 0;
             }
 
             if ( $returnAccessList === false )
@@ -4227,6 +5758,12 @@ class eZContentObject extends eZPersistentObject
         {
             $policies  =& $accessResult['policies'];
             $access = 'denied';
+            // The locations of the object are loaded once for all policies. A user whose role is assigned for
+            // many subtrees (a member of 120 teamrooms) has a policy for every one of them, and each asked the
+            // database for the same locations again.
+            $assignedNodes = null;
+            $draftParentPaths = null;
+            $nodeMainNodeIDs = array();
             foreach ( array_keys( $policies ) as $pkey  )
             {
                 $limitationArray =& $policies[ $pkey ];
@@ -4301,7 +5838,7 @@ class eZContentObject extends eZPersistentObject
 
                         case 'ParentDepth':
                         {
-                            $assignedNodes = $this->attribute( 'assigned_nodes' );
+                            $assignedNodes = $assignedNodes ?? $this->attribute( 'assigned_nodes' );
                             if ( count( $assignedNodes ) > 0 )
                             {
                                 foreach ( $assignedNodes as  $assignedNode )
@@ -4399,11 +5936,12 @@ class eZContentObject extends eZPersistentObject
                         case 'Owner':
                         case 'ParentOwner':
                         {
-                            // if limitation value == 2, anonymous limited to current session.
+                            // if limitation value == 2, anonymous limited to current session (only the current
+                            // user has a session to look at)
                             if ( in_array( 2, $limitationArray[$key] ) &&
                                  $user->isAnonymous() )
                             {
-                                $createdObjectIDList = eZPreferences::value( 'ObjectCreationIDList' );
+                                $createdObjectIDList = $userID == eZUser::currentUserID() ? eZPreferences::value( 'ObjectCreationIDList' ) : false;
                                 if ( $createdObjectIDList &&
                                      in_array( $this->ID, unserialize( $createdObjectIDList ) ) )
                                 {
@@ -4454,8 +5992,12 @@ class eZContentObject extends eZPersistentObject
                             $mainNodeID = $this->attribute( 'main_node_id' );
                             foreach ( $limitationArray[$key] as $nodeID )
                             {
-                                $node = eZContentObjectTreeNode::fetch( $nodeID, false, false );
-                                $limitationNodeID = $node['main_node_id'];
+                                if ( !array_key_exists( $nodeID, $nodeMainNodeIDs ) )
+                                {
+                                    $node = eZContentObjectTreeNode::fetch( $nodeID, false, false );
+                                    $nodeMainNodeIDs[$nodeID] = is_array( $node ) ? $node['main_node_id'] : null;
+                                }
+                                $limitationNodeID = $nodeMainNodeIDs[$nodeID];
                                 if ( $mainNodeID == $limitationNodeID )
                                 {
                                     $access = 'allowed';
@@ -4480,7 +6022,7 @@ class eZContentObject extends eZPersistentObject
                         case 'Subtree':
                         {
                             $accessSubtree = false;
-                            $assignedNodes = $this->attribute( 'assigned_nodes' );
+                            $assignedNodes = $assignedNodes ?? $this->attribute( 'assigned_nodes' );
                             if ( count( $assignedNodes ) != 0 )
                             {
                                 foreach (  $assignedNodes as  $assignedNode )
@@ -4500,22 +6042,17 @@ class eZContentObject extends eZPersistentObject
                             }
                             else
                             {
-                                $parentNodes = $this->attribute( 'parent_nodes' );
-                                if ( count( $parentNodes ) == 0 )
+                                $draftParentPaths = $draftParentPaths ?? $this->accessCheckParentPaths( $functionName );
+                                if ( !$draftParentPaths['has_parents'] &&
+                                     ( $this->attribute( 'owner_id' ) == $userID || $this->ID == $userID ) )
                                 {
-                                    if ( $this->attribute( 'owner_id' ) == $userID || $this->ID == $userID )
-                                    {
-                                        $access = 'allowed';
-                                        $accessSubtree = true;
-                                    }
+                                    $access = 'allowed';
+                                    $accessSubtree = true;
                                 }
                                 else
                                 {
-                                    foreach ( $parentNodes as $parentNode )
+                                    foreach ( $draftParentPaths['paths'] as $path )
                                     {
-                                        $parentNode = eZContentObjectTreeNode::fetch( $parentNode, false, false );
-                                        $path = $parentNode['path_string'];
-
                                         $subtreeArray = $limitationArray[$key];
                                         foreach ( $subtreeArray as $subtreeString )
                                         {
@@ -4545,7 +6082,7 @@ class eZContentObject extends eZPersistentObject
 
                         case 'User_Subtree':
                         {
-                            $assignedNodes = $this->attribute( 'assigned_nodes' );
+                            $assignedNodes = $assignedNodes ?? $this->attribute( 'assigned_nodes' );
                             if ( count( $assignedNodes ) != 0 )
                             {
                                 foreach (  $assignedNodes as  $assignedNode )
@@ -4563,21 +6100,16 @@ class eZContentObject extends eZPersistentObject
                             }
                             else
                             {
-                                $parentNodes = $this->attribute( 'parent_nodes' );
-                                if ( count( $parentNodes ) == 0 )
+                                $draftParentPaths = $draftParentPaths ?? $this->accessCheckParentPaths( $functionName );
+                                if ( !$draftParentPaths['has_parents'] &&
+                                     ( $this->attribute( 'owner_id' ) == $userID || $this->ID == $userID ) )
                                 {
-                                    if ( $this->attribute( 'owner_id' ) == $userID || $this->ID == $userID )
-                                    {
-                                        $access = 'allowed';
-                                    }
+                                    $access = 'allowed';
                                 }
                                 else
                                 {
-                                    foreach ( $parentNodes as $parentNode )
+                                    foreach ( $draftParentPaths['paths'] as $path )
                                     {
-                                        $parentNode = eZContentObjectTreeNode::fetch( $parentNode, false, false );
-                                        $path = $parentNode['path_string'];
-
                                         $subtreeArray = $limitationArray[$key];
                                         foreach ( $subtreeArray as $subtreeString )
                                         {
@@ -4614,6 +6146,17 @@ class eZContentObject extends eZPersistentObject
                                     $access = 'allowed';
                                 }
                             }
+                            // A limitation of an extension: its handler decides, without one it denies
+                            else if ( ezpContentLimitation::checkAccess( $key, $limitationArray[$key], $functionName, $this, $userID ) )
+                            {
+                                $access = 'allowed';
+                            }
+                            else
+                            {
+                                $access = 'denied';
+                                $limitationList = array( 'Limitation' => $key,
+                                                         'Required' => $limitationArray[$key] );
+                            }
                         }
                     }
                     if ( $access == 'denied' )
@@ -4630,27 +6173,11 @@ class eZContentObject extends eZPersistentObject
             {
                 if ( $functionName == 'edit' )
                 {
-                    // Check if we have 'create' access under the main parent
-                    if ( $this->attribute( 'current_version' ) == 1 && !$this->attribute( 'status' ) )
+                    // Check if we have 'create' access under the main parent of an object that was never published,
+                    // whatever version it is at (a rejected first version is edited as version 2 and later)
+                    $result = $this->draftCreateAccess( $originalLanguage, $userID );
+                    if ( $result !== null )
                     {
-                        $mainNode = eZNodeAssignment::fetchForObject( $this->attribute( 'id' ), $this->attribute( 'current_version' ) );
-                        $parentObj = $mainNode[0]->attribute( 'parent_contentobject' );
-
-                        if ( $parentObj instanceof eZContentObject )
-                        {
-                            $result = $parentObj->checkAccess( 'create', $this->attribute( 'contentclass_id' ),
-                                                               $parentObj->attribute( 'contentclass_id' ), false, $originalLanguage );
-                        }
-                        else
-                        {
-                            eZDebug::writeError( "Error retrieving parent object of main node for object id: " . $this->attribute( 'id' ), __METHOD__ );
-                            $result = 0;
-                        }
-
-                        if ( $result )
-                        {
-                            $access = 'allowed';
-                        }
                         return $result;
                     }
                 }
@@ -4678,6 +6205,39 @@ class eZContentObject extends eZPersistentObject
         }
     }
 
+    /**
+     * The paths a Subtree or User_Subtree limitation of checkAccess() is compared with for an object without
+     * locations: those of its parent nodes, and for edit those of the location an object that was never published
+     * will be published under, so that someone with a subtree policy there (an approver) can edit it. Read and the
+     * other functions keep someone else's draft closed.
+     *
+     * checkAccess() asks once and keeps the answer for all the policies it compares.
+     *
+     * @param string $functionName The function checkAccess() checks, 'edit' for move
+     * @return array 'has_parents' (bool, whether the object has parent nodes) and 'paths' (string[])
+     */
+    protected function accessCheckParentPaths( $functionName )
+    {
+        $parentNodes = $this->attribute( 'parent_nodes' );
+        $hasParents = count( $parentNodes ) > 0;
+        if ( !$hasParents && $functionName == 'edit' )
+        {
+            $parentNodes = $this->draftParentNodeIDArray();
+        }
+
+        $paths = array();
+        foreach ( $parentNodes as $parentNodeID )
+        {
+            $parentNode = eZContentObjectTreeNode::fetch( $parentNodeID, false, false );
+            if ( is_array( $parentNode ) )
+            {
+                $paths[] = $parentNode['path_string'];
+            }
+        }
+
+        return array( 'has_parents' => $hasParents, 'paths' => $paths );
+    }
+
     // code-template::create-block: class-list-from-policy, is-object
     // code-template::auto-generated:START class-list-from-policy
     // This code is automatically generated from templates/classlistfrompolicy.ctpl
@@ -4688,9 +6248,11 @@ class eZContentObject extends eZPersistentObject
      *
      * @param array $policy
      * @param array|bool $allowedLanguageCodes
+     * @param array|null $assignedNodes The locations of the object, loaded here when null and handed back to be
+     *        given with the next policy
      * @return array
      */
-    function classListFromPolicy( $policy, $allowedLanguageCodes = false )
+    function classListFromPolicy( $policy, $allowedLanguageCodes = false, &$assignedNodes = null )
     {
         $canCreateClassIDListPart = array();
         $hasClassIDLimitation = false;
@@ -4742,7 +6304,7 @@ class eZContentObject extends eZPersistentObject
         if ( isset( $policy['User_Subtree'] ) )
         {
             $allowed = false;
-            $assignedNodes = $this->attribute( 'assigned_nodes' );
+            $assignedNodes = $assignedNodes ?? $this->attribute( 'assigned_nodes' );
             foreach ( $assignedNodes as $assignedNode )
             {
                 $path = $assignedNode->attribute( 'path_string' );
@@ -4809,7 +6371,7 @@ class eZContentObject extends eZPersistentObject
         if ( isset( $policy['Subtree'] ) )
         {
             $allowed = false;
-            $assignedNodes = $this->attribute( 'assigned_nodes' );
+            $assignedNodes = $assignedNodes ?? $this->attribute( 'assigned_nodes' );
             foreach ( $assignedNodes as $assignedNode )
             {
                 $path = $assignedNode->attribute( 'path_string' );
@@ -4892,9 +6454,12 @@ class eZContentObject extends eZPersistentObject
         else
         {
             $policies = $accessResult['policies'];
+            // The locations of the object are loaded by the first policy that needs them and handed to the
+            // next: a role assigned for many subtrees brings each of its policies once per subtree.
+            $assignedNodes = null;
             foreach ( $policies as $policyKey => $policy )
             {
-                $policyArray = $this->classListFromPolicy( $policy, $languageCodeList );
+                $policyArray = $this->classListFromPolicy( $policy, $languageCodeList, $assignedNodes );
                 if ( empty( $policyArray ) )
                 {
                     continue;
@@ -4947,7 +6512,42 @@ class eZContentObject extends eZPersistentObject
 
         $classNameFilter = eZContentClassName::sqlFilter( 'cc' );
 
-        if ( $fetchAll )
+        if ( $db->databaseName() === 'mongo' ) {
+            // Build group filter if needed
+            $classMatch = [ 'version' => eZContentClass::VERSION_STATUS_DEFINED ];
+            if ( is_array( $groupList ) ) {
+                $cgRows = $db->aggregate( 'ezcontentclass_classgroup', [
+                    [ '$match' => [ 'group_id' => [ '$in' => array_map( 'intval', $groupList ) ] ] ],
+                    [ '$group' => [ '_id' => '$contentclass_id' ] ],
+                ] );
+                $cgIDs = array_column( $cgRows, '_id' );
+                if ( $includeFilter ) {
+                    if ( empty( $cgIDs ) ) return $classList;
+                    $classMatch['id'] = [ '$in' => $cgIDs ];
+                } elseif ( !empty( $cgIDs ) ) {
+                    $classMatch['id'] = [ '$nin' => $cgIDs ];
+                }
+            }
+            if ( $fetchAll ) {
+                $rows = $db->aggregate( 'ezcontentclass', [
+                    [ '$match' => $classMatch ],
+                    [ '$sort' => [ 'identifier' => 1 ] ],
+                ] );
+                $classList = eZPersistentObject::handleRows( $rows, 'eZContentClass', $asObject );
+            } else {
+                if ( count( $classIDArray ) == 0 ) {
+                    return $classList;
+                }
+                $classMatch['id'] = isset( $classMatch['id'] )
+                    ? [ '$in' => array_values( array_intersect( $classMatch['id']['$in'] ?? array_map( 'intval', $classIDArray ), array_map( 'intval', $classIDArray ) ) ) ]
+                    : [ '$in' => array_map( 'intval', $classIDArray ) ];
+                $rows = $db->aggregate( 'ezcontentclass', [
+                    [ '$match' => $classMatch ],
+                    [ '$sort' => [ 'identifier' => 1 ] ],
+                ] );
+                $classList = eZPersistentObject::handleRows( $rows, 'eZContentClass', $asObject );
+            }
+        } elseif ( $fetchAll )
         {
             // If $asObject is true we fetch all fields in class
             $fields = $asObject ? "cc.*, $classNameFilter[nameField]" : "cc.id, $classNameFilter[nameField]";
@@ -5134,6 +6734,90 @@ class eZContentObject extends eZPersistentObject
     }
 
     /**
+     * Returns whether the current user may edit this object: work on the draft $version, make a new draft from it, or
+     * remove it. The answer of the kernel (canEdit()) goes through the filter content/edit/access, so an extension can
+     * let further editors of a draft in, or keep someone out; only true allows.
+     *
+     * Every edit check of content/edit (opening a draft, a new draft, choosing a language), content/history,
+     * content/removeeditversion, content/versionview, content/multiedit, the edit check of the REST interface, and the
+     * upload and tag dialogs of the online editor ask this. Checks of a location (sorting, priorities, moving) and the
+     * template attribute can_edit do not.
+     *
+     * With $userID the question is asked for that user instead (see eZUser::accessUser()): the same rules, the
+     * user/selfedit policy of that user for its own user object, and the filter with that user's ID. Nothing of the
+     * current user goes into it, and the answer is not kept on the object.
+     *
+     * @param eZContentObjectVersion|null $version The version the edit is about, or null when there is none yet
+     * @param string|bool $language A language code, or false
+     * @param int|bool $userID The user to ask for; false for the current user
+     * @return bool
+     */
+    function editAccess( $version = null, $language = false, $userID = false )
+    {
+        if ( $language === null || $language === '' )
+        {
+            $language = false;
+        }
+        if ( $userID )
+        {
+            $user = eZUser::accessUser( $userID );
+            if ( !$user instanceof eZUser )
+            {
+                return false;
+            }
+            $userID = (int)$user->attribute( 'contentobject_id' );
+            if ( $userID !== (int)eZUser::currentUserID() )
+            {
+                $allowed = $this->checkAccess( 'edit', false, false, false, $language, $userID ) == 1;
+                if ( !$allowed && $userID === (int)$this->attribute( 'id' ) )
+                {
+                    $access = $user->hasAccessTo( 'user', 'selfedit' );
+                    $allowed = $access['accessWord'] == 'yes';
+                }
+                return $this->filterEditAccess( $allowed, $version, $language, $userID );
+            }
+        }
+        // canEdit() keeps its answer for the request when it is asked without arguments
+        $allowed = $language === false ? $this->canEdit() : $this->canEdit( false, false, false, $language );
+
+        return $this->filterEditAccess( $allowed, $version, $language );
+    }
+
+    /**
+     * Passes an edit answer of the kernel through the filter content/edit/access: $allowed with this object, the
+     * version (or null), the ID of the current user and the language. Only true allows. For a check that starts from
+     * something other than canEdit() (the edit check of one version, the REST check of a location), so that it is
+     * decided the same way as editAccess().
+     *
+     * When a listener changes the kernel's answer, a debug notice says so.
+     *
+     * @param bool|int $allowed The kernel's answer
+     * @param eZContentObjectVersion|null $version
+     * @param string|bool $language
+     * @param int|bool $userID The user the answer is for; false for the current user
+     * @return bool
+     */
+    function filterEditAccess( $allowed, $version = null, $language = false, $userID = false )
+    {
+        $allowed = (bool)$allowed;
+        if ( !ezpEvent::getInstance()->hasListeners( 'content/edit/access' ) )
+        {
+            return $allowed;
+        }
+        $userID = $userID ? (int)$userID : (int)eZUser::currentUserID();
+        $answer = ezpEvent::getInstance()->filter( 'content/edit/access', $allowed, $this,
+                                                   $version instanceof eZContentObjectVersion ? $version : null,
+                                                   $userID, $language ) === true;
+        if ( $answer !== $allowed )
+        {
+            eZDebug::writeNotice( 'A listener of content/edit/access ' . ( $answer ? 'allowed' : 'refused' ) . ' editing object ' .
+                                  (int)$this->attribute( 'id' ) . ' for user ' . $userID .
+                                  ' (the kernel ' . ( $allowed ? 'allowed' : 'refused' ) . ' it)', __METHOD__ );
+        }
+        return $answer;
+    }
+
+    /**
      * Returns true if the current user can translate this content object.
      *
      * @return bool
@@ -5208,8 +6892,18 @@ class eZContentObject extends eZPersistentObject
 
         $db = eZDB::instance();
         $id = (int)$this->ClassID;
-        $sql = "SELECT serialized_name_list FROM ezcontentclass WHERE id=$id and version=0";
-        $rows = $db->arrayQuery( $sql );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentclass', [
+                [ '$match' => [ 'id' => $id, 'version' => 0 ] ],
+                [ '$project' => [ 'serialized_name_list' => 1, '_id' => 0 ] ],
+            ] );
+        }
+        else
+        {
+            $sql = "SELECT serialized_name_list FROM ezcontentclass WHERE id=$id and version=0";
+            $rows = $db->arrayQuery( $sql );
+        }
         if ( count( $rows ) > 0 )
         {
             $this->ClassName = eZContentClass::nameFromSerializedString( $rows[0]['serialized_name_list'] );
@@ -5237,6 +6931,9 @@ class eZContentObject extends eZPersistentObject
         // Fetch content actions if not already fetched
         if ( $this->ContentActionList === false )
         {
+            // An empty list once built, not false: appending to false is
+            // deprecated, and false would rebuild it on every call.
+            $this->ContentActionList = array();
             foreach ( $attributeList as $attribute )
             {
                 $contentActionList = $attribute->contentActionList();
@@ -5343,7 +7040,28 @@ class eZContentObject extends eZPersistentObject
                 if ( $ini->hasVariable( 'RegionalSettings', 'ContentObjectLocale' ) )
                 {
                     $defaultLanguage = $ini->variable( 'RegionalSettings', 'ContentObjectLocale' );
-                    eZContentLanguage::fetchByLocale( $defaultLanguage, true );
+                    // without a prioritized language (CLI without siteaccess) this created ContentObjectLocale
+                    // as a new content language in an installation that already had others. Now an existing language
+                    // is used: the locale if it exists, else the one with the lowest ID; created only if there is none.
+                    if ( !eZContentLanguage::fetchByLocale( $defaultLanguage ) )
+                    {
+                        $existingLanguage = false;
+                        foreach ( eZContentLanguage::fetchList() as $language )
+                        {
+                            if ( !$existingLanguage || (int)$language->attribute( 'id' ) < (int)$existingLanguage->attribute( 'id' ) )
+                            {
+                                $existingLanguage = $language;
+                            }
+                        }
+                        if ( $existingLanguage )
+                        {
+                            $defaultLanguage = $existingLanguage->attribute( 'locale' );
+                        }
+                        else
+                        {
+                            eZContentLanguage::fetchByLocale( $defaultLanguage, true );
+                        }
+                    }
                 }
             }
             $GLOBALS['eZContentObjectDefaultLanguage'] = $defaultLanguage;
@@ -5545,6 +7263,22 @@ class eZContentObject extends eZPersistentObject
         // Minimum install element is an object now.
 
         $contentObject = eZContentObject::fetchByRemoteID( $remoteID );
+        // Install as drafts ($options['as_drafts'], doc/eng-us/bc/6.0/package-json-format.md): nothing is published and no
+        // published object, node or name is changed. A new object becomes an object with one draft (the active
+        // version of the package), an existing one gets a new draft version ($options['drafts_existing'] 'skip'
+        // leaves it alone). Every draft is listed in $options['drafts'].
+        $asDrafts = !empty( $options['as_drafts'] );
+        $existedBefore = (bool)$contentObject;
+        // an existing object of another class is a conflict: as drafts it is left alone (the classic install's
+        // choices for it, replace or new, change published content)
+        $classConflict = $asDrafts && $contentObject && (int)$contentObject->attribute( 'contentclass_id' ) !== (int)$contentClass->attribute( 'id' );
+        if ( $asDrafts && $contentObject && ( $classConflict || ( isset( $options['drafts_existing'] ) && $options['drafts_existing'] === 'skip' ) ) )
+        {
+            $options['drafts'][] = array( 'remote_id' => $remoteID, 'object_id' => (int)$contentObject->attribute( 'id' ),
+                                          'version' => null, 'name' => $name, 'action' => $classConflict ? 'conflict' : 'skipped' );
+            $retValue = true;
+            return $retValue;
+        }
         // Figure out initial language
         if ( !$initialLanguage ||
              !in_array( $initialLanguage, $importedLanguages ) )
@@ -5569,7 +7303,8 @@ class eZContentObject extends eZPersistentObject
             $firstVersion = false;
             $description = "Object '$name' already exists.";
 
-            $choosenAction = eZPackageHandler::errorChoosenAction( self::PACKAGE_ERROR_EXISTS,
+            $choosenAction = $asDrafts ? self::PACKAGE_UPDATE :
+                             eZPackageHandler::errorChoosenAction( self::PACKAGE_ERROR_EXISTS,
                                                                    $options, $description, $handlerType, false );
 
             switch( $choosenAction )
@@ -5621,158 +7356,240 @@ class eZContentObject extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-
-        if ( $alwaysAvailable )
+        try
         {
-            // Make sure always available bit is set.
-            $contentObject->setAttribute( 'language_mask', (int)$contentObject->attribute( 'language_mask' ) | 1 );
-        }
-
-        $contentObject->setAttribute( 'section_id', $sectionID );
-        $contentObject->store();
-        $activeVersion = false;
-        $lastVersion = false;
-        $versionListActiveVersion = $versionListNode->getAttribute( 'active_version' );
-
-        $contentObject->setAttribute( 'remote_id', $remoteID );
-        $contentObject->setAttribute( 'contentclass_id', $contentClass->attribute( 'id' ) );
-        $contentObject->store();
-
-        $sectionObject = eZSection::fetch( $sectionID );
-        if ( $sectionObject instanceof eZSection )
-        {
-            $updateWithParentSection = false;
-        }
-        else
-        {
-            $updateWithParentSection = true;
-        }
-
-        $options['language_array'] = $importedLanguages;
-        $versionList = array();
-        foreach( $versionListNode->getElementsByTagName( 'version' ) as $versionDOMNode )
-        {
-            unset( $nodeList );
-            $nodeList = array();
-            $contentObjectVersion = eZContentObjectVersion::unserialize( $versionDOMNode,
-                                                                         $contentObject,
-                                                                         $ownerID,
-                                                                         $sectionID,
-                                                                         $versionListActiveVersion,
-                                                                         $firstVersion,
-                                                                         $nodeList,
-                                                                         $options,
-                                                                         $package,
-                                                                         'ezcontentobject',
-                                                                         $initialLanguage );
-
-            if ( !$contentObjectVersion )
+            try
             {
-                $db->commit();
 
-                $retValue = false;
-                return $retValue;
-            }
-
-            $versionStatus = $versionDOMNode->getAttributeNS( 'http://ez.no/ezobject', 'status' );
-            $versionList[$versionDOMNode->getAttributeNS( 'http://ez.no/ezobject', 'version' )] = array( 'node_list' => $nodeList,
-                                                                                                         'status' =>    $versionStatus );
-            unset( $versionStatus );
-
-            $firstVersion = false;
-            $lastVersion = $contentObjectVersion->attribute( 'version' );
-            if ( $versionDOMNode->getAttribute( 'version' ) == $versionListActiveVersion )
-            {
-                $activeVersion = $contentObjectVersion->attribute( 'version' );
-            }
-            eZNodeAssignment::setNewMainAssignment( $contentObject->attribute( 'id' ), $lastVersion );
-
-            eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $contentObject->attribute( 'id' ),
-                                                                      'version' => $lastVersion ) );
-
-            $mainNodeInfo = null;
-            foreach ( $nodeList as $nodeInfo )
-            {
-                if ( $nodeInfo['is_main'] )
+                // as drafts, an object that was there already keeps its section, mask and class until the draft is published
+                $changeObject = !( $asDrafts && $existedBefore );
+                if ( $alwaysAvailable && $changeObject )
                 {
-                    $mainNodeInfo =& $nodeInfo;
-                    break;
+                    // Make sure always available bit is set.
+                    $contentObject->setAttribute( 'language_mask', (int)$contentObject->attribute( 'language_mask' ) | 1 );
                 }
-            }
-            if ( $mainNodeInfo )
-            {
-                $existingMainNode = eZContentObjectTreeNode::fetchByRemoteID( $mainNodeInfo['parent_remote_id'], false );
-                if ( $existingMainNode )
+
+                if ( $changeObject )
                 {
-                    eZContentObjectTreeNode::updateMainNodeID( $existingMainNode['node_id'],
-                                                               $mainNodeInfo['contentobject_id'],
-                                                               $mainNodeInfo['contentobject_version'],
-                                                               $mainNodeInfo['parent_node'],
-                                                               $updateWithParentSection );
+                    $contentObject->setAttribute( 'section_id', $sectionID );
+                    $contentObject->store();
                 }
-            }
-            unset( $mainNodeInfo );
-            // Refresh $contentObject from DB.
-            $contentObject = eZContentObject::fetch( $contentObject->attribute( 'id' ) );
-        }
-        if ( !$activeVersion )
-        {
-            $activeVersion = $lastVersion;
-        }
+                $activeVersion = false;
+                $lastVersion = false;
+                $versionListActiveVersion = $versionListNode->getAttribute( 'active_version' );
 
-        /*
-        $contentObject->setAttribute( 'current_version', $activeVersion );
-        */
-        $contentObject->setAttribute( 'name', $name );
-        if ( isset( $options['use_dates_from_package'] ) && $options['use_dates_from_package'] )
-        {
-            $contentObject->setAttribute( 'published', eZDateUtils::textToDate( $domNode->getAttributeNS( 'http://ez.no/ezobject', 'published' ) ) );
-            $contentObject->setAttribute( 'modified', eZDateUtils::textToDate( $domNode->getAttributeNS( 'http://ez.no/ezobject', 'modified' ) ) );
-        }
-        $contentObject->store();
-
-        $versions   = $contentObject->versions();
-        $objectName = $contentObject->name();
-        $objectID   = $contentObject->attribute( 'id' );
-        foreach ( $versions as $version )
-        {
-            $versionNum       = $version->attribute( 'version' );
-            $oldVersionStatus = $version->attribute( 'status' );
-            $newVersionStatus = isset( $versionList[$versionNum] ) ? $versionList[$versionNum]['status'] : null;
-
-            // set the correct status for non-published versions
-            if ( isset( $newVersionStatus ) && $oldVersionStatus != $newVersionStatus && $newVersionStatus != eZContentObjectVersion::STATUS_PUBLISHED )
-            {
-                $version->setAttribute( 'status', $newVersionStatus );
-                $version->store( array( 'status' ) );
-            }
-
-            // when translation does not have object name set then we copy object name from the current object version
-            $translations = $version->translations( false );
-            if ( !$translations )
-                continue;
-            foreach ( $translations as $translation )
-            {
-                if ( ! $contentObject->name( $versionNum, $translation ) )
+                if ( $changeObject )
                 {
-                    eZDebug::writeNotice( "Setting name '$objectName' for version ($versionNum) of the content object ($objectID) in language($translation)", __METHOD__ );
-                    $contentObject->setName( $objectName, $versionNum, $translation );
+                    $contentObject->setAttribute( 'remote_id', $remoteID );
+                    $contentObject->setAttribute( 'contentclass_id', $contentClass->attribute( 'id' ) );
+                    $contentObject->store();
                 }
-            }
-        }
 
-        foreach ( $versionList[$versionListActiveVersion]['node_list'] as $nodeInfo )
-        {
-            unset( $parentNode );
-            $parentNode = eZContentObjectTreeNode::fetchNode( $contentObject->attribute( 'id' ),
-                                                               $nodeInfo['parent_node'] );
-            if ( is_object( $parentNode ) )
+                // as drafts: only the package's active version (else its last one) becomes a draft
+                $versionDOMNodes = array();
+                foreach ( $versionListNode->getElementsByTagName( 'version' ) as $versionDOMNode )
+                    $versionDOMNodes[] = $versionDOMNode;
+                if ( $asDrafts && $versionDOMNodes )
+                {
+                    $chosen = end( $versionDOMNodes );
+                    foreach ( $versionDOMNodes as $versionDOMNode )
+                        if ( $versionDOMNode->getAttributeNS( 'http://ez.no/ezobject', 'version' ) == $versionListActiveVersion )
+                            $chosen = $versionDOMNode;
+                    $versionDOMNodes = array( $chosen );
+                }
+
+                $sectionObject = eZSection::fetch( $sectionID );
+                if ( $sectionObject instanceof eZSection )
+                {
+                    $updateWithParentSection = false;
+                }
+                else
+                {
+                    $updateWithParentSection = true;
+                }
+
+                $options['language_array'] = $importedLanguages;
+                $versionList = array();
+                foreach( $versionDOMNodes as $versionDOMNode )
+                {
+                    unset( $nodeList );
+                    $nodeList = array();
+                    $contentObjectVersion = eZContentObjectVersion::unserialize( $versionDOMNode,
+                                                                                 $contentObject,
+                                                                                 $ownerID,
+                                                                                 $sectionID,
+                                                                                 $versionListActiveVersion,
+                                                                                 $firstVersion,
+                                                                                 $nodeList,
+                                                                                 $options,
+                                                                                 $package,
+                                                                                 'ezcontentobject',
+                                                                                 $initialLanguage );
+
+                    if ( !$contentObjectVersion )
+                    {
+                        $db->commit();
+
+                        $retValue = false;
+                        return $retValue;
+                    }
+
+                    $versionStatus = $versionDOMNode->getAttributeNS( 'http://ez.no/ezobject', 'status' );
+                    $versionList[$versionDOMNode->getAttributeNS( 'http://ez.no/ezobject', 'version' )] = array( 'node_list' => $nodeList,
+                                                                                                                 'status' =>    $versionStatus );
+                    unset( $versionStatus );
+
+                    $firstVersion = false;
+                    $lastVersion = $contentObjectVersion->attribute( 'version' );
+                    if ( $versionDOMNode->getAttribute( 'version' ) == $versionListActiveVersion )
+                    {
+                        $activeVersion = $contentObjectVersion->attribute( 'version' );
+                    }
+                    eZNodeAssignment::setNewMainAssignment( $contentObject->attribute( 'id' ), $lastVersion );
+
+                    if ( $asDrafts )
+                    {
+                        $options['drafts'][] = array( 'remote_id' => $remoteID, 'object_id' => (int)$contentObject->attribute( 'id' ),
+                                                      'version' => (int)$lastVersion, 'name' => $name,
+                                                      'action' => $existedBefore ? 'draft_of_existing' : 'new_draft' );
+                        $contentObject = eZContentObject::fetch( $contentObject->attribute( 'id' ) );
+                        continue;
+                    }
+
+                    eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $contentObject->attribute( 'id' ),
+                                                                              'version' => $lastVersion ) );
+
+                    $mainNodeInfo = null;
+                    foreach ( $nodeList as $nodeInfo )
+                    {
+                        if ( $nodeInfo['is_main'] )
+                        {
+                            $mainNodeInfo =& $nodeInfo;
+                            break;
+                        }
+                    }
+                    if ( $mainNodeInfo )
+                    {
+                        $existingMainNode = eZContentObjectTreeNode::fetchByRemoteID( $mainNodeInfo['parent_remote_id'], false );
+                        if ( $existingMainNode )
+                        {
+                            eZContentObjectTreeNode::updateMainNodeID( $existingMainNode['node_id'],
+                                                                       $mainNodeInfo['contentobject_id'],
+                                                                       $mainNodeInfo['contentobject_version'],
+                                                                       $mainNodeInfo['parent_node'],
+                                                                       $updateWithParentSection );
+                        }
+                    }
+                    unset( $mainNodeInfo );
+                    // Refresh $contentObject from DB.
+                    $contentObject = eZContentObject::fetch( $contentObject->attribute( 'id' ) );
+                }
+                if ( !$activeVersion )
+                {
+                    $activeVersion = $lastVersion;
+                }
+
+                if ( $asDrafts )
+                {
+                    // the draft's translations without a name get the object's name; a published object is not touched
+                    if ( !$existedBefore )
+                    {
+                        $contentObject->setAttribute( 'name', $name );
+                        $contentObject->store();
+                    }
+                    $draft = $lastVersion !== false ? $contentObject->version( $lastVersion ) : null;
+                    if ( $draft )
+                    {
+                        foreach ( (array)$draft->translations( false ) as $translation )
+                        {
+                            if ( !$contentObject->name( $lastVersion, $translation ) )
+                                $contentObject->setName( $name, $lastVersion, $translation );
+                        }
+                    }
+                    $db->commit();
+                    return $contentObject;
+                }
+
+                /*
+                $contentObject->setAttribute( 'current_version', $activeVersion );
+                */
+                $contentObject->setAttribute( 'name', $name );
+                if ( isset( $options['use_dates_from_package'] ) && $options['use_dates_from_package'] )
+                {
+                    $contentObject->setAttribute( 'published', eZDateUtils::textToDate( $domNode->getAttributeNS( 'http://ez.no/ezobject', 'published' ) ) );
+                    $contentObject->setAttribute( 'modified', eZDateUtils::textToDate( $domNode->getAttributeNS( 'http://ez.no/ezobject', 'modified' ) ) );
+                }
+                $contentObject->store();
+
+                $versions   = $contentObject->versions();
+                $objectName = $contentObject->name();
+                $objectID   = $contentObject->attribute( 'id' );
+                foreach ( $versions as $version )
+                {
+                    $versionNum       = $version->attribute( 'version' );
+                    $oldVersionStatus = $version->attribute( 'status' );
+                    $newVersionStatus = isset( $versionList[$versionNum] ) ? $versionList[$versionNum]['status'] : null;
+
+                    // set the correct status for non-published versions
+                    if ( isset( $newVersionStatus ) && $oldVersionStatus != $newVersionStatus && $newVersionStatus != eZContentObjectVersion::STATUS_PUBLISHED )
+                    {
+                        $version->setAttribute( 'status', $newVersionStatus );
+                        $version->store( array( 'status' ) );
+                    }
+
+                    // when translation does not have object name set then we copy object name from the current object version
+                    $translations = $version->translations( false );
+                    if ( !$translations )
+                        continue;
+                    foreach ( $translations as $translation )
+                    {
+                        if ( ! $contentObject->name( $versionNum, $translation ) )
+                        {
+                            eZDebug::writeNotice( "Setting name '$objectName' for version ($versionNum) of the content object ($objectID) in language($translation)", __METHOD__ );
+                            $contentObject->setName( $objectName, $versionNum, $translation );
+                        }
+                    }
+                }
+
+                // If the package did not specify an active version (or has no versions), fall
+                // back to the last processed version before trying to set node priorities.
+                if ( $versionListActiveVersion === '' && $lastVersion !== false )
+                {
+                    $versionListActiveVersion = $lastVersion;
+                }
+
+                if ( isset( $versionList[$versionListActiveVersion] ) &&
+                     is_array( $versionList[$versionListActiveVersion]['node_list'] ) )
+                {
+                    foreach ( $versionList[$versionListActiveVersion]['node_list'] as $nodeInfo )
+                    {
+                        unset( $parentNode );
+                        $parentNode = eZContentObjectTreeNode::fetchNode( $contentObject->attribute( 'id' ),
+                                                                           $nodeInfo['parent_node'] );
+                        if ( is_object( $parentNode ) )
+                        {
+                            $parentNode->setAttribute( 'priority', $nodeInfo['priority'] );
+                            $parentNode->store( array( 'priority' ) );
+                        }
+                    }
+                }
+
+            }
+            catch ( Throwable $e )
             {
-                $parentNode->setAttribute( 'priority', $nodeInfo['priority'] );
-                $parentNode->store( array( 'priority' ) );
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
         }
-
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
 
         return $contentObject;
@@ -6172,6 +7989,37 @@ class eZContentObject extends eZPersistentObject
     }
 
     /**
+     * Checks if the given translation of the object may be removed by the current user: the language
+     * must exist, the object must have it, it must not be the initial language of the object, and the
+     * edit policy of the user must cover that language.
+     *
+     * @param int|string $languageID The id of the language (not its locale)
+     * @return bool
+     */
+    function canRemoveTranslation( $languageID )
+    {
+        $language = eZContentLanguage::fetch( $languageID );
+        if ( !$language )
+        {
+            return false;
+        }
+
+        $id = (int) $language->attribute( 'id' );
+        if ( !( (int) $this->attribute( 'language_mask' ) & $id ) )
+        {
+            return false;
+        }
+
+        if ( (int) $this->attribute( 'initial_language_id' ) === $id )
+        {
+            return false;
+        }
+
+        // checkAccess() takes the locale of the language, not its id
+        return (bool) $this->checkAccess( 'edit', false, false, false, $language->attribute( 'locale' ) );
+    }
+
+    /**
      * Removes a translation from the current object
      *
      * @param int $languageID
@@ -6179,25 +8027,14 @@ class eZContentObject extends eZPersistentObject
      */
     function removeTranslation( $languageID )
     {
+        if ( !$this->canRemoveTranslation( $languageID ) )
+        {
+            return false;
+        }
+
         $language = eZContentLanguage::fetch( $languageID );
-
-        if ( !$language )
-        {
-            return false;
-        }
-
-        // check permissions for editing
-        if ( !$this->checkAccess( 'edit', false, false, false, $languageID ) )
-        {
-            return false;
-        }
-
-        // check if it is not the initial language
+        $languageID = (int) $language->attribute( 'id' );
         $objectInitialLanguageID = $this->attribute( 'initial_language_id' );
-        if ( $objectInitialLanguageID == $languageID )
-        {
-            return false;
-        }
 
         // change language_mask of the object
         $languageMask = (int) $this->attribute( 'language_mask' );
@@ -6206,89 +8043,109 @@ class eZContentObject extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-
-        $this->store();
-
-        $objectID = $this->ID;
-
-        // If the current version has initial_language_id $languageID, change it to the initial_language_id of the object.
-        $currentVersion = $this->currentVersion();
-        if ( $currentVersion->attribute( 'initial_language_id' ) == $languageID )
+        try
         {
-            $currentVersion->setAttribute( 'initial_language_id', $objectInitialLanguageID );
-            $currentVersion->store();
-        }
+            try
+            {
 
-        // Remove all versions which had the language as its initial ID. Because of previous checks, it is sure we will not remove the published version.
-        $versionsToRemove = $this->versions( true, array( 'conditions' => array( 'initial_language_id' => $languageID ) ) );
-        foreach ( $versionsToRemove as $version )
-        {
-            $version->removeThis();
-        }
+                $this->store();
 
-        $altLanguageID = $languageID++;
+                $objectID = $this->ID;
 
-        // Remove all attributes in the language
-        $attributes = $db->arrayQuery( "SELECT * FROM ezcontentobject_attribute
+                // If the current version has initial_language_id $languageID, change it to the initial_language_id of the object.
+                $currentVersion = $this->currentVersion();
+                if ( $currentVersion->attribute( 'initial_language_id' ) == $languageID )
+                {
+                    $currentVersion->setAttribute( 'initial_language_id', $objectInitialLanguageID );
+                    $currentVersion->store();
+                }
+
+                // Remove all versions which had the language as its initial ID. Because of previous checks, it is sure we will not remove the published version.
+                $versionsToRemove = $this->versions( true, array( 'conditions' => array( 'initial_language_id' => $languageID ) ) );
+                foreach ( $versionsToRemove as $version )
+                {
+                    $version->removeThis();
+                }
+
+                $altLanguageID = $languageID++;
+
+                // Remove all attributes in the language
+                $attributes = $db->arrayQuery( "SELECT * FROM ezcontentobject_attribute
                                         WHERE contentobject_id='$objectID'
                                           AND ( language_id='$languageID' OR language_id='$altLanguageID' )" );
-        foreach ( $attributes as $attribute )
-        {
-            $attributeObject = new eZContentObjectAttribute( $attribute );
-            $attributeObject->remove( $attributeObject->attribute( 'id' ), $attributeObject->attribute( 'version' ) );
-            unset( $attributeObject );
-        }
+                foreach ( $attributes as $attribute )
+                {
+                    $attributeObject = new eZContentObjectAttribute( $attribute );
+                    $attributeObject->remove( $attributeObject->attribute( 'id' ), $attributeObject->attribute( 'version' ) );
+                    unset( $attributeObject );
+                }
 
-        // Remove all names in the language
-        $db->query( "DELETE FROM ezcontentobject_name
+                // Remove all names in the language
+                $db->query( "DELETE FROM ezcontentobject_name
                      WHERE contentobject_id='$objectID'
                        AND ( language_id='$languageID' OR language_id='$altLanguageID' )" );
 
-        // Update masks of the objects
-        $mask = eZContentLanguage::maskForRealLanguages() - (int) $languageID;
+                // Update masks of the objects
+                $mask = eZContentLanguage::maskForRealLanguages() - (int) $languageID;
 
-        if ( $db->databaseName() == 'oracle' )
-        {
-            $db->query( "UPDATE ezcontentobject_version SET language_mask = bitand( language_mask, $mask )
-                         WHERE contentobject_id='$objectID'" );
-        }
-        else
-        {
-            $db->query( "UPDATE ezcontentobject_version SET language_mask = language_mask & $mask
-                         WHERE contentobject_id='$objectID'" );
-        }
-
-        $urlElementfilter = new eZURLAliasQuery();
-        $urlElementfilter->type = 'name';
-        // We want all languages present here, so we are turning off
-        // language filtering
-        $urlElementfilter->languages = false;
-        $urlElementfilter->limit = false;
-
-        $nodes = $this->assignedNodes();
-
-        foreach ( $nodes as $node )
-        {
-            $parent = null;
-            $textMD5 = null;
-
-            $urlElementfilter->actions = array( 'eznode:' . $node->attribute( 'node_id' ) );
-            $urlElementfilter->prepare();
-            $urlElements = $urlElementfilter->fetchAll();
-
-            foreach ($urlElements as $url )
-            {
-                if ( $url->attribute( 'lang_mask' ) === (int)$languageID or
-                     $url->attribute( 'lang_mask') === (int)$altLanguageID )
+                if ( $db->databaseName() == 'oracle' )
                 {
-                    $parent = $url->attribute( 'parent');
-                    $textMD5 = $url->attribute( 'text_md5' );
-                    break;
+                    $db->query( "UPDATE ezcontentobject_version SET language_mask = bitand( language_mask, $mask )
+                         WHERE contentobject_id='$objectID'" );
+                }
+                else
+                {
+                    $db->query( "UPDATE ezcontentobject_version SET language_mask = language_mask & $mask
+                         WHERE contentobject_id='$objectID'" );
+                }
+
+                $urlElementfilter = new eZURLAliasQuery();
+                $urlElementfilter->type = 'name';
+                // We want all languages present here, so we are turning off
+                // language filtering
+                $urlElementfilter->languages = false;
+                $urlElementfilter->limit = false;
+
+                $nodes = $this->assignedNodes();
+
+                foreach ( $nodes as $node )
+                {
+                    $parent = null;
+                    $textMD5 = null;
+
+                    $urlElementfilter->actions = array( 'eznode:' . $node->attribute( 'node_id' ) );
+                    $urlElementfilter->prepare();
+                    $urlElements = $urlElementfilter->fetchAll();
+
+                    foreach ($urlElements as $url )
+                    {
+                        if ( $url->attribute( 'lang_mask' ) === (int)$languageID or
+                             $url->attribute( 'lang_mask') === (int)$altLanguageID )
+                        {
+                            $parent = $url->attribute( 'parent');
+                            $textMD5 = $url->attribute( 'text_md5' );
+                            break;
+                        }
+                    }
+
+                    if ( $parent !== null and $textMD5 !== null )
+                        eZURLAliasML::removeSingleEntry( $parent, $textMD5, $language );
                 }
             }
-
-            if ( $parent !== null and $textMD5 !== null )
-                eZURLAliasML::removeSingleEntry( $parent, $textMD5, $language );
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
 
@@ -6311,58 +8168,114 @@ class eZContentObject extends eZPersistentObject
     {
         $db = eZDB::instance();
         $db->begin();
-
-        if ( $version == false )
+        try
         {
-            $version = $this->currentVersion();
-            if ( $languageID )
+            try
             {
-                $this->setAttribute( 'language_mask', (int)$this->attribute( 'language_mask' ) | 1 );
-            }
-            else
-            {
-                $this->setAttribute( 'language_mask', (int)$this->attribute( 'language_mask' ) & ~1 );
-            }
-            $this->store();
-        }
 
-        $objectID = $this->attribute( 'id' );
-        $versionID = $version->attribute( 'version' );
+                if ( $version == false )
+                {
+                    $version = $this->currentVersion();
+                    if ( $languageID )
+                    {
+                        $this->setAttribute( 'language_mask', (int)$this->attribute( 'language_mask' ) | 1 );
+                    }
+                    else
+                    {
+                        $this->setAttribute( 'language_mask', (int)$this->attribute( 'language_mask' ) & ~1 );
+                    }
+                    $this->store();
+                }
 
-        // reset 'always available' flag
-        $sql = "UPDATE ezcontentobject_name SET language_id=";
-        if ( $db->databaseName() == 'oracle' )
-        {
-            $sql .= "bitand( language_id, -2 )";
-        }
-        else
-        {
-            $sql .= "language_id & ~1";
-        }
-        $sql .= " WHERE contentobject_id = '$objectID' AND content_version = '$versionID'";
-        $db->query( $sql );
+                $objectID = $this->attribute( 'id' );
+                $versionID = $version->attribute( 'version' );
 
-        if ( $languageID != false )
-        {
-            $newLanguageID = $languageID | 1;
-            $sql = "UPDATE ezcontentobject_name
+                if ( $db->databaseName() === 'mongo' )
+                {
+                    // Step 1: clear always-available bit (bit 0) from all name records for this version
+                    $nameRows = $db->aggregate( 'ezcontentobject_name', [
+                        [ '$match' => [ 'contentobject_id' => (int)$objectID, 'content_version' => (int)$versionID ] ],
+                    ] );
+                    foreach ( $nameRows as $nameRow )
+                    {
+                        $clearedID = (int)$nameRow['language_id'] & ~1;
+                        $db->upsert( 'ezcontentobject_name',
+                            [ 'contentobject_id' => (int)$objectID, 'content_version' => (int)$versionID, 'content_translation' => $nameRow['content_translation'] ],
+                            [ 'language_id' => $clearedID ]
+                        );
+                    }
+                    // Step 2: set always-available bit for the target language
+                    if ( $languageID != false )
+                    {
+                        $newLanguageID = (int)$languageID | 1;
+                        $targetRows = $db->aggregate( 'ezcontentobject_name', [
+                            [ '$match' => [ 'contentobject_id' => (int)$objectID, 'content_version' => (int)$versionID, 'language_id' => (int)$languageID & ~1 ] ],
+                        ] );
+                        foreach ( $targetRows as $nameRow )
+                        {
+                            $db->upsert( 'ezcontentobject_name',
+                                [ 'contentobject_id' => (int)$objectID, 'content_version' => (int)$versionID, 'content_translation' => $nameRow['content_translation'] ],
+                                [ 'language_id' => $newLanguageID ]
+                            );
+                        }
+                    }
+                }
+                else
+                {
+                // reset 'always available' flag
+                $sql = "UPDATE ezcontentobject_name SET language_id=";
+                if ( $db->databaseName() == 'oracle' )
+                {
+                    $sql .= "bitand( language_id, -2 )";
+                }
+                else
+                {
+                    $sql .= "language_id & ~1";
+                }
+                $sql .= " WHERE contentobject_id = '$objectID' AND content_version = '$versionID'";
+                $db->query( $sql );
+
+                if ( $languageID != false )
+                {
+                    $newLanguageID = $languageID | 1;
+                    $sql = "UPDATE ezcontentobject_name
                     SET language_id='$newLanguageID'
                     WHERE language_id='$languageID' AND contentobject_id = '$objectID' AND content_version = '$versionID'";
-            $db->query( $sql );
+                    $db->query( $sql );
+                }
+                }
+
+                $version->setAlwaysAvailableLanguageID( $languageID );
+
+                // Update url alias for all locations
+                $nodeRows = eZContentObjectTreeNode::fetchByContentObjectID( $objectID, false );
+                $actions = array();
+                foreach ( $nodeRows as $nodeRow )
+                {
+                    $nodeID = (int)$nodeRow['node_id'];
+                    $actions[] = array( 'eznode', $nodeID );
+                }
+                // An object without locations yet (a package installs objects before
+                // it places them) has no URL aliases to update
+                if ( $actions )
+                    eZURLAliasML::setLangMaskAlwaysAvailable( $languageID, $actions, null );
+
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
         }
-
-        $version->setAlwaysAvailableLanguageID( $languageID );
-
-        // Update url alias for all locations
-        $nodeRows = eZContentObjectTreeNode::fetchByContentObjectID( $objectID, false );
-        $actions = array();
-        foreach ( $nodeRows as $nodeRow )
+        catch ( Throwable $e )
         {
-            $nodeID = (int)$nodeRow['node_id'];
-            $actions[] = array( 'eznode', $nodeID );
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
-        eZURLAliasML::setLangMaskAlwaysAvailable( $languageID, $actions, null );
-
         $db->commit();
     }
 
@@ -6393,7 +8306,7 @@ class eZContentObject extends eZPersistentObject
      * @return array the IDs of all states we are allowed to set
      * @param eZUser $user the user to check the policies of, when omitted the currently logged in user will be used
      */
-    function allowedAssignStateIDList( eZUser $user = null )
+    function allowedAssignStateIDList( ?eZUser $user = null )
     {
         if ( !$user instanceof eZUser )
         {
@@ -6409,7 +8322,24 @@ class eZContentObject extends eZPersistentObject
                     AND ezcobj_state_group.identifier NOT LIKE \'ez%\'';
         if ( $access['accessWord'] == 'yes' )
         {
-            $allowedStateIDList = $db->arrayQuery( $sql, array( 'column' => 'id' ) );
+            if ( $db->databaseName() === 'mongo' ) {
+                $groupRows = $db->aggregate( 'ezcobj_state_group', [
+                    [ '$match' => [ 'identifier' => [ '$not' => new \MongoDB\BSON\Regex( '^ez' ) ] ] ],
+                    [ '$project' => [ 'id' => 1, '_id' => 0 ] ],
+                ] );
+                if ( empty( $groupRows ) ) {
+                    $allowedStateIDList = [];
+                } else {
+                    $groupIDs = array_column( $groupRows, 'id' );
+                    $stateRows = $db->aggregate( 'ezcobj_state', [
+                        [ '$match' => [ 'group_id' => [ '$in' => $groupIDs ] ] ],
+                        [ '$project' => [ 'id' => 1, '_id' => 0 ] ],
+                    ] );
+                    $allowedStateIDList = array_column( $stateRows, 'id' );
+                }
+            } else {
+                $allowedStateIDList = $db->arrayQuery( $sql, array( 'column' => 'id' ) );
+            }
         }
         else if ( $access['accessWord'] == 'limited' )
         {
@@ -6510,7 +8440,7 @@ class eZContentObject extends eZPersistentObject
      * @param eZUser|null $user
      * @return array
      */
-    function allowedAssignStateList( eZUser $user = null )
+    function allowedAssignStateList( ?eZUser $user = null )
     {
         $allowedStateIDList = $this->allowedAssignStateIDList( $user );
 
@@ -6568,11 +8498,24 @@ class eZContentObject extends eZPersistentObject
             $this->StateIDArray = array();
             $contentObjectID = $this->ID;
             eZDebug::accumulatorStart( 'state_id_array', 'states' );
+            $db = eZDB::instance();
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $rows = $db->aggregate( 'ezcobj_state_link', [
+                    [ '$match'  => [ 'contentobject_id' => (int)$contentObjectID ] ],
+                    [ '$lookup' => [ 'from' => 'ezcobj_state', 'localField' => 'contentobject_state_id', 'foreignField' => 'id', 'as' => '_s' ] ],
+                    [ '$unwind' => '$_s' ],
+                    [ '$project' => [ '_id' => 0, 'contentobject_state_id' => 1, 'group_id' => '$_s.group_id' ] ],
+                ] );
+                if ( $rows === false ) $rows = [];
+            }
+            else
+            {
             $sql = "SELECT contentobject_state_id, group_id FROM ezcobj_state_link, ezcobj_state
                     WHERE ezcobj_state.id=ezcobj_state_link.contentobject_state_id AND
                           contentobject_id=$contentObjectID";
-            $db = eZDB::instance();
             $rows = $db->arrayQuery( $sql );
+            } // end mongo/sql branch
             foreach ( $rows as $row )
             {
                 $this->StateIDArray[$row['group_id']] = $row['contentobject_state_id'];
@@ -6593,13 +8536,28 @@ class eZContentObject extends eZPersistentObject
 
         eZDebug::accumulatorStart( 'state_identifier_array', 'states' );
         $return = array();
+        $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcobj_state_link', [
+                [ '$match'  => [ 'contentobject_id' => (int)$this->ID ] ],
+                [ '$lookup' => [ 'from' => 'ezcobj_state', 'localField' => 'contentobject_state_id', 'foreignField' => 'id', 'as' => '_s' ] ],
+                [ '$unwind' => '$_s' ],
+                [ '$lookup' => [ 'from' => 'ezcobj_state_group', 'localField' => '_s.group_id', 'foreignField' => 'id', 'as' => '_g' ] ],
+                [ '$unwind' => '$_g' ],
+                [ '$project' => [ '_id' => 0, 'contentobject_state_id' => 1, 'state_identifier' => '$_s.identifier', 'state_group_identifier' => '$_g.identifier' ] ],
+            ] );
+            if ( $rows === false ) $rows = [];
+        }
+        else
+        {
         $sql = "SELECT l.contentobject_state_id, s.identifier AS state_identifier, g.identifier AS state_group_identifier
                 FROM ezcobj_state_link l, ezcobj_state s, ezcobj_state_group g
                 WHERE l.contentobject_id={$this->ID} AND
                       s.id=l.contentobject_state_id AND
                       g.id=s.group_id";
-        $db = eZDB::instance();
         $rows = $db->arrayQuery( $sql );
+        } // end mongo/sql branch
         foreach ( $rows as $row )
         {
             $return[] = $row['state_group_identifier'] . '/' . $row['state_identifier'];
@@ -6652,13 +8610,33 @@ class eZContentObject extends eZPersistentObject
     {
         $db = eZDB::instance();
         $db->begin();
-        $defaultStates = eZContentObjectState::defaults();
-        $contentObjectID = $this->ID;
-        foreach ( $defaultStates as $state )
+        try
         {
-            $stateID = $state->attribute( 'id' );
-            $db->query( "INSERT INTO ezcobj_state_link (contentobject_state_id, contentobject_id)
+            try
+            {
+                $defaultStates = eZContentObjectState::defaults();
+                $contentObjectID = $this->ID;
+                foreach ( $defaultStates as $state )
+                {
+                    $stateID = $state->attribute( 'id' );
+                    $db->query( "INSERT INTO ezcobj_state_link (contentobject_state_id, contentobject_id)
                          VALUES($stateID, $contentObjectID)" );
+                }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
     }
@@ -6670,19 +8648,39 @@ class eZContentObject extends eZPersistentObject
     {
         $db = eZDB::instance();
         $db->begin();
-
-        foreach ( $this->allContentObjectAttributes( $this->attribute( "id" ) ) as $contentObjectAttribute )
+        try
         {
-            $datatype = $contentObjectAttribute->dataType();
-            if ( !$datatype instanceof eZDataType )
+            try
             {
-                eZDebug::writeError( "Attribute #{$contentObjectAttribute->attribute( "id" )} from contentobject #{$this->attribute( "id" )} isn't valid", __METHOD__ );
-                continue;
+
+                foreach ( $this->allContentObjectAttributes( $this->attribute( "id" ) ) as $contentObjectAttribute )
+                {
+                    $datatype = $contentObjectAttribute->dataType();
+                    if ( !$datatype instanceof eZDataType )
+                    {
+                        eZDebug::writeError( "Attribute #{$contentObjectAttribute->attribute( "id" )} from contentobject #{$this->attribute( "id" )} isn't valid", __METHOD__ );
+                        continue;
+                    }
+
+                    $datatype->restoreTrashedObjectAttribute( $contentObjectAttribute );
+                }
+
             }
-
-            $datatype->restoreTrashedObjectAttribute( $contentObjectAttribute );
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
         }
-
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 

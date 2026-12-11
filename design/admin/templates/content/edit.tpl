@@ -7,7 +7,7 @@
 {def $content_language = ezini( 'RegionalSettings', 'Locale' )
      $edit_menu_collapsed = cond( ezpreference( 'admin_edit_menu_collapsed' ), 1, 0 )}
 
-<div id="leftmenu"{if $edit_menu_collapsed} style="margin-left:-13.5em;"{/if}>
+<div id="leftmenu"{if $edit_menu_collapsed} class="a4-content-edit-collapsed"{/if}>
 <a id="objectinfo-showhide" class="show-hide-control" title="{'Show / Hide leftmenu'|i18n( 'design/admin/pagelayout/leftmenu' )}" href="#"></a>
 <div id="leftmenu-design">
 
@@ -18,10 +18,11 @@
 <script type="text/javascript">
 {literal}
 
-YUI(YUI3_config).use('ezcollapsiblemenu', 'event', 'io-ez', function (Y) {
-
-    Y.on('domready', function () {
-        var leftmenu = new Y.eZ.CollapsibleMenu({
+// Collapses the object information menu (Exponential UI's exp::collapse) and remembers it per user.
+if ( window.Exp && window.Exp.collapse ) {
+    Exp.ready(function ($) {
+        var leftmenu = $('#leftmenu')[0], design = $('#leftmenu-design');
+        Exp.collapse({
             link: '#objectinfo-showhide',
             content: false,
 {/literal}
@@ -35,29 +36,24 @@ YUI(YUI3_config).use('ezcollapsiblemenu', 'event', 'io-ez', function (Y) {
             },{
                 selector: '#left-panels-separator',
                 duration: 0.4,
-                fullStyle: {left: (Y.one('#leftmenu').get('clientWidth') - parseInt(Y.one('#leftmenu-design').getStyle('marginRight'))) + 'px'},
+                fullStyle: {left: ((leftmenu ? leftmenu.clientWidth : 0) - (parseInt(design.css('marginRight'), 10) || 0)) + 'px'},
                 collapsedStyle: {left: 0}
             },{
                 selector: '#maincontent',
                 duration: 0.4,
-                // workaround to http://yuilibrary.com/projects/yui3/ticket/2531641
-                // for IE, margin has to be set in px
-                fullStyle: {marginLeft: (Y.one('#leftmenu').get('offsetWidth') + 10) + 'px'},
+                fullStyle: {marginLeft: ((leftmenu ? leftmenu.offsetWidth : 0) + 10) + 'px'},
                 collapsedStyle: {marginLeft: '30px'}
             }],
-            callback: function () {
-                Y.io.ez.setPreference('admin_edit_menu_collapsed', this.conf.collapsed);
-            }
+            pref: { name: 'admin_edit_menu_collapsed', values: [0, 1] }
         });
     });
-
-});
+}
 
 {/literal}
 </script>
 
 
-<div id="maincontent"{if $edit_menu_collapsed} style="margin-left:20px"{/if}>
+<div id="maincontent"{if $edit_menu_collapsed} class="a4-content-edit-collapsed"{/if}>
 <div id="maincontent-design" class="float-break"><div id="fix">
 
 
@@ -65,9 +61,12 @@ YUI(YUI3_config).use('ezcollapsiblemenu', 'event', 'io-ez', function (Y) {
 {* DESIGN: Control bar START *}<div class="box-bc"><div class="box-ml">
 <div class="button-left">
     <input class="defaultbutton" type="submit" name="PublishButton" value="{'Send for publishing'|i18n( 'design/admin/content/edit' )}" title="{'Publish the contents of the draft that is being edited. The draft will become the published version of the object.'|i18n( 'design/admin/content/edit' )}" />
+    {if and( ezini( 'NotificationSettings', 'PublishWithoutNotification', 'notification.ini' )|eq( 'enabled' ), fetch( 'user', 'has_access_to', hash( 'module', 'content', 'function', 'publish_without_notification' ) ) )}
+    <input class="button" type="submit" name="PublishNotNotifyButton" value="{'Publish without notification'|i18n( 'design/admin/content/edit' )}" title="{'Publish without notifying the subscribers of its location: no notification mail is sent for this version.'|i18n( 'design/admin/content/edit' )}" />
+    {/if}
     <input class="button" type="submit" name="StoreButton" value="{'Store draft'|i18n( 'design/admin/content/edit' )}" title="{'Store the contents of the draft that is being edited and continue editing. Use this button to periodically save your work while editing.'|i18n( 'design/admin/content/edit' )}" />
     <input class="button" type="submit" name="StoreExitButton" value="{'Store draft and exit'|i18n( 'design/admin/content/edit' )}" title="{'Store the draft that is being edited and exit from edit mode. Use when you need to exit your work and return later to continue.'|i18n( 'design/admin/content/edit' )}" />
-    <input class="button" type="submit" name="DiscardButton" value="{'Discard draft'|i18n( 'design/admin/content/edit' )}" onclick="return confirmDiscard( '{'Are you sure you want to discard the draft?'|i18n( 'design/admin/content/edit' )|wash(javascript)}' );" title="{'Discard the draft that is being edited. This will also remove the translations that belong to the draft (if any).'|i18n( 'design/admin/content/edit' ) }" />
+    <input class="button" type="submit" name="DiscardButton" value="{'Discard draft'|i18n( 'design/admin/content/edit' )}" data-a4-discard-confirm="{'Are you sure you want to discard the draft?'|i18n( 'design/admin/content/edit' )|wash}" title="{'Discard the draft that is being edited. This will also remove the translations that belong to the draft (if any).'|i18n( 'design/admin/content/edit' ) }" />
 </div>
 <div class="button-right"></div>
 <div class="float-break"></div>
@@ -116,14 +115,14 @@ YUI(YUI3_config).use('ezcollapsiblemenu', 'event', 'io-ez', function (Y) {
     {let from_language_object=$object.languages[$from_language]}
 
     {'Translating content from %from_lang to %to_lang'|i18n( 'design/admin/content/edit',, hash(
-        '%from_lang', concat( $from_language_object.name, '&nbsp;<img src="', $from_language_object.locale|flag_icon, '" width="18" height="12" style="vertical-align: middle;" alt="', $from_language_object.locale, '" />' ),
-        '%to_lang', concat( $translation_list[$language_index].locale.intl_language_name, '&nbsp;<img src="', $translation_list[$language_index].language_code|flag_icon, '" width="18" height="12" style="vertical-align: middle;" alt="', $translation_list[$language_index].language_code, '" />' ) ) )}
+        '%from_lang', concat( $from_language_object.name, '&nbsp;<img src="', $from_language_object.locale|flag_icon, '" width="18" height="12" class="a4-flag" alt="', $from_language_object.locale, '" />' ),
+        '%to_lang', concat( $translation_list[$language_index].locale.intl_language_name, '&nbsp;<img src="', $translation_list[$language_index].language_code|flag_icon, '" width="18" height="12" class="a4-flag" alt="', $translation_list[$language_index].language_code, '" />' ) ) )}
 
     {/let}
 
 {else}
 
-    {$translation_list[$language_index].locale.intl_language_name}&nbsp;<img src="{$translation_list[$language_index].language_code|flag_icon}" width="18" height="12" style="vertical-align: middle;" alt="{$translation_list[$language_index].language_code}" />
+    {$translation_list[$language_index].locale.intl_language_name}&nbsp;<img src="{$translation_list[$language_index].language_code|flag_icon}" width="18" height="12" class="a4-flag" alt="{$translation_list[$language_index].language_code}" />
 
 {/if}
 
@@ -156,9 +155,12 @@ YUI(YUI3_config).use('ezcollapsiblemenu', 'event', 'io-ez', function (Y) {
         <input type="checkbox" name="BackToEdit" />{'Back to edit'|i18n( 'design/admin/content/edit' )}
     {/if}
     <input class="defaultbutton" type="submit" name="PublishButton" value="{'Send for publishing'|i18n( 'design/admin/content/edit' )}" title="{'Publish the contents of the draft that is being edited. The draft will become the published version of the object.'|i18n( 'design/admin/content/edit' )}" />
+    {if and( ezini( 'NotificationSettings', 'PublishWithoutNotification', 'notification.ini' )|eq( 'enabled' ), fetch( 'user', 'has_access_to', hash( 'module', 'content', 'function', 'publish_without_notification' ) ) )}
+    <input class="button" type="submit" name="PublishNotNotifyButton" value="{'Publish without notification'|i18n( 'design/admin/content/edit' )}" title="{'Publish without notifying the subscribers of its location: no notification mail is sent for this version.'|i18n( 'design/admin/content/edit' )}" />
+    {/if}
     <input class="button" type="submit" name="StoreButton" value="{'Store draft'|i18n( 'design/admin/content/edit' )}" title="{'Store the contents of the draft that is being edited and continue editing. Use this button to periodically save your work while editing.'|i18n( 'design/admin/content/edit' )}" />
     <input class="button" type="submit" name="StoreExitButton" value="{'Store draft and exit'|i18n( 'design/admin/content/edit' )}" title="{'Store the draft that is being edited and exit from edit mode. Use when you need to exit your work and return later to continue.'|i18n( 'design/admin/content/edit' )}" />
-    <input class="button" type="submit" name="DiscardButton" value="{'Discard draft'|i18n( 'design/admin/content/edit' )}" onclick="return confirmDiscard( '{'Are you sure you want to discard the draft?'|i18n( 'design/admin/content/edit' )|wash(javascript)}' );" title="{'Discard the draft that is being edited. This will also remove the translations that belong to the draft (if any).'|i18n( 'design/admin/content/edit' ) }" />
+    <input class="button" type="submit" name="DiscardButton" value="{'Discard draft'|i18n( 'design/admin/content/edit' )}" data-a4-discard-confirm="{'Are you sure you want to discard the draft?'|i18n( 'design/admin/content/edit' )|wash}" title="{'Discard the draft that is being edited. This will also remove the translations that belong to the draft (if any).'|i18n( 'design/admin/content/edit' ) }" />
     <input type="hidden" name="DiscardConfirm" value="1" />
 </div>
 {* DESIGN: Control bar END *}

@@ -2,6 +2,7 @@
 /**
  * File containing the eZFloatValidator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -56,6 +57,9 @@ class eZFloatValidator extends eZRegExpValidator
 
     function fixup( $text )
     {
+        // Nothing to fix in a value that is not text (see eZRegExpValidator::validate()).
+        if ( !is_scalar( $text ) )
+            return $text;
         if ( preg_match( $this->RegExpRule["intermediate"], $text, $regs ) )
             $text = $regs[1];
         if ( $this->MinValue !== false and $text < $this->MinValue )

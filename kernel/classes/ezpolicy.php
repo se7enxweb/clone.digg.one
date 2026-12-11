@@ -2,6 +2,7 @@
 /**
  * File containing the eZPolicy class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -118,6 +119,10 @@ class eZPolicy extends eZPersistentObject
     {
         $policy = new eZPolicy( array( 'id' => null ) );
         $policy->setAttribute( 'role_id', $roleID );
+        // MySQL schema: original_id INT NOT NULL DEFAULT '0'.
+        // PHP default is null, which MySQL coerces to 0 but MongoDB stores as null.
+        // Explicitly set 0 so that policyList() query {original_id:0} finds these policies.
+        $policy->setAttribute( 'original_id', 0 );
         if ( array_key_exists( 'ModuleName', $params ))
         {
             $policy->setAttribute( 'module_name', $params['ModuleName'] );
@@ -167,17 +172,27 @@ class eZPolicy extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-        $limitation->store();
-        $limitationID = $limitation->attribute( 'id' );
-        $limitations = array();
-        foreach ( $values as $value )
+        try
         {
-            $limitationValue = eZPolicyLimitationValue::create( $limitationID, $value );
-            $limitationValue->store();
-            if ( isset( $limitation->Values ) )
+            $limitation->store();
+            $limitationID = $limitation->attribute( 'id' );
+            $limitations = array();
+            foreach ( $values as $value )
             {
-                $limitation->Values[] = $limitationValue;
+                $limitationValue = eZPolicyLimitationValue::create( $limitationID, $value );
+                $limitationValue->store();
+                if ( isset( $limitation->Values ) )
+                {
+                    $limitation->Values[] = $limitationValue;
+                }
             }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
 
@@ -202,10 +217,20 @@ class eZPolicy extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-        $newPolicy = eZPolicy::createNew( $roleID, $params  );
-        foreach ( $this->attribute( 'limitations' ) as $limitation )
+        try
         {
-            $limitation->copy( $newPolicy->attribute( 'id' ) );
+            $newPolicy = eZPolicy::createNew( $roleID, $params  );
+            foreach ( $this->attribute( 'limitations' ) as $limitation )
+            {
+                $limitation->copy( $newPolicy->attribute( 'id' ) );
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
 
@@ -231,15 +256,44 @@ class eZPolicy extends eZPersistentObject
      */
     function removeThis( $id = false )
     {
+        // Audit (doc/eng-us/bc/6.0/audit.md, access.policy.remove): a policy of a role in use (not of the temporary
+        // version role/edit works on), described before it goes
+        $auditData = null;
+        if ( class_exists( 'expAuditHook' ) && expAuditHook::on( 'access.policy.remove' ) )
+        {
+            $role = eZRole::fetch( (int)$this->attribute( 'role_id' ) );
+            if ( $role && (int)$role->attribute( 'version' ) === 0 && !$role->attribute( 'is_new' ) )
+                $auditData = array( 'object' => array( 'type' => 'policy', 'id' => (int)$this->attribute( 'id' ) ),
+                                    'target' => expAuditHook::role( $role ), 'before' => expAuditHook::policy( $this ) );
+        }
         $db = eZDB::instance();
         $db->begin();
-        foreach ( $this->attribute( 'limitations' ) as $limitation )
+        try
         {
-            $limitation->removeThis();
+            foreach ( $this->attribute( 'limitations' ) as $limitation )
+            {
+                $limitation->removeThis();
+            }
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $db->deleteWhere( 'ezpolicy', [ 'id' => (int)$this->attribute( 'id' ) ] );
+            }
+            else
+            {
+                $db->query( "DELETE FROM ezpolicy
+                         WHERE id='" . $db->escapeString( $this->attribute( 'id' ) ) . "'" );
+            }
         }
-        $db->query( "DELETE FROM ezpolicy
-                     WHERE id='" . $db->escapeString( $this->attribute( 'id' ) ) . "'" );
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
+        if ( $auditData !== null )
+            expAuditHook::emit( 'access.policy.remove', $auditData );
     }
 
     /*!
@@ -249,6 +303,16 @@ class eZPolicy extends eZPersistentObject
     */
     function accessArray( $ignoreLimitIdentifier = false )
     {
+        if ( isset( self::$prefetchedLimitationRows[(int)$this->attribute( 'id' )] )
+             && $ignoreLimitIdentifier === false && !isset( $this->Limitations ) )
+        {
+            $accessArray = $this->prefetchedAccessArray();
+            if ( $accessArray !== null )
+            {
+                return $accessArray;
+            }
+        }
+
         $limitations = $this->limitationList( true, $ignoreLimitIdentifier );
         if ( $this->Disabled === true )
         {
@@ -265,9 +329,75 @@ class eZPolicy extends eZPersistentObject
         foreach( array_keys( $limitations ) as $limitKey )
         {
             $limitArray = array_merge_recursive( $limitArray, $limitations[$limitKey]->limitArray() );
+            if ( $limitations[$limitKey]->ReadFailed )
+            {
+                // The values of a limitation could not be read: the policy is left out rather than granted with
+                // fewer (or no) values
+                return array();
+            }
         }
 
         $policyName = 'p_' . $this->attribute( 'id' ) . ( isset($this->UserRoleID) ? ( '_' . $this->UserRoleID ) : '' );
+
+        return array( $this->attribute( 'module_name' ) => array ( $this->attribute( 'function_name' ) => array( $policyName => $limitArray ) ) );
+    }
+
+    /**
+     * accessArray() while eZRole::accessArrayByUserID() has the rows loaded ahead: the limitations of the policy are
+     * turned into their part of the access array once per policy, with eZPolicyLimitation::limitArray(), and reused
+     * for every assignment of its role. A role assigned for 120 subtrees has every policy 120 times; only the limitation
+     * the assignment adds (User_Subtree, User_Section) differs, and it is added as limitationList() adds it, as the
+     * last limitation. Null when limitationList() has to look at the limitations themselves: the policy has a limitation
+     * with the identifier of the assignment, which limitationList() narrows or disables.
+     *
+     * @return array|null
+     */
+    protected function prefetchedAccessArray()
+    {
+        $policyID = (int)$this->attribute( 'id' );
+        if ( !isset( self::$prefetchedLimitationRows[$policyID] ) )
+        {
+            return null;
+        }
+        $rows = self::$prefetchedLimitationRows[$policyID];
+        $limited = isset( $this->LimitIdentifier ) && $this->LimitIdentifier;
+        if ( $limited )
+        {
+            foreach ( $rows as $row )
+            {
+                if ( $row['identifier'] == $this->attribute( 'limit_identifier' ) )
+                {
+                    return null;
+                }
+            }
+        }
+
+        if ( !isset( self::$prefetchedLimitArrays[$policyID] ) )
+        {
+            $limitArray = array();
+            foreach ( $rows as $row )
+            {
+                $limitation = new eZPolicyLimitation( $row );
+                $limitArray = array_merge_recursive( $limitArray, $limitation->limitArray() );
+            }
+            self::$prefetchedLimitArrays[$policyID] = $limitArray;
+        }
+        $limitArray = self::$prefetchedLimitArrays[$policyID];
+
+        if ( $limited )
+        {
+            $assignment = new eZPolicyLimitation( array( 'id' => -1,
+                                                         'policy_id' => $policyID,
+                                                         'identifier' => $this->attribute( 'limit_identifier' ) ) );
+            $assignment->setAttribute( 'limit_value', $this->attribute( 'limit_value' ) );
+            $limitArray = array_merge_recursive( $limitArray, $assignment->limitArray() );
+        }
+        else if ( !$rows )
+        {
+            return array( $this->attribute( 'module_name' ) => array ( $this->attribute( 'function_name' ) => array( '*' => '*' ) ) );
+        }
+
+        $policyName = 'p_' . $policyID . ( isset( $this->UserRoleID ) ? ( '_' . $this->UserRoleID ) : '' );
 
         return array( $this->attribute( 'module_name' ) => array ( $this->attribute( 'function_name' ) => array( $policyName => $limitArray ) ) );
     }
@@ -282,9 +412,30 @@ class eZPolicy extends eZPersistentObject
         if ( !isset( $this->Limitations ) || !$useCache )
         {
 
-            $limitations = eZPersistentObject::fetchObjectList( eZPolicyLimitation::definition(),
-                                                                 null, array( 'policy_id' => $this->attribute( 'id') ), null, null,
-                                                                 true );
+            if ( isset( self::$prefetchedLimitationRows[(int)$this->attribute( 'id' )] ) )
+            {
+                // Rows eZRole::accessArrayByUserID() loaded for all policies at once; new objects, as from the database
+                $limitations = array();
+                foreach ( self::$prefetchedLimitationRows[(int)$this->attribute( 'id' )] as $row )
+                {
+                    $limitations[] = new eZPolicyLimitation( $row );
+                }
+            }
+            else
+            {
+                $limitations = eZPersistentObject::fetchObjectList( eZPolicyLimitation::definition(),
+                                                                     null, array( 'policy_id' => $this->attribute( 'id') ), null, null,
+                                                                     true );
+                if ( !is_array( $limitations ) )
+                {
+                    // A read that failed must not leave the policy without limitations, that is unlimited: it is
+                    // disabled and grants nothing (accessArray() gives it no part)
+                    eZRole::noteAccessReadFailure( 'limitations of policy', $this->attribute( 'id' ) );
+                    $this->Disabled = true;
+                    $this->Limitations = array();
+                    return $this->Limitations;
+                }
+            }
 
             eZDebugSetting::writeDebug( 'kernel-policy-limitation', $limitations, "before policy limitations " . $this->ID );
             eZDebugSetting::writeDebug( 'kernel-policy-limitation', $this, "policy itself before before limitations check"  );
@@ -418,7 +569,11 @@ class eZPolicy extends eZPersistentObject
 
         if( $db->DatabaseName() != 'sqlite' )
         {
-            if ( $this->attribute( 'original_id' ) === 0 )
+            // A policy is already a temp copy when original_id != 0.
+            // original_id === 0 means it is a permanent policy and can be copied.
+            // Note: MySQL returns string '0' so strict === 0 was always false there —
+            // but MongoDB returns int 0 so we must use != (loose) not === (strict).
+            if ( $this->attribute( 'original_id' ) != 0 )
                 throw new Exception( 'eZPolicy #' . $this->attribute( 'id' ) . ' is already a temporary item (original: #'. $this->attribute( 'original_id' ) . ')' );
         }
 
@@ -437,7 +592,7 @@ class eZPolicy extends eZPersistentObject
      */
     public function saveTemporary()
     {
-        if ( $this->attribute( 'original_id' ) === 0 )
+        if ( (int)$this->attribute( 'original_id' ) === 0 )
             throw new Exception( __METHOD__ . ' can only be used on a temporary policy' );
 
         // 1. Remove the original policy
@@ -450,6 +605,22 @@ class eZPolicy extends eZPersistentObject
 
         return $this;
     }
+
+    /**
+     * Rows of ezpolicy_limitation by policy id, loaded ahead by eZRole::accessArrayByUserID() (site.ini [RoleSettings]
+     * AccessArrayPrefetch) while it builds an access array; null when limitationList() asks the database itself.
+     *
+     * @var array|null
+     */
+    public static $prefetchedLimitationRows = null;
+
+    /**
+     * The part of the access array the limitations of a policy make, by policy id, while
+     * $prefetchedLimitationRows is set; dropped with it.
+     *
+     * @var array
+     */
+    public static $prefetchedLimitArrays = array();
 
     // Used for assign based limitations.
     public $Disabled = false;

@@ -5,6 +5,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ Online Editor extension for eZ Publish
 // SOFTWARE RELEASE: 5.0
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -76,12 +77,6 @@ $ViewList['spellcheck_rpc'] = array(
     'params' => array( )
     );
 
-$ViewList['atd_rpc'] = array(
-    'functions' => array( 'editor' ),
-    'script' => 'atd_rpc.php',
-    'params' => array( )
-    );
-
 
 /*
 $ClassID = array(
@@ -147,4 +142,12 @@ $FunctionList['disable_editor'] = array();
 
 
 
-?>
+// The editor engine of the current user (a select over the registry, instead of /user/preferences/set/ezoe_engine/<id>)
+$ViewList['engine'] = array(
+    'functions' => array( 'editor' ),
+    'ui_context' => 'administration',
+    'script' => 'engine.php',
+    'params' => array(),
+    'single_post_actions' => array( 'SaveEngineButton' => 'Save' ),
+    'post_action_parameters' => array( 'Save' => array( 'Engine' => 'Engine' ) )
+    );

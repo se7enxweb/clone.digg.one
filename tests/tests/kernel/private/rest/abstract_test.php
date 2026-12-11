@@ -2,6 +2,7 @@
 /**
  * File containing ezpRestTestCase class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -23,19 +24,6 @@ abstract class ezpRestTestCase extends ezpTestCase
      * @var ezpMvcConfiguration
      */
     protected $mvcConfig;
-
-    public function __construct( $name = NULL, array $data = array(), $dataName = '' )
-    {
-        $this->mvcConfig = new ezpMvcConfiguration();
-
-        // Load rest.ini and forces it to load its data
-        $this->restINI = eZINI::instance( 'rest.ini' );
-        $this->restINI->load( true );
-
-        $this->loadDummySettings();
-
-        parent::__construct( $name, $data, $dataName );
-    }
 
     /**
      * Method to initialize dummy settings, mostly in rest.ini

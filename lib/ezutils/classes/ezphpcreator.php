@@ -2,6 +2,7 @@
 /**
  * File containing the eZPHPCreator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -504,6 +505,8 @@ $php->addInclude( 'lib/ezutils/classes/ezphpcreator.php' );
                                       $value );
             $text = "\"$valueText\"";
         }
+        else if ( is_float( $value ) )
+            $text = var_export( $value, true ); // 1.0 stays a float when read back, 1 would be an int
         else if ( is_numeric( $value ) )
             $text = $value;
         else if ( is_object( $value ) )
@@ -589,10 +592,12 @@ $php->addInclude( 'lib/ezutils/classes/ezphpcreator.php' );
                         else
                             $keyText = "\"" . str_replace( array( "\\",
                                                                   "\"",
-                                                                  "\n" ),
+                                                                  "\n",
+                                                                  "$" ),
                                                            array( "\\\\",
                                                                   "\\\"",
-                                                                  "\\n" ),
+                                                                  "\\n",
+                                                                  "\\$" ),
                                                            $key ) . "\"";
                         $keyText = " $keyText => ";
                     }
@@ -635,6 +640,8 @@ $php->addInclude( 'lib/ezutils/classes/ezphpcreator.php' );
                                       $value );
             $text = "\"$valueText\"";
         }
+        else if ( is_float( $value ) )
+            $text = var_export( $value, true ); // 1.0 stays a float when read back, 1 would be an int
         else if ( is_numeric( $value ) )
             $text = $value;
         else if ( is_object( $value ) )
@@ -700,10 +707,12 @@ $php->addInclude( 'lib/ezutils/classes/ezphpcreator.php' );
                     else
                         $keyText = "\"" . str_replace( array( "\\",
                                                               "\"",
-                                                              "\n" ),
+                                                              "\n",
+                                                              "$" ),
                                                        array( "\\\\",
                                                               "\\\"",
-                                                              "\\n" ),
+                                                              "\\n",
+                                                              "\\$" ),
                                                        $key ) . "\"";
                     $keyText = " $keyText => ";
                 }
@@ -739,7 +748,7 @@ $php->addInclude( 'lib/ezutils/classes/ezphpcreator.php' );
         $newTextArray = array();
         foreach ( $textArray as $text )
         {
-            if ( trim( $text ) != '' )
+            if ( !$skipEmptyLines || trim( $text ) != '' )
                 $textLine = str_repeat( $spacingString, $spacing ) . $text;
             else
                 $textLine = $text;
@@ -768,7 +777,7 @@ $php->addInclude( 'lib/ezutils/classes/ezphpcreator.php' );
                 eZDir::mkdir( $this->PHPDir, false, true );
             }
             $path = $this->PHPDir . '/' . $this->PHPFile;
-            $oldumask = umask( 0 );
+            $oldumask = umask( eZFile::creationUmask() );
             $pathExisted = file_exists( $path );
             if ( $atomic )
             {
@@ -785,7 +794,7 @@ $php->addInclude( 'lib/ezutils/classes/ezphpcreator.php' );
                 eZDebug::writeError( "Could not open file '$path' for writing, perhaps wrong permissions" );
             if ( $this->FileResource and
                  !$pathExisted )
-                chmod( $path, $perm );
+                chmod( $path, eZFile::fileMode( $perm ) );
             umask( $oldumask );
         }
         return $this->FileResource;
@@ -921,7 +930,8 @@ print( $values['MyValue'] );
                 if ( isset( $variableDefinition['default'] ) )
                     $variableDefault = $variableDefinition['default'];
             }
-            if ( isset( $$variableName ) )
+            // a variable stored as null is there too: isset() would skip it
+            if ( isset( $$variableName ) || array_key_exists( $variableName, get_defined_vars() ) )
             {
                 $returnVariables[$variableReturnName] = $$variableName;
             }
@@ -957,7 +967,7 @@ print( $values['MyValue'] );
             if ( !$this->ClusteringEnabled )
             {
                 $perm = octdec( eZINI::instance()->variable( 'FileSettings', 'StorageFilePermissions' ) );
-                chmod( eZDir::path( array( $this->PHPDir, $this->PHPFile ) ), $perm );
+                chmod( eZDir::path( array( $this->PHPDir, $this->PHPFile ) ), eZFile::fileMode( $perm ) );
             }
 
             // Write log message to storage.log

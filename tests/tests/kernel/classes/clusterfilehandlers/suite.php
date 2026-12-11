@@ -2,6 +2,7 @@
 /**
  * File containing the eZClusterTestSuite class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @package tests
@@ -14,7 +15,7 @@ class eZClusterTestSuite extends ezpDatabaseTestSuite
         array( 'kernel/sql/', 'cluster_dfs_schema.sql' ),
     );
 
-    public function setUp()
+    public function setUp(): void
     {
         self::$isDatabaseSetup = false;
         parent::setUp();

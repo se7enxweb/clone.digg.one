@@ -2,6 +2,7 @@
 /**
  * File containing the eZPaymentGatewayType class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -177,13 +178,15 @@ class eZPaymentGatewayType extends eZWorkflowEventType
     function loadAndRegisterExtensionGateways()
     {
         $gatewaysINI        = eZINI::instance( 'paymentgateways.ini' );
-        $siteINI            = eZINI::instance( 'site.ini' );
-        $extensionDirectory = $siteINI->variable( 'ExtensionSettings', 'ExtensionDirectory' );
         $activeExtensions   = eZExtension::activeExtensions();
 
         foreach ( $activeExtensions as $extension )
         {
-            $gatewayPath = "$extensionDirectory/$extension/classes/" . $extension . 'gateway.php';
+            $extensionPath = eZExtension::extensionPath( $extension );
+            if ( $extensionPath === false )
+                continue;
+
+            $gatewayPath = "$extensionPath/classes/" . $extension . 'gateway.php';
             if ( file_exists( $gatewayPath ) )
             {
                 include_once( $gatewayPath );
@@ -193,9 +196,15 @@ class eZPaymentGatewayType extends eZWorkflowEventType
 
     /*!
     Each gateway must call this function to become 'available'.
+
+    \note Declared static because that is how it has always been called. Every
+          gateway calls it from the foot of its own file, at include time, with
+          no instance anywhere in sight - which php 7 allowed and php 8 makes a
+          fatal. Undeclared, the class of every payment gateway on the system
+          refused to load, and the request that touched one ended.
     */
 
-    function registerGateway( $gateway, $class_name, $description )
+    static function registerGateway( $gateway, $class_name, $description )
     {
         $gateways =& $GLOBALS["eZPaymentGateways"];
         if ( !is_array( $gateways ) )
@@ -221,7 +230,7 @@ class eZPaymentGatewayType extends eZWorkflowEventType
     function getGateways( $gatewaysTypes )
     {
         $gateways           = array();
-        $availableGateways  = $GLOBALS[ 'eZPaymentGateways' ];
+        $availableGateways  = $GLOBALS[ 'eZPaymentGateways' ] ?? null;
         if ( !is_array( $availableGateways ) ){
             return $gateways;
         }
@@ -233,6 +242,10 @@ class eZPaymentGatewayType extends eZWorkflowEventType
 
         foreach ( $gatewaysTypes as $key )
         {
+            // A type that is not registered (an extension since disabled, the empty string of an event with none
+            // chosen) is not offered.
+            if ( !isset( $availableGateways[$key] ) )
+                continue;
             $gateway = $availableGateways[$key];
 
             $gateway['Name']    = $gateway['description'];
@@ -249,7 +262,7 @@ class eZPaymentGatewayType extends eZWorkflowEventType
 
     function createGateway( $inGatewayType )
     {
-        $gateway_difinition = $GLOBALS[ 'eZPaymentGateways' ][ $inGatewayType ];
+        $gateway_difinition = $GLOBALS[ 'eZPaymentGateways' ][ $inGatewayType ] ?? null;
 
         $this->logger->writeTimedString( $gateway_difinition, "createGateway. gateway_difinition" );
 

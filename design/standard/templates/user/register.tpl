@@ -17,7 +17,7 @@
         <div class="warning">
         <h2>{"Input did not validate"|i18n("design/standard/user")}</h2>
         <ul>
-        <li>{$UnvalidatedAttributes:item.name}: {$UnvalidatedAttributes:item.description}</li>
+        <li>{$UnvalidatedAttributes:item.name|wash}: {$UnvalidatedAttributes:item.description|wash}</li>
         </ul>
         </div>
     {section-else}
@@ -29,13 +29,9 @@
 {/section}
 
 {section show=count($content_attributes)|gt(0)}
-    {section name=ContentObjectAttribute loop=$content_attributes}
-    <input type="hidden" name="ContentObjectAttribute_id[]" value="{$ContentObjectAttribute:item.id}" />
-    <div class="block">
-        <label>{$ContentObjectAttribute:item.contentclass_attribute.name}</label><div class="labelbreak"></div>
-        {attribute_edit_gui attribute=$ContentObjectAttribute:item}
-    </div>
-    {/section}
+    {foreach $content_attributes as $attribute}{include uri='design:user/register_attribute.tpl' attribute=$attribute}{/foreach}
+
+    {include uri='design:mailpreferences/parts/signup.tpl' categories=first_set( $mail_categories, array() )}
 
     <div class="block">
         <p>{"Please note that your browser must use and support cookies to register a new user."|i18n("design/standard/user")}</p>
@@ -58,6 +54,11 @@
     </div>
 {/section}
 </form>
+{* The social login buttons of sevenx_authentication_2fa, where that extension is active and enables a provider *}
+{if ezmodule( 'user2fa/oauth' )}
+    {include uri='design:user2fa/exp_style.tpl'}
+    {include uri='design:user2fa/parts/social_buttons.tpl' context='register'}
+{/if}
 
 {literal}
 <script type="text/javascript">

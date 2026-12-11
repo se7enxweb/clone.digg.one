@@ -8,25 +8,26 @@ div#fix
     float: left;
     width: 100%;
 }
+:where([dir="rtl"]) div#fix { float: right; }
 
 span.vertical-seperator
 {
     height: 100%;
     width: 4px;
-    border-right: 1px solid #bbb;
-    margin-left: 12px;
-    margin-right: 16px;
+    border-inline-end: 1px solid var(--a4-line);
+    margin-inline-start: 12px;
+    margin-inline-end: 16px;
 }
 
 .inline { display: inline; }
 
-label.inline { padding-right: 0.1em; }
+label.inline { padding-inline-end: 0.1em; }
 
 div.widthcontrol-grippy
 {
     position:absolute;
     top:320px;
-    left:-15px;
+    inset-inline-start:-15px;
     height: 33px;
     width: 15px;
     background: url('../images/3/sprite.png') no-repeat 0 -505px;
@@ -39,15 +40,15 @@ div.widthcontrol-grippy:active {
     background: url('../images/3/sprite.png') no-repeat -20px -505px;
 }
 
+/* The left menu's show/hide link, at its right edge: what stays when it is collapsed */
 #leftmenu a.show-hide-control
 {
-display:none;
+    display: block;
+    inset-inline-end: 3px;
 }
 
-.yui3-js-enabled #leftmenu a.show-hide-control
-{
-display:block;
-}
+#leftmenu.collapsed #leftmenu-design { visibility: hidden; }
+#columns.leftmenu-collapsed #widthcontrol-handler { display: none; }
 
 a.show-hide-control
 {
@@ -98,6 +99,7 @@ a.image-text:hover > span
     margin-top: 12px;
     margin-bottom: 20px;
 }
+:where([dir="rtl"]) #header-usermenu { float: left; }
 
 #header-usermenu a
 {
@@ -107,6 +109,48 @@ a.image-text:hover > span
 }
 
 #header-usermenu a:hover { color: #fff; }
+
+/* The context Help control (page_header.tpl), left of the user menu, drawn like its link */
+#header-help
+{
+    float: right;
+    margin-top: 12px;
+    margin-inline-end: var(--a4-space-4);
+    padding: 2px;
+}
+:where([dir="rtl"]) #header-help { float: left; }
+#header-help a.a4-help-context, #header-help summary.a4-help-context
+{
+    display: inline-flex;
+    align-items: center;
+    gap: var(--a4-space-1);
+    color: #ddd;
+    text-decoration: none;
+    font-size: 0.94em;
+}
+#header-help .a4-help-context:hover, #header-help .a4-help-context:focus { color: #fff; text-decoration: underline; }
+#header-help .a4-help-context:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* on the help's own pages (exphelp/*): the control is the current place, underlined as a marked tab */
+#header-help.is-current .a4-help-context { box-shadow: inset 0 -2px 0 currentColor; }
+/* The Help menu (page_header.tpl): a native <details> disclosure, no script; its panel hangs under the header */
+#header-help { position: relative; }
+#header-help .header-help-menu > summary { list-style: none; cursor: pointer; }
+#header-help .header-help-menu > summary::-webkit-details-marker { display: none; }
+#header-help .header-help-panel {
+    position: absolute; top: 100%; inset-inline-end: 0; z-index: var(--a4-z-popover); width: 20rem; max-width: calc(100vw - 2rem);
+    margin-top: var(--a4-space-1); padding: var(--a4-space-3); background: var(--a4-surface); border: 1px solid var(--a4-line);
+    border-radius: var(--a4-radius); box-shadow: var(--a4-shadow-m); color: var(--a4-ink); text-align: start;
+}
+#header-help .header-help-search { display: flex; gap: var(--a4-space-2); margin: 0 0 var(--a4-space-3); }
+#header-help .header-help-search .a4-input { flex: 1 1 auto; min-width: 0; }
+#header-help .header-help-panel a { display: block; padding: var(--a4-space-1) var(--a4-space-2); border-radius: var(--a4-radius); color: var(--a4-accent-text); text-decoration: none; }
+#header-help .header-help-panel a:hover, #header-help .header-help-panel a:focus { background: var(--a4-accent-soft); }
+#header-help .header-help-panel a:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: -2px; }
+#header-help a.header-help-front { color: var(--a4-ink); }
+#header-help .header-help-front span { display: block; color: var(--a4-muted); }
+#header-help .header-help-heading { margin: var(--a4-space-3) 0 var(--a4-space-1); padding-inline: var(--a4-space-2); color: var(--a4-muted); font-size: var(--a4-text-s); font-weight: var(--a4-weight-strong); }
+#header-help .header-help-list { margin: 0; padding: 0; list-style: none; }
+#header-help a.header-help-center { margin-bottom: var(--a4-space-2); padding-bottom: var(--a4-space-2); border-bottom: 1px solid var(--a4-line); border-radius: 0; font-weight: var(--a4-weight-strong); }
 
 #header-usermenu span.header-usermenu-name
 {
@@ -123,30 +167,35 @@ a.image-text:hover > span
 #header-logo a, #header-logo span
 {
     float: left;
-    width: 94px;
+    /* 100px: the whole Exponential wordmark of the sprite */
+    width: 100px;
     height: 65px;
     display: block;
-    text-align: left;
+    text-align: start;
     text-decoration: none;
     color:#f4f4f4;
     font-size:11px;
     background: transparent url('../images/3/logo_separator_sprite.png') -117px 16px no-repeat;
-    padding-left:11px;
-    padding-right:11px;
+    padding-inline-start:11px;
+    padding-inline-end:11px;
 }
+:where([dir="rtl"]) #header-logo a, :where([dir="rtl"]) #header-logo span { float: right; }
 
 #header-search
 {
-    text-align: right;
+    text-align: end;
     float: right;
     padding: 10px 20px 0;
-    text-align: right;
+    text-align: end;
 }
+:where([dir="rtl"]) #header-search { float: left; }
 
 .loginpage #header #header-design
 {
     height: 100%;
-    background: transparent url('../images/3/ez_logo_big_community.png') no-repeat center 80%;
+    /* The Exponential logo of the admin4 login page */
+    background: transparent url('../../admin4/images/admin4/logo-light.png') no-repeat center 80%;
+    background-size: auto 50px;
 }
 
 
@@ -154,8 +203,8 @@ a.image-text:hover > span
 
 #header-topmenu
 {
-    margin-left:120px;
-    margin-right:350px;
+    margin-inline-start:120px;
+    margin-inline-end:350px;
     padding-top: 20px;
     min-height: 25px;
 }
@@ -166,7 +215,7 @@ a
     -moz-transition: color 300ms ease;
     -ms-transition: color 300ms ease;
     -o-transition: color 300ms ease;
-    transition: color 300ms ease;
+    transition: color var(--a4-duration-slow) ease;
 }
 
 #header-topmenu ul, ul.tabs
@@ -186,13 +235,14 @@ ul.tabs
     list-style-type: none;
     margin: 0;
 }
+:where([dir="rtl"]) #header-topmenu ul li, :where([dir="rtl"]) ul.tabs li { float: right; }
 
 #header-topmenu ul li a, #header-topmenu ul li span.disabled
 {
     display: block;
     text-decoration: none;
     padding: 2px 15px 2px 15px;
-    margin-left: 1px;
+    margin-inline-start: 1px;
     margin-top: 2px;
     margin-bottom: 8px;
     min-height: 18px;
@@ -201,12 +251,13 @@ ul.tabs
 ul.tabs li a, ul.tabs li span.disabled
 {
     display: block;
-    font-weight: bold;
+    font-weight: var(--a4-weight-bold);
     text-decoration: none;
     padding: 2px 15px;
     margin:2px 0 5px 1px;
     min-height: 16px;
 }
+:where([dir="rtl"]) ul.tabs li a, :where([dir="rtl"]) ul.tabs li span.disabled { margin: 2px 1px 5px 0; }
 
 #header-topmenu ul li.selected a, #header-topmenu ul li a:hover, #header-topmenu ul li.active a
 {
@@ -225,12 +276,12 @@ ul.tabs li a, ul.tabs li span.disabled
 
 #header-topmenu ul li.first a, #header-topmenu ul li.first span.disabled
 {
-    margin-left: 0.1em;
+    margin-inline-start: 0.1em;
 }
 
 ul.tabs li.first a, ul.tabs li.first span.disabled
 {
-    margin-left: 0;
+    margin-inline-start: 0;
 }
 
 div.tab-content
@@ -251,7 +302,7 @@ div.tabs-content.disabled div.tab-content
 #path
 {
     padding: 0;
-    text-align: left;
+    text-align: start;
     min-height: 24px;
 }
 
@@ -259,7 +310,7 @@ div.tabs-content.disabled div.tab-content
 
 #path span
 {
-    color: #333;
+    color: var(--a4-ink);
 }
 
 
@@ -276,16 +327,19 @@ div.tabs-content.disabled div.tab-content
 
 #maincolumn
 {
-    border-right: 1px #999 solid;
-    margin-right: 190px;
+    border-inline-end: 1px var(--a4-line-strong) solid;
+    margin-inline-end: 190px;
     position: relative;
 }
 
+/* The left menu (15em) and the 10px between the columns that leftmenu_widthcontrol.js keeps when it sets the margin
+   after the page is parsed: drawn from the first paint, so the content does not move 10px aside on every page */
 #maincontent
 {
-    margin: 0 0 0 15em;
+    margin: 0;
+    margin-inline-start: calc(15em + 10px);
     min-height: 200px;
-    border-radius: 2px;
+    border-radius: var(--a4-radius-s);
     position: relative;
     padding-top:1px;
     padding-bottom:1px;
@@ -294,7 +348,7 @@ div.tabs-content.disabled div.tab-content
 #maincontent-design
 {
     margin: 0 20px;
-    background:white;
+    background: var(--a4-card);
     padding: 0.8em 1.5em 10px 1.5em;
     position:relative;
 }
@@ -308,6 +362,7 @@ div.tabs-content.disabled div.tab-content
 #leftmenu
 {
     float: left;
+    position: relative;   /* for its show/hide link */
     width: 15em;
     min-height:100%;
     padding-top:1px;
@@ -315,6 +370,7 @@ div.tabs-content.disabled div.tab-content
     min-height: 400px;
     margin-bottom: 20px;
 }
+:where([dir="rtl"]) #leftmenu { float: right; }
 
 .leftmenu-items
 {
@@ -336,18 +392,19 @@ div.tabs-content.disabled div.tab-content
     float: right;
     overflow: hidden;
     width: 181px;
-    border-radius: 2px 0 0 2px;
+    border-radius: var(--a4-radius-s) 0 0 var(--a4-radius-s);
     padding-top:1px;
     padding-bottom: 1px;
     min-height: 400px;
     position: relative;
 }
+:where([dir="rtl"]) #rightmenu { float: left; border-radius: 0 var(--a4-radius-s) var(--a4-radius-s) 0; }
 
 div#columns.hide-rightmenu div#rightmenu  { display: none; }
-div#columns.hide-rightmenu div#maincolumn { margin-right: 0; }
+div#columns.hide-rightmenu div#maincolumn { margin-inline-end: 0; }
 
 /* PANELS SEPARATORS */
-#left-panels-separator, #right-panels-separator
+#left-panels-separator
 {
     position: absolute;
     width:50px;
@@ -355,7 +412,22 @@ div#columns.hide-rightmenu div#maincolumn { margin-right: 0; }
     top:0;
     bottom:0;
     z-index:1;
+    inset-inline-start: 172px;
 }
+#right-panels-separator
+{
+    position: absolute;
+    width:50px;
+    background: url(../images/3/logo_separator_sprite.png) repeat-y 0 0;
+    top:0;
+    bottom:0;
+    z-index:1;
+    inset-inline-end: 161px;   /* the right menu (181px) less 20px, as the script at the end of pagelayout.tpl sets it */
+}
+/* Where the script at the end of pagelayout.tpl puts the separator, drawn from the first paint: a collapsed right menu
+   (18px) and a page without one (edit) */
+#columns.rightmenu-collapsed #right-panels-separator { inset-inline-end: -2px; }
+#columns.hide-rightmenu #right-panels-separator { inset-inline-end: -20px; }
 
 .panels-separator-top
 {
@@ -393,29 +465,39 @@ div#columns.hide-rightmenu div#maincolumn { margin-right: 0; }
 
 #rightmenu-design
 {
-    margin-left:20px;
+    margin-inline-start:20px;
     padding: 0.8em 1em 10px 1em;
     background:white;
     position: relative;
 
 }
 
-/* This is not supported by IE6, some DOM cleanup is needed to avoid it */
+/* The tools keep inside the column: a minimum width of 12em ran them 5px past it, and past the window's edge */
 #rightmenu-design > div
 {
     margin-top: 0.5em;
-    min-width: 12em;
+    min-width: 0;
 }
 
 #rightmenu-design ul
 {
-    margin-left: 1.5em;
+    margin-inline-start: 1.5em;
 }
 
 #rightmenu-design select
 {
     width:145px;
+    max-width: 100%;
 }
+
+#rightmenu-design :is(input, select, textarea, button) { box-sizing: border-box; max-width: 100%; }
+
+/* The interface choices (uiswitch/choices.tpl and the grouped language list): one button a row, as wide as the
+   column, a long name wrapping inside its button */
+#uiswitch-tool ul.a4-stack { margin-inline-start: 0; }
+#uiswitch-tool :is(form, .a4-stack, li) { min-width: 0; }
+#uiswitch-tool .a4-btn { box-sizing: border-box; width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+#uiswitch-tool select { width: 100%; }
 
 #rightmenu label { font-weight:normal; }
 
@@ -431,15 +513,17 @@ div#columns.hide-rightmenu div#maincolumn { margin-right: 0; }
 
 #leftmenu-design
 {
-    margin-right: 20px;
+    margin-inline-end: 20px;
     padding: 0.8em 0.8em 0.8em 0.8em;
     background:white;
     min-height: 100%;
     position: relative;
     min-height: 350px;
+    /* A deep content tree scrolls sideways inside the menu instead of running past it */
+    overflow-x: auto;
 }
 
-#leftmenu-design ul { margin-left: 1.5em; color: #aaa; }
+#leftmenu-design ul { margin-inline-start: 1.5em; color: var(--a4-muted); }
 div.box-header { margin-top: 0.5em; }
 
 
@@ -463,8 +547,8 @@ ul.leftmenu-items li a:hover
 
 ul.leftmenu-items li.current a
 {
-    color: #E24602;
-    font-weight: bold;
+    color: var(--a4-accent-text);   /* 5.4:1 on white; #E24602 was 4.1:1 */
+    font-weight: var(--a4-weight-bold);
 }
 
 /* WIDTH CONTROL */
@@ -472,7 +556,7 @@ ul.leftmenu-items li.current a
 #widthcontrol-handler
 {
     position: absolute;
-    right: 20px;
+    inset-inline-end: 20px;
     top: 0;
     bottom: 0; /* strech div to full width of relative box */
     width: 10px;
@@ -498,6 +582,7 @@ ul.leftmenu-items li.current a
     display: block;
     text-align: center;
 }
+#footer .a4-footer-help .a4-icon { margin-inline-end: var(--a4-space-1); }   /* the Help center link (page_copyright.tpl) */
 
 #footer.hidden
 {
@@ -517,8 +602,8 @@ div#contentstructure
 div#contentstructure ul#content_tree_menu
 {
     margin-top: 0;
-    margin-left: 0.25em;
-    padding-left: 0.5em;
+    margin-inline-start: 0.25em;
+    padding-inline-start: 0.5em;
 }
 
 div#contentstructure ul#content_tree_menu ul
@@ -530,7 +615,7 @@ div#contentstructure ul#content_tree_menu ul
 
 div#contentstructure ul#content_tree_menu ul ul
 {
-    margin-left: 0;
+    margin-inline-start: 0;
 }
 
 div#contentstructure ul#content_tree_menu li
@@ -544,7 +629,7 @@ div#contentstructure ul#content_tree_menu ul li
 {
     margin: 0;
     padding-top: 0;
-    padding-left: 20px;
+    padding-inline-start: 20px;
     padding-bottom: 4px;
     background-image: url(../images/bg_content_tree_li.png);
     background-repeat: no-repeat;
@@ -555,6 +640,7 @@ div#contentstructure ul#content_tree_menu ul li.lastli
     background-position: left -9990px;
     padding-bottom: 2px;
 }
+:where([dir="rtl"]) div#contentstructure ul#content_tree_menu ul li.lastli { background-position: right -9990px; }
 
 div#contentstructure ul#content_tree_menu li img
 {
@@ -563,8 +649,8 @@ div#contentstructure ul#content_tree_menu li img
 
 div#contentstructure a.nodeicon
 {
-    margin-left: 0;
-    padding-left: 0;
+    margin-inline-start: 0;
+    padding-inline-start: 0;
 }
 
 div#contentstructure li span.node-name-normal
@@ -575,9 +661,10 @@ div#contentstructure li span.node-name-normal
 
 div#contentstructure li.currentnode > a.image-text span.node-name-normal, div#contentstructure li.currentnode > a.image-text span.node-name-hidden, div#contentstructure li.currentnode > a.image-text span.node-name-hiddenbyparent /* Highlighting of current node */
 {
-    color: #E24602;
+    color: var(--a4-accent-text);   /* 5.4:1 on white; #E24602 was 4.1:1 */
     padding: 0 0.25em 0 0.2em;
 }
+:where([dir="rtl"]) div#contentstructure li.currentnode > a.image-text span.node-name-normal, :where([dir="rtl"]) div#contentstructure li.currentnode > a.image-text span.node-name-hidden, :where([dir="rtl"]) div#contentstructure li.currentnode > a.image-text span.node-name-hiddenbyparent { padding: 0 0.2em 0 0.25em; }
 
 div#contentstructure li a.image-text span.node-name-hidden, div#contentstructure li.currentnode li a.image-text span.node-name-hidden
 {
@@ -591,7 +678,7 @@ div#contentstructure li a.image-text span.node-name-hiddenbyparent, div#contents
 {
     font-weight: normal;
     font-style: normal;
-    background-color: #eee;
+    background-color: var(--a4-soft);
     padding: 0 0.2em 0 0.2em;
 }
 
@@ -619,7 +706,7 @@ div#contentstructure span.openclose
 div#contentstructure ul#content_tree_menu ul a.openclose-open, div#contentstructure ul#content_tree_menu ul a.openclose-close, div#contentstructure ul#content_tree_menu ul a.openclose-busy, div#contentstructure ul#content_tree_menu ul a.openclose-error
 {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     _left: -20px; /* to fix a bug in IE 6 */
     top: 0;
     width: 16px;
@@ -651,11 +738,11 @@ div#contentstructure ul#content_tree_menu div.loaded
 div#contentstructure ul#content_tree_menu div.error
 {
     white-space: normal;
-    color: grey;
+    color: var(--a4-muted);
     margin: 10px 0;
     padding: 4px;
-    border: 1px solid #ddd;
-    border-radius: 5px;
+    border: 1px solid var(--a4-line);
+    border-radius: var(--a4-radius-s);
 }
 
 div#contentstructure ul#content_tree_menu div.error > span
@@ -663,8 +750,8 @@ div#contentstructure ul#content_tree_menu div.error > span
     display: inline-block;
     height: 9px;
     width: 9px;
-    border-radius: 9px;
-    margin-right: 6px;
+    border-radius: var(--a4-radius-s);
+    margin-inline-end: 6px;
     background: Red;
 }
 
@@ -685,7 +772,7 @@ div.popupmenu
     background-color: #fff;
     border: 1px solid #999;
     box-shadow: 3px 3px 3px 0px #bbb;
-    border-radius:3px;
+    border-radius:var(--a4-radius-s);
     font-size:0.90em;
     color:#333;
 
@@ -694,12 +781,13 @@ div.popupmenu
     z-index: 20;
     display: none;
 }
+:where([dir="rtl"]) div.popupmenu { box-shadow: -3px 3px 3px 0px #bbb; }
 
 div.popupmenu div.popupmenuheader
 {
-    background-color: #6f6e6b;
-    color:#eee;
-    border-bottom: 1px solid #bbb;
+    background-color: var(--a4-head-bg);
+    color: var(--a4-ink);
+    border-bottom: 1px solid var(--a4-line);
 }
 
 div.popupmenu#EditSubmenu
@@ -713,28 +801,30 @@ div.popupmenu h3
     padding: 0.2em 0.5em 0.2em 0.5em;
     float: left;
 }
+:where([dir="rtl"]) div.popupmenu h3 { float: right; }
 
 div.popupmenu div.window-close
 {
     float: right;
     padding: 1px;
 }
+:where([dir="rtl"]) div.popupmenu div.window-close { float: left; }
 
 div.popupmenu div.window-close p
 {
     margin: 0;
-    color: #000000;
-    font-weight: bold;
-    background-color: #ecece4;
+    color: var(--a4-ink);
+    font-weight: var(--a4-weight-bold);
+    background-color: var(--a4-soft);
     padding: 0.1em 0.3em 0.1em 0.3em;
-    border: 1px solid #ffffff;
-    border-bottom-color: #bfbeb6;
-    border-right-color: #bfbeb6;
+    border: 1px solid var(--a4-card);
+    border-bottom-color: var(--a4-line);
+    border-inline-end-color: var(--a4-line);
 }
 
 div.popupmenu a
 {
-    color: #000000;
+    color: var(--a4-ink);
     padding: 0.2em 0.3em 0.2em 0.3em;
     text-decoration: none;
     cursor: default;
@@ -747,10 +837,11 @@ div.popupmenu a.more
     background-repeat: no-repeat;
     background-position: right center;
 }
+:where([dir="rtl"]) div.popupmenu a.more { background-position: left center; }
 
 div.popupmenu a.menu-item-disabled
 {
-    color: #CECECE;
+    color: var(--a4-muted);
 }
 
 div.popupmenu a
@@ -772,7 +863,7 @@ div.popupmenu a:hover
 div.popupmenu hr
 {
     border: none;
-    border-top: 1px solid #c0c0c0;
+    border-top: 1px solid var(--a4-line);
 }
 
 
@@ -823,7 +914,7 @@ h2.context-title
 
 div.context-information, span.classattribute-description
 {
-    color: #333;
+    color: var(--a4-ink);
     font-size: 0.8em;
     padding: 0 0.5em 0 0.5em;
     margin-bottom: 1.5em;
@@ -839,7 +930,7 @@ span.classattribute-description, p.class-description
 
 span.classattribute-description:hover, p.class-description:hover, div.context-information p:hover
 {
-    color: #111;
+    color: var(--a4-ink);
 }
 
 div.context-information p.left
@@ -848,14 +939,16 @@ div.context-information p.left
     margin-top:0;
     float: left;
 }
+:where([dir="rtl"]) div.context-information p.left { float: right; }
 
 div.context-information p.right
 {
     width: 48.5%;
     margin-top:0;
     float: right;
-    text-align: right;
+    text-align: end;
 }
+:where([dir="rtl"]) div.context-information p.right { float: left; }
 
 div.context-information p.center
 {
@@ -875,7 +968,7 @@ div.content-navigation div.context-information p.right
 {
     position:absolute;
     width: 30%;
-    right:0em;
+    inset-inline-end:0em;
 }
 
 div.context-block
@@ -888,6 +981,7 @@ div.context-block h1.context-title img, div.context-block h2.context-title img
     vertical-align: middle;
     margin: -4px 8px 2px 0;
 }
+:where([dir="rtl"]) div.context-block h1.context-title img, :where([dir="rtl"]) div.context-block h2.context-title img { margin: -4px 0 2px 8px; }
 
 /* MENU-BLOCK */
 
@@ -911,24 +1005,25 @@ div.context-block h1.context-title img, div.context-block h2.context-title img
     margin: 0;
 
 }
+:where([dir="rtl"]) .menu-block li { float: right; }
 
 .menu-block li a
 {
     padding: 0 0.5em;
-    margin-left: 4px;
+    margin-inline-start: 4px;
     text-decoration: none;
     display: block;
-    border: 1px solid #999;
+    border: 1px solid var(--a4-line-strong);
 }
 
 .menu-block li:first-child a
 {
-    margin-left: 0;
+    margin-inline-start: 0;
 }
 
 .menu-block li.disabled a
 {
-    background-color: #f3f3f3;
+    background-color: var(--a4-soft);
 }
 
 
@@ -948,7 +1043,7 @@ p.table-preferences
 p.table-preferences .current
 {
     padding: 1px 10px;
-    font-weight: bold;
+    font-weight: var(--a4-weight-bold);
 }
 
 p.table-preferences a
@@ -966,7 +1061,7 @@ input.button, input.defaultbutton, input.button-disabled
 
 input.button:hover
 {
-    border: 1px solid #999;
+    border: 1px solid var(--a4-line-strong);
 }
 
 /* SEARCH */
@@ -976,28 +1071,31 @@ input.button:hover
     position: relative;
     float:left;
 }
+:where([dir="rtl"]) .searchblock { float: right; }
 
 #searchtextwrapper
 {
     float:left;
 
     border: 4px solid rgba(255,255,255,0.1);
-    border-radius: 5px;
+    border-radius: var(--a4-radius-s);
 }
+:where([dir="rtl"]) #searchtextwrapper { float: right; }
 
 #searchtext
 {
     height: 35px;
     padding: 0 5px 0 25px;
     border:none;
-    border-radius: 5px;
+    border-radius: var(--a4-radius-s);
     line-height: 18px !important;
     font-size: 1.2em;
-    font-weight: bold;
+    font-weight: var(--a4-weight-bold);
     font-style: italic;
     box-shadow: -1px -1px 1px #464a4b;
     background: #abadac;
 }
+:where([dir="rtl"]) #searchtext { padding: 0 25px 0 5px; box-shadow: 1px -1px 1px #464a4b; }
 
 #searchtext:focus
 {
@@ -1009,12 +1107,13 @@ input.button:hover
     height: 35px;
     float:left;
     width: 35px;
-    margin-left:5px;
+    margin-inline-start:5px;
     border: 4px solid rgba(255,255,255,0.1);
-    border-radius: 5px;
+    border-radius: var(--a4-radius-s);
     background: transparent url(../images/3/sprite.png) no-repeat 9px -578px;
 
 }
+:where([dir="rtl"]) .searchbuttonfield { float: right; }
 
 .searchbuttonfield:hover
 {
@@ -1029,7 +1128,7 @@ input.button:hover
     height: 14px;
     position: absolute;
     top: 15px;
-    left: 10px;
+    inset-inline-start: 10px;
     background: transparent url(../images/3/sprite.png) no-repeat 0 -868px;
 }
 
@@ -1050,16 +1149,16 @@ input.button:hover
 
 .searchscope-pane
 {
-    background: none repeat scroll 0 0 #FFFFFF;
-    border: 1px solid #C1C1C1;
-    border-radius: 5px 5px 5px 5px;
+    background: none repeat scroll 0 0 var(--a4-card);
+    border: 1px solid var(--a4-line);
+    border-radius: var(--a4-radius-s) var(--a4-radius-s) var(--a4-radius-s) var(--a4-radius-s);
     box-shadow: 0 0 13px rgba(0, 0, 0, 0.31);
     margin-top: 6px;
     position: absolute;
-    left: -80px;
+    inset-inline-start: -80px;
     width: 250px;
     z-index: 21;
-    text-align: left;
+    text-align: start;
 }
 
 .searchscope-pane.active,
@@ -1071,13 +1170,13 @@ input.button:hover
 .searchscope-pane,
 .searchscope-pane > .searchscope-body
 {
-    border-bottom-left-radius: 4px;
-    border-bottom-right-radius: 4px;
+    border-end-start-radius: var(--a4-radius-s);
+    border-end-end-radius: var(--a4-radius-s);
 }
 
 .searchscope-pane > .searchscope-body
 {
-    border-top: 1px solid #DDDDDD;
+    border-top: 1px solid var(--a4-line);
     display: block;
     padding: 8px 10px;
     position: relative;
@@ -1085,36 +1184,37 @@ input.button:hover
 
 .searchscope-pane > .searchscope-title
 {
-    font-weight: bold;
+    font-weight: var(--a4-weight-bold);
     font-size: 12px;
-    color: #111111;
+    color: var(--a4-ink);
     text-shadow: 1px 1px 0 white;
     padding: 8px 10px 5px 10px;
-    background: #f5f5f5;
+    background: var(--a4-soft);
     background: -moz-linear-gradient(#f4f4f4, #f5f5f5);
     background: -webkit-linear-gradient(#f4f4f4, #f5f5f5);
     -ms-filter: "progid:DXImageTransform.Microsoft.gradient(startColorstr='#f4f4f4', endColorstr='#f5f5f5')";
-    border-bottom: 1px solid #f0f3f3;
-    border-top-left-radius: 4px;
-    border-top-right-radius: 4px
+    border-bottom: 1px solid var(--a4-line);
+    border-start-start-radius: var(--a4-radius-s);
+    border-start-end-radius: var(--a4-radius-s)
 }
 
 .searchscope-pane .close
 {
     display: block;
     float: right;
-    margin-right: 8px;
+    margin-inline-end: 8px;
     margin-top: 7px;
     width: 16px;
     height: 16px;
     background: transparent url(../images/3/sprite.png) no-repeat -28px -868px;
 }
+:where([dir="rtl"]) .searchscope-pane .close { float: left; }
 
 .searchscope-pane .close .mini-icon-remove-close
 {
     line-height: 16px;
     height: 16px;
-    color: #CCC;
+    color: var(--a4-muted);
 }
 
 .login-inputs
@@ -1124,20 +1224,20 @@ input.button:hover
 }
 
 input::-webkit-input-placeholder {
-   color:#a2a2a2;
+   color: var(--a4-muted);
    font-style: italic;
 }
 
 input:-moz-placeholder {
-   color:#a2a2a2;
+   color: var(--a4-muted);
    font-style: italic;
 }
 
 .login-input-wrapper
 {
     border: 4px solid rgba(255, 255, 255, 0.1);
-    border-radius: 5px 5px 5px 5px;
-    text-align: left;
+    border-radius: var(--a4-radius-s) var(--a4-radius-s) var(--a4-radius-s) var(--a4-radius-s);
+    text-align: start;
     display: table;
     margin: 0 auto;
     position:relative;
@@ -1162,6 +1262,27 @@ input:-moz-placeholder {
     text-align: center;
 }
 
+/* The other steps of signing in (user/forgotpassword.tpl, user/success.tpl, user/activate.tpl) on the card the
+   registration page has (theme/rounded.css .ezusernavigationpart #maincontent), so their text is not black on the
+   dark frame of the sign-in page. design/admin is light only (data-a4-modes="light"). */
+.loginpage .login-card
+{
+    margin: 20px auto;
+    padding: var(--a4-space-3) var(--a4-space-4);
+    background: var(--a4-card);
+    color: var(--a4-ink);
+    border-radius: var(--a4-radius-s);
+    box-shadow: var(--a4-shadow-m);
+}
+.loginpage .login-card a { color: var(--a4-accent-text); }
+.loginpage .login-card a:hover { color: var(--a4-accent-text) !important; }   /* theme/rounded.css lightens every link of the frame with !important */
+.loginpage .login-card .login-card-back { margin: var(--a4-space-3) 0 0; }
+/* The text of the sign-in page's dark frame (theme/rounded.css #page: images/3/dark_back.png, on average #535856):
+   #b7b7b7 ("Remember me", "or") was 3.6:1 on it, the links' #6dcff6 4.1:1 and the footer's #aaa 3.1:1; these are
+   above 5.4:1 (WCAG 1.4.3). The hover colour stays theme/rounded.css's #ffe9bd. */
+.loginpage .login-text-wrapper, .loginpage #footer-design { color: #e3e3e3; }
+.loginpage .login-text-wrapper a, .loginpage #footer-design a { color: #b9ecfb; }
+
 .login-text-wrapper a
 {
     display: inline-block;
@@ -1175,15 +1296,16 @@ input:-moz-placeholder {
     line-height: 35px;
     padding: 4px 5px 4px 45px;
     border:none;
-    border-radius: 5px;
+    border-radius: var(--a4-radius-s);
     line-height: 18px !important;
     font-size: 1.6em;
-    font-weight: bold;
+    font-weight: var(--a4-weight-bold);
     box-shadow: -1px -1px 1px #464a4b;
     background: #d5d6d6;
     width:250px;
     outline: none;
 }
+:where([dir="rtl"]) #logintext, :where([dir="rtl"]) #passwordtext { padding: 4px 45px 4px 5px; box-shadow: 1px -1px 1px #464a4b; }
 
 #logintext::-webkit-input-placeholder,
 #passwordtext::-webkit-input-placeholder,
@@ -1203,7 +1325,7 @@ input:-moz-placeholder {
 #icon-login
 {
     position:absolute;
-    left:11px;
+    inset-inline-start:11px;
     top:8px;
     background: url('../images/3/sprite.png') no-repeat 0 -287px;
     width: 26px;
@@ -1213,7 +1335,7 @@ input:-moz-placeholder {
 #icon-password
 {
     position:absolute;
-    left:11px;
+    inset-inline-start:11px;
     top:14px;
     background: url('../images/3/sprite.png') no-repeat 0 -361px;
     width: 24px;
@@ -1225,26 +1347,27 @@ input:-moz-placeholder {
 {
     background: none;
     color:#b7b7b7;
-    border-radius: 5px;
+    border-radius: var(--a4-radius-s);
     border: 1px solid #3a3d41;
     -moz-box-shadow: inset 1px 1px #6f6e6b, 1px 1px #6f6e6b;
     -webkit-box-shadow: inset 1px 1px #6f6e6b, 1px 1px #6f6e6b;
     box-shadow: inset 1px 1px #6f6e6b, 1px 1px #6f6e6b;
     line-height: 30px;
     font-size: 1.2em;
-    font-weight: bold;
+    font-weight: var(--a4-weight-bold);
     margin:0;
     text-shadow: none;
 }
+:where([dir="rtl"]) #loginbutton { box-shadow: inset -1px 1px #6f6e6b, -1px 1px #6f6e6b; }
 
 /* FIXED CONTROLBAR DEPENDING ON SCROLL */
-.yui3-js-enabled .controlbar-fixed
+.exp-js .controlbar-fixed
 {
     z-index:200;
     position:fixed;
     width:100%;
     top: -0.6em;
-    left:0;
+    inset-inline-start:0;
     border-radius:0;
 }
 
@@ -1252,45 +1375,295 @@ input:-moz-placeholder {
 {
     position:fixed;
     bottom:0;
-    right:0;
-    background:#000;
+    inset-inline-end:0;
+    background: #000;
     opacity:0;
     padding:0.5em;
-    border-top-left-radius:5px;
-    color:#fff;
+    border-start-start-radius:var(--a4-radius-s);
+    color: #fff;
     text-decoration:none;
     display:none;
     z-index: 100;
 }
-.yui3-js-enabled .scroll-to-top
+.exp-js .scroll-to-top
 {
     display:block;
 }
 .scroll-to-top:hover
 {
-color:#fff;
+color: #fff;
 }
 
 #dashboard-logo
 {
     float:left;
     width:151px;
-    background: url(../images/3/logo_separator_sprite.png) no-repeat -239px 0;
+    /* the sprite's large Exponential logo (x 240-500), scaled to fit the box */
+    background: url(../images/3/logo_separator_sprite.png) no-repeat -139px 6px;
+    background-size: 290px auto;
     height:72px;
     margin-top:20px;
-    margin-left:20px;
+    margin-inline-start:20px;
 }
+:where([dir="rtl"]) #dashboard-logo { float: right; }
 
 #mainteinance-text
 {
-    margin-left: 182px;
+    margin-inline-start: 182px;
     font-size: 0.7em;
 }
 
-#mainteinance-text #ez-version,
-#mainteinance-text .edition-info,
 #footer-design .edition-info {
-    font-weight: bold;
+    font-weight: var(--a4-weight-bold);
     color: #ff8300;
 }
 
+/* the dashboard's version block is on the white card: the accent as text (5.4:1; #ff8300 was 2.5:1) */
+#mainteinance-text #ez-version,
+#mainteinance-text .edition-info {
+    font-weight: var(--a4-weight-bold);
+    color: var(--a4-accent-text);
+}
+
+
+
+/* LAYOUTS PAGES (explayouts_ui) IN THE GREY DESIGN
+   The extension paints the left column navy with light links, for admin3 and admin4. Here its menu is a grey left
+   menu like every other: white box, dashed rule, a heading as "Setup" has, a bulleted list of links in the link
+   colour, the current page bold and orange (ul.leftmenu-items). Selectors one step heavier than the extension's. */
+html #page.ezexplayoutsuinavigationpart #leftmenu
+{
+    background: transparent !important;
+    overflow: visible !important;
+    min-height: 400px;
+}
+
+html #leftmenu .explayouts-sidebar
+{
+    color: var(--a4-ink);
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 1.05em;
+    padding: 0;
+    margin-top: 0.75em;
+    border-top: 1px dashed var(--a4-line);
+    overflow: visible;
+}
+
+html #leftmenu .explayouts-sidebar::before
+{
+    content: "Layouts";
+    display: block;
+    font-family: Helvetica, Arial, sans-serif;
+    font-size: 1.43em;
+    font-weight: var(--a4-weight-bold);
+    color: var(--a4-ink);
+    margin: 0.5em 0 0.75em;
+}
+
+html #leftmenu .explayouts-sidebar a
+{
+    display: list-item;
+    list-style: disc outside;
+    margin: 0 0 0.1em 1.5em;
+    padding: 3px 0;
+    min-height: 24px;   /* a target of at least 24px (WCAG 2.5.8); the links were 16.8px high, 5.4px apart */
+    box-sizing: border-box;
+    gap: 0;
+    color: #0b4e7a;
+    background: none;
+    text-decoration: none;
+    white-space: normal;
+    line-height: 1.25;
+    transition: none;
+}
+html:where([dir="rtl"]) #leftmenu .explayouts-sidebar a { margin: 0 1.5em 0.1em 0; }
+
+html #leftmenu .explayouts-sidebar a:hover
+{
+    color: var(--a4-ink);
+    background: none;
+    text-decoration: underline;
+}
+
+html #leftmenu .explayouts-sidebar a.active
+{
+    color: var(--a4-accent-text);
+    font-weight: var(--a4-weight-bold);
+    background: none;
+}
+
+html #leftmenu .explayouts-sidebar a .material-icons { display: none; }
+html #leftmenu .explayouts-sidebar a span { flex: none; overflow: visible; }
+
+/* The links clip their bullets in the extension (overflow: hidden) */
+html #leftmenu .explayouts-sidebar a { overflow: visible; }
+
+/* The Layouts pages' own content: the grey title, buttons and tables (h1.context-title, input.button,
+   input.defaultbutton, table.list) */
+html #page.ezexplayoutsuinavigationpart .layouts-title
+{
+    font-family: Helvetica, Arial, sans-serif;
+    font-size: 24px;
+    font-weight: var(--a4-weight-bold);
+    color: var(--a4-ink);
+    margin: 12px 0 4.8px;
+}
+
+html #page.ezexplayoutsuinavigationpart .nl-btn
+{
+    font-family: Verdana, Arial, Helvetica, sans-serif;
+    font-size: 13.44px;
+    font-weight: normal;
+    color: var(--a4-ink);
+    background: var(--a4-card);
+    border: 1px solid var(--a4-line);
+    border-radius: 0;
+    padding: 3px 6px;
+    box-shadow: none;
+    text-decoration: none;
+}
+
+html #page.ezexplayoutsuinavigationpart .nl-btn:hover { color: var(--a4-ink); border-color: var(--a4-line-strong); }
+
+html #page.ezexplayoutsuinavigationpart .nl-btn.nl-btn-primary
+{
+    color: #fff;   /* 4.8:1 on the green; #f5f3dd was 4.3:1 (as theme/rounded.css) */
+    background: #567975;
+}
+
+html #page.ezexplayoutsuinavigationpart .nl-btn .material-icons { font-size: 1.1em; vertical-align: -2px; }
+
+html #page.ezexplayoutsuinavigationpart .ng-layouts-app table th
+{
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 14.08px;
+    font-weight: var(--a4-weight-bold);
+    text-transform: none;
+    letter-spacing: normal;
+    color: #fff;   /* 5.1:1 on the grey; #eee was 4.4:1 */
+    background: #6f6e6b;
+    border-bottom: 1px solid #ccc;
+    padding: 6px 5.6px;
+}
+
+html #page.ezexplayoutsuinavigationpart .ng-layouts-app table td
+{
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 13.44px;
+    color: var(--a4-ink);
+    border-bottom: 0;
+    padding: 5.4px;
+}
+
+html #page.ezexplayoutsuinavigationpart .ng-layouts-app table tbody tr:nth-child(even) { background: var(--a4-soft); }
+html #page.ezexplayoutsuinavigationpart .ng-layouts-app table tbody tr:nth-child(odd) { background: var(--a4-card); }
+
+/* The edit view with its edit menu collapsed (content/edit.tpl sets the class; was a style attribute there) */
+#leftmenu.a4-content-edit-collapsed { margin-inline-start: -13.5em; }
+#maincontent.a4-content-edit-collapsed { margin-inline-start: 20px; }
+
+/* Exponential UI (expui) in this design's tokens: its components take their colors from --exp-* (exp/core.css, on
+   :root, loaded after this file, so html in front gives one more element of weight). The accent is the strong one,
+   which carries white text (5.2:1; the plain accent was 3.1:1 under the upload page's Select files), and the muted
+   text is the components' (5.9:1 on white, 5.6:1 on the soft surface). admin4 maps them in admin4.css. */
+html:root {
+    --exp-muted: var(--a4-muted);
+    --exp-accent: var(--a4-accent-strong);
+    --exp-accent-dark: var(--a4-accent-press);
+}
+/* expui's tables (the sub-items, the trash ...) in the shape of the list tables (theme/rounded.css) and of admin4's
+   (admin4.css): the header row on --a4-head-bg with ink text, separators between the columns, none before the first,
+   the top corners rounded; zebra and hover rows from the tokens */
+html .exp-dt, html .exp-dt-actions, html .exp-dt-pager, html .exp-dt-dialog {
+    --exp-dt-head: var(--a4-head-bg); --exp-dt-head-sortable: var(--a4-head-bg); --exp-dt-head-sorted: var(--a4-accent-soft);
+    --exp-dt-head-ink: var(--a4-ink); --exp-dt-head-line: var(--a4-line-strong); --exp-dt-row: var(--a4-surface);
+    --exp-dt-row-alt: var(--a4-zebra); --exp-dt-row-hover: var(--a4-info-bg); --exp-dt-line: var(--a4-line);
+}
+html .exp-dt-table thead th { border-left: 0; border-inline-start: 1px solid var(--exp-dt-head-line); }
+html .exp-dt-table thead th:first-child { border-inline-start: 0; border-start-start-radius: var(--a4-radius-s); }
+html .exp-dt-table thead th:last-child { border-start-end-radius: var(--a4-radius-s); }
+
+/* ---- Narrow windows and phones -------------------------------------------------------------------------------
+   Below 760px the columns stack: the page's own content first, then the left menu (the content tree or the
+   section's menu), then the right column's tools. The header wraps (logo and logout, the search, the tabs), wide
+   tables scroll sideways inside their own box, fields and pictures keep to the width of the column, and buttons,
+   tabs and menu links are 44px high (one control height, --a4-control-h). Wider windows are unchanged. Three ids
+   outweigh the column widths of the editor's preferences (pagelayout.tpl's style block, two ids). */
+@media (max-width: 760px) {
+  :root { --a4-control-h: 44px; }
+
+  /* the header: logo and logout on the first row, the search on the second, the tabs under them */
+  #header-design { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--a4-space-3); padding-inline: var(--a4-space-3); }
+  #header-design::after { content: none; }
+  #header-logo { order: 1; }
+  #header-usermenu { order: 2; float: none; margin: 0; margin-inline-start: auto; }
+  #header-usermenu a, #header-usermenu span { display: inline-flex; align-items: center; min-height: var(--a4-control-h); padding-inline: var(--a4-space-2); }
+  #header-help { order: 2; float: none; margin: 0; margin-inline-start: auto; padding: 0; }
+  #header-help + #header-usermenu, #header-usermenu + #header-help { margin-inline-start: 0; }
+  #header-help .a4-help-context { min-height: var(--a4-control-h); padding-inline: var(--a4-space-2); }
+  #header-help .header-help-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #header-search { order: 3; flex: 1 1 100%; float: none; padding: 0 0 var(--a4-space-2); }
+  #header-search .searchblock { float: none; }
+  #header-search .searchblock > form { display: flex; align-items: center; gap: var(--a4-space-1); }
+  #header-search #searchtextwrapper { float: none; flex: 1 1 auto; min-width: 0; }
+  #header-search #searchtext { box-sizing: border-box; width: 100%; height: var(--a4-control-h); }
+  #header-search .searchbuttonfield { float: none; flex: 0 0 auto; height: var(--a4-control-h); width: var(--a4-control-h); box-sizing: border-box; }
+  #header-topmenu { order: 4; flex: 1 1 100%; margin: 0; padding-top: 0; min-width: 0; }
+  #header-topmenu ul { display: flex; flex-wrap: wrap; gap: 0 var(--a4-space-1); }
+  #header-topmenu ul li { float: none; }
+  #header-topmenu ul li a, #header-topmenu ul li span.disabled { display: flex; align-items: center; min-height: var(--a4-control-h); box-sizing: border-box; margin: 0; padding-inline: var(--a4-space-3); }
+
+  /* the columns, one under the other */
+  #page #columns { display: flex; flex-direction: column; }
+  #left-panels-separator, #right-panels-separator, #widthcontrol-handler, #page #columns a.show-hide-control { display: none; }
+  #page #columns #maincolumn { order: 1; display: flex; flex-direction: column; margin: 0; padding-inline: 0; border-inline-end: 0; min-width: 0; }
+  /* !important: leftmenu_widthcontrol.js writes the start margin into the style attribute of a page loaded wide */
+  #page #columns #maincontent { order: 1; margin: 0 !important; min-width: 0; }
+  #page #columns #leftmenu { order: 2; float: none; width: auto; margin: 0; min-height: 0; }
+  #page #columns #leftmenu.collapsed #leftmenu-design { visibility: visible; }
+  #page #columns #rightmenu { order: 2; float: none; width: auto; min-height: 0; overflow: visible; }
+  /* While the page loads, the browser draws what it has: the menus come before the content in the document, so they
+     were drawn at the top and then pushed under the content when it arrived (a layout shift of 0.4 to 1.1 on every
+     page). They wait until the main column is complete (the .break after it); not on the pages without the right
+     column (the edit form), whose menu stands above the form and is drawn there from the start. #canvas-bottom follows the main column in
+     the document but stands above it here (the column's order is 1): its 20px are kept free under #canvas-top until
+     it arrives, so it does not push the content down. */
+  #page #columns:not(.hide-rightmenu):not(:has(> .break)) :is(#rightmenu, #leftmenu) { display: none; }
+  #page #columns:not(:has(> #canvas-bottom)) > #canvas-top { margin-block-end: 20px; }
+  #leftmenu-design, #rightmenu-design { margin: 0; min-height: 0; }
+  #rightmenu-design :is(select, input[type=text], input[type=search]) { width: 100%; min-height: var(--a4-control-h); }
+  #maincontent-design { margin: 0; padding: var(--a4-space-3); overflow-wrap: break-word; }
+  #leftmenu-design a, #rightmenu-design li a, ul.leftmenu-items li a { display: inline-flex; align-items: center; min-height: var(--a4-control-h); }
+
+  /* the content: tables scroll inside their own box, nothing else is wider than the column */
+  /* a table with links or fields scrolls (they let the keyboard reach the box); one of text only wraps instead */
+  #maincontent table:has(:is(a[href], button, input, select, textarea, [tabindex])) { display: block; max-width: 100%; overflow-x: auto; }
+  #maincontent table:not(:has(:is(a[href], button, input, select, textarea, [tabindex]))) { max-width: 100%; overflow-wrap: anywhere; }
+  #maincontent :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea) { box-sizing: border-box; max-width: 100%; }
+  #maincontent :is(img, video, iframe, object, embed) { max-width: 100%; height: auto; }
+  #maincontent pre { max-width: 100%; overflow-x: auto; }
+  #page :is(input.button, input.defaultbutton, input.button-disabled, button.button, a.button, .a4-btn, .exp-dt-button) { min-height: var(--a4-control-h); }
+  /* text fields as high as the buttons beside them: the relation list's "Find objects" field was 21px high, 2px from
+     its button (a target under 24px, WCAG 2.5.8) */
+  #maincontent :is(input:not([type]), input[type=text], input[type=search], input[type=email], input[type=url], input[type=tel], input[type=number], input[type=password], select:not([multiple]):not([size])) { min-height: var(--a4-control-h); }
+  #maincontent :is(td, th) > a[href] { display: inline-flex; align-items: center; min-height: var(--a4-control-h); }
+  ul.tabs li a, ul.tabs li span.disabled { display: flex; align-items: center; min-height: var(--a4-control-h); box-sizing: border-box; }
+}
+
+
+/* ---- node view ---- the sub-items table's place while it loads (children_detailed.tpl .a4-subitems-reserve), in
+   this file because it is the classic design's alone (admin4 sizes its own in admin4.css; modules/content.css is
+   the same file in both designs): the script draws the table after the page, first a loading line and then its rows, and the pager and
+   everything under it moved down by the whole table on every node view. The reserve holds the header (the table's
+   head and the space above it, about 67px), a line per row of the first page (a row is about 28px) and the pager,
+   while the list is empty (before the script) or loading (aria-busy: the head and the loading line are there, so
+   those two give way). It is hidden: its own move when it gives way is no layout shift. --------------------------- */
+
+.a4-subitems-reserve { display: none; visibility: hidden; }
+html.exp-js #content-sub-items-list:empty + .a4-subitems-reserve,
+#content-sub-items-list:has(table[aria-busy]) + .a4-subitems-reserve { display: block; }
+.a4-subitems-reserve > span { display: block; height: calc(var(--a4-space-5) + var(--a4-space-1)); }
+.a4-subitems-reserve > .a4-subitems-reserve-head { height: calc(var(--a4-space-7) + var(--a4-space-4) + var(--a4-space-1)); }
+.a4-subitems-reserve > .a4-subitems-reserve-pager { height: calc(var(--a4-space-6) + var(--a4-space-1)); }
+#content-sub-items-list:has(table[aria-busy]) + .a4-subitems-reserve > .a4-subitems-reserve-head,
+#content-sub-items-list:has(table[aria-busy]) + .a4-subitems-reserve > .a4-subitems-reserve-head + span { display: none; }

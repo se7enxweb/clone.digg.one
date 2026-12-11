@@ -2,11 +2,16 @@
 /**
  * File containing the eZTestSuite class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package tests
  */
+
+// Load PHPUnit compatibility shims and toolkit classes before the class
+// declaration below references ezpTestSuite.
+require_once __DIR__ . '/bootstrap.php';
 
 class eZTestSuite extends ezpTestSuite
 {

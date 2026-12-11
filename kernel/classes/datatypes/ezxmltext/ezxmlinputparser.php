@@ -2,6 +2,7 @@
 /**
  * File containing the eZXMLInputParser class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -34,6 +35,14 @@ class eZXMLInputParser
     const ERROR_SCHEMA = 8;
     const ERROR_DATA = 16;
     const ERROR_ALL = 28; // 4+8+16
+
+    /**
+     * Deepest tag nesting the parser accepts. Every open tag is one level of
+     * recursion in parseTag(), and libxml refuses to load documents nested
+     * deeper than 256 levels, so a deeper input could neither be parsed
+     * safely nor be shown again once stored.
+     */
+    const MAX_NESTING_DEPTH = 200;
 
     /* $InputTags array contains properties of elements that come from the input.
 
@@ -147,7 +156,7 @@ class eZXMLInputParser
 
         $this->XMLSchema = eZXMLSchema::instance();
 
-        $this->eZPublishVersion = eZPublishSDK::majorVersion() + eZPublishSDK::minorVersion() * 0.1;
+        $this->eZPublishVersion = ExponentialSDK::majorVersion() + ExponentialSDK::minorVersion() * 0.1;
 
         $ini = eZINI::instance( 'ezxml.ini' );
         if ( $ini->hasVariable( 'InputSettings', 'TrimSpaces' ) )
@@ -209,17 +218,57 @@ class eZXMLInputParser
         return $this->Document;
     }
 
+    /**
+     * Keeps the white space of every <pre> block of the input (the online editor's code blocks, which become
+     * <literal>): process() removes every line break of the input when line breaks are not parsed (in HTML they are
+     * no content) and makes every tab a space, so a code block was stored as one long line, its indentation left as
+     * runs of spaces in the middle of it. Inside <pre> a line break (LF, CRLF or CR) becomes <br />, which the literal
+     * handler stores as a line break again, a tab becomes &#9; and stays a tab; the line break that may follow the
+     * opening tag is no content, as in HTML. Input without <pre> is returned unchanged.
+     *
+     * @param string $text
+     * @return string
+     */
+    function preformattedWhitespace( $text )
+    {
+        if ( stripos( (string) $text, '<pre' ) === false )
+        {
+            return $text;
+        }
+        $parseLineBreaks = $this->ParseLineBreaks;
+        return preg_replace_callback( '#(<pre\b[^>]*>)(.*?)(</pre\s*>)#is', function ( $m ) use ( $parseLineBreaks )
+        {
+            $content = str_replace( array( "\r\n", "\r" ), "\n", $m[2] );
+            if ( strpos( $content, "\n" ) === 0 )
+            {
+                $content = (string) substr( $content, 1 );
+            }
+            $content = str_replace( "\t", '&#9;', $content );
+            if ( !$parseLineBreaks )
+            {
+                $content = str_replace( "\n", '<br />', $content );
+            }
+            return $m[1] . $content . $m[3];
+        }, (string) $text );
+    }
+
     /*!
         \public
         Call this function to process your input
     */
     function process( $text, $createRootNode = true )
     {
+        // the white space of a preformatted block is its content: its line breaks and tabs are kept (see
+        // preformattedWhitespace()) before the rest of the input loses them
+        $text = $this->preformattedWhitespace( $text );
         $text = str_replace( "\r", '', $text);
         $text = str_replace( "\t", ' ', $text);
         // replace unicode chars that will break the XML validity
         // see http://www.w3.org/TR/REC-xml/#charsets
-        $text = preg_replace( '/[^\x{0009}\x{000a}\x{000d}\x{0020}-\x{D7FF}\x{E000}-\x{FFFD}]+/u', ' ', $text, -1, $count );
+        // including #x10000-#x10FFFF, as XML 1.0 allows. Before, every character beyond U+FFFF became a space on
+        // saving: "a \u{1F600} b" became "a b", "\u{1D538} = \mathbb{A}" became " = \mathbb{A}".
+        // They are kept only where the database can store them (eZXMLInputHandler::supplementaryCharactersAllowed()).
+        $text = eZXMLInputHandler::replaceCharactersXMLDoesNotAllow( $text, ' ', $count );
         if ( $count > 0 )
         {
             $this->Messages[] = ezpI18n::tr(
@@ -494,6 +543,15 @@ class eZXMLInputParser
                 return true;
             }
 
+            // Refuse input nested deeper than can be parsed and stored
+            if ( !$noChildren && count( $this->ParentStack ) >= self::MAX_NESTING_DEPTH )
+            {
+                $this->handleError( self::ERROR_SYNTAX, ezpI18n::tr( 'kernel/classes/datatypes/ezxmltext', 'Tags are nested too deeply.' ) );
+                $this->IsInputValid = false;
+                $this->QuitProcess = true;
+                return false;
+            }
+
             // Append to parent stack
             if ( !$noChildren && $newTagName !== false )
             {
@@ -597,22 +655,36 @@ class eZXMLInputParser
      */
     private function findEndOpeningTagPosition( $data, $tagBeginPos, $offset = 0 )
     {
-        $endPos = strpos( $data, '>', $tagBeginPos + $offset );
-        if ( $endPos === false )
+        // A loop rather than one recursive call per '>' found inside an
+        // attribute: a text with thousands of them must not exhaust the stack
+        $firstEndPos = false;
+        while ( true )
         {
-            return false;
+            $endPos = strpos( $data, '>', $tagBeginPos + $offset );
+            if ( $endPos === false )
+            {
+                // No '>' makes a well-formed tag: the tag is not XML, as with
+                // an unquoted attribute value (<td colspan=2>), which
+                // parseAttributes() reads. End it at the first '>', as before
+                // '>' inside attribute values were looked for
+                return $firstEndPos;
+            }
+            if ( $firstEndPos === false )
+            {
+                $firstEndPos = $endPos;
+            }
+            $tagCode = substr( $data, $tagBeginPos, $endPos - $tagBeginPos );
+            if ( strpos( $tagCode, '=' ) === false )
+            {
+                // this tag has no attribute, so the next '>' is the right one.
+                return $endPos;
+            }
+            if ( $this->isValidXmlTag( $tagCode ) )
+            {
+                return $endPos;
+            }
+            $offset = $endPos - $tagBeginPos + 1;
         }
-        $tagCode = substr( $data, $tagBeginPos, $endPos - $tagBeginPos );
-        if ( strpos( $tagCode, '=' ) === false )
-        {
-            // this tag has no attribute, so the next '>' is the right one.
-            return $endPos;
-        }
-        if ( $this->isValidXmlTag( $tagCode ) )
-        {
-            return $endPos;
-        }
-        return $this->findEndOpeningTagPosition( $data, $tagBeginPos, $endPos - $tagBeginPos + 1 );
     }
 
     /**
@@ -636,6 +708,9 @@ class eZXMLInputParser
         );
         $errorHanding = libxml_use_internal_errors( true );
         $simpleXml = simplexml_load_string( $code );
+        // Clear before restoring: if internal errors were already on, restoring
+        // alone keeps this parse's errors queued for the life of a persistent worker
+        libxml_clear_errors();
         libxml_use_internal_errors( $errorHanding );
         return ( $simpleXml !== false );
     }
@@ -708,7 +783,7 @@ class eZXMLInputParser
                     if ( isset( $this->Namespaces[$prefix] ) )
                     {
                         $URI = $this->Namespaces[$prefix];
-                        $element->setAttributeNS( $URI, $qualifiedName, htmlspecialchars_decode( $value ) );
+                        $element->setAttributeNS( $URI, $qualifiedName, htmlspecialchars_decode( $value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) );
                     }
                     else
                     {
@@ -717,7 +792,7 @@ class eZXMLInputParser
                 }
                 else
                 {
-                    $element->setAttribute( $qualifiedName,  htmlspecialchars_decode( $value ) );
+                    $element->setAttribute( $qualifiedName,  htmlspecialchars_decode( $value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) );
                 }
             }
         }
@@ -1313,7 +1388,7 @@ class eZXMLInputParser
             $this->IsInputValid = false;
             if ( $message )
             {
-                $this->Messages[] = $message;
+                $this->Messages[] = self::plainText( $message );
             }
         }
 
@@ -1322,6 +1397,20 @@ class eZXMLInputParser
             $this->IsInputValid = false;
             $this->QuitProcess = true;
         }
+    }
+
+    /**
+     * A message of the validation log as plain text. The messages and their translations were written for a log
+     * printed without escaping, so several spell the markup characters as entities ("Unknown tag: &lt;%1&gt;.").
+     * Every design now prints a validation message escaped exactly once (|wash), so the log carries the characters
+     * themselves: &lt; &gt; &quot; &#039; and &amp; are turned back into < > " ' and &, once.
+     *
+     * @param string $message
+     * @return string
+     */
+    public static function plainText( $message )
+    {
+        return htmlspecialchars_decode( (string)$message, ENT_QUOTES | ENT_HTML401 );
     }
 
     public $DOMDocumentClass = 'DOMDocument';

@@ -1,0 +1,578 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  phpunit.xml — Exponential 6.0.13 / eZ Publish Legacy PHPUnit 10 configuration.
+
+  Added in 6.0.13-alpha2 to fix complete test suite failure caused by missing
+  bootstrap when upgrading from PHPUnit 3.7 to PHPUnit 10.0.
+
+  See doc/eng-us/bc/6.0/phpunitvXXXX.md for full explanation of what broke and why.
+
+  Usage:
+    php vendor/bin/phpunit                              # run all suites
+    php vendor/bin/phpunit - -testsuite security        # security tests only
+    php vendor/bin/phpunit - -testsuite kernel-classes  # kernel class tests only
+    php vendor/bin/phpunit - -list-tests                # list all test methods
+    php vendor/bin/phpunit - -list-test-files           # list all test files
+    php tests/runtests.php - -dsn=mysql://u:p@h/db - -db-per-test
+-->
+<phpunit
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/13.0/phpunit.xsd"
+    bootstrap="tests/bootstrap.php"
+    colors="true"
+    displayDetailsOnIncompleteTests="true"
+    displayDetailsOnSkippedTests="true"
+    displayDetailsOnTestsThatTriggerDeprecations="true"
+    failOnEmptyTestSuite="false"
+    cacheDirectory=".phpunit.cache"
+    failOnPhpunitWarning="false"
+>
+
+    <testsuites>
+
+        <testsuite name="security">
+            <directory suffix="Test.php">tests/tests/kernel/classes/security</directory>
+        </testsuite>
+
+        <!-- run by the verification after an upgrade (exp:upgrade:verify with after): fast, no database, no network -->
+        <testsuite name="upgrade-smoke">
+            <directory suffix="Test.php">tests/tests/kernel/classes/upgrade</directory>
+            <file>tests/tests/kernel/classes/help/expHelpSearchContractTest.php</file>
+            <file>tests/tests/kernel/classes/httpcache/ezpHttpCacheContractTest.php</file>
+        </testsuite>
+
+        <testsuite name="kernel-classes">
+            <directory suffix="Test.php">tests/tests/kernel/classes</directory>
+            <!-- the template operators of kernel/common, called directly; no database -->
+            <directory suffix="Test.php">tests/tests/kernel/common</directory>
+            <!-- the error module's view (kernel/error): headers of error pages; no database -->
+            <directory suffix="Test.php">tests/tests/kernel/error</directory>
+            <exclude>tests/tests/kernel/classes/security</exclude>
+            <!-- in the suite upgrade-smoke; a file can be in one suite only -->
+            <exclude>tests/tests/kernel/classes/upgrade</exclude>
+            <exclude>tests/tests/kernel/classes/help/expHelpSearchContractTest.php</exclude>
+            <exclude>tests/tests/kernel/classes/httpcache/ezpHttpCacheContractTest.php</exclude>
+            <!-- in the suites odbc and odbc-live (the GitHub job odbc); a file can be in one suite only -->
+            <exclude>tests/tests/kernel/classes/msaccess</exclude>
+            <!-- in the suites cassandra and cassandra-live; a file can be in one suite only -->
+            <exclude>tests/tests/kernel/classes/cassandra</exclude>
+            <!-- in the suites couch and couch-live; a file can be in one suite only -->
+            <exclude>tests/tests/kernel/classes/couch</exclude>
+            <!-- in the suites keyvalue and keyvalue-live; a file can be in one suite only -->
+            <exclude>tests/tests/kernel/classes/keyvalue</exclude>
+        </testsuite>
+
+        <testsuite name="kernel-content">
+            <directory suffix="Test.php">tests/tests/kernel/content</directory>
+        </testsuite>
+
+        <testsuite name="kernel-datatypes">
+            <directory suffix="Test.php">tests/tests/kernel/datatypes</directory>
+        </testsuite>
+
+        <!-- the built-in search engine (kernel/search); the database tests roll back what they write -->
+        <testsuite name="kernel-search">
+            <directory suffix="Test.php">tests/tests/kernel/search</directory>
+        </testsuite>
+
+        <!-- kernel/private (REST, console commands, kernel helpers); the older *_test.php files there are not run -->
+        <testsuite name="kernel-private">
+            <directory suffix="Test.php">tests/tests/kernel/private</directory>
+        </testsuite>
+
+        <!-- the content finder (doc/eng-us/features/6.0/content-finder.md): the input tests need nothing; the database
+             tests write, so they run only in a throwaway copy named by EXP_CONTENTFINDER_SANDBOX and skip elsewhere -->
+        <testsuite name="kernel-contentfinder">
+            <directory suffix="Test.php">tests/tests/kernel/contentfinder</directory>
+        </testsuite>
+
+        <!-- the content checks (doc/eng-us/features/6.0/content-checks.md): the query tests need no database; the database
+             tests write, so they run only in a throwaway installation named by EXP_CONTENTCHECK_SANDBOX and skip elsewhere -->
+        <testsuite name="kernel-contentcheck">
+            <directory suffix="Test.php">tests/tests/kernel/contentcheck</directory>
+        </testsuite>
+
+        <!-- the log viewer (doc/eng-us/features/6.0/log-viewer.md): parser, tailing by offset, masking, path safety, the
+             bounded search and the actions, on synthetic files in the temporary directory; no database -->
+        <testsuite name="kernel-logviewer">
+            <directory suffix="Test.php">tests/tests/kernel/logviewer</directory>
+        </testsuite>
+
+        <!-- the request logs (doc/eng-us/features/6.0/request-logs.md): 404.log, the request classifier and security.log,
+             one line per request whichever way it ends; settings given to the classes, files below var/tmp; no
+             database -->
+        <testsuite name="kernel-requestlog">
+            <directory suffix="Test.php">tests/tests/kernel/requestlog</directory>
+            <directory suffix="Test.php">tests/tests/kernel/requestclassifier</directory>
+        </testsuite>
+
+        <testsuite name="lib">
+            <directory suffix="Test.php">tests/tests/lib</directory>
+            <exclude>tests/tests/lib/ezdb/mongodb</exclude>
+            <!-- in the suites sqlserver and sqlserver-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/sqlserver</exclude>
+            <!-- in the suites odbc and odbc-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/odbc</exclude>
+            <!-- in the suites duckdb and duckdb-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/duckdb</exclude>
+            <!-- in the suites libsql and libsql-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/libsql</exclude>
+            <!-- in the suites pgwire and pgwire-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/pgwire</exclude>
+            <!-- in the suites mysqlwire and mysqlwire-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/mysqlwire</exclude>
+            <!-- in the suites mongowire and mongowire-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/mongowire</exclude>
+            <!-- in the suites firebird and firebird-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/firebird</exclude>
+            <!-- in the suites db2 and db2-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/db2</exclude>
+            <!-- in the suites cassandra and cassandra-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/cassandra</exclude>
+            <!-- in the suites couch and couch-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/couch</exclude>
+            <!-- in the suites graph and graph-live; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/graph</exclude>
+            <!-- in the suites columnar and columnar-live (MonetDB, ClickHouse); a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/columnar</exclude>
+            <!-- in the suites hana, hana-live and ase; a file can be in one suite only -->
+            <exclude>tests/tests/lib/ezdb/hana</exclude>
+            <exclude>tests/tests/lib/ezdb/ase</exclude>
+        </testsuite>
+
+        <!--
+          The drivers of databases that speak the MySQL protocol (expMySQLWireDB: TiDB, Vitess / PlanetScale,
+          SingleStore, MariaDB Xpand, Aurora MySQL): the DB-less tests, and the live tests against servers
+          (EXP_TEST_<TIDB|VITESS|SINGLESTORE|XPAND|AURORA>_HOST, _PORT, _USER, _PASSWORD; each skips without one).
+          Run: php vendor/bin/phpunit - -testsuite mysqlwire | mysqlwire-live
+        -->
+        <testsuite name="mysqlwire">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/mysqlwire</directory>
+            <exclude>tests/tests/lib/ezdb/mysqlwire/live</exclude>
+        </testsuite>
+
+        <testsuite name="mysqlwire-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/mysqlwire/live</directory>
+        </testsuite>
+
+        <!--
+          MongoDB adapter unit tests — no live DB required.
+          Run: php vendor/bin/phpunit - -testsuite mongodb
+        -->
+        <testsuite name="mongodb">
+            <file>tests/tests/lib/ezdb/mongodb/expMongoDBAdapterTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMongoDBDeclaredDefaultTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMongoDBColumnAliasAndCollectionsTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMongoDBSqlFallbackTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMongoDBEscapeStringTest.php</file>
+        </testsuite>
+
+        <!--
+          MongoDB + MySQL live integration tests — require running servers.
+          Run: php vendor/bin/phpunit - -testsuite mongodb-live
+        -->
+        <!--
+          Microsoft SQL Server driver (expSQLServerDB): the DB-less tests, and the live tests against a server
+          (EXP_TEST_SQLSERVER_HOST, _PORT, _USER, _PASSWORD, _LAYER; they skip without one).
+          Run: php vendor/bin/phpunit - -testsuite sqlserver | sqlserver-live
+        -->
+        <testsuite name="sqlserver">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/sqlserver</directory>
+            <exclude>tests/tests/lib/ezdb/sqlserver/live</exclude>
+        </testsuite>
+
+        <testsuite name="sqlserver-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/sqlserver/live</directory>
+        </testsuite>
+
+        <!--
+          The databases of the PostgreSQL wire protocol (expPostgreSQLWireDB: CockroachDB, YugabyteDB, Spanner through
+          PGAdapter, Neon, Supabase, Aurora): the DB-less tests, and the live tests against servers
+          (EXP_TEST_PGWIRE_<PROFILE>_HOST, _PORT, _USER, _PASSWORD, _DATABASE for COCKROACHDB, YUGABYTEDB, SPANNER;
+          they skip without one).
+          Run: php vendor/bin/phpunit - -testsuite pgwire | pgwire-live
+        -->
+        <!-- the databases of the MongoDB wire protocol (FerretDB, Amazon DocumentDB, Azure Cosmos DB for MongoDB):
+             the profiles without a server; mongowire-live against a server of EXP_MONGOWIRE_URI
+          Run: php vendor/bin/phpunit - -testsuite mongowire | mongowire-live
+        -->
+        <testsuite name="mongowire">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/mongowire</directory>
+            <exclude>tests/tests/lib/ezdb/mongowire/live</exclude>
+        </testsuite>
+        <testsuite name="mongowire-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/mongowire/live</directory>
+        </testsuite>
+        <testsuite name="pgwire">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/pgwire</directory>
+            <exclude>tests/tests/lib/ezdb/pgwire/live</exclude>
+        </testsuite>
+
+        <testsuite name="pgwire-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/pgwire/live</directory>
+        </testsuite>
+
+        <!--
+          The ODBC driver (expODBCDB), the MS Access driver (expMSAccessDB) and the Access import: the DB-less tests,
+          and the live tests against databases through their ODBC drivers (EXP_TEST_ODBC_<DIALECT>), an Access file
+          (EXP_TEST_MSACCESS_FILE, Windows) and Access files to import (EXP_TEST_ACCESS_FIXTURES); they skip without.
+          Run: php vendor/bin/phpunit - -testsuite odbc | odbc-live
+        -->
+        <testsuite name="odbc">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/odbc</directory>
+            <directory suffix="Test.php">tests/tests/kernel/classes/msaccess</directory>
+            <exclude>tests/tests/lib/ezdb/odbc/live</exclude>
+            <exclude>tests/tests/kernel/classes/msaccess/live</exclude>
+        </testsuite>
+
+        <!--
+          The Firebird driver (expFirebirdDB): the DB-less tests, and the live tests against Firebird 4 or 5
+          (EXP_TEST_FIREBIRD_HOST, _PORT, _USER, _PASSWORD or _PASSWORD_FILE, _DATABASE; they skip without one).
+          The schema handler's DB-less test is in the suite lib (tests/tests/lib/ezdbschema).
+          Run: php vendor/bin/phpunit - -testsuite firebird | firebird-live
+        -->
+        <testsuite name="firebird">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/firebird</directory>
+            <exclude>tests/tests/lib/ezdb/firebird/live</exclude>
+        </testsuite>
+
+        <testsuite name="firebird-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/firebird/live</directory>
+        </testsuite>
+
+        <!--
+          The Db2 and Informix drivers (expDb2DB, expInformixDB): the DB-less tests, and the live tests against Db2 11.5
+          or 12.1 (EXP_TEST_DB2_HOST, _PORT, _USER, _PASSWORD or _PASSWORD_FILE, _DATABASE) and Informix 14.10 or 15
+          through its DRDA listener (EXP_TEST_INFORMIX_...); each skips without its server, both need pdo_ibm.
+          The schema handlers' DB-less test is in the suite lib (tests/tests/lib/ezdbschema).
+          Run: php vendor/bin/phpunit - -testsuite db2 | db2-live
+        -->
+        <testsuite name="db2">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/db2</directory>
+            <exclude>tests/tests/lib/ezdb/db2/live</exclude>
+        </testsuite>
+
+        <testsuite name="db2-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/db2/live</directory>
+        </testsuite>
+
+        <!--
+          The Apache Cassandra and ScyllaDB driver (expCassandraDB, expScyllaDB) and the import from a keyspace: the DB-less
+          tests, and the live tests against servers (EXP_TEST_CASSANDRA_HOST, _PORT, _USER, _PASSWORD, _KEYSPACE and the
+          same for EXP_TEST_SCYLLADB_; each skips without one, and without PHP 8.1 and the library mroosz/php-cassandra).
+          Run: php vendor/bin/phpunit - -testsuite cassandra | cassandra-live
+        -->
+        <testsuite name="cassandra">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/cassandra</directory>
+            <directory suffix="Test.php">tests/tests/kernel/classes/cassandra</directory>
+            <exclude>tests/tests/lib/ezdb/cassandra/live</exclude>
+            <exclude>tests/tests/kernel/classes/cassandra/live</exclude>
+        </testsuite>
+
+        <testsuite name="cassandra-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/cassandra/live</directory>
+            <directory suffix="Test.php">tests/tests/kernel/classes/cassandra/live</directory>
+        </testsuite>
+
+        <!--
+          The Couchbase and CouchDB drivers (expCouchbaseDB, expCouchDBDB), their imports and data table connections: the
+          DB-less tests (stand-ins for both servers), and the live tests against servers (EXP_TEST_COUCHBASE_HOST, _PORT,
+          _USER, _PASSWORD, _BUCKET; EXP_TEST_COUCHDB_HOST, _PORT, _USER, _PASSWORD; each skips without its server).
+          Run: php vendor/bin/phpunit - -testsuite couch | couch-live
+        -->
+        <testsuite name="couch">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/couch</directory>
+            <directory suffix="Test.php">tests/tests/kernel/classes/couch</directory>
+            <exclude>tests/tests/lib/ezdb/couch/live</exclude>
+            <exclude>tests/tests/kernel/classes/couch/live</exclude>
+        </testsuite>
+
+        <testsuite name="couch-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/couch/live</directory>
+            <directory suffix="Test.php">tests/tests/kernel/classes/couch/live</directory>
+        </testsuite>
+
+        <!--
+          The imports of the key-value and document stores (exp:redis:import, exp:valkey:import, exp:riak:import,
+          exp:rethinkdb:import, exp:ravendb:import): the DB-less tests (stand-ins of every store), and the live tests
+          against servers (EXP_TEST_REDIS_HOST, _PORT, _PASSWORD; EXP_TEST_VALKEY_HOST, _PORT; EXP_TEST_RIAK_HOST, _PORT;
+          EXP_TEST_RETHINKDB_HOST, _PORT, _USER, _PASSWORD; EXP_TEST_RAVENDB_URL; each skips without its server).
+          Run: php vendor/bin/phpunit - -testsuite keyvalue | keyvalue-live
+        -->
+        <testsuite name="keyvalue">
+            <directory suffix="Test.php">tests/tests/kernel/classes/keyvalue</directory>
+            <exclude>tests/tests/kernel/classes/keyvalue/live</exclude>
+        </testsuite>
+
+        <testsuite name="keyvalue-live">
+            <directory suffix="Test.php">tests/tests/kernel/classes/keyvalue/live</directory>
+        </testsuite>
+
+        <!--
+          The graph drivers (expGraphDB: Neo4j, Amazon Neptune, ArangoDB, SurrealDB), their stores and import reader: the
+          DB-less tests (a store in memory), and the live tests against servers (EXP_TEST_NEO4J_HOST, _PORT, _USER,
+          _PASSWORD, _DATABASE; EXP_TEST_ARANGODB_...; EXP_TEST_SURREALDB_... and _NAMESPACE; each skips without its server).
+          Run: php vendor/bin/phpunit - -testsuite graph | graph-live
+        -->
+        <testsuite name="graph">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/graph</directory>
+            <exclude>tests/tests/lib/ezdb/graph/live</exclude>
+        </testsuite>
+
+        <testsuite name="graph-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/graph/live</directory>
+        </testsuite>
+
+        <testsuite name="odbc-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/odbc/live</directory>
+            <directory suffix="Test.php">tests/tests/kernel/classes/msaccess/live</directory>
+        </testsuite>
+
+        <!--
+          The DuckDB driver (expDuckDBDB): the DB-less tests, and the live tests against libduckdb through PHP's FFI
+          extension (EXP_TEST_DUCKDB_LIBRARY: the library file; they skip without it or without FFI).
+          Run: php vendor/bin/phpunit - -testsuite duckdb | duckdb-live
+        -->
+        <testsuite name="duckdb">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/duckdb</directory>
+            <exclude>tests/tests/lib/ezdb/duckdb/live</exclude>
+        </testsuite>
+
+        <testsuite name="duckdb-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/duckdb/live</directory>
+        </testsuite>
+
+        <!--
+          The libSQL driver (expLibSQLDB, expTursoDB): the DB-less tests on a stand-in server (PHP's sqlite3 extension),
+          and the live tests against a libSQL server (EXP_TEST_LIBSQL_URL, e.g. http://127.0.0.1:8080; EXP_TEST_LIBSQL_TOKEN
+          when it wants one; they skip without it).
+          Run: php vendor/bin/phpunit - -testsuite libsql | libsql-live
+        -->
+        <testsuite name="libsql">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/libsql</directory>
+            <exclude>tests/tests/lib/ezdb/libsql/live</exclude>
+        </testsuite>
+
+        <testsuite name="libsql-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/libsql/live</directory>
+        </testsuite>
+
+        <!--
+          The columnar drivers, MonetDB (expMonetDBDB, a whole site) and ClickHouse (expClickHouseDB, data tables and
+          imports): the DB-less tests, and the live tests against servers (EXP_TEST_MONETDB_HOST, EXP_TEST_CLICKHOUSE_HOST
+          and their _PORT, _USER, _PASSWORD, _DATABASE; each skips without its host).
+          Run: php vendor/bin/phpunit - -testsuite columnar | columnar-live
+        -->
+        <testsuite name="columnar">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/columnar</directory>
+            <exclude>tests/tests/lib/ezdb/columnar/live</exclude>
+        </testsuite>
+
+        <testsuite name="columnar-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/columnar/live</directory>
+        </testsuite>
+
+        <!--
+          The SAP HANA driver (expHANADB): the DB-less tests, and the live tests against SAP HANA 2.0 or HANA Cloud
+          through SAP's HANA ODBC driver (EXP_TEST_HANA_HOST, _PORT, _USER, _PASSWORD or _PASSWORD_FILE, _SCHEMA,
+          _DRIVER, _LAYER; they skip without one; the schema EXP_TEST_HANA_SCHEMA is emptied).
+          The SAP ASE driver (expASEDB): DB-less tests only (no ASE server for live tests).
+          The schema handlers' DB-less tests are in the suite lib (tests/tests/lib/ezdbschema).
+          Run: php vendor/bin/phpunit - -testsuite hana | hana-live | ase
+        -->
+        <testsuite name="hana">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/hana</directory>
+            <exclude>tests/tests/lib/ezdb/hana/live</exclude>
+        </testsuite>
+
+        <testsuite name="hana-live">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/hana/live</directory>
+        </testsuite>
+
+        <testsuite name="ase">
+            <directory suffix="Test.php">tests/tests/lib/ezdb/ase</directory>
+        </testsuite>
+
+        <testsuite name="mongodb-live">
+            <file>tests/tests/lib/ezdb/mongodb/expMongoDBIntegrationTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationRecordMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationRunnerMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationUpgradeSourceMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationCaptionMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationCommandMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationRecordingMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationYamlMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationContentStepsMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationStructureStepsMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expModerationMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationTagAliasTrashFileStepsMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationCacheSearchAutoloadStepsMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationLayoutHttpMailCommandStepsMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationSqlSettingsStepsMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationGraphqlMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMigrationPerformanceMongoDBTest.php</file>
+        </testsuite>
+
+        <!--
+          cjw_newsletter: live-database tests (admin siteaccess, throwaway nltest-*@example.invalid data, mail written
+          by the file transport into var/tmp, never a real send, never a test database). They use the newsletter list
+          object CJWNL_TEST_LIST_OBJECT_ID (node CJWNL_TEST_LIST_NODE_ID, else that object's main node; default 18150,
+          the list of the installation they were written on); without that list they are skipped.
+          Run: php vendor/bin/phpunit - -testsuite cjw_newsletter
+        -->
+        <testsuite name="cjw_newsletter">
+            <directory suffix="Test.php">tests/tests/extension/cjw_newsletter</directory>
+        </testsuite>
+
+        <!--
+          Admin layouts (admin4l): resolver, rules, separation, cache keys, block definitions. Live database and
+          settings of the admin siteaccess, nothing written but the resolver's own cache generation.
+          Run: php vendor/bin/phpunit - -testsuite explayouts_admin
+        -->
+        <testsuite name="explayouts_admin">
+            <directory suffix="Test.php">tests/tests/extension/explayouts_admin</directory>
+        </testsuite>
+
+        <!--
+          ezjscore: the ezjscore/call server, with stand-in server functions. No kernel, database or siteaccess.
+          Run: php vendor/bin/phpunit - -testsuite ezjscore
+        -->
+        <testsuite name="ezjscore">
+            <directory suffix="Test.php">tests/tests/extension/ezjscore</directory>
+        </testsuite>
+
+        <!--
+          ezmultiupload: the server side of the upload page (input checks, form token, permission pre-check,
+          duplicate check) and its ZIP import, with nodes and classes held in memory. No database or siteaccess.
+          Run: php vendor/bin/phpunit - -testsuite ezmultiupload
+        -->
+        <testsuite name="ezmultiupload">
+            <directory suffix="Test.php">tests/tests/extension/ezmultiupload</directory>
+        </testsuite>
+
+        <!--
+          ezprestapi: the extension serves REST API v1 and v2 without the deprecated ezprestapiprovider (no class of
+          the provider named, constants and route actions declared, rest.ini maps to its own provider). Reads the
+          extension's files only; no kernel, database or siteaccess.
+          Run: php vendor/bin/phpunit - -testsuite ezprestapi
+        -->
+        <testsuite name="ezprestapi">
+            <directory suffix="Test.php">tests/tests/extension/ezprestapi</directory>
+        </testsuite>
+
+        <!--
+          expservices: the service layer called like the ezjscore router does (content, users, commerce, community,
+          media, misc, core). Live database of the admin siteaccess, throwaway rows the tests remove again, never a
+          test database. Without an installed site (CI) every class is skipped by ezpLiveInstallation::requireOrSkip().
+          Run: php vendor/bin/phpunit - -testsuite expservices
+        -->
+        <testsuite name="expservices">
+            <directory suffix="Test.php">tests/tests/extension/expservices</directory>
+        </testsuite>
+
+        <!--
+          ezoe: the online editor's engine registry, configuration, views, upload rules and URL fetcher. Live
+          installation like expservices; skipped without one.
+          Run: php vendor/bin/phpunit - -testsuite ezoe
+        -->
+        <testsuite name="ezoe">
+            <directory suffix="Test.php">tests/tests/extension/ezoe</directory>
+        </testsuite>
+
+        <!--
+          expimageeditor: the checks of the image editor's save view (permissions, file type, kind, size, SVG) without a
+          database, and its design files (texts, icons, no inline code) read as files.
+          Run: php vendor/bin/phpunit - -testsuite expimageeditor
+        -->
+        <testsuite name="expimageeditor">
+            <directory suffix="Test.php">extension/expimageeditor/tests/phpunit/unit</directory>
+        </testsuite>
+
+        <!--
+          maps: how the map templates of ezgmaplocation, ezflow and cjw_themes_jumper escape a location's address,
+          and the datatype's fromString(). No database; a test whose extension is not installed is skipped.
+          Run: php vendor/bin/phpunit - -testsuite maps
+        -->
+        <testsuite name="maps">
+            <directory suffix="Test.php">tests/tests/extension/maps</directory>
+        </testsuite>
+
+        <!--
+          admin-extensions: the admin templates and stylesheets of git_manager, ezupdate and sevenx_dse follow the admin
+          design rules (no inline CSS or scripts, tokens only, admin4 menus with the width switch), and ezflow's edit
+          script (in node, against tests/tests/design/js/mini_dom.js). Reads files only; a test whose extension is not
+          installed is skipped.
+          Run: php vendor/bin/phpunit - -testsuite admin-extensions
+        -->
+        <testsuite name="admin-extensions">
+            <file>tests/tests/extension/git_manager/GitManagerAdminStylingTest.php</file>
+            <file>tests/tests/extension/git_manager/GitManagerLogPagingTest.php</file>
+            <file>tests/tests/extension/ezupdate/ezUpdateAdminStylingTest.php</file>
+            <file>tests/tests/extension/sevenx_dse/SevenxDseAdminStylingTest.php</file>
+            <file>tests/tests/extension/sevenx_dse/SevenxDseAdminNeoViewTest.php</file>
+            <file>tests/tests/extension/sevenx_dse/SevenxDseAdminNeoWorkerStateTest.php</file>
+            <file>tests/tests/extension/ezflow/ezflowEditScriptTest.php</file>
+        </testsuite>
+
+        <!--
+          quality: the sniffs of the code style check (bin/phpcs/). Needs the development tools (make devtools).
+          Run: php vendor/bin/phpunit - -testsuite quality
+        -->
+        <testsuite name="quality">
+            <directory suffix="Test.php">tests/tests/bin</directory>
+        </testsuite>
+
+        <!--
+          design: the rules of the admin designs read from the files (no inline CSS in the templates, tokens only in
+          the module stylesheets, a dark value for every colour token), the no-inline-CSS rule of the front designs and
+          the index of the OpenSpec changes. No database. doc/eng-us/bc/6.0/admin4-styling.md
+          Run: php vendor/bin/phpunit - -testsuite design
+        -->
+        <testsuite name="design">
+            <directory suffix="Test.php">tests/tests/design</directory>
+        </testsuite>
+
+    </testsuites>
+
+    <groups>
+        <exclude>
+            <!--
+              Tests tagged @group database require a database server. Each test
+              class (ezpDatabaseTestCase) gets a throwaway database exp_test_*
+              with the kernel schema and the clean data, dropped again
+              (tests/toolkit/ezpthrowawaydatabase.php). It needs an account with
+              CREATE and DROP: EXP_TEST_DB_USER / EXP_TEST_DB_PASSWORD (default:
+              the database settings of EXP_TEST_SITEACCESS, else DefaultAccess);
+              without one the tests are skipped with the reason.
+            -->
+            <group>database</group>
+            <group>mail-live</group>
+            <!--
+              Tests tagged @group mongodb-live require running MongoDB + MySQL.
+              Run them separately:
+                php vendor/bin/phpunit - -testsuite mongodb-live
+            -->
+            <group>mongodb-live</group>
+            <group>network-live</group>
+        </exclude>
+    </groups>
+
+    <source>
+        <include>
+            <directory suffix=".php">lib</directory>
+            <directory suffix=".php">kernel</directory>
+        </include>
+    </source>
+
+    <php>
+        <env name="EZP_TEST_ENVIRONMENT" value="1"/>
+        <!-- A runaway test stops with PHP's "Allowed memory size exhausted" naming the test run,
+             instead of the runner killing the whole job (exit code 137, no message). The suite peaks
+             at about 70 MB. -->
+        <ini name="memory_limit" value="1G"/>
+        <!-- PHP_INI_SCAN_DIR is set at runtime by tests/bootstrap.php so PHPUnit's
+             isolated-process children can find tests/xdebug.ini without hardcoding
+             the repository path. -->
+    </php>
+
+</phpunit>

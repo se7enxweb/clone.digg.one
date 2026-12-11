@@ -2,6 +2,7 @@
 /**
  * File containing the eZURLFunctionCollection class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -14,6 +15,8 @@
 
 */
 
+
+if ( !class_exists( 'eZURLFunctionCollection', false ) ) {
 class eZURLFunctionCollection
 {
     function fetchList( $isValid, $offset, $limit, $onlyPublished )
@@ -45,5 +48,7 @@ class eZURLFunctionCollection
     }
 
 }
+}
+
 
 ?>

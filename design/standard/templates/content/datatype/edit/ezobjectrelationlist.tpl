@@ -172,7 +172,7 @@
             {if ne( count( $class_content.class_constraint_list ), 0 )}
                  <ul>
                  {foreach $class_content.class_constraint_list as $class}
-                       <li>{$class}</li>
+                       <li>{$class|wash}</li>
                  {/foreach}
                  </ul>
             {else}
@@ -187,13 +187,14 @@
         {section show = and( is_set( $class_content.default_placement.node_id ), ne( 0, $class_content.default_placement.node_id ), ne( '', $class_content.object_class ) )}
             {def $defaultNode = fetch( content, node, hash( node_id, $class_content.default_placement.node_id ))}
             {if and( is_set( $defaultNode ), $defaultNode.can_create )}
-                <div id='create_new_object_{$attribute.id}' style="display:none;">
-                     <p>{'Create new object with name'|i18n( 'design/standard/content/datatype' )}:</p>
-                     <input name="attribute_{$attribute.id}_new_object_name" id="attribute_{$attribute.id}_new_object_name"/>
+                {* hidden until the button below shows it and takes itself away; no style attribute *}
+                <div id='create_new_object_{$attribute.id}' hidden>
+                     <label for="attribute_{$attribute.id}_new_object_name">{'Create new object with name'|i18n( 'design/standard/content/datatype' )}:</label>
+                     <input type="text" name="attribute_{$attribute.id}_new_object_name" id="attribute_{$attribute.id}_new_object_name"/>
                 </div>
-                <input class="button" type="button" value="Create New" name="CustomActionButton[{$attribute.id}_new_object]"
-                       onclick="var divfield=document.getElementById('create_new_object_{$attribute.id}');divfield.style.display='block';
-                                var editfield=document.getElementById('attribute_{$attribute.id}_new_object_name');editfield.focus();this.style.display='none';return false;" />
+                <input class="button" type="button" value="{'Create New'|i18n( 'design/standard/content/datatype' )}" name="CustomActionButton[{$attribute.id}_new_object]"
+                       onclick="var divfield=document.getElementById('create_new_object_{$attribute.id}');divfield.hidden=false;
+                                var editfield=document.getElementById('attribute_{$attribute.id}_new_object_name');editfield.focus();this.parentNode.removeChild(this);return false;" />
            {/if}
         {/section}
 
@@ -218,16 +219,16 @@
                     <th>{'Name'|i18n( 'design/standard/content/datatype' )}</th>
                     <th>{'Type'|i18n( 'design/standard/content/datatype' )}</th>
                     <th>{'Section'|i18n( 'design/standard/content/datatype' )}</th>
-                    <th><span title="{'The related objects will be edited in the same language as this object. If such translations do not exist they will be created, based on the source language of your choice.'|i18n( 'design/standard/content/datatype' )}">{'Translation base'|i18n( 'design/standard/content/datatype' )}</span></th>
-                    <th class="tight">{'Order'|i18n( 'design/standard/content/datatype' )}</th>
+                    <th id="ezcoa-{$attribute.id}_translation_head"><span title="{'The related objects will be edited in the same language as this object. If such translations do not exist they will be created, based on the source language of your choice.'|i18n( 'design/standard/content/datatype' )}">{'Translation base'|i18n( 'design/standard/content/datatype' )}</span></th>
+                    <th class="tight" id="ezcoa-{$attribute.id}_order_head">{'Order'|i18n( 'design/standard/content/datatype' )}</th>
                 </tr>
                 {section name=Relation loop=$attribute.content.relation_list sequence=array( bglight, bgdark )}
                     <tr class="{$:sequence}">
                     {if $:item.is_modified}
                         {* Remove. *}
                         <td>
-                          <input id="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_remove_{$Relation:index}" class="ezcc-{$attribute.object.content_class.identifier} ezcca-{$attribute.object.content_class.identifier}_{$attribute.contentclass_attribute_identifier}" type="checkbox" name="{$attribute_base}_selection[{$attribute.id}][]" value="{$:item.contentobject_id}" />
-                          <input type="hidden" name="{$attribute_base}_data_object_relation_list_{$attribute.id}[]" value="{$:item.contentobject_id}" />
+                          <input id="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_remove_{$Relation:index}" class="ezcc-{$attribute.object.content_class.identifier} ezcca-{$attribute.object.content_class.identifier}_{$attribute.contentclass_attribute_identifier}" type="checkbox" name="{$attribute_base}_selection[{$attribute.id}][]" value="{$:item.contentobject_id|wash}" aria-label="{cond( or( $Relation:object.can_read, $Relation:object.can_view_embed ), $Relation:object.name, 'Remove selected'|i18n( 'design/standard/content/datatype' ) )|wash}" />
+                          <input type="hidden" name="{$attribute_base}_data_object_relation_list_{$attribute.id}[]" value="{$:item.contentobject_id|wash}" />
                         </td>
                         <td colspan="4">
 
@@ -240,11 +241,11 @@
                             <div class="block">
                             {if $:item.display_info.edit.grouped_input}
                                 <fieldset>
-                                <legend>{$:item.contentclass_attribute.name}</legend>
+                                <legend>{$:item.contentclass_attribute.name|wash}</legend>
                                 {attribute_edit_gui attribute_base=concat( $attribute_base, '_ezorl_edit_object_', $Relation:item.contentobject_id ) html_class='half' attribute=$:item}
                                 </fieldset>
                             {else}
-                                <label>{$:item.contentclass_attribute.name}:</label>
+                                <label>{$:item.contentclass_attribute.name|wash}:</label>
                                 {attribute_edit_gui attribute_base=concat( $attribute_base, '_ezorl_edit_object_', $Relation:item.contentobject_id ) html_class='half' attribute=$:item}
                             {/if}
                             </div>
@@ -254,23 +255,23 @@
                         </td>
 
                         {* Order. *}
-                        <td><input id="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_order" class="ezcc-{$attribute.object.content_class.identifier} ezcca-{$attribute.object.content_class.identifier}_{$attribute.contentclass_attribute_identifier}" size="2" type="text" name="{$attribute_base}_priority[{$attribute.id}][]" value="{$:item.priority}" /></td>
+                        <td><input id="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_order" class="ezcc-{$attribute.object.content_class.identifier} ezcca-{$attribute.object.content_class.identifier}_{$attribute.contentclass_attribute_identifier}" size="2" type="text" aria-labelledby="ezcoa-{$attribute.id}_order_head" name="{$attribute_base}_priority[{$attribute.id}][]" value="{$:item.priority|wash}" /></td>
                     {else}
                         {let object=fetch( content, object, hash( object_id, $:item.contentobject_id, object_version, $:item.contentobject_version ) )}
                         {* Remove. *}
                         <td>
-                          <input id="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_remove_{$Relation:index}" class="ezcc-{$attribute.object.content_class.identifier} ezcca-{$attribute.object.content_class.identifier}_{$attribute.contentclass_attribute_identifier}" type="checkbox" name="{$attribute_base}_selection[{$attribute.id}][]" value="{$:item.contentobject_id}" />
-                          <input type="hidden" name="{$attribute_base}_data_object_relation_list_{$attribute.id}[]" value="{$:item.contentobject_id}" />
+                          <input id="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_remove_{$Relation:index}" class="ezcc-{$attribute.object.content_class.identifier} ezcca-{$attribute.object.content_class.identifier}_{$attribute.contentclass_attribute_identifier}" type="checkbox" name="{$attribute_base}_selection[{$attribute.id}][]" value="{$:item.contentobject_id|wash}" aria-label="{cond( or( $Relation:object.can_read, $Relation:object.can_view_embed ), $Relation:object.name, 'Remove selected'|i18n( 'design/standard/content/datatype' ) )|wash}" />
+                          <input type="hidden" name="{$attribute_base}_data_object_relation_list_{$attribute.id}[]" value="{$:item.contentobject_id|wash}" />
                         </td>
 
-                        {* Name *}
+                        {* Name, type and section, of an object the editor may read *}
+                        {if or( $Relation:object.can_read, $Relation:object.can_view_embed )}
                         <td>{$Relation:object.name|wash()}</td>
-
-                        {* Type *}
                         <td>{$Relation:object.class_name|wash()}</td>
-
-                        {* Section *}
                         <td>{fetch( section, object, hash( section_id, $Relation:object.section_id ) ).name|wash()}</td>
+                        {else}
+                        <td colspan="3"><em>{'You are not allowed to view the related object'|i18n( 'design/standard/content/datatype' )}</em></td>
+                        {/if}
 
                         {* Translation base *}
                         <td>
@@ -280,7 +281,7 @@
                                 </span>
                             {else}
                                 {def $languages=$Relation:object.languages}
-                                <select name="{$attribute_base}_translation_source_{$attribute.id}_{$Relation:object.id}" title="{'This object is not translated, please select the language the new translation will be based on.'|i18n( 'design/standard/content/datatype' )}">
+                                <select aria-labelledby="ezcoa-{$attribute.id}_translation_head" name="{$attribute_base}_translation_source_{$attribute.id}_{$Relation:object.id}" title="{'This object is not translated, please select the language the new translation will be based on.'|i18n( 'design/standard/content/datatype' )}">
                                     {foreach $languages as $language}
                                         <option value="{$language.locale|wash}" {if $language.locale|eq( $Relation:object.initial_language_code )}selected="selected"{/if}>{$language.name|wash}</option>
                                     {/foreach}
@@ -291,7 +292,7 @@
                         </td>
 
                         {* Order. *}
-                        <td><input size="2" type="text" name="{$attribute_base}_priority[{$attribute.id}][]" value="{$:item.priority}" /></td>
+                        <td><input size="2" type="text" aria-labelledby="ezcoa-{$attribute.id}_order_head" name="{$attribute_base}_priority[{$attribute.id}][]" value="{$:item.priority|wash}" /></td>
                         {/let}
                     {/if}
                     </tr>
@@ -344,7 +345,7 @@
             <th>{'Type'|i18n( 'design/standard/content/datatype' )}</th>
             <th>{'Section'|i18n( 'design/standard/content/datatype' )}</th>
             <th>{'Published'|i18n( 'design/standard/content/datatype' )}</th>
-            <th class="tight">{'Order'|i18n( 'design/standard/content/datatype' )}</th>
+            <th class="tight" id="ezcoa-{$attribute.id}_order_head">{'Order'|i18n( 'design/standard/content/datatype' )}</th>
         </tr>
         </thead>
         <tbody>
@@ -353,17 +354,17 @@
               {def $object = fetch( content, object, hash( object_id, $item.contentobject_id ) )}
               <tr class="{$style}">
                 {* Remove. *}
-                <td><input type="checkbox" name="{$attribute_base}_selection[{$attribute.id}][]" value="{$item.contentobject_id}" />
-                <input type="hidden" name="{$attribute_base}_data_object_relation_list_{$attribute.id}[]" value="{$item.contentobject_id}" /></td>
+                <td><input type="checkbox" name="{$attribute_base}_selection[{$attribute.id}][]" value="{$item.contentobject_id|wash}" aria-label="{cond( or( $object.can_read, $object.can_view_embed ), $object.name, 'Remove selected'|i18n( 'design/standard/content/datatype' ) )|wash}" />
+                <input type="hidden" name="{$attribute_base}_data_object_relation_list_{$attribute.id}[]" value="{$item.contentobject_id|wash}" /></td>
 
-                {* Name *}
+                {* Name, type and section, of an object the editor may read *}
+                {if or( $object.can_read, $object.can_view_embed )}
                 <td>{$object.name|wash()}</td>
-
-                {* Type *}
                 <td>{$object.class_name|wash()}</td>
-
-                {* Section *}
                 <td>{fetch( section, object, hash( section_id, $object.section_id ) ).name|wash()}</td>
+                {else}
+                <td colspan="3"><em>{'You are not allowed to view the related object'|i18n( 'design/standard/content/datatype' )}</em></td>
+                {/if}
 
                 {* Published. *}
                 <td>{if $item.in_trash}
@@ -374,20 +375,20 @@
                 </td>
 
                 {* Order. *}
-                <td><input size="2" type="text" name="{$attribute_base}_priority[{$attribute.id}][]" value="{$item.priority}" /></td>
+                <td><input size="2" type="text" aria-labelledby="ezcoa-{$attribute.id}_order_head" name="{$attribute_base}_priority[{$attribute.id}][]" value="{$item.priority|wash}" /></td>
 
               </tr>
               {undef $object}
             {/foreach}
         {else}
           <tr class="bgdark">
-            <td><input type="checkbox" name="{$attribute_base}_selection[{$attribute.id}][]" value="--id--" />
+            <td><input type="checkbox" name="{$attribute_base}_selection[{$attribute.id}][]" value="--id--" aria-label="{'Remove selected'|i18n( 'design/standard/content/datatype' )|wash}" />
             <input type="hidden" name="{$attribute_base}_data_object_relation_list_{$attribute.id}[]" value="no_relation" /></td>
             <td>--name--</td>
             <td>--class-name--</td>
             <td>--section-name--</td>
             <td>--published--</td>
-            <td><input size="2" type="text" name="{$attribute_base}_priority[{$attribute.id}][]" value="0" /></td>
+            <td><input size="2" type="text" aria-labelledby="ezcoa-{$attribute.id}_order_head" name="{$attribute_base}_priority[{$attribute.id}][]" value="0" /></td>
           </tr>
         {/if}
         </tbody>
@@ -410,7 +411,7 @@
 	        {/if}
 
             {if is_set( $attribute.class_content.class_constraint_list[0] )}
-                <input type="hidden" name="{$attribute_base}_browse_for_object_class_constraint_list[{$attribute.id}]" value="{$attribute.class_content.class_constraint_list|implode(',')}" />
+                <input type="hidden" name="{$attribute_base}_browse_for_object_class_constraint_list[{$attribute.id}]" value="{$attribute.class_content.class_constraint_list|implode(',')|wash}" />
             {/if}
 
 	        <input class="button" type="submit" name="CustomActionButton[{$attribute.id}_browse_objects]" value="{'Add existing objects'|i18n( 'design/standard/content/datatype' )}" title="{'Browse to add existing objects in this relation'|i18n( 'design/standard/content/datatype' )}" />
@@ -418,7 +419,7 @@
 
         </div>
         <div class="right">
-            <input type="text" class="halfbox hide ezobject-relation-search-text" />
+            <input type="text" class="halfbox hide ezobject-relation-search-text" aria-label="{'Find objects'|i18n( 'design/standard/content/datatype' )|wash}" />
             <input type="submit" class="button hide ezobject-relation-search-btn" name="CustomActionButton[{$attribute.id}_browse_objects]" value="{'Find objects'|i18n( 'design/standard/content/datatype' )}" />
         </div>
         <div class="break"></div>

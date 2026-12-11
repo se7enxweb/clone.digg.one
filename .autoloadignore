@@ -1,0 +1,50 @@
+# Directories the autoload generator must not walk.
+#
+# Every entry is anchored at the installation root, so "vendor" means
+# <root>/vendor and nothing else.
+#
+# vendor/ is Composer's. Its classes are resolved by Composer's own
+# autoloader, and sweeping them into the kernel array duplicates that
+# mapping in a second place that nothing keeps up to date -- a -k run here
+# pulled in 509 MongoDB classes, 51 files from the bundled web server
+# including its test fixtures, and assorted polyfill stubs.
+#
+# ai/ holds tooling and one-off scripts, not application classes.
+#
+# var/ holds caches and compiled templates, which are generated output.
+vendor
+ai
+var
+#
+# .claude/worktrees holds whole working copies of this installation. Walked,
+# every kernel class was found twice and the array pointed at the copies:
+# a -k run here wrote 1029 entries, every one of them inside .claude/worktrees.
+# The entry is a pattern matched from the root, so the dot is escaped.
+\.claude
+#
+# .devtools holds the CI tooling (PHPStan, phpcs) and its caches; PHPStan writes generated
+# container classes there, which a -k run otherwise maps as kernel classes.
+\.devtools
+#
+# nxc_powercontent ships a copy of the kernel's content module from an older release. The extension
+# is not active, but its copies (eZContentFunctionCollection, eZContentOperationCollection,
+# ezpContentPublishingBehaviour) became kernel overrides and hid the kernel's newer methods
+# ("No method 'fetchViewBookmark' in class 'eZContentFunctionCollection'").
+extension/nxc_powercontent/modules
+#
+# sevenx_smarty was the Smarty extension; its classes are lib/smarty now (same names), so the generator must not
+# map its copies. The directory stays until it is deleted.
+extension/sevenx_smarty
+
+# exp_request_shield (in the default installation) bundles request-shield as single files in lib/requestshield/,
+# once for PHP 8 and once downgraded for PHP 7.4 (php74/): both declare the same classes, so walking them maps every
+# class twice, to whichever build is found last. The extension loads the right build itself
+# (expRequestShield::loadLibrary()). The files keep the .php suffix on purpose: Exponential Velocity turns exit() into
+# its exit signal only in included *.php files.
+extension/exp_request_shield/lib
+
+# bccie's tests declare stand-ins for three kernel types of the transfer runs (expKernelTransferTask, the context and
+# expKernelTransferCancelledException, each behind a class_exists guard) so they also run without the kernel. Walked,
+# the generator reports the cancel exception as a second declaration of a kernel class on every autoload run. The
+# test files load themselves; nothing needs their classes in the array.
+extension/bccie/tests

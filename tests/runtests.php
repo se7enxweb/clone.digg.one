@@ -3,6 +3,7 @@
 /**
  * File containing the runtests CLI script
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -11,9 +12,9 @@
 
 set_time_limit( 0 );
 
-require_once 'vendor/autoload.php';
+require_once __DIR__ . '/bootstrap.php';
 
-require_once 'autoload.php';
+require_once __DIR__ . '/../autoload.php';
 
 if ( !class_exists( 'ezpTestRunner', true ) )
 {
@@ -33,12 +34,13 @@ if ( version_compare( $version, '3.7.0' ) == -1 && $version !== '@package_versio
 try
 {
     $runner = ezpTestRunner::instance();
-    $runner->run($_SERVER['argv']);
+    exit( $runner->run( $_SERVER['argv'] ) );
 }
 catch ( Exception $e )
 {
     echo $e->getMessage() . ' in ' . $e->getFile() . ' on line ' . $e->getLine() . "\n";
     echo $e->getTraceAsString();
+    exit( 2 );
 }
 
 ?>

@@ -2,6 +2,7 @@
 /**
  * File containing the eZMutex class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -143,8 +144,17 @@ class eZMutex
         if ( $fp = $this->fp() )
         {
             fclose( $fp );
-            @unlink( $this->MetaFileName );
-            @unlink( $this->FileName );
+
+            if ( file_exists( $this->MetaFileName ) )
+            {
+                @unlink( $this->MetaFileName );
+            }
+
+            if ( file_exists( $this->FileName ) )
+            {
+		@unlink( $this->FileName );
+            }
+
             $GLOBALS['eZMutex_FP_' . $this->FileName] = false;
         }
         return false;

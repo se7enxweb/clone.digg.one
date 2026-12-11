@@ -2,6 +2,7 @@
 /**
  * File containing the eZStepWelcome class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -97,7 +98,7 @@ class eZStepWelcome extends eZStepInstaller
                                                          'results' => $this->OptionalResults ) );
         $result['content'] = $this->Tpl->fetch( 'design:setup/init/welcome.tpl' );
         $result['path'] = array( array( 'text' => ezpI18n::tr( 'design/standard/setup/init',
-                                                          'Welcome to eZ Publish' ),
+                                                          'Welcome' ),
                                     'url' => false ) );
 
         return $result;

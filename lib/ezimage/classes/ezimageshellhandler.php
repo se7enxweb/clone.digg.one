@@ -2,6 +2,7 @@
 /**
  * File containing the eZImageShellHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -31,6 +32,25 @@ class eZImageShellHandler extends eZImageHandler
         $this->UseTypeTag = false;
         $this->QualityParameters = false;
         $this->FrameRangeParameters = false;
+    }
+
+    /**
+     * The size the filter $filter gives an image of $width x $height pixels, computed as ImageMagick computes the
+     * geometry options of image.ini [ImageMagick] Filters[] (rounded to the nearest pixel), without an image: for the
+     * aliases of on-demand mode (expImageAliasUrl). Null when the size is not known.
+     *
+     * @param array $filter name, data
+     * @param int $width
+     * @param int $height
+     * @return array|null array( width, height )
+     * @since 6.0.15
+     */
+    public function filterResultSize( array $filter, $width, $height )
+    {
+        $plan = expImageFocalPoint::plan( array( $filter ), $width, $height, null, null );
+        if ( $plan['width'] === false || $plan['height'] === false )
+            return null;
+        return array( (int)$plan['width'], (int)$plan['height'] );
     }
 
     /*!
@@ -96,7 +116,9 @@ class eZImageShellHandler extends eZImageHandler
             }
         }
 
-        $destinationURL = $destinationMimeData['url'];
+        // Written beside the destination and renamed into place, see eZImageHandler::temporaryPath()
+        $temporaryURL = eZImageHandler::temporaryPath( $destinationMimeData['url'] );
+        $destinationURL = $temporaryURL;
         if ( $this->UseTypeTag )
             $destinationURL = $this->tagForMIMEType( $destinationMimeData ) . $this->UseTypeTag . $destinationURL;
         $argumentList[] = eZSys::escapeShellArgument( $destinationURL );
@@ -110,7 +132,7 @@ class eZImageShellHandler extends eZImageHandler
 
         if ( $returnCode == 0 )
         {
-            if ( !file_exists( $destinationMimeData['url'] ) )
+            if ( !eZImageHandler::publishTemporary( $temporaryURL, $destinationMimeData['url'] ) )
             {
                 eZDebug::writeError( 'Unknown destination file: ' . $destinationMimeData['url'] . " when executing '$systemString'", 'eZImageShellHandler(' . $this->HandlerName . ')' );
                 return false;
@@ -120,6 +142,7 @@ class eZImageShellHandler extends eZImageHandler
         }
         else
         {
+            @unlink( $temporaryURL );
             eZDebug::writeWarning( "Failed executing: $systemString, Error code: $returnCode", __METHOD__ );
             return false;
         }

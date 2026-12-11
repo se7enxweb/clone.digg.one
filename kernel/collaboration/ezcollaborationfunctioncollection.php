@@ -2,6 +2,7 @@
 /**
  * File containing the eZCollaborationFunctionCollection class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -14,6 +15,8 @@
 
 */
 
+
+if ( !class_exists( 'eZCollaborationFunctionCollection', false ) ) {
 class eZCollaborationFunctionCollection
 {
     function fetchParticipant( $itemID, $participantID )
@@ -141,6 +144,12 @@ class eZCollaborationFunctionCollection
     function fetchObjectTreeCount( $parentNodeID, $class_filter_type, $class_filter_array, $depth )
     {
         $node = eZContentObjectTreeNode::fetch( $parentNodeID );
+        // a parent node that does not exist ended in "Call to a member function subTreeCount() on null"
+        if ( !$node instanceof eZContentObjectTreeNode )
+        {
+            return array( 'error' => array( 'error_type' => 'kernel',
+                                            'error_code' => eZError::KERNEL_NOT_FOUND ) );
+        }
         $childrenCount = $node->subTreeCount( array( 'Limitation' => null,
                                                      'ClassFilterType' => $class_filter_type,
                                                      'ClassFilterArray' => $class_filter_array,
@@ -157,6 +166,29 @@ class eZCollaborationFunctionCollection
         return $resultArray;
     }
 
+    /**
+     * The inbox of the current user (see expCollaborationInbox::fetch()).
+     */
+    function fetchInbox( $status, $role, $type, $groupID, $offset, $limit )
+    {
+        return array( 'result' => expCollaborationInbox::fetch( array( 'status' => $status, 'role' => $role, 'type' => $type,
+                                                                      'group_id' => $groupID, 'offset' => $offset, 'limit' => $limit ) ) );
+    }
+
+    /**
+     * One collaboration item as an inbox row (see expCollaborationInbox::fetchRow()).
+     */
+    function fetchInboxRow( $itemID )
+    {
+        $row = expCollaborationInbox::fetchRow( $itemID );
+        if ( $row === false )
+            return array( 'error' => array( 'error_type' => 'kernel',
+                                            'error_code' => eZError::KERNEL_NOT_FOUND ) );
+        return array( 'result' => $row );
+    }
+
 }
+}
+
 
 ?>

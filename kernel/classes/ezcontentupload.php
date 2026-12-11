@@ -2,10 +2,13 @@
 /**
  * File containing the eZContentUpload class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
+ *
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit c8e45fced7), Copyright (C) Mugo Web, GPL v2
  */
 
 /*!
@@ -106,6 +109,14 @@ class eZContentUpload
             return $this->Parameters[$attributeName];
         }
 
+        // An upload parameter this upload was started without (content/upload opened directly has
+        // none): the upload view reads them to decide, so "not set" is an answer, not an error.
+        if ( in_array( $attributeName, self::$UploadParameters ) ||
+             ( is_array( $this->Parameters ) && array_key_exists( $attributeName, $this->Parameters ) ) )
+        {
+            return null;
+        }
+
         eZDebug::writeError( "Attribute '$attributeName' does not exist", __METHOD__ );
         return null;
     }
@@ -116,7 +127,7 @@ class eZContentUpload
      Most data will be automatically derived from the \c action_name value taken from settings/upload.ini, other
      values will override default values.
     */
-    static function upload( $parameters = array(), $module )
+    static function upload( $parameters, $module )
     {
         $ini = eZINI::instance( 'upload.ini' );
 
@@ -202,6 +213,31 @@ class eZContentUpload
     }
 
     /**
+     * The language an upload is stored in: the given locale, else the default
+     * language when there is no object or it has that translation, else the
+     * object's initial language. A given locale that is no content language of
+     * the installation gives false: nothing can be stored in it, whatever the
+     * user's policies (a role without a Language limitation included).
+     *
+     * @param eZContentObject|false $existingObject
+     * @param string|false $localeCode
+     * @return string|false
+     */
+    static function uploadLanguage( $existingObject, $localeCode )
+    {
+        if ( is_string( $localeCode ) && $localeCode !== '' )
+        {
+            return eZContentLanguage::fetchByLocale( $localeCode ) instanceof eZContentLanguage ? $localeCode : false;
+        }
+        $default = eZContentObject::defaultLanguage();
+        if ( !is_object( $existingObject ) || in_array( $default, $existingObject->availableLanguages() ) )
+        {
+            return $default;
+        }
+        return $existingObject->initialLanguageCode();
+    }
+
+    /**
      * Fetches the local file, figures out its MIME-type and creates the
      * proper content object out of it.
      *
@@ -225,7 +261,7 @@ class eZContentUpload
      *
      * @return boolean
      */
-    function handleLocalFile( &$result, $filePath, $location, $existingNode, $nameString = '', $localeCode = false )
+    function handleLocalFile( &$result, $filePath, $location, $existingNode, $nameString = '', $localeCode = false, $publish = true )
     {
         $result = array( 'errors' => array(),
                          'notices' => array(),
@@ -345,6 +381,14 @@ class eZContentUpload
             return false;
         }
 
+        // An image is checked by its content before any object is created for it
+        $imageError = self::imageUploadError( $dataMap, $fileAttribute, $filePath, $nameString );
+        if ( $imageError !== false )
+        {
+            $result['errors'][] = array( 'description' => $imageError );
+            return false;
+        }
+
         $nameAttribute = $uploadINI->variable( $iniGroup, 'NameAttribute' );
         if ( !$nameAttribute )
         {
@@ -368,12 +412,24 @@ class eZContentUpload
             $namePattern = $uploadINI->variable( $iniGroup, 'NamePattern' );
             $nameString = $this->processNamePattern( $variables, $namePattern );
         }
+        // The language is decided first, so the edit check and the stored
+        // version agree on it.
+        $localeCode = self::uploadLanguage( $object, $localeCode );
+
         // If we have an existing node we need to create
         // a new version in it.
         // If we don't we have to make a new object
+        if ( $localeCode === false && !is_object( $existingNode ) )
+        {
+            $result['status'] = eZContentUpload::STATUS_PERMISSION_DENIED;
+            $result['errors'][] =
+                array( 'description' => ezpI18n::tr( 'kernel/content/upload',
+                                                'Permission denied' ) );
+            return false;
+        }
         if ( is_object( $existingNode ) )
         {
-            if ( $existingNode->canEdit( ) != '1' )
+            if ( $localeCode === false || $existingNode->canEdit( ) != '1' || !$object->canEdit( false, false, false, $localeCode ) )
             {
                 $result['status'] = eZContentUpload::STATUS_PERMISSION_DENIED;
                 $result['errors'][] =
@@ -394,10 +450,6 @@ class eZContentUpload
             $publishVersion = $object->attribute( 'current_version' );
         }
 
-        if ( $localeCode === false )
-        {
-            $localeCode = eZContentObject::defaultLanguage();
-        }
         $status = $dataMap[$fileAttribute]->insertRegularFile( $object, $publishVersion, $localeCode,
                                                                $filePath,
                                                                $storeResult );
@@ -445,6 +497,23 @@ class eZContentUpload
                     $parentNode == $parentMainNode
                 );
             }
+        }
+
+        if ( !$publish )
+        {
+            // like handleUpload(): the caller sets more attributes and publishes
+            $object->setName( $class->contentObjectName( $object ) );
+            $object->store();
+            $notPublished = $result;
+            $notPublished['contentobject'] = $object;
+            $notPublished['contentobject_id'] = $object->attribute( 'id' );
+            $notPublished['contentobject_version'] = $publishVersion;
+            $notPublished['contentobject_main_node'] = false;
+            $notPublished['contentobject_main_node_id'] = false;
+            $this->setResult( array( 'node_id' => 0,
+                                     'object_id' => $object->attribute( 'id' ),
+                                     'object_version' => $publishVersion ) );
+            return $notPublished;
         }
 
         return $this->publishObject( $result, $result['errors'], $result['notices'],
@@ -615,6 +684,14 @@ class eZContentUpload
             return false;
         }
 
+        // An image is checked by its content before any object is created for it
+        $imageError = self::imageUploadError( $dataMap, $fileAttribute, $file->attribute( 'filename' ), $file->attribute( 'original_filename' ) );
+        if ( $imageError !== false )
+        {
+            $result['errors'][] = array( 'description' => $imageError );
+            return false;
+        }
+
         $nameAttribute = $uploadINI->variable( $iniGroup, 'NameAttribute' );
         if ( !$nameAttribute )
         {
@@ -641,13 +718,17 @@ class eZContentUpload
 
         $db = eZDB::instance();
         $db->begin();
-
-        // If we have an existing node we need to create
-        // a new version in it.
-        // If we don't we have to make a new object
-        if ( is_object( $existingNode ) )
+        try
         {
-            if ( $existingNode->canEdit( ) != '1' )
+
+            // The language is decided first, so the edit check and the stored
+            // version agree on it.
+            $localeCode = self::uploadLanguage( $object, $localeCode );
+
+            // If we have an existing node we need to create
+            // a new version in it.
+            // If we don't we have to make a new object
+            if ( $localeCode === false && !is_object( $existingNode ) )
             {
                 $result['status'] = eZContentUpload::STATUS_PERMISSION_DENIED;
                 $result['errors'][] =
@@ -657,106 +738,119 @@ class eZContentUpload
                 $db->commit();
                 return false;
             }
-            $version = $object->createNewVersion( false, true, $localeCode );
-            unset( $dataMap );
-            $dataMap = $version->dataMap();
-            $publishVersion = $version->attribute( 'version' );
-        }
-        else
-        {
-            $object = $class->instantiateIn( $localeCode );
-            unset( $dataMap );
-            $dataMap = $object->dataMap();
-            $publishVersion = $object->attribute( 'current_version' );
-        }
-
-        unset( $dataMap );
-        $dataMap = $object->dataMap();
-
-        if ( $localeCode === false )
-        {
-            $localeCode = eZContentObject::defaultLanguage();
-        }
-        $status = $dataMap[$fileAttribute]->insertHTTPFile( $object, $publishVersion, $localeCode,
-                                                            $file, $mimeData,
-                                                            $storeResult );
-        if ( $status === null )
-        {
-            $result['errors'][] =
-                array( 'description' => ezpI18n::tr( 'kernel/content/upload',
-                                                'The attribute %class_identifier does not support HTTP file storage.', null,
-                                                        array( '%class_identifier' => $classIdentifier ) ) );
-            $db->commit();
-            return false;
-        }
-        else if ( !$status )
-        {
-            $result['errors'] = array_merge( $result['errors'], $storeResult['errors'] );
-            $db->commit();
-            return false;
-        }
-        if ( $storeResult['require_storage'] )
-            $dataMap[$fileAttribute]->store();
-
-        $status = $dataMap[$nameAttribute]->insertSimpleString( $object, $publishVersion, $localeCode,
-                                                                $nameString,
-                                                                $storeResult );
-        if ( $status === null )
-        {
-            $result['errors'][] =
-                array( 'description' => ezpI18n::tr( 'kernel/content/upload',
-                                                'The attribute %class_identifier does not support simple string storage.', null,
-                                                array( '%class_identifier' => $classIdentifier ) ) );
-            $db->commit();
-            return false;
-        }
-        else if ( !$status )
-        {
-            $result['errors'] = array_merge( $result['errors'], $storeResult['errors'] );
-            $db->commit();
-            return false;
-        }
-        if ( $storeResult['require_storage'] )
-            $dataMap[$nameAttribute]->store();
-
-        if ( is_array( $parentNodes ) )
-        {
-            foreach ( $parentNodes as $key => $parentNode )
+            if ( is_object( $existingNode ) )
             {
-                $object->createNodeAssignment(
-                    $parentNode,
-                    $parentNode == $parentMainNode
+                if ( $localeCode === false || $existingNode->canEdit( ) != '1' || !$object->canEdit( false, false, false, $localeCode ) )
+                {
+                    $result['status'] = eZContentUpload::STATUS_PERMISSION_DENIED;
+                    $result['errors'][] =
+                        array( 'description' => ezpI18n::tr( 'kernel/content/upload',
+                                                        'Permission denied' ) );
+
+                    $db->commit();
+                    return false;
+                }
+                $version = $object->createNewVersion( false, true, $localeCode );
+                unset( $dataMap );
+                $dataMap = $version->dataMap();
+                $publishVersion = $version->attribute( 'version' );
+            }
+            else
+            {
+                $object = $class->instantiateIn( $localeCode );
+                unset( $dataMap );
+                $dataMap = $object->dataMap();
+                $publishVersion = $object->attribute( 'current_version' );
+            }
+
+            $status = $dataMap[$fileAttribute]->insertHTTPFile( $object, $publishVersion, $localeCode,
+                                                                $file, $mimeData,
+                                                                $storeResult );
+            if ( $status === null )
+            {
+                $result['errors'][] =
+                    array( 'description' => ezpI18n::tr( 'kernel/content/upload',
+                                                    'The attribute %class_identifier does not support HTTP file storage.', null,
+                                                            array( '%class_identifier' => $classIdentifier ) ) );
+                $db->commit();
+                return false;
+            }
+            else if ( !$status )
+            {
+                $result['errors'] = array_merge( $result['errors'], $storeResult['errors'] );
+                $db->commit();
+                return false;
+            }
+            if ( $storeResult['require_storage'] )
+                $dataMap[$fileAttribute]->store();
+
+            $status = $dataMap[$nameAttribute]->insertSimpleString( $object, $publishVersion, $localeCode,
+                                                                    $nameString,
+                                                                    $storeResult );
+            if ( $status === null )
+            {
+                $result['errors'][] =
+                    array( 'description' => ezpI18n::tr( 'kernel/content/upload',
+                                                    'The attribute %class_identifier does not support simple string storage.', null,
+                                                    array( '%class_identifier' => $classIdentifier ) ) );
+                $db->commit();
+                return false;
+            }
+            else if ( !$status )
+            {
+                $result['errors'] = array_merge( $result['errors'], $storeResult['errors'] );
+                $db->commit();
+                return false;
+            }
+            if ( $storeResult['require_storage'] )
+                $dataMap[$nameAttribute]->store();
+
+            if ( is_array( $parentNodes ) )
+            {
+                foreach ( $parentNodes as $key => $parentNode )
+                {
+                    $object->createNodeAssignment(
+                        $parentNode,
+                        $parentNode == $parentMainNode
+                    );
+                }
+            }
+
+            $object->setName( $class->contentObjectName( $object ) );
+            $object->store();
+
+            if ( $publish )
+            {
+                $tmpresult = $this->publishObject(
+                    $result, $result['errors'], $result['notices'],
+                    $object, $publishVersion, $class, $parentNodes, $parentMainNode
                 );
             }
+            else
+            {
+                $tmpresult = $result;
+                $tmpresult['contentobject'] = $object;
+                $tmpresult['contentobject_id'] = $object->attribute( 'id' );
+                $tmpresult['contentobject_version'] = $publishVersion;
+                $tmpresult['contentobject_main_node'] = false;
+                $tmpresult['contentobject_main_node_id'] = false;
+                $this->setResult(
+                    array(
+                        'node_id' => 0,
+                        'object_id' => $object->attribute( 'id' ),
+                        'object_version' => $publishVersion
+                    )
+                );
+            }
+
         }
-
-        $object->setName( $class->contentObjectName( $object ) );
-        $object->store();
-
-        if ( $publish )
+        catch ( Throwable $e )
         {
-            $tmpresult = $this->publishObject(
-                $result, $result['errors'], $result['notices'],
-                $object, $publishVersion, $class, $parentNodes, $parentMainNode
-            );
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
-        else
-        {
-            $tmpresult = $result;
-            $tmpresult['contentobject'] = $object;
-            $tmpresult['contentobject_id'] = $object->attribute( 'id' );
-            $tmpresult['contentobject_version'] = $publishVersion;
-            $tmpresult['contentobject_main_node'] = false;
-            $tmpresult['contentobject_main_node_id'] = false;
-            $this->setResult(
-                array(
-                    'node_id' => 0,
-                    'object_id' => $object->attribute( 'id' ),
-                    'object_version' => $publishVersion
-                )
-            );
-        }
-
         $db->commit();
         return $tmpresult;
     }
@@ -904,6 +998,29 @@ class eZContentUpload
         $mimeData = eZMimeType::findByFileContents( $file->attribute( "original_filename" ) );
 
         return true;
+    }
+
+    /**
+     * Why the file at $filePath cannot be stored in the file attribute $fileAttribute of the
+     * class data map $dataMap, as a translated message, or false when it can. Only an image
+     * attribute (ezimage) checks anything: the file's type by content must be on the image.ini
+     * [ImageUploadSettings] AllowedMIMETypes[] list and the file must be an image (see
+     * eZImageType::imageFileError()).
+     *
+     * @param array $dataMap class attributes by identifier
+     * @param string $fileAttribute
+     * @param string $filePath
+     * @param string|null $originalName
+     * @return string|false
+     */
+    static function imageUploadError( $dataMap, $fileAttribute, $filePath, $originalName = null )
+    {
+        if ( !isset( $dataMap[$fileAttribute] ) || !is_object( $dataMap[$fileAttribute] ) ||
+             $dataMap[$fileAttribute]->attribute( 'data_type_string' ) !== eZImageType::DATA_TYPE_STRING )
+        {
+            return false;
+        }
+        return eZImageType::imageFileError( $filePath, is_string( $originalName ) && $originalName !== '' ? $originalName : null );
     }
 
     /*!
@@ -1085,6 +1202,8 @@ class eZContentUpload
 
                     if ( in_array( $classIdentifier, $classList ) )
                     {
+                        if ( !isset( $classElements[1] ) )
+                            continue;
                         $parentNodes = explode( ',', $classElements[1] );
                         if ( count( $parentNodes ) == 0 )
                             continue;
@@ -1114,7 +1233,7 @@ class eZContentUpload
 
                         if ( $parentNodes )
                         {
-                            eZDebug::writeNotice( "Matched assignment for upload :'$classData'", __METHOD__ );
+                            eZDebug::writeDebug( "Matched assignment for upload :'$classData'", __METHOD__ );
                             break;
                         }
                     }
@@ -1257,7 +1376,7 @@ class eZContentUpload
      \static
      \return the node ID for the node alias \a $nodeName or \c false if no ID could be found.
     */
-    function nodeAliasID( $nodeName )
+    static function nodeAliasID( $nodeName )
     {
         if ( is_numeric( $nodeName ) )
         {
@@ -1386,13 +1505,16 @@ class eZContentUpload
 
         if ( $handlerName !== false )
         {
-            $baseDirectory = eZExtension::baseDirectory();
             $extensionDirectories = eZExtension::activeExtensions();
 
             // Check all extension directories for an upload handler for this mimetype
             foreach ( $extensionDirectories as $extensionDirectory )
             {
-                $handlerPath = $baseDirectory . '/' . $extensionDirectory . '/uploadhandlers/' . $handlerName . ".php";
+                $extensionBase = eZExtension::extensionPath( $extensionDirectory );
+                if ( $extensionBase === false )
+                    continue;
+
+                $handlerPath = $extensionBase . '/uploadhandlers/' . $handlerName . ".php";
                 if ( !file_exists( $handlerPath ) )
                     continue;
 
@@ -1420,6 +1542,13 @@ class eZContentUpload
     /// \privatesection
     /// The upload parameters.
     public $Parameters = false;
+
+    /// The parameters an upload can be started with (see upload()), each optional for the views
+    private static $UploadParameters = array( 'action_name', 'result_action_name', 'result_action_parameters',
+                                              'navigation_part_identifier', 'type', 'return_type',
+                                              'upload_custom_action', 'custom_action_data', 'description_template',
+                                              'parent_nodes', 'persistent_data', 'result_uri', 'result_module',
+                                              'cancel_uri', 'keys', 'ui_context', 'url' );
 }
 
 ?>

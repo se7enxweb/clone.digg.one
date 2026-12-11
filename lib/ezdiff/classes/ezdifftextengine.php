@@ -2,6 +2,7 @@
 /**
  * File containing the eZDiffTextEngine class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -34,11 +35,11 @@ class eZDiffTextEngine extends eZDiffEngine
                           '',
                           "\n\n" );
 
-        $old = preg_replace( $pattern, $replace, $fromData );
-        $new = preg_replace( $pattern, $replace, $toData );
+        $old = preg_replace( $pattern, $replace, $fromData ) ?? '';
+        $new = preg_replace( $pattern, $replace, $toData ) ?? '';
 
-        $oldArray = explode( "\r\n", $old );
-        $newArray = explode( "\r\n", $new );
+        $oldArray = is_array( $old ) ? $old : explode( "\r\n", (string)$old );
+        $newArray = is_array( $new ) ? $new : explode( "\r\n", (string)$new );
 
         $oldSums = array();
         foreach( $oldArray as $paragraph )

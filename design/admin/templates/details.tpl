@@ -12,7 +12,7 @@
     <th class="tight">{'Object ID'|i18n( 'design/admin/node/view/full' )}</th>
 </tr>
 <tr class="bglight">
-    <td><a href={$node.object.owner.main_node.url_alias|ezurl}>{$node.object.owner.name|wash}</a></td>
+    <td><a href={$node.object.owner.main_node.url_alias|ezurl} dir="auto">{$node.object.owner.name|wash}</a></td>
     <td>{$node.object.published|l10n( shortdatetime )}</td>
     <td>
     <form name="changesection" id="changesection" method="post" action={concat( 'content/edit/', $node.object.id )|ezurl}>
@@ -27,6 +27,13 @@
         <option value="{$allowed_assign_section.id}">{$allowed_assign_section.name|wash}</option>
         {/if}
     {/foreach}
+    </select>
+    {* which objects below get the section too (eZSection::SCOPE_*); always offered: children_count leaves out the
+       children the user may not read, which the whole subtree would change all the same *}
+    <select id="selected-section-scope" name="SectionScope">
+        <option value="subtree" selected="selected">{'Whole subtree'|i18n( 'design/admin/node/view/full' )}</option>
+        <option value="inherited">{'Subtree, except branches in another section'|i18n( 'design/admin/node/view/full' )}</option>
+        <option value="object">{'This object only'|i18n( 'design/admin/node/view/full' )}</option>
     </select>
     <input id="tab-details-set-section" type="submit" value="{'Set'|i18n( 'design/admin/node/view/full' )}" name="SectionEditButton" class="button" />
     </form>
@@ -62,6 +69,7 @@
 <form name="statesform" method="post" action={'state/assign'|ezurl}>
 <input type="hidden" name="ObjectID" value="{$node.object.id}" />
 <input type="hidden" name="RedirectRelativeURI" value="{$node.url_alias|wash}" />
+<input type="hidden" name="NodeID" value="{$node.node_id}" />
 
 <table id="tab-details-states-list" class="list" cellspacing="0" summary="{'States and their states groups for current object.'|i18n( 'design/admin/node/view/full' )}">
 {if $states_count}
@@ -92,6 +100,14 @@
 {/if}
 </table>
 
+{* content jobs: the states for the whole subtree, now or as a background job (doc/eng-us/bc/6.0/content-jobs.md) *}
+{if and( $states_count, $node.children_count|gt( 0 ) )}
+<div class="block">
+    <label><input type="checkbox" name="StateApplyToSubtree" id="tab-details-states-subtree" value="1" />
+        {'Also for everything below this node'|i18n( 'design/admin/content/job' )}</label>
+</div>
+{/if}
+
 <div class="block">
 <div class="button-left">
     {if $states_count}
@@ -109,7 +125,7 @@
 {literal}
 (function( $ )
 {
-    $('#tab-details-states-list select').change(function()
+    $('#tab-details-states-list select, #tab-details-states-subtree').on('change', function()
     {
         var btn = $('#tab-details-set-states');
         if ( !btn.attr('disabled') )
@@ -117,7 +133,7 @@
             btn.removeClass('button').addClass('defaultbutton');
         }
     });
-    $('#selected-section-id').change(function()
+    $('#selected-section-id, #selected-section-scope').on('change', function()
     {
         var btn = $('#tab-details-set-section');
         if ( !btn.attr('disabled') )

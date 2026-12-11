@@ -2,6 +2,7 @@
 /**
  * File containing the eZPgsqlSchema class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -32,7 +33,7 @@ class eZPgsqlSchema extends eZDBSchemaInterface
              LEFT JOIN pg_catalog.pg_user u ON u.usesysid = c.relowner
              LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
         WHERE c.relkind IN (\'r\',\'\')
-              AND n.nspname NOT IN (\'pg_catalog\', \'pg_toast\')
+              AND n.nspname NOT IN (\'pg_catalog\', \'pg_toast\', \'information_schema\', \'crdb_internal\', \'pg_extension\')
               AND pg_catalog.pg_table_is_visible(c.oid)
         ORDER BY 1, 2';
 
@@ -49,7 +50,7 @@ class eZPgsqlSchema extends eZDBSchemaInterface
     const FETCH_TABLE_DEF_QUERY = '
         SELECT a.attname,
                pg_catalog.format_type(a.atttypid, a.atttypmod),
-               (SELECT substring(d.adsrc for 128) FROM pg_catalog.pg_attrdef d
+               (SELECT substring(pg_get_expr(d.adbin, d.adrelid) for 128) FROM pg_catalog.pg_attrdef d
                 WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef) as default,
                a.attnotnull, a.attnum
         FROM pg_catalog.pg_attribute a
@@ -63,7 +64,7 @@ class eZPgsqlSchema extends eZDBSchemaInterface
               AND i.indexrelid = c.oid';
 
     const FETCH_INDEX_COL_NAMES_QUERY = '
-        SELECT a.attnum, a.attname
+        SELECT a.attnum, a.attname, pg_catalog.format_type(a.atttypid, a.atttypmod)
         FROM pg_catalog.pg_attribute a
         WHERE a.attrelid = \'<<indexrelid>>\' AND a.attnum IN (<<attids>>) AND NOT a.attisdropped
         ORDER BY a.attnum';
@@ -79,7 +80,7 @@ class eZPgsqlSchema extends eZDBSchemaInterface
 
         if ( $this->Schema === false )
         {
-            $resultArray = $this->DBInstance->arrayQuery( eZPgsqlSchema::SHOW_TABLES_QUERY );
+            $resultArray = $this->tableListRows();
 
             foreach( $resultArray as $row )
             {
@@ -107,6 +108,82 @@ class eZPgsqlSchema extends eZDBSchemaInterface
         return $schema;
     }
 
+    /**
+     * The tables of the database, rows with "Name": from pg_class, or from information_schema where the database has
+     * no real pg_catalog (Spanner, whose PGAdapter emulates pg_class only as far as psql needs it).
+     *
+     * @return array
+     * @since 6.0.15
+     */
+    protected function tableListRows()
+    {
+        $profile = $this->wireProfile();
+        if ( $profile && $profile['catalog'] === 'information_schema' )
+            return (array)$this->DBInstance->arrayQuery( "SELECT table_name AS \"Name\" FROM information_schema.tables"
+                                                       . " WHERE table_schema = '" . $profile['table_schema'] . "' AND table_type = 'BASE TABLE' ORDER BY table_name" );
+        return (array)$this->DBInstance->arrayQuery( eZPgsqlSchema::SHOW_TABLES_QUERY );
+    }
+
+    /**
+     * The columns of a table, rows with attname, format_type, default and attnotnull, in their order.
+     *
+     * @param string $table
+     * @return array
+     * @since 6.0.15
+     */
+    protected function tableDefinitionRows( $table )
+    {
+        $profile = $this->wireProfile();
+        if ( $profile && $profile['catalog'] === 'information_schema' )
+        {
+            $name = $this->DBInstance->escapeString( $table );
+            return (array)$this->DBInstance->arrayQuery( "SELECT column_name AS attname, " . ( $profile['name'] === 'spanner' ? 'spanner_type' : 'data_type' ) . " AS format_type, column_default AS \"default\","
+                                                       . " CASE WHEN is_nullable = 'NO' THEN 't' ELSE 'f' END AS attnotnull"
+                                                       . " FROM information_schema.columns WHERE table_schema = '" . $profile['table_schema'] . "' AND table_name = '$name'"
+                                                       . " ORDER BY ordinal_position" );
+        }
+        $resultArray = $this->DBInstance->arrayQuery( str_replace( '<<tablename>>', $table, eZPgsqlSchema::FETCH_TABLE_OID_QUERY ) );
+        if ( empty( $resultArray[0]['oid'] ) )
+            return array();
+        return (array)$this->DBInstance->arrayQuery( str_replace( '<<oid>>', $resultArray[0]['oid'], eZPgsqlSchema::FETCH_TABLE_DEF_QUERY ) );
+    }
+
+    /**
+     * The indexes of a table from information_schema.indexes and index_columns (Spanner): the primary key as PRIMARY;
+     * none for QuestDB and CrateDB.
+     *
+     * @param string $table
+     * @param array $params
+     * @return array
+     * @since 6.0.15
+     */
+    protected function informationSchemaIndexes( $table, $params )
+    {
+        $profile = $this->wireProfile();
+        // QuestDB and CrateDB have no information_schema.indexes (QuestDB no keys, CrateDB indexes every column)
+        if ( !$profile || $profile['name'] !== 'spanner' )
+            return array();
+        $name = $this->DBInstance->escapeString( $table );
+        $indexes = array();
+        $rows = (array)$this->DBInstance->arrayQuery( "SELECT i.index_name, i.index_type, i.is_unique, c.column_name, c.ordinal_position"
+                                                    . " FROM information_schema.indexes i JOIN information_schema.index_columns c"
+                                                    . " ON c.table_schema = i.table_schema AND c.table_name = i.table_name AND c.index_name = i.index_name"
+                                                    . " WHERE i.table_schema = '" . $profile['table_schema'] . "' AND i.table_name = '$name' AND c.ordinal_position IS NOT NULL"
+                                                    . " ORDER BY i.index_name, c.ordinal_position" );
+        foreach ( $rows as $row )
+        {
+            $primary = $row['index_type'] === 'PRIMARY_KEY';
+            $key = $primary ? 'PRIMARY' : $row['index_name'];
+            if ( !isset( $indexes[$key] ) )
+                $indexes[$key] = array( 'type' => $primary ? 'primary' : ( self::isTrue( $row['is_unique'] ) || $row['is_unique'] === 'YES' ? 'unique' : 'non-unique' ),
+                                        'fields' => array() );
+            $indexes[$key]['fields'][] = $row['column_name'];
+        }
+        if ( !empty( $params['sort_indexes'] ) )
+            ksort( $indexes );
+        return $indexes;
+    }
+
     /*!
      * \private
      */
@@ -114,13 +191,14 @@ class eZPgsqlSchema extends eZDBSchemaInterface
     {
         $fields = array();
 
-        $resultArray = $this->DBInstance->arrayQuery( str_replace( '<<tablename>>', $table, eZPgsqlSchema::FETCH_TABLE_OID_QUERY ) );
-        $row = $resultArray[0];
-        $oid = $row['oid'];
-
-        $resultArray = $this->DBInstance->arrayQuery( str_replace( '<<oid>>', $oid, eZPgsqlSchema::FETCH_TABLE_DEF_QUERY ) );
+        $resultArray = $this->tableDefinitionRows( $table );
         foreach( $resultArray as $row )
         {
+            if ( $this->isEngineOnlyType( $row['format_type'] ) )
+            {
+                eZDebug::writeNotice( "Column $table.{$row['attname']} ({$row['format_type']}) is PostgreSQL's own and not part of the schema", __METHOD__ );
+                continue;
+            }
             $field = array();
             $autoinc = false;
             $field['type'] = $this->parseType( $row['format_type'], $field['length'] );
@@ -130,7 +208,7 @@ class eZPgsqlSchema extends eZDBSchemaInterface
             }
 
             $field['not_null'] = 0;
-            if ( $row['attnotnull'] == 't' )
+            if ( self::isTrue( $row['attnotnull'] ) )
             {
                 $field['not_null'] = '1';
             }
@@ -231,6 +309,11 @@ class eZPgsqlSchema extends eZDBSchemaInterface
 
         $indexes = array();
 
+        // Spanner: no pg_index; its information_schema names the indexes and their columns
+        $profile = $this->wireProfile();
+        if ( $profile && $profile['catalog'] === 'information_schema' )
+            return $this->informationSchemaIndexes( $table, $params );
+
         $resultArray = $this->DBInstance->arrayQuery( str_replace( '<<tablename>>', $table, eZPgsqlSchema::FETCH_TABLE_OID_QUERY ) );
         $row = $resultArray[0];
         $oid = $row['oid'];
@@ -243,7 +326,7 @@ class eZPgsqlSchema extends eZDBSchemaInterface
             $kn = $row['relname'];
 
             $column_id_array = explode( ' ', $row['indkey'] );
-            if ( $row['indisprimary'] == 't' )
+            if ( self::isTrue( $row['indisprimary'] ) )
             {
                 // If the name of the key matches our primary key naming standard
                 // we change the name to PRIMARY, this makes it 100% similar to
@@ -269,7 +352,7 @@ class eZPgsqlSchema extends eZDBSchemaInterface
             }
             else
             {
-                $indexes[$kn]['type'] = $row['indisunique'] == 't' ? 'unique' : 'non-unique';
+                $indexes[$kn]['type'] = self::isTrue( $row['indisunique'] ) ? 'unique' : 'non-unique';
             }
 
             /* getting fieldnames requires yet another query and it doesn't return it 'in order' either.
@@ -279,9 +362,20 @@ class eZPgsqlSchema extends eZDBSchemaInterface
             $query = str_replace( '<<attids>>', $att_ids, $query );
 
             $fieldsArray = $this->DBInstance->arrayQuery( $query );
+            $engineOnly = false;
             foreach( $fieldsArray as $fields_row )
             {
                 $fields[$fields_row['attnum']] = $fields_row['attname'];
+                if ( isset( $fields_row['format_type'] ) && $this->isEngineOnlyType( $fields_row['format_type'] ) )
+                {
+                    $engineOnly = true;
+                }
+            }
+            // an index over a column the schema leaves out (a GIN index on a tsvector) is left out with it
+            if ( $engineOnly )
+            {
+                unset( $indexes[$kn] );
+                continue;
             }
             foreach ( $column_id_array as $rank => $id )
             {
@@ -294,6 +388,16 @@ class eZPgsqlSchema extends eZDBSchemaInterface
         }
 
         return $indexes;
+    }
+
+    /*!
+     Whether \a $pgType is a type only PostgreSQL has, which the database-independent schema cannot describe:
+     a column of that type is added by engine-specific SQL (the audit log's full-text column is a tsvector),
+     so reading the schema leaves it and the indexes over it out instead of failing on it.
+    */
+    function isEngineOnlyType( $pgType )
+    {
+        return in_array( strtolower( trim( (string)$pgType ) ), array( 'tsvector', 'tsquery' ), true );
     }
 
     function parseType( $type_info, &$length_info )
@@ -314,9 +418,13 @@ class eZPgsqlSchema extends eZDBSchemaInterface
         switch ( $pgType )
         {
             case 'integer':
+            case 'smallint':
             case 'double precision':
             case 'real':
             case 'bigint':
+            case 'timestamp':
+            case 'date':
+            case 'time':
             {
                 return false;
             } break;
@@ -332,6 +440,15 @@ class eZPgsqlSchema extends eZDBSchemaInterface
                 return 'character';
 
             case 'int':
+                return 'integer';
+
+            // Not in the standard set, but used by extension schemas (for
+            // flags); MySQL and SQLite take them as they are.
+            case 'tinyint':
+            case 'smallint':
+                return 'smallint';
+
+            case 'mediumint':
                 return 'integer';
 
             case 'bigint':
@@ -358,8 +475,21 @@ class eZPgsqlSchema extends eZDBSchemaInterface
             case 'decimal':
                 return 'numeric';
 
+            // Not in the standard set either: date and time columns of extension or third-party tables in a MySQL
+            // database being converted (MySQL's datetime has no time zone, as PostgreSQL's timestamp)
+            case 'timestamp':
+            case 'datetime':
+                return 'timestamp';
+
+            case 'date':
+                return 'date';
+
+            case 'time':
+                return 'time';
+
             default:
-                die ( "ERROR UNHANDLED TYPE: $type\n" );
+                eZDebug::writeError( "Unhandled column type: $type", __METHOD__ );
+                throw new RuntimeException( "Unhandled column type: $type" );
         }
     }
 
@@ -387,6 +517,10 @@ class eZPgsqlSchema extends eZDBSchemaInterface
                 $length = 11;
                 return 'int';
 
+            case 'smallint':
+                $length = 6;
+                return 'int';
+
             case 'character varying':
                 return 'varchar';
 
@@ -405,8 +539,23 @@ class eZPgsqlSchema extends eZDBSchemaInterface
             case 'numeric':
                 return 'decimal';
 
+            case 'timestamp without time zone':
+            case 'timestamp':
+            // Spanner's only timestamp
+            case 'timestamp with time zone':
+            case 'timestamptz':
+                return 'timestamp';
+
+            case 'date':
+                return 'date';
+
+            case 'time without time zone':
+            case 'time':
+                return 'time';
+
             default:
-                die ( "ERROR UNHANDLED TYPE: $type\n" );
+                eZDebug::writeError( "Unhandled column type: $type", __METHOD__ );
+                throw new RuntimeException( "Unhandled column type: $type" );
         }
     }
 
@@ -419,7 +568,9 @@ class eZPgsqlSchema extends eZDBSchemaInterface
 
         // postgresql 7.x: nextval('ezbasket_id_seq'::text)
         // postgresql 8.x: nextval(('ezbasket_id_seq'::text)::regclass)
-        if ( preg_match( "@^nextval\(\(?'([a-z_]+_id_seq)'::text\)@", $default, $matches ) )
+        // CockroachDB: nextval('public.ezbasket_id_seq'::REGCLASS); Spanner: nextval('ezbasket_id_seq')
+        if ( preg_match( "@^nextval\(\(?'([a-z0-9_]+_id_seq)'::text\)@", $default, $matches ) ||
+             preg_match( "@^nextval\('(?:[a-z0-9_]+\.)?([a-z0-9_]+_id_seq)'(?:::regclass)?\)$@i", $default, $matches ) )
         {
             $autoinc = 1;
             return '';
@@ -453,6 +604,36 @@ class eZPgsqlSchema extends eZDBSchemaInterface
         return $default;
     }
 
+    /**
+     * The name an index is created (or dropped) under. PostgreSQL index names
+     * are unique per schema, not per table as in MySQL, so extension schema
+     * files that reuse a name (contentobject_attribute_id, import_id...) in
+     * several tables collided. The schema's own name is kept, so the kernel's
+     * indexes and every upgrade script that names them stay as they were; only
+     * when an index of that name already exists on another table is it
+     * created as "<table>__<name>". Without a connected database (SQL written
+     * to a file) the name is kept as it is.
+     */
+    function physicalIndexName( $table, $index )
+    {
+        // Only a PostgreSQL connection has these catalogues: a dump for PostgreSQL
+        // made on a site that runs another database asked them of that one.
+        // (or PostgreSQL over ODBC: expODBCDB with the postgresql dialect, whose databaseName() is postgresql)
+        $onPostgreSQL = $this->DBInstance instanceof eZPostgreSQLDB
+                        || ( $this->DBInstance instanceof expODBCDB && $this->DBInstance->databaseName() === 'postgresql' );
+        if ( strpos( $index, $table . '_' ) === 0 || !$onPostgreSQL || !$this->DBInstance->isConnected() )
+            return $index;
+
+        $owner = $this->DBInstance->arrayQuery(
+            "SELECT t.relname AS table_name FROM pg_class i" .
+            " JOIN pg_index x ON x.indexrelid = i.oid JOIN pg_class t ON t.oid = x.indrelid" .
+            " JOIN pg_namespace n ON n.oid = i.relnamespace" .
+            " WHERE i.relkind = 'i' AND n.nspname = current_schema() AND i.relname = '" . $this->DBInstance->escapeString( $index ) . "'" );
+        if ( empty( $owner ) || $owner[0]['table_name'] === $table )
+            return $index;
+        return $table . '__' . $index;
+    }
+
     /*!
      \private
      \param $table_name The table name
@@ -476,17 +657,18 @@ class eZPgsqlSchema extends eZDBSchemaInterface
                 {
                     eZDebug::writeError( "The primary key '$pkeyName' (" . strlen( $pkeyName ) . ") exceeds 63 characters which is the PostgreSQL limit for names" );
                 }
-                $sql = "ALTER TABLE ONLY $table_name" . $spacing . "ADD CONSTRAINT $pkeyName PRIMARY KEY";
+                $profile = $this->wireProfile( $params );
+                $sql = "ALTER TABLE " . ( ( !$profile || $profile['alter_table_only'] ) ? 'ONLY ' : '' ) . $table_name . $spacing . "ADD CONSTRAINT $pkeyName PRIMARY KEY";
             } break;
 
             case 'non-unique':
             {
-                $sql = "CREATE INDEX $index_name ON $table_name USING btree";
+                $sql = "CREATE INDEX " . $this->physicalIndexName( $table_name, $index_name ) . " ON $table_name" . $this->indexMethod( $params );
             } break;
 
             case 'unique':
             {
-                $sql = "CREATE UNIQUE INDEX $index_name ON $table_name USING btree";
+                $sql = "CREATE UNIQUE INDEX " . $this->physicalIndexName( $table_name, $index_name ) . " ON $table_name" . $this->indexMethod( $params );
             } break;
         }
 
@@ -534,7 +716,7 @@ class eZPgsqlSchema extends eZDBSchemaInterface
         }
         else
         {
-            $sql = "DROP INDEX $index_name";
+            $sql = "DROP INDEX " . $this->physicalIndexName( $table_name, $index_name );
         }
         return $sql . ( $withClosure ? ";\n" : "" );
     }
@@ -542,7 +724,7 @@ class eZPgsqlSchema extends eZDBSchemaInterface
     /*!
      * \private
      */
-    function generateFieldDef( $table_name, $field_name, $def, $add_default_not_null = true, $params )
+    function generateFieldDef( $table_name, $field_name, $def, $add_default_not_null = true, $params = array() )
     {
         $diffFriendly = isset( $params['diff_friendly'] ) ? $params['diff_friendly'] : false;
 
@@ -559,26 +741,43 @@ class eZPgsqlSchema extends eZDBSchemaInterface
         if ( $def['type'] != 'auto_increment' )
         {
             $pgType = eZPgsqlSchema::convertFromStandardType( $def['type'], $def['length'] );
+            // the length belongs to PostgreSQL's type; the database's own name for it (int4, bigint) takes none
+            $lengthSupported = eZPgsqlSchema::isTypeLengthSupported( $pgType );
+            $profile = $this->wireProfile( $params );
+            if ( $profile )
+                $pgType = expPostgreSQLWireProfile::mapType( $profile, $pgType );
             $sql_def .= $pgType;
-            if ( eZPgsqlSchema::isTypeLengthSupported( $pgType ) and isset( $def['length'] ) && $def['length'] )
+            // RisingWave and QuestDB take no length (varchar(255)); QuestDB no DEFAULT and no NOT NULL either
+            if ( $lengthSupported and isset( $def['length'] ) && $def['length'] && ( !$profile || $profile['type_length'] ) )
             {
                 $sql_def .= "({$def['length']})";
             }
             if ( $add_default_not_null )
             {
-                $defaultDef = eZPGSQLSchema::generateDefaultDef( false, false, $def, $params );
+                $defaultDef = ( !$profile || $profile['column_defaults'] ) ? eZPGSQLSchema::generateDefaultDef( false, false, $def, $params ) : '';
                 if ( $defaultDef )
                 {
                     $sql_def .= ( $diffFriendly ? "\n    " : " " );
                     $sql_def .= rtrim( $defaultDef );
                 }
-                $nullDef = eZPGSQLSchema::generateNullDef( false, false, $def, $params );
+                $nullDef = ( !$profile || $profile['not_null'] ) ? eZPGSQLSchema::generateNullDef( false, false, $def, $params ) : '';
                 if ( $nullDef )
                 {
                     $sql_def .= ( $diffFriendly ? "\n    " : " " );
                     $sql_def .= trim( $nullDef );
                 }
             }
+        }
+        else if ( ( $profile = $this->wireProfile( $params ) ) && $profile['sequences'] === 'none' )
+        {
+            // no sequences (QuestDB, Materialize, RisingWave, CrateDB): a plain 64-bit column, the writer gives the id
+            $sql_def .= expPostgreSQLWireProfile::mapType( $profile, 'bigint' ) . ( $profile['primary_key'] ? ( $diffFriendly ? "\n    " : " " ) . "NOT NULL" : '' );
+        }
+        else if ( ( $profile = $this->wireProfile( $params ) ) && $profile['sequences'] === 'bit_reversed' )
+        {
+            // Spanner: a bit-reversed sequence, 64-bit numbers
+            $sql_def .= "bigint" . ( $diffFriendly ? "\n    " : " " ) . "DEFAULT nextval('{$table_name}_{$field_name}_seq')"
+                      . ( $diffFriendly ? "\n    " : " " ) . "NOT NULL";
         }
         else
         {
@@ -600,6 +799,14 @@ class eZPgsqlSchema extends eZDBSchemaInterface
     function generateDefaultDef( $table_name, $field_name, $def, $params )
     {
         $postgresqlCompatible = isset( $params['compatible_sql'] ) ? $params['compatible_sql'] : false;
+        // A MySQL "NOT NULL" number or date column without a default reaches the schema as default '' (MySQL's
+        // implicit default): PostgreSQL rejects '' as a number or a date, so such a column gets no DEFAULT at all
+        if ( isset( $def['default'] ) && $def['default'] === '' &&
+             in_array( $def['type'], array( 'int', 'bigint', 'smallint', 'tinyint', 'mediumint', 'decimal', 'float', 'double',
+                                            'timestamp', 'datetime', 'date', 'time' ), true ) )
+        {
+            return '';
+        }
         $sql_def = '';
         if ( $table_name and $field_name )
         {
@@ -681,9 +888,34 @@ class eZPgsqlSchema extends eZDBSchemaInterface
             $sql .= $defaultSQL . ";\n";
         $nullSQL = eZPGSQLSchema::generateNullDef( $table_name, $field_name, $def, $params );
         if ( $nullSQL )
+        {
+            // SET DEFAULT does not fill the rows the table already has: give them the default first, or
+            // SET NOT NULL fails with "column ... contains null values" on any table that is not empty
+            $fill = $this->generateFillExistingRowsSql( $table_name, $field_name, $def, $params );
+            if ( $fill )
+                $sql .= $fill . ";\n";
             $sql .= $nullSQL . ";\n";
+        }
         $sql .= "\n";
         return $sql;
+    }
+
+    /**
+     * The UPDATE that gives the rows a table already has the default of a column just added to it, so the
+     * column can then be made NOT NULL. False when the column has no default other than NULL.
+     *
+     * @return string|false
+     */
+    function generateFillExistingRowsSql( $table_name, $field_name, $def, $params )
+    {
+        if ( !array_key_exists( 'default', $def ) || $def['default'] === false || $def['default'] === null )
+            return false;
+        $value = trim( (string)eZPgsqlSchema::generateDefaultDef( false, false, $def, $params ) );
+        if ( strncmp( $value, 'DEFAULT ', 8 ) !== 0 )
+            return false;
+        $value = trim( substr( $value, 8 ) );
+        $column = in_array( $field_name, $this->reservedKeywordList() ) ? '"' . $field_name . '"' : $field_name;
+        return "UPDATE $table_name SET $column = $value WHERE $column IS NULL";
     }
 
     /*!
@@ -718,6 +950,60 @@ class eZPgsqlSchema extends eZDBSchemaInterface
         $sql .= "UPDATE $table_name SET $field_name=" . $field_name . "_tmp;\n";
         $sql .= "ALTER TABLE $table_name DROP COLUMN " . $field_name . "_tmp;\n\n";
         return $sql;
+    }
+
+    /**
+     * The profile of the database the DDL is for (expPostgreSQLWireProfile): the connected driver's, or the one
+     * $params['wire_profile'] names (an SQL file written without a connection); null for PostgreSQL itself.
+     *
+     * @param array $params
+     * @return array|null
+     * @since 6.0.15
+     */
+    function wireProfile( $params = array() )
+    {
+        if ( is_array( $params ) && !empty( $params['wire_profile'] ) )
+        {
+            $profile = expPostgreSQLWireProfile::get( $params['wire_profile'] );
+            return ( $profile && $profile['name'] !== 'postgresql' ) ? $profile : null;
+        }
+        if ( $this->DBInstance instanceof expPostgreSQLWireDB )
+        {
+            $profile = $this->DBInstance->wireProfile();
+            return $profile['name'] !== 'postgresql' ? $profile : null;
+        }
+        return null;
+    }
+
+    /**
+     * " USING btree", or nothing where the database has an access method of its own (YugabyteDB's lsm) or no
+     * USING clause (Spanner).
+     *
+     * @param array $params
+     * @return string
+     */
+    protected function indexMethod( $params )
+    {
+        $profile = $this->wireProfile( $params );
+        $method = $profile ? $profile['index_method'] : 'btree';
+        return $method !== '' ? " USING $method" : '';
+    }
+
+    /**
+     * The column names of an index definition, a reserved word in quotes.
+     *
+     * @param array $fields
+     * @return string[]
+     */
+    protected function indexFieldNames( array $fields )
+    {
+        $names = array();
+        foreach ( $fields as $fieldDef )
+        {
+            $name = is_array( $fieldDef ) ? $fieldDef['name'] : $fieldDef;
+            $names[] = in_array( $name, $this->reservedKeywordList() ) ? '"' . $name . '"' : $name;
+        }
+        return $names;
     }
 
     function generateTableSchema( $table, $table_def, $params )
@@ -765,11 +1051,20 @@ class eZPgsqlSchema extends eZDBSchemaInterface
 
         // First we need to check if we use auto increment fields as
         // sequences need to exist before we use them
+        $profile = $this->wireProfile( $params );
         foreach ( $table_def['fields'] as $field_name => $field_def )
         {
-            if ( $field_def['type'] == 'auto_increment' )
+            if ( $field_def['type'] == 'auto_increment' && $profile && $profile['sequences'] === 'bit_reversed' )
             {
-                $sequenceFields = array( "CREATE SEQUENCE {$table}_{$field_name}_seq",
+                $arrays['sequences'][] = "CREATE SEQUENCE IF NOT EXISTS {$table}_{$field_name}_seq BIT_REVERSED_POSITIVE" . ( $withClosure ? ';' : '' );
+            }
+            else if ( $field_def['type'] == 'auto_increment' && $profile && $profile['sequences'] === 'none' )
+            {
+                // no sequences: the column is a plain bigint
+            }
+            else if ( $field_def['type'] == 'auto_increment' )
+            {
+                $sequenceFields = array( "CREATE SEQUENCE IF NOT EXISTS {$table}_{$field_name}_seq",
                                          "START 1",
                                          "INCREMENT 1",
                                          "MAXVALUE 9223372036854775807",
@@ -779,25 +1074,42 @@ class eZPgsqlSchema extends eZDBSchemaInterface
             }
         }
 
-        $sql = "CREATE TABLE $table (\n";
+        $sql = "CREATE TABLE IF NOT EXISTS $table (\n";
         $fields = $table_def['fields'];
         foreach ( $fields as $field_name => $field_def )
         {
             $sql_fields[] = $spacing . eZPgsqlSchema::generateFieldDef( $table, $field_name, $field_def, true, $params );
+        }
+        // CockroachDB, YugabyteDB and Spanner: the primary key belongs in CREATE TABLE. Added afterwards it replaces
+        // CockroachDB's hidden rowid key, rewrites a YugabyteDB table, and Spanner does not take it at all.
+        $inlinePrimaryKey = ( $profile = $this->wireProfile( $params ) ) && $profile['inline_primary_key'];
+        // QuestDB and Materialize have no keys at all, QuestDB and CrateDB no CREATE INDEX: those are left out
+        $withPrimaryKey = !$profile || $profile['primary_key'];
+        $withIndexes = !$profile || $profile['secondary_indexes'];
+        if ( $inlinePrimaryKey && $withPrimaryKey )
+        {
+            foreach ( $table_def['indexes'] as $index_name => $index_def )
+            {
+                // Spanner takes no name for the key
+                if ( $index_def['type'] == 'primary' )
+                    $sql_fields[] = $spacing . ( $profile['named_primary_key'] ? 'CONSTRAINT ' . $this->primaryKeyIndexName( $table, $index_name, $index_def['fields'] ) . ' ' : '' )
+                                  . 'PRIMARY KEY ( ' . implode( ', ', $this->indexFieldNames( $index_def['fields'] ) ) . ' )';
+            }
         }
         $sql .= join( ",\n", $sql_fields ) . ( $withClosure ? "\n);" : "\n)" );
         $arrays['tables'][] = $sql;
 
         foreach ( $table_def['indexes'] as $index_name => $index_def )
         {
-            if ( $index_def['type'] != 'primary' )
+            // Materialize has plain indexes only
+            if ( $index_def['type'] != 'primary' && $withIndexes && ( $index_def['type'] != 'unique' || !$profile || $profile['unique_indexes'] ) )
             {
                 $arrays['indexes'][] = eZPgsqlSchema::generateAddIndexSql( $table, $index_name, $index_def, $params, $withClosure );
             }
         }
         foreach ( $table_def['indexes'] as $index_name => $index_def )
         {
-            if ( $index_def['type'] == 'primary' )
+            if ( $index_def['type'] == 'primary' && !$inlinePrimaryKey && $withPrimaryKey )
             {
                 $arrays['constraints'][] = eZPgsqlSchema::generateAddIndexSql( $table, $index_name, $index_def, $params, $withClosure );
             }
@@ -816,9 +1128,11 @@ class eZPgsqlSchema extends eZDBSchemaInterface
     {
         $sqlList = eZDBSchemaInterface::generateTableInsertSQLList( $tableName, $tableDef, $dataEntries, $params, $withClosure );
 
+        $profile = $this->wireProfile( $params );
         foreach ( $tableDef['fields'] as $fieldName => $fieldDef )
         {
-            if ( $fieldDef['type'] == 'auto_increment' )
+            // a bit-reversed sequence (Spanner) has no order to move past the rows
+            if ( $fieldDef['type'] == 'auto_increment' && ( !$profile || $profile['sequences'] === 'sql' ) )
             {
                 $sql = "SELECT setval('" . $tableName . "_{$fieldName}_seq',max(" . $fieldName . ")+1) FROM " . $tableName;
                 if ( $withClosure )
@@ -893,7 +1207,17 @@ class eZPgsqlSchema extends eZDBSchemaInterface
 
     function escapeSQLString( $value )
     {
-        return pg_escape_string( $value );
+        if ( $this->DBInstance instanceof eZPostgreSQLDB && $this->DBInstance->isConnected() )
+        {
+            return $this->DBInstance->escapeString( $value );
+        }
+
+        // No connection (an SQL dump made from .dba files): standard SQL
+        // doubles a quote, and with standard_conforming_strings (on by default
+        // since PostgreSQL 9.1) a backslash is itself. pg_escape_string()
+        // without a connection is deprecated since PHP 8.1 and fails when no
+        // connection was ever opened. NUL cannot be stored in text.
+        return str_replace( array( "\0", "'" ), array( '', "''" ), (string)$value );
     }
 
     function schemaType()
@@ -904,6 +1228,24 @@ class eZPgsqlSchema extends eZDBSchemaInterface
     function schemaName()
     {
         return 'PostgreSQL';
+    }
+
+    /**
+     * A reserved word in double quotes, as the table definitions already write it ("group" in a third-party
+     * permissions table); every other name stays as it is (unquoted names fold to lower case, as before).
+     *
+     * @param string $name
+     * @return string
+     */
+    function quoteSchemaIdentifier( $name )
+    {
+        return in_array( $name, $this->reservedKeywordList() ) ? '"' . str_replace( '"', '""', $name ) . '"' : $name;
+    }
+
+    /** INSERT column lists quote reserved words the same way */
+    function insertColumnName( $name )
+    {
+        return $this->quoteSchemaIdentifier( $name );
     }
 
     /*!
@@ -1207,6 +1549,17 @@ class eZPgsqlSchema extends eZDBSchemaInterface
                       'write',
                       'year',
                       'zone' );
+    }
+
+    /**
+     * A boolean of the catalogue as true or false: 't' from pgsql, '1' (or -1) from psqlODBC through expODBCDB.
+     *
+     * @param mixed $value
+     * @return bool
+     */
+    protected static function isTrue( $value )
+    {
+        return $value === true || in_array( strtolower( trim( (string)$value ) ), array( 't', 'true', '1', '-1' ), true );
     }
 }
 ?>

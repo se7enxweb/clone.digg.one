@@ -12,6 +12,18 @@
 </div>
 {/if}
 
+{* Rules are applied only by a VAT handler (shop.ini [VATSettings] Handler); the shipped shop.ini sets none. *}
+{if $handler_notice}
+<div class="message-warning">
+    <h2>{'These VAT rules are not applied.'|i18n( 'design/admin/shop/vatrules' )}</h2>
+    {if eq( $handler_notice.state, 'none' )}
+    <p>{'No VAT handler is set, so every product is charged the VAT type set on it and these rules are never read. To apply them, set Handler=ezdefault in the [VATSettings] section of shop.ini (in settings/override/shop.ini.append.php) and give the products the VAT type "%dynamic".'|i18n( 'design/admin/shop/vatrules',, hash( '%dynamic', ezini( 'VATSettings', 'DynamicVatTypeName', 'shop.ini' ) ) )|wash}</p>
+    {else}
+    <p>{'The VAT handler "%handler" set in the [VATSettings] section of shop.ini cannot be loaded, so these rules are never read. Check the handler name and the directories VAT handlers are looked for in (RepositoryDirectories and ExtensionDirectories).'|i18n( 'design/admin/shop/vatrules',, hash( '%handler', $handler_notice.handler ) )|wash}</p>
+    {/if}
+</div>
+{/if}
+
 <form action={'shop/vatrules'|ezurl} method="post" name="VatRules">
 
 <div class="context-block">
@@ -27,7 +39,7 @@
 {if $rules}
 <table class="list" cellspacing="0">
 <tr>
-    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/vatrules' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/vatrules' )}" onclick="ezjs_toggleCheckboxes( document.VatRules, 'RuleIDList[]' ); return false;" /></th>
+    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/vatrules' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/vatrules' )}" data-a4-toggle-checkboxes="RuleIDList[]" data-a4-form="VatRules" /></th>
     <th class="tight">{'Country/region'|i18n( 'design/admin/shop/vatrules' )}</th>
     <th class="wide">{'Product categories'|i18n( 'design/admin/shop/vatrules' )}</th>
     <th>{'VAT type'|i18n( 'design/admin/shop/vatrules' )}</th>
@@ -44,6 +56,19 @@
 </tr>
 {/foreach}
 </table>
+
+{* Paged; the size is admininterface.ini [PaginationSettings]. *}
+{if $vatrule_count|gt( $limit )}
+<div class="context-toolbar">
+{include name=VatRuleNavigator
+         uri='design:navigator/google.tpl'
+         page_uri='/shop/vatrules'
+         item_count=$vatrule_count
+         view_parameters=$view_parameters
+         item_limit=$limit}
+</div>
+{/if}
+
 {else}
 <div class="block">
 <p>{'There are no VAT charging rules.'|i18n( 'design/admin/shop/vatrules' )}</p>

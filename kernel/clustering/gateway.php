@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -166,6 +167,10 @@ abstract class ezpClusterGateway
         }
         if ( $metaData === false || $metaData['mtime'] < 0 )
         {
+            // An image of the storage the cluster does not have (an image alias not made yet): made by
+            // index_image.php instead of the 404
+            if ( $this->handOverMissingImage( $filename ) )
+                return;
             $this->interrupt( '', 404, $filename );
         }
 
@@ -175,6 +180,12 @@ abstract class ezpClusterGateway
         $datatype = $metaData['datatype'];
 
         header( "Content-Type: {$datatype}" );
+        // An SVG image opened directly runs nothing and loads nothing
+        if ( $datatype === 'image/svg+xml' || preg_match( '/\.svgz?$/i', $filename ) )
+        {
+            header( "Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'" );
+            header( 'X-Content-Type-Options: nosniff' );
+        }
         header( "Connection: close" );
         header( 'Served-by: ' . $_SERVER["SERVER_NAME"] );
 
@@ -266,6 +277,63 @@ abstract class ezpClusterGateway
     }
 
     /**
+     * Whether a file the cluster has no metadata for goes to index_image.php instead of the 404: an image of the
+     * storage (var/<site>/storage/images or images-versioned, no dot segment), while the config constant
+     * CLUSTER_IMAGE_ALIAS_ON_DEMAND is not false and index_image.php is there. index_image.php decides what it is:
+     * an image alias it may make (settings/image.ini [AliasSettings]), or the placeholder with 404.
+     *
+     * @param string $filename the storage path, without the leading slash
+     * @param string|null $script the entry script (index_image.php in the document root when null)
+     * @return bool
+     */
+    public static function handsOverMissingImage( $filename, $script = null )
+    {
+        if ( defined( 'CLUSTER_IMAGE_ALIAS_ON_DEMAND' ) && !CLUSTER_IMAGE_ALIAS_ON_DEMAND )
+            return false;
+        $filename = (string)$filename;
+        if ( !preg_match( '#^var/([^/]+/)?storage/images(-versioned)?/[^\x00]+$#', $filename )
+             || preg_match( '#(^|/)\.\.?(/|$)#', $filename ) )
+            return false;
+        return is_file( $script === null ? self::imageEntryScript() : $script );
+    }
+
+    /**
+     * @return string index_image.php in the document root
+     */
+    protected static function imageEntryScript()
+    {
+        return dirname( __DIR__, 2 ) . '/index_image.php';
+    }
+
+    /**
+     * Hands a storage image the cluster does not have to index_image.php (see handsOverMissingImage()): the
+     * connection of the gateway is closed first, then the script runs in this request, with the request as it
+     * came (REQUEST_URI names the image).
+     *
+     * @param string $filename
+     * @return bool true when index_image.php answered the request
+     */
+    protected function handOverMissingImage( $filename )
+    {
+        if ( !self::handsOverMissingImage( $filename ) )
+            return false;
+        $this->close();
+        $this->runImageEntryScript( self::imageEntryScript() );
+        return true;
+    }
+
+    /**
+     * Runs index_image.php (a method of its own, so a test can see the hand-over without running it).
+     *
+     * @param string $script
+     */
+    protected function runImageEntryScript( $script )
+    {
+        // index_image.php loads autoload.php relative to the document root, as index_cluster.php runs there
+        require $script;
+    }
+
+    /**
      * Error termination
      *
      * @param string $data
@@ -280,7 +348,7 @@ abstract class ezpClusterGateway
         switch ( $errorCode )
         {
             case 404:
-                $filename = htmlspecialchars( $filename );
+                $filename = htmlspecialchars( $filename, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
                 header( $_SERVER['SERVER_PROTOCOL'] . " 404 Not Found" );
                 echo <<<EOF
 <!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
@@ -318,7 +386,10 @@ EOF;
 <h1>$message</h1>
 </body></html>
 EOF;
-                trigger_error( $message, E_USER_ERROR );
+                // stops the script as a fatal error does; index_cluster.php has no autoloader
+                if ( !class_exists( 'eZFatalUserError', false ) )
+                    require __DIR__ . '/../../lib/ezutils/classes/ezfatalusererror.php';
+                eZFatalUserError::raise( $message );
         }
     }
 
@@ -343,6 +414,26 @@ EOF;
     }
 
     /**
+     * The gateway class that kernel/clustering/<backend>.php registers, by CLUSTER_STORAGE_BACKEND
+     *
+     * @param string $backend
+     * @return string|null null for a backend the kernel does not ship
+     */
+    public static function gatewayClassForBackend( $backend )
+    {
+        $backendClasses = array(
+            'dfsmysqli' => 'ezpDfsMySQLiClusterGateway',
+            'dfspostgresql' => 'expDfsPostgresqlClusterGateway',
+            'dfspostgres' => 'expDfsPostgresqlClusterGateway',
+            'dfsoracle' => 'expDfsOracleClusterGateway',
+            'dfssqlite' => 'expDfsSQLiteClusterGateway',
+            'dfsmongodb' => 'expDfsMongoDBClusterGateway',
+            'dfssqlserver' => 'expDfsSQLServerClusterGateway',
+        );
+        return isset( $backendClasses[$backend] ) ? $backendClasses[$backend] : null;
+    }
+
+    /**
      * Returns an instance of the gateway class depending on {@link setGatewayClass()}
      *
      * @return ezpClusterGateway
@@ -350,6 +441,27 @@ EOF;
     public static function getGateway()
     {
         $gatewayClass = self::$gatewayClass;
+
+        // A persistent worker (Velocity) serves many requests in one process: the backend file is
+        // loaded once (require_once), so its setGatewayClass() call does not run again on a later
+        // request whose statics were reset. Find the class from the configured backend instead.
+        if ( !$gatewayClass && defined( 'CLUSTER_STORAGE_BACKEND' ) )
+        {
+            $backendClass = self::gatewayClassForBackend( CLUSTER_STORAGE_BACKEND );
+            if ( $backendClass !== null && class_exists( $backendClass, false ) )
+            {
+                $gatewayClass = $backendClass;
+                self::$gatewayClass = $gatewayClass;
+            }
+        }
+
+        if ( !$gatewayClass || !class_exists( $gatewayClass, false ) )
+        {
+            header( ( isset( $_SERVER['SERVER_PROTOCOL'] ) ? $_SERVER['SERVER_PROTOCOL'] : 'HTTP/1.1' ) . " 500 Internal Server Error" );
+            echo "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\">\n<html><head>\n<title>500 Internal Server Error</title>\n</head><body>\n<h1>An error has occured</h1>\n</body></html>";
+            error_log( 'ezpClusterGateway: no gateway class is set for backend ' . ( defined( 'CLUSTER_STORAGE_BACKEND' ) ? CLUSTER_STORAGE_BACKEND : '(none)' ) );
+            exit;
+        }
 
         return new $gatewayClass(
             array(

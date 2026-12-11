@@ -1,0 +1,118 @@
+/* admin4 itself gets these rules from base.css; this file stays for the design chain of exp_adminui. */
+
+/* GENERIC MODAL WINDOW STYLE */
+
+#overlay-mask
+{
+    position:fixed;
+    left:0;
+    top:0;
+    z-index: var(--a4-z-overlay);
+    background: var(--a4-overlay);
+    opacity:0;
+    width:100%;
+    height:100%;
+}
+
+.modal-window
+{
+    background:var(--a4-surface);
+    border:1px solid var(--a4-line-strong);
+    padding:2px;
+}
+
+.modal-window .window-close
+{
+    float:right;
+    display:block;
+}
+
+.modal-window h2
+{
+    background-color: var(--a4-soft);
+    margin-top:0;
+    font-size:1.1em;
+    padding:4px 3px 4px 6px;
+    color: var(--a4-ink);
+}
+
+.modal-window fieldset
+{
+    margin:1em 1em 2em 1em;
+}
+
+.modal-window .window-content
+{
+    min-height:64px;
+}
+
+div.box-content .modal-window div.message-error
+{
+    margin:1em;
+    padding:1em;
+    background: var(--a4-bad-bg);
+    border: 2px solid var(--a4-bad);
+    border-radius:var(--a4-radius-s);
+}
+
+.window-close
+{
+    float:right;
+    display:block;
+    width:13px;
+    height:13px;
+    margin-top:-1px;
+    /* the cross in a grey with 3:1 on the light and the dark card (a data URI cannot read the tokens) */
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13'%3E%3Cpath d='M3.5 3.5l6 6M9.5 3.5l-6 6' stroke='%2364748b' stroke-width='2.2' stroke-linecap='square'/%3E%3C/svg%3E") no-repeat 0 0;
+    text-indent:-1000em;
+    border:1px solid var(--a4-line-strong);
+    font-size:1px;
+}
+
+
+/* AJAX UPLOADER STYLES */
+
+.ajaxuploader-locations label
+{
+    font-weight:normal;
+    white-space: normal;
+}
+
+.ajaxuploader-button-bar
+{
+    margin-top:1.5em;
+}
+
+.ajaxuploader-error
+{
+    color: var(--a4-bad);
+    font-weight:var(--a4-weight-bold);
+    padding-left:1em;
+}
+
+.ajaxuploader-preview h3
+{
+    padding-bottom:2px;
+    border-bottom: 1px solid var(--a4-line);
+    margin-bottom:1em;
+    color:var(--a4-ink);
+}
+.ajaxuploader-preview dt
+{
+    font-size:1em;
+}
+
+.ajaxuploader-preview dd
+{
+    margin-left:0;
+}
+
+.ajaxuploader-browse .pagination span
+{
+    color:var(--a4-muted);
+}
+
+.has-default-value
+{
+    color:var(--a4-muted);
+}

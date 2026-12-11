@@ -2,6 +2,7 @@
 /**
  * File containing the eZImageHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -248,26 +249,90 @@ class eZImageHandler
         return $this->SupportedOutputMIMETypes;
     }
 
+    /**
+     * A temporary name for a conversion's output, beside $path and with its
+     * suffix (ImageMagick takes the output format from it).
+     *
+     * A variation is written under this name and renamed into place by
+     * publishTemporary(): several requests generate the same variation at
+     * once when caches are cold, and one writing straight into the final
+     * name truncated it while another read it with getimagesize() ("The size
+     * of the generated image ... could not be read").
+     */
+    static function temporaryPath( $path )
+    {
+        $dot = strrpos( basename( $path ), '.' );
+        $suffix = $dot === false ? '' : substr( basename( $path ), $dot );
+        $stem = $dot === false ? $path : substr( $path, 0, strlen( $path ) - strlen( $suffix ) );
+        return $stem . '.tmp' . getmypid() . substr( md5( uniqid( '', true ) ), 0, 6 ) . $suffix;
+    }
+
+    /** Move a finished conversion into place: rename() replaces the file atomically. */
+    static function publishTemporary( $temporaryPath, $path )
+    {
+        if ( !file_exists( $temporaryPath ) )
+            return false;
+        // The permissions go on the temporary file, which is this process's
+        // own, before it takes the final name: see changeFilePermissions()
+        self::changeFilePermissions( $temporaryPath );
+        if ( @rename( $temporaryPath, $path ) )
+            return true;
+        @unlink( $temporaryPath );
+        return false;
+    }
+
     /*!
      \static
      Changes the file permissions for image file \a $filepath to the ones
-     defines in image.ini. It uses the group FileSettings and variable ImagePermissions.
+     defines in image.ini. It uses the group FileSettings and variable ImagePermissions;
+     when that is empty, the mode of every other stored file, site.ini [FileSettings]
+     StorageFilePermissions.
      \return \c true on success, \c false otherwise
     */
     static function changeFilePermissions( $filepath )
     {
         if ( !file_exists( $filepath ) )
             return false;
-        $ini = eZINI::instance( 'image.ini' );
-        $perm = $ini->variable( "FileSettings", "ImagePermissions" );
+        $perm = self::imagePermissions();
+        // Nothing to change: no chmod. The file at the final name need not be
+        // this process's: two servers running as different users (Apache as
+        // the site user, Velocity as root) generate the same variation, and
+        // the other's rename can land between this one's rename and its chmod.
+        // chmod on a file someone else owns fails, and error.log said so,
+        // although the file already had the permissions (they were set on the
+        // temporary file before the rename, see publishTemporary()).
+        $mode = eZFile::fileMode( octdec( $perm ) & 0777 );
+        clearstatcache( true, $filepath );
+        if ( ( @fileperms( $filepath ) & 0777 ) === $mode )
+            return true;
         $success = false;
-        $oldmask = umask( 0 );
-        if ( !chmod( $filepath, octdec( $perm ) ) )
+        $oldmask = umask( eZFile::creationUmask() );
+        if ( !chmod( $filepath, eZFile::fileMode( octdec( $perm ) ) ) )
             eZDebug::writeError( "Chmod $perm $filepath failed", __METHOD__ );
         else
             $success = true;
         umask( $oldmask );
         return $success;
+    }
+
+    /**
+     * The mode of new image files and variations, as an octal string: image.ini [FileSettings] ImagePermissions, or
+     * when that is empty (the shipped value) site.ini [FileSettings] StorageFilePermissions. With a fixed 0666 in
+     * image.ini, an installation that narrowed StorageFilePermissions still wrote every variation world-writable.
+     *
+     * @return string
+     */
+    static function imagePermissions()
+    {
+        $ini = eZINI::instance( 'image.ini' );
+        $perm = $ini->hasVariable( 'FileSettings', 'ImagePermissions' ) ? trim( (string)$ini->variable( 'FileSettings', 'ImagePermissions' ) ) : '';
+        if ( $perm === '' )
+            $perm = trim( (string)eZINI::instance()->variable( 'FileSettings', 'StorageFilePermissions' ) );
+        // Neither set, or not an octal mode: the shipped StorageFilePermissions, never octdec( '' ) = 0, which would
+        // leave a variation that nobody, not even the web server, can read. eZFile::fileMode() still limits it.
+        if ( !preg_match( '/^0?[0-7]{3,4}$/', $perm ) )
+            $perm = '0666';
+        return $perm;
     }
 
     /*!

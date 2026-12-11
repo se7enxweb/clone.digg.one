@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -59,6 +60,9 @@ if ( $contentObjectAttributes === null or
     $contentObjectAttributes = $version->contentObjectAttributes();
     $EditLanguage = $version->initialLanguageCode();
 }
+// A member editing their own account, or a visitor signing up, never gets the account's "meta" attributes (Meta
+// Data): out of the list before anything uses it, so no design shows them and no posted value is read or stored
+$contentObjectAttributes = expUserOwnAccountAttributes::filter( $contentObjectAttributes, $object );
 
 $fromContentObjectAttributes = false;
 $isTranslatingContent = false;
@@ -332,7 +336,17 @@ if ( $storingAllowed && $hasObjectInput)
 
     $db = eZDB::instance();
     $db->begin();
-    $object->setName( $class->contentObjectName( $object, $version->attribute( 'version' ), $EditLanguage ), $version->attribute( 'version' ), $EditLanguage );
+    try
+    {
+        $object->setName( $class->contentObjectName( $object, $version->attribute( 'version' ), $EditLanguage ), $version->attribute( 'version' ), $EditLanguage );
+    }
+    catch ( Throwable $e )
+    {
+        // nothing of a transaction that failed half way is committed by a later commit()
+        if ( $db->transactionCounter() > 0 )
+            $db->rollback();
+        throw $e;
+    }
     $db->commit();
 }
 elseif ( $storingAllowed )
@@ -358,26 +372,36 @@ if ( $Module->isCurrentAction( 'Publish' ) )
     $assignments = $version->attribute( 'parent_nodes' );
     $db = eZDB::instance();
     $db->begin();
-    foreach ( array_keys( $assignments ) as $key )
+    try
     {
-        // Check that node assignment node exists.
-        if ( !$assignments[$key]->attribute( 'parent_node_obj' ) )
+        foreach ( array_keys( $assignments ) as $key )
         {
-            $validation[ 'placement' ][] = array( 'text' => ezpI18n::tr( 'kernel/content', 'A node in the node assignment list has been deleted.' ) );
-            $validation[ 'processed' ] = true;
-            $inputValidated = false;
-            $invalidNodeAssignmentList[] = $assignments[$key]->attribute( 'parent_node' );
-            $assignments[$key]->remove();
-            unset( $assignments[$key] );
-            eZDebugSetting::writeDebug( 'kernel-content-edit', "placement is not validated" );
-        }
+            // Check that node assignment node exists.
+            if ( !$assignments[$key]->attribute( 'parent_node_obj' ) )
+            {
+                $validation[ 'placement' ][] = array( 'text' => ezpI18n::tr( 'kernel/content', 'A node in the node assignment list has been deleted.' ) );
+                $validation[ 'processed' ] = true;
+                $inputValidated = false;
+                $invalidNodeAssignmentList[] = $assignments[$key]->attribute( 'parent_node' );
+                $assignments[$key]->remove();
+                unset( $assignments[$key] );
+                eZDebugSetting::writeDebug( 'kernel-content-edit', "placement is not validated" );
+            }
 
-        if ( isset( $assignments[$key] ) &&
-             $assignments[$key]->attribute( 'is_main' ) == 1 )
-        {
-            $mainFound = true;
-            break;
+            if ( isset( $assignments[$key] ) &&
+                 $assignments[$key]->attribute( 'is_main' ) == 1 )
+            {
+                $mainFound = true;
+                break;
+            }
         }
+    }
+    catch ( Throwable $e )
+    {
+        // nothing of a transaction that failed half way is committed by a later commit()
+        if ( $db->transactionCounter() > 0 )
+            $db->rollback();
+        throw $e;
     }
     $db->commit();
     if ( !$mainFound and count( $assignments ) > 0 )

@@ -18,6 +18,7 @@
     <link rel="stylesheet" type="text/css" href={"stylesheets/debug.css"|ezdesign} />
     <link rel="stylesheet" type="text/css" href={"stylesheets/setup.css"|ezdesign} />
     <link rel="stylesheet" type="text/css" href={"stylesheets/setup2.css"|ezdesign} />
+    <link rel="stylesheet" type="text/css" href={"stylesheets/setup3.css"|ezdesign} />
 
     {include uri="design:page_head.tpl" enable_link=false()}
 
@@ -63,7 +64,7 @@
     </aside>
 
     <footer>
-        <p><a href="https://ezpublishlegacy.se7enx.com">eZ Publish&trade;</a> copyright &copy; 1999-2024 <a href="https://se7enx.com">7x</a></p>
+        <p><a href="https://exponential.earth">Exponential</a> Copyright &copy; 1998-2026 <a href="https://foundation.exponential.earth">Exponential Foundation</a> and <a href="https://se7enx.com">7x</a></p>
     </footer>
 
 </section>

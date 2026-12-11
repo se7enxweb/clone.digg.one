@@ -1,4 +1,6 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# @description Check version number consistency across source files (deprecated since 5.0)
+# @long-description Scans source files for version number strings and checks consistency with the current release version. Deprecated and unmaintained since Exponential 5.0.
 
 # @deprecated and unmaintained since 5.0
 
@@ -489,14 +491,14 @@ if [ $? -ne 0 ]; then
 fi
 
 
-# doc/doxygen/Doxyfile
+# doc/eng-us/doxygen/Doxyfile
 
 function doxygen_check_version
 {
-    if ! grep -E "PROJECT_NUMBER[ ]+=[ ]+$VERSION$" doc/doxygen/Doxyfile &>/dev/null; then
+    if ! grep -E "PROJECT_NUMBER[ ]+=[ ]+$VERSION$" doc/eng-us/doxygen/Doxyfile &>/dev/null; then
 	if [ -z "$1" ]; then
 	    echo "`$SETCOLOR_FAILURE`Version number mismatch`$SETCOLOR_NORMAL`"
-	    echo "Wrong version number in `$SETCOLOR_EXE`doc/doxygen/Doxyfile`$SETCOLOR_NORMAL` for variable PROJECT_NUMBER"
+	    echo "Wrong version number in `$SETCOLOR_EXE`doc/eng-us/doxygen/Doxyfile`$SETCOLOR_NORMAL` for variable PROJECT_NUMBER"
 	    echo "Should be:"
 	    echo "PROJECT_NUMBER         = `$SETCOLOR_EMPHASIZE`$VERSION`$SETCOLOR_NORMAL`"
 	    echo
@@ -511,7 +513,7 @@ function doxygen_check_version
 
 doxygen_check_version "$FIX"
 if [ $? -ne 0 ]; then
-    sed -i 's/^PROJECT_NUMBER[ ]*=[ ]*.*$/PROJECT_NUMBER         = '$VERSION'/' doc/doxygen/Doxyfile
+    sed -i 's/^PROJECT_NUMBER[ ]*=[ ]*.*$/PROJECT_NUMBER         = '$VERSION'/' doc/eng-us/doxygen/Doxyfile
     doxygen_check_version ""
 fi
 

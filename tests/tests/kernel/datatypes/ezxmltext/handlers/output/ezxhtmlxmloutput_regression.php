@@ -1,20 +1,19 @@
 <?php
+#[\PHPUnit\Framework\Attributes\Group('database')]
 /**
  * File containing the eZXHTMLXMLOutputRegression class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package tests
+ * @group database
  */
 
+#[\PHPUnit\Framework\Attributes\Group('database')]
 class eZXHTMLXMLOutputRegression extends ezpDatabaseTestCase
 {
-    public function __construct()
-    {
-        parent::__construct();
-        $this->setName( __CLASS__ . " tests" );
-    }
 
     /**
      * Regression in renderParagraph() after preserveWhiteSpace=false was removed.
@@ -244,6 +243,7 @@ var_dump( $result );
      * @link http://issues.ez.no/18336
      * @note Test depends on template output!!
      */
+    #[\PHPUnit\Framework\Attributes\Group('issue_18336')]
     function testRenderAlignInCellsWithParagraph()
     {
         ezpINIHelper::setINISetting( 'ezxml.ini', 'ezxhtml', 'RenderParagraphInTableCells', 'enabled' );
@@ -277,6 +277,7 @@ var_dump( $result );
      * @link http://issues.ez.no/18336
      * @note Test depends on template output!!
      */
+    #[\PHPUnit\Framework\Attributes\Group('issue_18336')]
     function testRenderAlignInCellsWithoutParagraph()
     {
         ezpINIHelper::setINISetting( 'ezxml.ini', 'ezxhtml', 'RenderParagraphInTableCells', 'disabled' );
@@ -306,6 +307,7 @@ var_dump( $result );
      * @link http://issues.ez.no/18652
      * @note Test depends on template output!!
      */
+    #[\PHPUnit\Framework\Attributes\Group('issue18652')]
     function testSpaceBetweenInlineTags()
     {
         $xml = '<?xml version="1.0" encoding="utf-8"?>

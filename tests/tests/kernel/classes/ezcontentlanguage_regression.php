@@ -2,32 +2,32 @@
 /**
  * File containing the eZContentLanguageRegression class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package tests
+ * @group database
  */
 
+#[\PHPUnit\Framework\Attributes\Group('database')]
 /**
  * @group ezcontentlanguage
+ * @group database
  */
+#[\PHPUnit\Framework\Attributes\Group('ezcontentlanguage')]
+#[\PHPUnit\Framework\Attributes\Group('database')]
 class eZContentLanguageRegression extends ezpDatabaseTestCase
 {
     protected $backupGlobals = false;
 
-    public function __construct( $name = NULL, array $data = array(), $dataName = '' )
-    {
-        parent::__construct( $name, $data, $dataName );
-        $this->setName( "eZContentLanguage Regression Tests" );
-    }
-
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
         eZContentLanguage::addLanguage( 'nno-NO', 'Nynorsk' );
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         $nor = eZContentLanguage::fetchByLocale( 'nno-NO' );
         $dan = eZContentLanguage::fetchByLocale( 'dan-DK' );
@@ -87,6 +87,7 @@ END;
      * @link http://issues.ez.no/18613
      * @group issue18613
      */
+    #[\PHPUnit\Framework\Attributes\Group('issue18613')]
     public function testFetchListWithBlankCacheFile()
     {
         // First simulate a problem generating the language cache file (make it blank)

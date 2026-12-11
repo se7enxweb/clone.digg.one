@@ -2,6 +2,7 @@
 /**
  * File containing the eZModuleParamsOperator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -61,7 +62,8 @@ class eZModuleParamsOperator
         {
             case 'module_params':
             {
-                $operatorValue = $GLOBALS['eZRequestedModuleParams'];
+                // Outside a module view (a script, a mail template) there are none
+                $operatorValue = $GLOBALS['eZRequestedModuleParams'] ?? null;
             } break;
         }
     }

@@ -2,6 +2,7 @@
 /**
  * File containing the eZShopFunctions class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -263,10 +264,20 @@ class eZShopFunctions
         {
             $db = eZDB::instance();
             $db->begin();
+            try
+            {
 
-            $currency->store();
-            eZMultiPriceData::createPriceListForCurrency( $currencyParams['code'] );
+                $currency->store();
+                eZMultiPriceData::createPriceListForCurrency( $currencyParams['code'] );
 
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
         }
     }
@@ -275,10 +286,20 @@ class eZShopFunctions
     {
         $db = eZDB::instance();
         $db->begin();
+        try
+        {
 
-        eZCurrencyData::removeCurrencyList( $currencyCodeList );
-        eZMultiPriceData::removePriceListForCurrency( $currencyCodeList );
+            eZCurrencyData::removeCurrencyList( $currencyCodeList );
+            eZMultiPriceData::removePriceListForCurrency( $currencyCodeList );
 
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -296,12 +317,22 @@ class eZShopFunctions
                 {
                     $db = eZDB::instance();
                     $db->begin();
+                    try
+                    {
 
-                    $currency->setAttribute( 'code', $newCurrencyCode );
-                    $currency->sync();
+                        $currency->setAttribute( 'code', $newCurrencyCode );
+                        $currency->sync();
 
-                    eZMultiPriceData::changeCurrency( $oldCurrencyCode, $newCurrencyCode );
+                        eZMultiPriceData::changeCurrency( $oldCurrencyCode, $newCurrencyCode );
 
+                    }
+                    catch ( Throwable $e )
+                    {
+                        // nothing of a transaction that failed half way is committed by a later commit()
+                        if ( $db->transactionCounter() > 0 )
+                            $db->rollback();
+                        throw $e;
+                    }
                     $db->commit();
                 }
                 else
@@ -330,6 +361,38 @@ class eZShopFunctions
         $converter->setRoundingTarget( false );
 
         return $converter->convertFromLocaleCurrency( $toCurrency, $value, true );
+    }
+
+    /**
+     * Whether the stored options of a basket or wish list item are exactly the
+     * options posted for the item's attributes.
+     *
+     * An attribute the list names no option for means a different selection.
+     *
+     * @param array $itemOptions Rows of eZProductCollectionItemOption::fetchList( $itemID, false ).
+     * @param array $optionList The posted eZOption list, keyed by attribute id, each value
+     *                          one option id or a list of them.
+     * @return bool
+     */
+    static function isSameOptionSelection( array $itemOptions, array $optionList )
+    {
+        foreach ( $itemOptions as $option )
+        {
+            if ( !array_key_exists( $option['object_attribute_id'], $optionList ) )
+                return false;
+
+            $posted = $optionList[$option['object_attribute_id']];
+            if ( is_array( $posted ) )
+            {
+                if ( !in_array( $option['option_item_id'], $posted ) )
+                    return false;
+            }
+            elseif ( $option['option_item_id'] != $posted )
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     static function updateAutoRates()

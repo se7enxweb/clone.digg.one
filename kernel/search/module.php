@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -16,6 +17,6 @@ $ViewList["stats"] = array(
     "default_navigation_part" => 'ezsetupnavigationpart',
     'single_post_actions' => array( 'ResetSearchStatsButton' => 'ResetSearchStats' ),
     "params" => array( ),
-    "unordered_params" => array( "offset" => "Offset" ) );
+    "unordered_params" => array( "offset" => "Offset", "sort" => "Sort", "show" => "Show", "q" => "Query" ) );
 
 ?>

@@ -2,6 +2,7 @@
 /**
  * File containing the eZBasket class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -18,6 +19,65 @@
 
 class eZBasket extends eZPersistentObject
 {
+
+    /**
+     * The view name the shop uses for the basket page.
+     *
+     * Set with shop.ini [BasketSettings] BasketViewName. Any simple token
+     * works - basket, cart, buyer - and the shop is then served at
+     * /shop/<name>/, with every redirect, form action and breadcrumb following
+     * it. kernel/shop/module.php registers the configured name as a view in
+     * its own right, so no name is special-cased anywhere.
+     *
+     * The value has to be usable in a URL and as a view name, so anything
+     * outside letters, digits, dash and underscore is refused rather than
+     * quietly producing a path that routes nowhere.
+     *
+     * @return string
+     */
+    static function viewName()
+    {
+        $ini = eZINI::instance( 'shop.ini' );
+        $name = $ini->hasVariable( 'BasketSettings', 'BasketViewName' )
+              ? trim( $ini->variable( 'BasketSettings', 'BasketViewName' ) )
+              : '';
+
+        if ( $name === '' || !preg_match( '/^[a-zA-Z0-9_-]+$/', $name ) )
+        {
+            return 'basket';
+        }
+
+        return $name;
+    }
+
+    /**
+     * The template basket.php should render for the configured view name.
+     *
+     * A design may supply shop/<name>.tpl to style that name differently -
+     * shop/cart.tpl ships as an example. When there is no such template, and
+     * for any name nobody has themed, the ordinary shop/basket.tpl is used, so
+     * a new name works without anyone having to add a file for it.
+     *
+     * @return string the template name, without the .tpl suffix
+     */
+    static function viewTemplate()
+    {
+        $name = eZBasket::viewName();
+        if ( $name === 'basket' )
+        {
+            return 'basket';
+        }
+
+        $triedFiles = array();
+        $match = eZTemplateDesignResource::fileMatch(
+            eZTemplateDesignResource::allDesignBases(),
+            'templates',
+            'shop/' . $name . '.tpl',
+            $triedFiles );
+
+        return $match === false ? 'basket' : $name;
+    }
+
     public $ProductCollectionID;
     public $SessionID;
     public $OrderID;
@@ -312,10 +372,55 @@ class eZBasket extends eZPersistentObject
             $http = eZHTTPTool::instance();
             $sessionID = $http->sessionID();
 
-            $basketList = eZPersistentObject::fetchObjectList( eZBasket::definition(),
-                                                                null, array( "session_id" => $sessionID ),
-                                                                null, null,
-                                                                $asObject );
+            // The session's basket is the one it is shopping with: not yet
+            // attached to an order, or attached to the temporary order of a
+            // checkout still in progress. createOrder() sets order_id at the
+            // start of checkout, so requiring order_id = 0 lost the basket for
+            // the rest of the checkout: Cancel on the confirm order view came
+            // back to an empty basket, and anything that asked for the current
+            // basket meanwhile made a new, empty one.
+            //
+            // A basket whose order is complete is never handed back -- it
+            // belongs to that order -- and a request with no session id matches
+            // no stored basket, so a checked-out basket whose session was
+            // blanked is not shared with every such request.
+            $basketList = array();
+            if ( $sessionID !== '' && $sessionID !== null )
+            {
+                $candidates = eZPersistentObject::fetchObjectList( eZBasket::definition(),
+                                                                   null, array( "session_id" => $sessionID ),
+                                                                   array( 'id' => 'desc' ), null,
+                                                                   $asObject );
+                foreach ( $candidates as $candidate )
+                {
+                    $candidateOrderID = (int)( $asObject ? $candidate->attribute( 'order_id' ) : $candidate['order_id'] );
+                    if ( $candidateOrderID == 0 )
+                    {
+                        $basketList[] = $candidate;
+                        continue;
+                    }
+                    $candidateOrder = eZOrder::fetch( $candidateOrderID );
+                    if ( !$candidateOrder instanceof eZOrder )
+                    {
+                        // Its temporary order was cancelled (purged): the
+                        // basket is the buyer's again, with its items.
+                        $basketObject = $asObject ? $candidate
+                            : eZPersistentObject::fetchObject( eZBasket::definition(), null, array( 'id' => $candidate['id'] ) );
+                        if ( $basketObject instanceof eZBasket )
+                        {
+                            $basketObject->setAttribute( 'order_id', 0 );
+                            $basketObject->store();
+                        }
+                        if ( !$asObject )
+                            $candidate['order_id'] = 0;
+                        $basketList[] = $candidate;
+                    }
+                    else if ( $candidateOrder->attribute( 'is_temporary' ) )
+                    {
+                        $basketList[] = $candidate;
+                    }
+                }
+            }
         }
 
         $currentBasket = false;
@@ -323,12 +428,22 @@ class eZBasket extends eZPersistentObject
         {
             $db = eZDB::instance();
             $db->begin();
-            $collection = eZProductCollection::create();
-            $collection->store();
+            try
+            {
+                $collection = eZProductCollection::create();
+                $collection->store();
 
-            $currentBasket = new eZBasket( array( "session_id" => $sessionID,
-                                                  "productcollection_id" => $collection->attribute( "id" ) ) );
-            $currentBasket->store();
+                $currentBasket = new eZBasket( array( "session_id" => $sessionID,
+                                                      "productcollection_id" => $collection->attribute( "id" ) ) );
+                $currentBasket->store();
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
         }
         else
@@ -359,16 +474,29 @@ class eZBasket extends eZPersistentObject
                                      'created' => $time,
                                      'status_id' => eZOrderStatus::PENDING,
                                      'status_modified' => $time,
-                                     'status_modifier_id' => $userID
+                                     'status_modifier_id' => $userID,
+                                     // the siteaccess (store or site) the order is placed in; on the command line
+                                     // the one the script runs in, through REST the one REST runs in
+                                     'siteaccess' => expOrderSiteaccess::current()
                                      ) );
 
         $db = eZDB::instance();
         $db->begin();
-        $order->store();
+        try
+        {
+            $order->store();
 
-        $orderID = $order->attribute( 'id' );
-        $this->setAttribute( 'order_id', $orderID );
-        $this->store();
+            $orderID = $order->attribute( 'id' );
+            $this->setAttribute( 'order_id', $orderID );
+            $this->store();
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
 
         return $order;
@@ -388,48 +516,58 @@ class eZBasket extends eZPersistentObject
 
             $db = eZDB::instance();
             $db->begin();
-            foreach( $items as $itemArray )
+            try
             {
-                $item = $itemArray['item_object'];
-                $productContentObject = $item->attribute( 'contentobject' );
-                $priceObj = null;
-                $price = 0.0;
-                $attributes = $productContentObject->contentObjectAttributes();
-                foreach ( $attributes as $attribute )
+                foreach( $items as $itemArray )
                 {
-                    $dataType = $attribute->dataType();
-                    if ( eZShopFunctions::isProductDatatype( $dataType->isA() ) )
+                    $item = $itemArray['item_object'];
+                    $productContentObject = $item->attribute( 'contentobject' );
+                    $priceObj = null;
+                    $price = 0.0;
+                    $attributes = $productContentObject->contentObjectAttributes();
+                    foreach ( $attributes as $attribute )
                     {
-                        $priceObj = $attribute->content();
-                        $price += $priceObj->attribute( 'price' );
-                        break;
+                        $dataType = $attribute->dataType();
+                        if ( eZShopFunctions::isProductDatatype( $dataType->isA() ) )
+                        {
+                            $priceObj = $attribute->content();
+                            $price += $priceObj->attribute( 'price' );
+                            break;
+                        }
                     }
-                }
-                if ( !is_object( $priceObj ) )
-                    break;
+                    if ( !is_object( $priceObj ) )
+                        break;
 
-                $currency = $priceObj->attribute( 'currency' );
-                $optionsPrice = $item->calculatePriceWithOptions( $currency );
+                    $currency = $priceObj->attribute( 'currency' );
+                    $optionsPrice = $item->calculatePriceWithOptions( $currency );
 
-                $price += $optionsPrice;
-                $item->setAttribute( "price", $price );
-                if ( $priceObj->attribute( 'is_vat_included' ) )
-                {
-                    $item->setAttribute( "is_vat_inc", '1' );
-                }
-                else
-                {
-                    $item->setAttribute( "is_vat_inc", '0' );
-                }
-                $item->setAttribute( "vat_value", $priceObj->VATPercent( $productContentObject ) );
-                $item->setAttribute( "discount", $priceObj->attribute( 'discount_percent' ) );
-                $item->store();
+                    $price += $optionsPrice;
+                    $item->setAttribute( "price", $price );
+                    if ( $priceObj->attribute( 'is_vat_included' ) )
+                    {
+                        $item->setAttribute( "is_vat_inc", '1' );
+                    }
+                    else
+                    {
+                        $item->setAttribute( "is_vat_inc", '0' );
+                    }
+                    $item->setAttribute( "vat_value", $priceObj->VATPercent( $productContentObject ) );
+                    $item->setAttribute( "discount", $priceObj->attribute( 'discount_percent' ) );
+                    $item->store();
 
-                $currencyCode = $priceObj->attribute( 'currency' );
+                    $currencyCode = $priceObj->attribute( 'currency' );
+                }
+
+                $productCollection->setAttribute( 'currency_code', $currencyCode );
+                $productCollection->store();
             }
-
-            $productCollection->setAttribute( 'currency_code', $currencyCode );
-            $productCollection->store();
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
 
             // update prices that are related to shipping values.
@@ -475,7 +613,26 @@ WHERE ezbasket.session_id = ezsession.session_key AND
 
         do
         {
-            $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                // Find session_keys that are expired
+                $expiredSessions = array_column(
+                    $db->aggregate( 'ezsession', [
+                        [ '$match'   => [ 'expiration_time' => [ '$lt' => (int)$time ] ] ],
+                        [ '$project' => [ '_id' => 0, 'session_key' => 1 ] ],
+                        [ '$limit'   => $limit ],
+                    ] ),
+                    'session_key'
+                );
+                if ( empty( $expiredSessions ) )
+                    break;
+                $rows = $db->aggregate( 'ezbasket', [
+                    [ '$match'   => [ 'session_id' => [ '$in' => $expiredSessions ] ] ],
+                    [ '$project' => [ '_id' => 0, 'id' => 1, 'productcollection_id' => 1 ] ],
+                ] );
+            }
+            else
+                $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
             if ( count( $rows ) == 0 )
                 break;
 
@@ -489,7 +646,10 @@ WHERE ezbasket.session_id = ezsession.session_key AND
             eZProductCollection::cleanupList( $productCollectionIDList );
 
             $ids = implode( ', ', $idList );
-            $db->query( "DELETE FROM ezbasket WHERE id IN ( $ids )" );
+            if ( $db->databaseName() === 'mongo' )
+                $db->deleteWhere( 'ezbasket', [ 'id' => [ '$in' => $idList ] ] );
+            else
+                $db->query( "DELETE FROM ezbasket WHERE id IN ( $ids )" );
 
         } while ( true );
     }
@@ -507,24 +667,45 @@ WHERE ezbasket.session_id = ezsession.session_key AND
         $limit = self::ITEM_LIMIT;
 
         $db->begin();
-        do
+        try
         {
-            $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
-
-            if ( count( $rows ) == 0 )
-                break;
-
-            $productCollectionIDList = array();
-            foreach ( $rows as $row )
+            do
             {
-                $productCollectionIDList[] = (int)$row['productcollection_id'];
-            }
-            eZProductCollection::cleanupList( $productCollectionIDList );
+                if ( $db->databaseName() === 'mongo' )
+                    $rows = $db->aggregate( 'ezbasket', [
+                        [ '$project' => [ '_id' => 0, 'productcollection_id' => 1 ] ],
+                        [ '$limit'   => $limit ],
+                    ] );
+                else
+                    $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
 
-            $ids = implode( ', ', $productCollectionIDList );
-            $db->query( "DELETE FROM ezbasket WHERE productcollection_id IN ( $ids )" );
+                if ( count( $rows ) == 0 )
+                    break;
+
+                $productCollectionIDList = array();
+                foreach ( $rows as $row )
+                {
+                    $productCollectionIDList[] = (int)$row['productcollection_id'];
+                }
+                eZProductCollection::cleanupList( $productCollectionIDList );
+
+                if ( $db->databaseName() === 'mongo' )
+                    $db->deleteWhere( 'ezbasket', [ 'productcollection_id' => [ '$in' => $productCollectionIDList ] ] );
+                else
+                {
+                    $ids = implode( ', ', $productCollectionIDList );
+                    $db->query( "DELETE FROM ezbasket WHERE productcollection_id IN ( $ids )" );
+                }
+            }
+            while ( true );
         }
-        while ( true );
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -606,9 +787,19 @@ WHERE ezbasket.session_id = ezsession.session_key AND
                 return false;
             $db = eZDB::instance();
             $db->begin();
-            $productCollectionID = $basket->attribute( 'productcollection_id' );
-            eZProductCollection::cleanupList( array( $productCollectionID ) );
-            $basket->remove();
+            try
+            {
+                $productCollectionID = $basket->attribute( 'productcollection_id' );
+                eZProductCollection::cleanupList( array( $productCollectionID ) );
+                $basket->remove();
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
         }
 

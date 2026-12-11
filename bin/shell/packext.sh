@@ -1,4 +1,6 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# @description Package an extension directory into a distributable archive
+# @long-description Creates a compressed archive of an Exponential extension directory suitable for distribution via the package repository. Reads version from package.xml. Usage: packext.sh <extension-name>
 
 function show_help
 {
@@ -266,7 +268,7 @@ function clean_dirs_up
 . bin/shell/distcommon.sh
 
 # "Declare" all the variables used in the script.
-NAME="ezpublish"
+NAME="Exponential"
 DEST_ROOT="/tmp/ez-$USER"
 TMP_DIR="$DEST_ROOT-extension"
 OUTPUT_DIR="$DEST_ROOT/$NAME-$VERSION-extensions" # version is taken from common.sh

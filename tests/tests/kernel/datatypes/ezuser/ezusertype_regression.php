@@ -1,13 +1,17 @@
 <?php
+#[\PHPUnit\Framework\Attributes\Group('database')]
 /**
  * File containing the eZUserTypeRegression class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package tests
+ * @group database
  */
 
+#[\PHPUnit\Framework\Attributes\Group('database')]
 class eZUserTypeRegression extends ezpDatabaseTestCase
 {
     const USER_PASSWORD_HASH = 1234;
@@ -18,13 +22,7 @@ class eZUserTypeRegression extends ezpDatabaseTestCase
     protected $userLogin;
     protected $backupGlobals = false;
 
-    public function __construct()
-    {
-        parent::__construct();
-        $this->setName( __CLASS__ . " tests" );
-    }
-
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 
@@ -56,7 +54,7 @@ class eZUserTypeRegression extends ezpDatabaseTestCase
         $this->userObject = $contentObject;
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         $this->userObject = null;
         $this->userEmail = null;

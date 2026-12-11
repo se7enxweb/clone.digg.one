@@ -1,13 +1,17 @@
 <?php
+#[\PHPUnit\Framework\Attributes\Group('database')]
 /**
  * File containing the eZImageAliasHandlerRegression class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package tests
+ * @group database
  */
 
+#[\PHPUnit\Framework\Attributes\Group('database')]
 class eZImageAliasHandlerRegression extends ezpDatabaseTestCase
 {
     protected $backupGlobals = false;
@@ -125,6 +129,7 @@ class eZImageAliasHandlerRegression extends ezpDatabaseTestCase
     /**
      * @dataProvider providerForTestImageNameObjectFalse
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerForTestImageNameObjectFalse')]
     public function testImageNameObjectFalse( $longName, $expects )
     {
         ezpINIHelper::setINISetting( 'site.ini', 'URLTranslator', 'TransformationGroup', 'urlalias_iri' );
@@ -144,6 +149,7 @@ class eZImageAliasHandlerRegression extends ezpDatabaseTestCase
     /**
      * @dataProvider providerForTestImageNameByNodeObjectFalse
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerForTestImageNameByNodeObjectFalse')]
     public function testImageNameByNodeObjectFalse( $longName, $expects )
     {
         ezpINIHelper::setINISetting( 'site.ini', 'URLTranslator', 'TransformationGroup', 'urlalias_iri' );

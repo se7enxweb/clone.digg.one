@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -37,6 +38,13 @@ $ViewList['view'] = array(
     'ui_context' => 'view',
     'params' => array( 'CollectionID' ) );
 
+
+// CSV of everything one object has collected: infocollector/export/<ObjectID> (doc/eng-us/guides/collected-information.md)
+$ViewList['export'] = array(
+    'script' => 'export.php',
+    'functions' => array( 'read' ),
+    'default_navigation_part' => 'ezsetupnavigationpart',
+    'params' => array( 'ObjectID' ) );
 
 $FunctionList = array();
 $FunctionList['read'] = array();

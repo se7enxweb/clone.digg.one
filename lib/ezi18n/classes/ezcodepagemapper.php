@@ -2,6 +2,7 @@
 /**
  * File containing the eZCodePageMapper class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -183,7 +184,7 @@ class eZCodePageMapper
                 $out_in_map =& $this->OutputInputMap;
                 eZDebug::writeDebug( 'loading cache from: ' . $cache, __METHOD__ );
                 include( $cache );
-                if ( isset( $eZCodePageMapperCacheCodeDate ) or
+                if ( isset( $eZCodePageMapperCacheCodeDate ) and
                      $eZCodePageMapperCacheCodeDate == self::CACHE_CODE_DATE )
                 {
                     $this->Valid = true;
@@ -228,6 +229,8 @@ class eZCodePageMapper
                 }
             }
         }
+        // the map is built: the mapper can be used
+        $this->Valid = true;
     }
 
     /**

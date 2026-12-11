@@ -2,6 +2,7 @@
 /**
  * File containing the eZCodeTemplate class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -252,7 +253,7 @@ class eZCodeTemplate
                         {
                             $tags = explode( '|', $tagText );
                             // Check if at least one tag is present in parameters (or match)
-                            if ( count( array_intersect( $parameters, $tags ) ) == count( $tags ) )
+                            if ( count( array_intersect( $parameters, $tags ) ) > 0 )
                             {
                                 $resultText .= implode( '', $block['blocks'] );
                             }

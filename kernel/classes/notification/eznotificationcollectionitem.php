@@ -2,6 +2,7 @@
 /**
  * File containing the eZNotificationCollectionItem class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -62,8 +63,7 @@ class eZNotificationCollectionItem extends eZPersistentObject
     static function fetchByDate( $date )
     {
         return eZPersistentObject::fetchObjectList( eZNotificationCollectionItem::definition(),
-                                                    null, array( 'send_date' => array( '<', $date ),
-                                                                 'send_date' => array( '!=', 0 ) ) , null, null,
+                                                    null, array( 'send_date' => array( '', array( 1, (int)$date - 1 ) ) ), null, null,
                                                     true );
     }
 

@@ -2,6 +2,7 @@
 /**
  * File containing the eZTemplateCacheBlock class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -16,6 +17,48 @@
 
 class eZTemplateCacheBlock
 {
+    /**
+     * What a cache-block key adds to the siteaccess name for the request being answered: '@' and the access path
+     * when the siteaccess was reached through one (/site under URI matching: '@/site'), then '-' and the UI switch
+     * variant when a switch is applied. Empty for everybody else, so their keys stay as they were.
+     *
+     * One siteaccess can answer at the root of its host (host matching) and below /site (URI matching) at the same
+     * time. Its links differ ('/about' against '/site/about', ezurl adds the access path), so the two must never
+     * share a cache-block: the one rendered first would give its links to the other, and a page at the root would
+     * link below /site until the block expires (a static build of the root then found no page of the site behind
+     * those links). The content view cache already keys on the access path (eZSys::indexFile()).
+     *
+     * @return string
+     */
+    public static function accessSuffix()
+    {
+        $suffix = '';
+        if ( class_exists( 'eZSys' ) )
+        {
+            $withPath = (string)eZSys::indexFile( true );
+            $withoutPath = (string)eZSys::indexFile( false );
+            $path = strpos( $withPath, $withoutPath ) === 0 ? substr( $withPath, strlen( $withoutPath ) ) : $withPath;
+            if ( $path !== '' && $path !== '/' )
+                $suffix .= '@' . $path;
+        }
+        if ( !empty( $GLOBALS['expUISwitchVariantKey'] ) )
+            $suffix .= '-' . $GLOBALS['expUISwitchVariantKey'];
+        return $suffix;
+    }
+
+    /**
+     * The siteaccess part of a cache-block key: the name of the current siteaccess (false without one) with
+     * accessSuffix(), which is only added when it is not empty.
+     *
+     * @return string|false
+     */
+    public static function accessKey()
+    {
+        $accessName = isset( $GLOBALS['eZCurrentAccess']['name'] ) ? $GLOBALS['eZCurrentAccess']['name'] : false;
+        $suffix = self::accessSuffix();
+        return $suffix === '' ? $accessName : $accessName . $suffix;
+    }
+
     /*!
      Helper function for retrieving a cache-block entry which can be used by any custom code.
 
@@ -53,7 +96,38 @@ class eZTemplateCacheBlock
         self::filterKeys( $keys );
         $nodeID = $subtreeExpiry ? eZTemplateCacheBlock::decodeNodeID( $subtreeExpiry ) : false;
         $cachePath = eZTemplateCacheBlock::cachePath( eZTemplateCacheBlock::keyString( $keys ), $nodeID );
-        return eZTemplateCacheBlock::handle( $cachePath, $nodeID, $ttl, $useGlobalExpiry );
+        // A compiled {cache-block keys=...} passes array( keys, placement, siteaccess ): the debug bar names the
+        // template and shows the keys. A Smarty or Twig {expcacheblock} passes the same, or array( placement,
+        // siteaccess ) without keys, with the placement stpl:<file>:<id> or twig:<file>:<id>. Custom code (content/treemenu) passes keys of its own.
+        $placement = false;
+        $blockKeys = $keys;
+        if ( !empty( $GLOBALS['eZDebugEnabled'] ) || !empty( $GLOBALS['eZDebugCollect'] ) )
+        {
+            if ( count( $keys ) === 3 && isset( $keys[1] ) && is_string( $keys[1] ) &&
+                 ( preg_match( '/^\d+_\d+_\d+_\d+_./', $keys[1] ) || self::isSmartyPlacement( $keys[1] ) ) )
+            {
+                $placement = $keys[1];
+                $blockKeys = $keys[0];
+            }
+            else if ( count( $keys ) === 2 && isset( $keys[0] ) && is_string( $keys[0] ) && self::isSmartyPlacement( $keys[0] ) )
+            {
+                $placement = $keys[0];
+                $blockKeys = null;
+            }
+        }
+        return eZTemplateCacheBlock::handle( $cachePath, $nodeID, $ttl, $useGlobalExpiry, $placement, $blockKeys );
+    }
+
+    /**
+     * Whether $placement is the placement of an {expcacheblock} of another engine: stpl:<template file>:<block id>
+     * (expSmartyCacheBlock) or twig:<template file>:<block id> (expTwigRenderer::cacheBlockStart()).
+     *
+     * @param string $placement
+     * @return bool
+     */
+    static function isSmartyPlacement( $placement )
+    {
+        return ( strncmp( $placement, 'stpl:', 5 ) === 0 || strncmp( $placement, 'twig:', 5 ) === 0 ) && strrpos( $placement, ':' ) > 5;
     }
 
     /**
@@ -84,9 +158,14 @@ class eZTemplateCacheBlock
     /*!
      \static
      Helper function for the compiled code, similar to retrieve() but requires the $cachePath to be calculated up front.
+     $placement (the block's placementString()) and $keys are noted for the debug bar's Rendering tab only.
      */
-    static function handle( $cachePath, $nodeID, $ttl, $useGlobalExpiry = true )
+    static function handle( $cachePath, $nodeID, $ttl, $useGlobalExpiry = true, $placement = false, $keys = null )
     {
+        $noted = ( !empty( $GLOBALS['eZDebugEnabled'] ) || !empty( $GLOBALS['eZDebugCollect'] ) ) && class_exists( 'expRenderStats' );
+        if ( $noted )
+            $start = microtime( true );
+
         $globalExpiryTime = -1;
         if ( $useGlobalExpiry )
         {
@@ -109,9 +188,32 @@ class eZTemplateCacheBlock
 
         if ( $ttl == 0 )
             $ttl = -1;
-        return array( &$cacheHandler,
-                      $cacheHandler->processCache( array( 'eZTemplateCacheBlock', 'retrieveContent' ), null,
-                                                   $ttl, $globalExpiryTime ) );
+        $content = $cacheHandler->processCache( array( 'eZTemplateCacheBlock', 'retrieveContent' ), null,
+                                                $ttl, $globalExpiryTime );
+        // Not in the cache: the caller generates the block and hands it to store(). What {cache_until()} asks for
+        // meanwhile is the block's expiry as well (lib/ does not need the kernel)
+        if ( $content instanceof eZClusterFileFailure && class_exists( 'expCacheUntil' ) )
+            self::$cacheUntilScopes[spl_object_id( $cacheHandler )] = expCacheUntil::beginScope();
+        if ( $noted )
+        {
+            $hit = !( $content instanceof eZClusterFileFailure );
+            expRenderStats::noteCacheBlock( spl_object_id( $cacheHandler ), $cachePath, $placement, $keys, $nodeID, $ttl,
+                                            $hit, ( microtime( true ) - $start ) * 1000, null, $hit ? strlen( (string)$content ) : null );
+        }
+        return array( &$cacheHandler, $content );
+    }
+
+    /*!
+     \static
+     Stores the content a cache-block generated; called by the compiled code after the block was not found in the
+     cache. Notes the time since handle() and the size for the debug bar's Rendering tab.
+     */
+    static function store( $cacheHandler, $cachedText )
+    {
+        $cacheHandler->storeCache( self::storeData( self::endCacheUntilScope( $cacheHandler ), $cachedText ) );
+        // by the handler handle() returned: a nested block has its own, while the compiled code's $cachePath is shared
+        if ( ( !empty( $GLOBALS['eZDebugEnabled'] ) || !empty( $GLOBALS['eZDebugCollect'] ) ) && class_exists( 'expRenderStats' ) )
+            expRenderStats::noteCacheBlockStored( spl_object_id( $cacheHandler ), strlen( (string)$cachedText ) );
     }
 
     /*!
@@ -325,8 +427,68 @@ class eZTemplateCacheBlock
      */
     static function retrieveContent( $fname, $mtime )
     {
-        return file_get_contents( $fname );
+        return self::cachedText( file_get_contents( $fname ) );
     }
+
+    /**
+     * The text of a cache-block file. A block whose body called {cache_until()} was kept with its expiry
+     * (expCacheUntil::wrapBlock()): once that has come the block is expired (an eZClusterFileFailure, so it is
+     * generated again); before, the page gets the block's expiry, as if the call had run again.
+     *
+     * @param string|false $data what the file holds
+     * @return string|false|eZClusterFileFailure
+     */
+    static function cachedText( $data )
+    {
+        if ( !is_string( $data ) || !class_exists( 'expCacheUntil' ) || strncmp( $data, expCacheUntil::BLOCK_MARK, strlen( expCacheUntil::BLOCK_MARK ) ) !== 0 )
+            return $data;
+        list( $text, $expires ) = expCacheUntil::unwrapBlock( $data );
+        if ( $expires !== null )
+        {
+            if ( expCacheUntil::now() >= $expires )
+                return new eZClusterFileFailure( 1, 'The cache-block is expired by cache_until (' . date( 'c', $expires ) . ')' );
+            expCacheUntil::limit( $expires, 'cache-block' );
+        }
+        return $text;
+    }
+
+    /**
+     * The expiry {cache_until()} gave the block that handle() did not find in the cache, now that it was generated.
+     *
+     * @param object $cacheHandler
+     * @return int|null
+     */
+    static function endCacheUntilScope( $cacheHandler )
+    {
+        $id = spl_object_id( $cacheHandler );
+        if ( !isset( self::$cacheUntilScopes[$id] ) )
+            return null;
+        $scope = expCacheUntil::endScope( self::$cacheUntilScopes[$id] );
+        unset( self::$cacheUntilScopes[$id] );
+        return is_array( $scope ) ? $scope['expires'] : null;
+    }
+
+    /**
+     * What storeCache() gets for a generated block: the text as before when no {cache_until()} ran in it, the text
+     * with its expiry when one did, and nothing to store (the cache lock is let go) when the block must not be kept.
+     *
+     * @param int|null $expires
+     * @param string $text
+     * @return array
+     */
+    static function storeData( $expires, $text )
+    {
+        $data = array( 'scope' => 'template-block', 'binarydata' => $text );
+        if ( $expires === null || !class_exists( 'expCacheUntil' ) )
+            return $data;
+        $data['binarydata'] = expCacheUntil::wrapBlock( $text, $expires );
+        if ( $expires <= expCacheUntil::now() )
+            $data['store'] = false;
+        return $data;
+    }
+
+    /** @var array spl_object_id of a handler handle() returned on a miss => the expCacheUntil scope of its block */
+    protected static $cacheUntilScopes = array();
 }
 
 ?>

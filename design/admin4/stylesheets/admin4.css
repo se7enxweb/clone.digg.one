@@ -1,0 +1,3721 @@
+/*
+ * admin4: the admin3 frame in the look of the 2026 setup wizard, in a light mode (the default) and a dark mode.
+ *
+ * Loaded after admin4's base stylesheet (base.css: element defaults, frame, content classes, theme, tables and
+ * modal window) and before the extensions' BackendCSSFileList, so an extension keeps the last word on its own markup.
+ * The mode is html[data-a4-theme="light"|"dark"], set before the page is drawn by the script at the top of
+ * page_head_style.tpl from this browser's choice (localStorage "exp-admin4-theme"); the header's toggle switches it.
+ *
+ * Rules for third-party and default extensions:
+ * - colours, type, radii, shadows and spacing of the frame and of the kernel's shared classes only; never an
+ *   element's display, position, float, width or height; nothing renamed or hidden;
+ * - never a background image an element relies on (icon buttons, sort arrows, tree lines): backgrounds are set
+ *   with background-color, not the background shorthand (only the frame's decorative textures are replaced);
+ * - a rule that restyles a base rule uses that rule's own selector (ul.tabs li a, table.list th, input.button,
+ *   .navbar-menu li a ...): it wins by loading later, with no extra weight, so whatever beat the base rule before
+ *   -- an extension's own rule -- still beats it;
+ * - shared defaults inside the columns (link and heading colours, fields) are scoped with :where(), which adds no
+ *   weight at all: an extension's rule with a class in it always wins (an id-scoped "#maincontent a" outranked
+ *   them all and turned the text of extensions' coloured buttons orange);
+ * - no cascade layers: putting the base in a layer made every extension rule beat every base rule, which the
+ *   extensions were not written for (explayouts' pages fell apart).
+ * - an extension that paints a column itself gets a compatibility rule at the end of this file.
+ */
+
+/* ---- Tokens: light (default) ------------------------------------------------------------------------------- */
+
+/* The shared tokens -- accent, ink, muted, line, soft, card, radius, spacing, fonts, each with its dark value --
+   are defined once, in components.css (loaded right after this file). The frame's own tokens follow.
+   --a4-orange, --a4-orange-dark and --a4-orange-soft are the accent's earlier names, kept for the extensions that
+   use them (expai, exp_adminui, cjw_newsletter ...); new code uses --a4-accent, --a4-accent-hover, --a4-accent-soft. */
+:root {
+  --a4-orange: var(--a4-accent);
+  --a4-orange-dark: var(--a4-accent-hover);
+  --a4-orange-soft: var(--a4-accent-soft);
+
+  /* the page slate-200 to slate-300 with the columns' edge: the white columns stand clearly off the page, as the
+     classic admin's framed boxes did */
+  --a4-page-color: #e2e8f0;
+  --a4-page-image: radial-gradient(1100px 620px at 88% -14%, rgba(241, 90, 40, 0.10), transparent 62%),
+                   radial-gradient(900px 560px at -12% 108%, rgba(59, 130, 246, 0.09), transparent 60%),
+                   linear-gradient(165deg, #e2e8f0 0%, #cbd5e1 100%);
+  --a4-header-bg: rgba(255, 255, 255, 0.82);
+  --a4-header-line: rgba(15, 23, 42, 0.07);
+  --a4-header-shadow: 0 1px 0 rgba(15, 23, 42, 0.03), 0 10px 28px rgba(15, 23, 42, 0.06);
+  --a4-header-ink: #334155;
+  --a4-header-hover: rgba(15, 23, 42, 0.05);
+  --a4-header-field: var(--a4-field);
+  --a4-header-field-line: rgba(15, 23, 42, 0.14);
+  --a4-card-bg: var(--a4-surface);   /* the three columns: white in light mode, slate in dark mode (components.css) */
+  --a4-side-bg: #f1f5f9;             /* the side columns, a shade off the white middle: navigation and content apart */
+  --a4-card-edge: rgba(15, 23, 42, 0.16);
+  /* explayouts' own navigation column: navy in both modes, with a faint light edge */
+  --a4-explayouts-nav: #1e293b;
+  --a4-explayouts-nav-edge: rgba(255, 255, 255, 0.04);
+  /* the password field's room for its show/hide toggle: a layout length, the same in both modes */
+  --a4-pw-toggle-room: 98px;
+  --a4-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 32px -6px rgba(15, 23, 42, 0.12);
+  --a4-footer-ink: #475569;   /* 5.1:1 on the page colour, also at the gradient's darkest end */
+  --a4-footer-link: #334155;
+  --a4-footer-link-hover: #1e293b;
+  --a4-brand: #f15a28;        /* the logo's orange square (parts/a4_logo.tpl), the artwork's brand color */
+  /* the environment badge (site.ini [AdminEnvironment]): fill, text and edge per level; the text 4.5:1 on the fill,
+     the edge 3:1 on the header */
+  --a4-env-development: #047857;
+  --a4-env-development-ink: #fff;
+  --a4-env-development-line: #047857;
+  --a4-env-test: #fbbf24;
+  --a4-env-test-ink: #451a03;
+  --a4-env-test-line: #b45309;
+  --a4-env-staging: #6d28d9;
+  --a4-env-staging-ink: #fff;
+  --a4-env-staging-line: #6d28d9;
+  --a4-env-production: #b91c1c;
+  --a4-env-production-ink: #fff;
+  --a4-env-production-line: #b91c1c;
+}
+
+/* ---- Tokens: dark (slate page, slate columns; the shared tokens switch in components.css) --------------------- */
+
+html[data-a4-theme="dark"] {
+  /* the page slate-950, the columns slate-900: the columns stand off it */
+  --a4-page-color: #020617;
+  --a4-page-image: radial-gradient(1100px 600px at 88% -12%, rgba(241, 90, 40, 0.26), transparent 60%),
+                   radial-gradient(900px 560px at -12% 108%, rgba(59, 130, 246, 0.20), transparent 60%),
+                   linear-gradient(160deg, #0f172a 0%, #020617 100%);
+  --a4-header-bg: rgba(15, 23, 42, 0.86);
+  --a4-header-line: rgba(255, 255, 255, 0.06);
+  --a4-header-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  --a4-header-ink: #cbd5e1;
+  --a4-header-hover: rgba(255, 255, 255, 0.08);
+  --a4-header-field: var(--a4-field);
+  --a4-header-field-line: rgba(255, 255, 255, 0.18);
+  --a4-side-bg: rgba(15, 23, 42, 0.6);             /* dark mode: the side columns a shade darker than the middle */
+  --a4-card-edge: rgba(255, 255, 255, 0.09);
+  --a4-explayouts-nav: #1e293b;
+  --a4-explayouts-nav-edge: rgba(255, 255, 255, 0.04);
+  --a4-pw-toggle-room: 98px;
+  --a4-card-shadow: 0 18px 44px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.18);
+  --a4-footer-ink: #94a3b8;
+  --a4-footer-link: #cbd5e1;
+  --a4-footer-link-hover: #fff;
+  --a4-brand: #f15a28;        /* the same artwork on dark pages */
+  --a4-env-development: #047857;
+  --a4-env-development-line: #047857;
+  --a4-env-test-line: #fbbf24;
+  --a4-env-staging: #7c3aed;
+  --a4-env-staging-line: #7c3aed;
+  --a4-env-production: #dc2626;
+  --a4-env-production-line: #dc2626;
+  --a4-env-development-ink: #fff;
+  --a4-env-test: #fbbf24;
+  --a4-env-test-ink: #451a03;
+  --a4-env-staging-ink: #fff;
+  --a4-env-production-ink: #fff;
+}
+
+/* ---- The page -------------------------------------------------------------------------------------------- */
+
+/* On html: admin3 narrows body with margins to make room for the side menus, so a background on body or #page
+   covered only the middle of the window. */
+html {
+  min-height: 100%;
+  background-color: var(--a4-page-color);
+  background-image: var(--a4-page-image);
+  background-attachment: fixed;
+}
+body,
+#page {
+  background: transparent;
+  color: var(--a4-ink);
+  font-family: var(--a4-font);
+}
+/* The side menus' outer panels: the page shows through, their inner boxes are the cards */
+#leftmenu,
+#rightmenu {
+  background-color: transparent;
+  box-shadow: none;
+}
+/* admin3 framed the columns with a grey textile border-image (1.25rem); the cards' radius and shadow replace it.
+   Only the image goes: border-image-width stays, so nothing inside moves. */
+.sidebar,
+.content-wrapper {
+  border-image-source: none;
+}
+
+/* ---- Header ---------------------------------------------------------------------------------------------- */
+
+#header {
+  background: transparent;
+  border-bottom: 1px solid var(--a4-header-line);
+  box-shadow: var(--a4-header-shadow);
+}
+/* The header's colour and blur live on a layer behind its content: a backdrop-filter on #header itself made it the
+   containing block of the fixed sidebar buttons, which then sat inside the header instead of on the window's edges. */
+#header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--a4-header-bg);
+  -webkit-backdrop-filter: saturate(160%) blur(12px);
+  backdrop-filter: saturate(160%) blur(12px);
+}
+/* On narrow windows (and at 200% zoom) admin3's menu panel lies inside the header and painted its old texture
+   over it; the texture is decoration, not an icon, so it gives way to the header's colour. */
+.navbar-menu {
+  background-color: var(--a4-header-bg);
+  background-image: none;
+}
+/* Closed, the phone menu takes no room: max-height 0 does not remove admin3's padding-top (6rem), so the closed
+   panel was still 96px tall, 32px more than the header, and laid the header's veil over the top of the page. It is
+   also out of the Tab order and of the accessibility tree (visibility), after its closing slide. */
+@media screen and (max-width: 575.98px) {
+  .navbar-menu:not(.show) {
+    padding-top: 0;
+    background-color: transparent;
+    pointer-events: none;
+    visibility: hidden;
+    transition: max-height var(--a4-duration-slow) ease, visibility 0s linear var(--a4-duration-slow);
+  }
+}
+/* the phone menu's own items (page_topmenu.tpl: its user actions and close button) are drawn below 576px only */
+.a4-phone-only { display: none; }
+/* The logo (parts/a4_logo.tpl): an inline drawing in the link's color, so the letters are dark on the light header and
+   light on the dark one; the box stays 32px high, as the old image's was, so the rows keep their heights. 24px high,
+   the full logo is 152px wide (380 x 60). */
+#header-logo .brand {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: 32px;
+  background: none;
+  color: var(--a4-ink);
+}
+.a4-logo { display: block; flex: none; }
+.a4-logo-full { width: calc(24px * 380 / 60); height: 24px; }
+.a4-logo-mark { display: none; width: 28px; height: 28px; }
+/* the inner square of the back mark: white on light pages, as in the artwork; on dark pages the surface color, so the
+   mark keeps its drawing (a light outline around a dark square, the orange square in front) instead of a white
+   block brighter than everything else on the page */
+.a4-logo-paper { fill: var(--a4-surface); }
+.a4-logo-brand { fill: var(--a4-brand); }   /* the orange square, the brand color from its token */
+@media (forced-colors: active) {
+  #header-logo .brand,
+  .a4-login-logo { color: CanvasText; }
+  .a4-logo-paper { fill: Canvas; }
+}
+#header .navbar-icon {
+  color: var(--a4-header-ink);
+}
+/* The top menu (admin3's .navbar-menu): its own selectors, so these win by loading later and no more */
+.navbar-menu li a {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  color: var(--a4-header-ink);
+  transition: background-color var(--a4-duration) ease, color var(--a4-duration) ease;
+}
+.navbar-menu li a > .a4-icon { margin-inline-end: 0.4em; }   /* menu.ini [Topmenu_<tab>] Icon */
+/* The tabs show their icons at every width: in the one-line row, in "More" and in the phone menu's tiles. A tab that
+   does not fit the row moves into "More" (admin4.js), the current page's tab last. */
+.navbar-menu li a:hover {
+  background-color: var(--a4-header-hover);
+  color: var(--a4-header-ink);
+}
+.navbar-menu li a.selected,
+.navbar-menu li a.selected:hover {
+  padding: 0.3rem 0.75rem;
+  background-color: var(--a4-accent-strong);
+  color: var(--a4-on-accent);
+  box-shadow: 0 4px 14px var(--a4-accent-soft);
+}
+.navbar-menu li a.disabled {
+  color: var(--a4-header-ink);
+  opacity: .45;
+}
+
+/* ---- The header's rows ------------------------------------------------------------------------------------------
+   From 1280px one row of 56px: logo | main menu | search | site | light/dark | user menu | logout. From 576px two rows,
+   48px for the logo and the tools, 40px for the main menu. Below 576px one row of 56px with the phone menu. The main
+   menu stays on one line at every width from 576px: ezadmin_menubar.js moves the tabs that do not fit into its "More"
+   list; without the script the row scrolls sideways. --header-height (the space the page leaves for the fixed
+   header) defaults to these heights and admin4.js sets the measured one. Until 2026-10 the menu wrapped and the
+   logout link took a third row: the header was 145px tall at 1320px. */
+:root { --header-height: 56px; }
+@media screen and (min-width: 576px) {
+  :root { --header-height: 88px; }
+  .navbar-main {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--a4-space-2) var(--a4-space-3);   /* 4 + 36 + 8px for the tools, 38px for the menu, two 1px lines: 88px */
+    padding: var(--a4-space-1) var(--a4-space-5) 0;
+  }
+  .navbar-icon,
+  .header-search-mobile {
+    display: none;
+  }
+  /* the logo's box as high as the tools (36px): the first row is as high with the logo alone as with every tool. The
+     tools stand after the main menu in the markup, so a paint of the half-parsed header drew the row 32px high and
+     the menu 4px higher, and it moved down when the search arrived (a layout shift from 576px to 1279px). */
+  .header-logo { order: 1; align-items: center; min-height: 36px; }
+  .header-search {
+    display: block;
+    order: 2;
+    margin-inline-start: auto;
+  }
+  .header-site,
+  .header-theme,
+  .header-help,
+  .header-items { order: 3; }   /* the site link first: same order, so the markup's order decides */
+  .header-user { order: 4; }
+  .navbar-menu {
+    order: 5;
+    flex: 0 0 100%;
+    min-width: 0;   /* else the panel grows to the row's full length and the row has nothing to measure or scroll */
+    height: 38px;
+    max-height: none;
+    position: static;
+    inset: auto;
+    z-index: auto;
+    padding: 0;
+    overflow: visible;
+    background-color: transparent;
+  }
+  .navbar-bar {
+    height: 100%;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--a4-space-1);
+    padding: 0 var(--a4-space-1);   /* room for the focus ring at the row's ends */
+    overflow-x: auto;   /* without the script: the row scrolls sideways */
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .navbar-bar > li {
+    flex: 0 0 auto;
+  }
+  .navbar-bar a:focus-visible { outline-offset: -3px; }   /* a scrolling row clips: the ring is drawn inside the tab */
+  /* the field gives way first, so the tools keep one row down to 576px. The rest of the row takes 487px (the
+     paddings 48, the logo 158 (114 until the inline logo), the site link, the gaps, the search button 41, light/dark
+     36, the help link 36 and its gap 12, the user menu and logout 80; 439px before the help link); 502px leaves 15px to spare,
+     so the field is 74px wide at 576px (measured: the tools keep the row) and its full 230px from 732px. */
+  #header .searchblock input.searchtext { width: clamp(4.5rem, calc(100vw - 502px), 230px); }
+  /* With the script the row never overflows (ezadmin_menubar.js moves what does not fit into "More"), so it need not
+     clip, and the "More" list can open below it. */
+  .navbar-menu.a4-nav-fits .navbar-bar { overflow: visible; }
+  .navbar-menu.a4-nav-fits .navbar-bar a:focus-visible { outline-offset: 2px; }
+  .navbar-menu li a,
+  .navbar-menu li a.selected,
+  .navbar-menu li a.selected:hover {
+    padding: var(--a4-space-1) var(--a4-space-3);
+    min-height: 28px;
+  }
+}
+@media screen and (min-width: 1280px) {
+  :root { --header-height: 56px; }
+  .navbar-main {
+    flex-wrap: nowrap;
+    min-height: 54px;   /* and the header's two 1px lines: 56px */
+    padding: 0 var(--a4-space-5);
+  }
+  .navbar-menu {
+    order: 2;
+    flex: 1 1 0;   /* the room between the logo and the tools, whatever the tabs need: measuring cannot change it */
+    height: 36px;
+  }
+  .header-search { order: 3; }
+  #header .searchblock input.searchtext { width: clamp(9rem, 13vw, 15rem); }
+}
+/* the search button as high as the field (admin3's 43px made the first row 59px) */
+#header .searchblock .searchbuttonfield {
+  width: 36px;
+  height: 36px;
+  border-width: 1px;
+  border-radius: 999px;
+}
+
+/* Phones: one row of 56px, logo | site | light/dark | user menu | logout | menu button; the menu opens under the header */
+@media screen and (max-width: 575.98px) {
+  .navbar-main {
+    flex-wrap: nowrap;
+    min-height: 54px;   /* and the header's two 1px lines: 56px */
+    gap: var(--a4-space-2);
+    padding: 0 var(--a4-space-4);
+  }
+  .header-site { margin-inline-start: auto; }   /* the tools stand together at the row's end */
+  /* the mark alone: the full logo (152px) left the row's tools 8px apart at 390px and squeezed the menu button */
+  #header-logo .a4-logo-full { display: none; }
+  #header-logo .a4-logo-mark { display: block; }
+  #header-logo .brand { justify-content: center; min-width: 36px; height: 36px; }   /* a target as large as the tools */
+  #header .navbar-icon {
+    order: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    line-height: var(--a4-leading-none);
+  }
+  /* the menu (Bootstrap Icons list) and, while it is open, the cross (x-lg): the icons of the header's other tools */
+  #header .navbar-icon > .a4-icon { width: 24px; height: 24px; }
+}
+
+/* ---- The phone menu (below 576px) --------------------------------------------------------------------------------
+   A panel under the header's row, over the page: the search first, the tabs as a grid of tiles (two or three to a
+   row, each at least 44px high, Apple's minimum for a touch target), the user's actions as a row of their own, a close
+   button at the end, within a thumb's reach. Until 2026-10 it was admin3's column of small centred links, one per row,
+   in a panel as high as 100vh that started at the window's top (padding-top: the header's height): on iOS 100vh is
+   the height with the browser's toolbars hidden, so with the toolbars shown the panel's end, and the last tabs and the
+   search, lay under the bottom toolbar and could not be scrolled to. Now the panel starts under the header and is at
+   most the visible height (100dvh, which follows the toolbars; 100vh before it for browsers without dynamic viewport
+   units) less the header; it scrolls inside, and its scrolling does not chain to the page, whose own scrolling is
+   locked while it is open. The safe area insets keep the ends clear of the rounded corners and the home indicator
+   where the page covers them (viewport-fit=cover); without that they are 0. */
+@media screen and (max-width: 575.98px) {
+  .navbar-menu {
+    inset: 100% 0 auto;   /* under the header's row instead of behind it */
+    padding: 0;
+  }
+  .navbar-menu.show {
+    max-height: calc(100vh - var(--header-height));
+    max-height: calc(100dvh - var(--header-height));
+    padding: 0;
+    background-color: var(--a4-card);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-bottom: 1px solid var(--a4-line);
+    border-radius: 0 0 var(--a4-radius) var(--a4-radius);
+    box-shadow: var(--a4-shadow-m);
+    visibility: visible;
+    transition: max-height var(--a4-duration-slow) ease, visibility 0s;
+  }
+  body.navbar-open {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  /* one scroller, the panel: admin3 let the list scroll as well */
+  .navbar-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
+    align-items: stretch;
+    gap: var(--a4-space-2);
+    overflow: visible;
+    padding: var(--a4-space-4) max(var(--a4-space-5), env(safe-area-inset-right))
+             calc(var(--a4-space-5) + env(safe-area-inset-bottom)) max(var(--a4-space-5), env(safe-area-inset-left));
+  }
+  :where([dir="rtl"]) .navbar-bar { padding: var(--a4-space-4) max(var(--a4-space-5), env(safe-area-inset-right)) calc(var(--a4-space-5) + env(safe-area-inset-bottom)) max(var(--a4-space-5), env(safe-area-inset-left)); }
+  .navbar-bar > li {
+    display: flex;
+    min-width: 0;
+  }
+  /* the search, the user's actions and the close button take a whole row */
+  .navbar-bar > :is(.header-search-mobile, .a4-phone-only) {
+    display: block;
+    grid-column: 1 / -1;
+  }
+  .navbar-bar > .header-search-mobile { padding-bottom: var(--a4-space-2); }
+  .header-search-mobile .searchblock input.searchtext {
+    min-height: 44px;
+    padding-inline-start: calc(var(--a4-space-7) - var(--a4-space-1));   /* 44px: room for the scope button */
+  }
+  #header #searchscope-mobile {   /* the scope button: 40 x 40px inside the 44px field */
+    inset-inline-start: 2px;
+    width: 40px;
+    height: 40px;
+    margin-top: calc(var(--a4-space-1) - var(--a4-space-5));   /* -20px: centred on the field */
+    border-radius: 999px;
+  }
+  #header .header-search-mobile .searchblock .searchbuttonfield {
+    width: 44px;
+    height: 44px;
+  }
+  /* a tab is a tile: the whole cell is the target, its name may wrap */
+  .navbar-menu .navbar-bar > li > a,
+  .navbar-menu .navbar-bar > li > a.selected,
+  .navbar-menu .navbar-bar > li > a.selected:hover {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: var(--a4-space-2) var(--a4-space-3);
+    border: 1px solid var(--a4-line);
+    border-radius: var(--a4-radius-s);
+    font-size: var(--a4-text-m);
+    line-height: var(--a4-leading-tight);
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+  .navbar-menu .navbar-bar > li > a:not(.selected) { background-color: var(--a4-soft); }
+  .navbar-menu .navbar-bar > li > a:not(.selected):hover {
+    border-color: var(--a4-line-strong);
+    background-color: var(--a4-header-hover);
+  }
+  .navbar-menu .navbar-bar > li > a.selected { border-color: var(--a4-accent-strong); font-weight: var(--a4-weight-strong); }
+  .navbar-menu .navbar-bar a:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+  /* a tab with an icon (menu.ini [Topmenu_<tab>] Icon) stacks it above its name, like the user's action tiles below,
+     so a wrapped name never leaves the icon alone at a line's end */
+  .navbar-menu .navbar-bar > li > a:has(> .a4-icon) { flex-direction: column; gap: var(--a4-space-1); }
+  .navbar-menu .navbar-bar > li > a > .a4-icon { width: 18px; height: 18px; margin: 0; }   /* as the action tiles' icons */
+
+  /* the user's actions: the name, then their buttons side by side, two to a row (one at 200% text) */
+  .a4-phone-user {
+    margin-top: var(--a4-space-2);
+    padding-top: var(--a4-space-4);
+    border-top: 1px solid var(--a4-line);
+  }
+  .a4-phone-user-name {
+    display: flex;
+    margin: 0 0 var(--a4-space-2);
+    font-size: var(--a4-text-m);
+    font-weight: var(--a4-weight-strong);
+    color: var(--a4-ink);
+  }
+  .a4-phone-user-name > a,
+  .a4-phone-user-name { align-items: center; gap: var(--a4-space-2); }
+  .navbar-menu .a4-phone-user-name > a {
+    display: inline-flex;
+    min-height: 44px;
+    padding: 0 var(--a4-space-2);
+    margin-inline-start: calc(-1 * var(--a4-space-2));
+    border-radius: var(--a4-radius-s);
+    color: var(--a4-ink);
+    white-space: normal;
+  }
+  .a4-phone-user-login { color: var(--a4-muted); font-weight: normal; }
+  .a4-phone-user-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    gap: var(--a4-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .a4-phone-user-links > li { display: flex; flex: 1 1 auto; }
+  .navbar-menu .a4-phone-user-links a,
+  .a4-phone-user-links .disabled,
+  .a4-phone-close-button {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: var(--a4-space-2);
+    min-height: 44px;
+    margin: 0;
+    padding: var(--a4-space-2) var(--a4-space-4);
+    border: 1px solid var(--a4-line-strong);
+    border-radius: var(--a4-radius-s);
+    background-color: var(--a4-card);
+    color: var(--a4-ink);
+    font: inherit;
+    font-size: var(--a4-text-m);
+    line-height: var(--a4-leading-tight);
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    cursor: pointer;
+  }
+  /* a user action's icon above its name: the names are long ("My e-mail preferences") and the tiles narrow */
+  .navbar-menu .a4-phone-user-links a,
+  .a4-phone-user-links .disabled {
+    flex-direction: column;
+    gap: var(--a4-space-1);
+    padding: var(--a4-space-2);
+  }
+  .a4-phone-close-cross { font-size: var(--a4-text-xl); line-height: var(--a4-leading-none); }
+  .navbar-menu .a4-phone-user-links a:hover,
+  .a4-phone-close-button:hover {
+    border-color: var(--a4-accent);
+    background-color: var(--a4-card);
+    color: var(--a4-ink);
+  }
+  .a4-phone-user-links .disabled { opacity: .45; cursor: default; }
+  .a4-phone-user-links .a4-icon,
+  .a4-phone-user-name .a4-icon,
+  .a4-phone-close-button .a4-icon { width: 18px; height: 18px; flex: none; }
+  .a4-phone-close { padding-top: var(--a4-space-2); }
+  .a4-phone-close-button { width: 100%; background-color: var(--a4-soft); }
+  .a4-phone-close-button:focus-visible,
+  .navbar-menu .a4-phone-user-links a:focus-visible,
+  .navbar-menu .a4-phone-user-name > a:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+
+  /* the header's user menu and logout button give way to the menu's row of user actions (admin4l's header, which has
+     no such row, keeps them) */
+  .navbar-main:has(.a4-phone-user) > .header-user { display: none; }
+  /* the open menu's button shows a cross */
+  #header .navbar-icon > .a4-bi-x-lg,
+  #header .navbar-icon[aria-expanded="true"] > .a4-bi-list { display: none; }
+  #header .navbar-icon[aria-expanded="true"] > .a4-bi-x-lg { display: inline-block; }
+  #header .navbar-icon:focus-visible {
+    outline: 3px solid var(--a4-ring);
+    outline-offset: 2px;
+    border-radius: var(--a4-radius-s);
+  }
+}
+@media screen and (max-width: 575.98px) and (prefers-reduced-motion: reduce) {
+  .navbar-menu,
+  .navbar-menu:not(.show),
+  .navbar-menu.show { transition: none; }   /* no slide, and closed means hidden at once */
+}
+@media screen and (max-width: 575.98px) and (forced-colors: active) {
+  .navbar-menu.show { border: 1px solid CanvasText; }
+  .navbar-menu .navbar-bar > li > a,
+  .navbar-menu .a4-phone-user-links a,
+  .a4-phone-close-button { border-color: ButtonText; }
+  /* the current tab: a heavier edge and underline, not only its fill */
+  .navbar-menu .navbar-bar > li > a.selected { border: 3px solid Highlight; text-decoration: underline; }
+}
+
+/* ---- The environment badge ----------------------------------------------------------------------------------
+   parts/a4_environment_badge.tpl, beside the logo and on the sign-in page; only with site.ini [AdminEnvironment]
+   Level set. A filled pill in the level's color with the name in capitals (and, for signed-in users, the release).
+   BadgeDisplay=hover (.a4-env-hover, the default): out of the flow and clipped to nothing, so the header looks and
+   measures as without a badge; it shows beside the logo only while a fine pointer that can hover rests on the logo
+   link (or on the pill itself, so the pointer can move onto it) or the link has the keyboard focus, and Escape
+   hides it again (WCAG 1.4.13: hoverable, persistent, dismissible). That is for a mouse or a trackpad only: on a
+   touch screen, which cannot hover, the badge stands in the row as with always (the short code up to 767px).
+   Clipped, not display: none, so screen readers read it (the link names it in aria-describedby).
+   BadgeDisplay=always (.a4-env-always): in the row, 24px in the header's 36px row. Up to 767px the short code (DEV,
+   TEST, STAGE, PROD; the logo is the mark alone then), from 768px the name. What is not shown stays for screen
+   readers (the name) or in the title (the release). The search field gives the badge its room up to 1279px
+   (--a4-env-room); from 1280px the main menu does, its tabs going into "More". */
+.a4-env {
+  --a4-env-bg: var(--a4-env-production);
+  --a4-env-fg: var(--a4-env-production-ink);
+  --a4-env-edge: var(--a4-env-production-line);
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  align-self: center;
+  gap: var(--a4-space-1);
+  min-width: 0;
+  max-width: 13rem;
+  height: 24px;
+  padding: 0 var(--a4-space-2);
+  border: 1px solid var(--a4-env-edge);
+  border-radius: 999px;
+  background-color: var(--a4-env-bg);
+  color: var(--a4-env-fg);
+  font-family: var(--a4-font);
+  font-size: var(--a4-text-xs);
+  font-weight: var(--a4-weight-bold);
+  line-height: var(--a4-leading-none);
+  letter-spacing: var(--a4-tracking);
+  white-space: nowrap;
+  cursor: default;
+}
+.a4-env-development { --a4-env-bg: var(--a4-env-development); --a4-env-fg: var(--a4-env-development-ink); --a4-env-edge: var(--a4-env-development-line); }
+.a4-env-test { --a4-env-bg: var(--a4-env-test); --a4-env-fg: var(--a4-env-test-ink); --a4-env-edge: var(--a4-env-test-line); }
+.a4-env-staging { --a4-env-bg: var(--a4-env-staging); --a4-env-fg: var(--a4-env-staging-ink); --a4-env-edge: var(--a4-env-staging-line); }
+.a4-env-production { --a4-env-bg: var(--a4-env-production); --a4-env-fg: var(--a4-env-production-ink); --a4-env-edge: var(--a4-env-production-line); }
+.a4-env-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+/* the name shrinks only after the release is gone to an ellipsis */
+.a4-env-name,
+.a4-env-release {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.a4-env-name { flex: 0 1 auto; text-transform: uppercase; }
+.a4-env-short { display: none; }
+.a4-env-release {
+  flex: 0 1000 auto;
+  padding-inline-start: var(--a4-space-1);
+  border-inline-start: 1px solid currentColor;
+  font-weight: var(--a4-weight-medium);
+  letter-spacing: 0;
+}
+.header-logo:has(> .a4-env-always) { gap: var(--a4-space-2); }
+/* hover, with a fine pointer that can hover (a mouse, a trackpad): positioned beside the logo (the logo box and the
+   sign-in page's row are its reference), taking no room. Every other pointer (touch screens, a stylus, none) gets the
+   badge in the row, as with always (the rules below the hover ones): a tap cannot hover, and the information must
+   not depend on it (WCAG 1.4.13). */
+@media (hover: hover) and (pointer: fine) {
+  .header-logo:has(> .a4-env-hover),
+  .a4-login-top:has(> .a4-env-hover) { position: relative; }
+  .a4-login-top:has(> .a4-env-hover) { align-self: flex-start; }   /* the row as wide as the logo: the pill starts after it */
+  .a4-env-hover {
+    position: absolute;
+    z-index: var(--a4-z-popover);
+    top: 50%;
+    inset-inline-start: calc(100% + var(--a4-space-2));
+    max-width: 18rem;
+    translate: 0 -50%;   /* centered on the logo */
+    box-shadow: var(--a4-shadow-m);
+    clip-path: inset(50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* the gap between the logo and the pill belongs to the pill, so the pointer can cross it without losing it */
+  .a4-env-hover::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    inset-inline-end: 100%;
+    bottom: -1px;
+    width: calc(var(--a4-space-2) + 1px);
+  }
+  /* shown while the pointer rests on the logo or on the pill, or the logo has the keyboard focus; Escape hides it
+     until the pointer or the focus comes back (.a4-env-dismissed, admin4.js) */
+  .brand:hover + .a4-env-hover:not(.a4-env-dismissed),
+  .brand:focus-visible + .a4-env-hover:not(.a4-env-dismissed),
+  .a4-login-logo:hover + .a4-env-hover:not(.a4-env-dismissed),
+  .a4-login-logo:focus-visible + .a4-env-hover:not(.a4-env-dismissed),
+  .a4-env-hover:not(.a4-env-dismissed):hover {
+    clip-path: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+/* Where the main menu follows the logo in its row (from 1280px) or the row is full (phones), the pill hangs under
+   the logo instead, so it covers no tab; from 576 to 1279px, and on the sign-in page, the room beside the logo is free */
+@media screen and (hover: hover) and (pointer: fine) and (max-width: 575.98px), screen and (hover: hover) and (pointer: fine) and (min-width: 1280px) {
+  #header .a4-env-hover {
+    top: calc(100% + var(--a4-space-2));
+    inset-inline-start: 0;
+    translate: none;
+  }
+  #header .a4-env-hover::before {
+    top: auto;
+    inset-inline-end: 0;
+    bottom: 100%;
+    inset-inline-start: 0;
+    width: auto;
+    height: calc(var(--a4-space-2) + 1px);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .brand:hover + .a4-env-hover,
+  .brand:focus-visible + .a4-env-hover,
+  .a4-login-logo:hover + .a4-env-hover,
+  .a4-login-logo:focus-visible + .a4-env-hover { animation: a4-env-in .12s ease-out; }
+}
+/* hover on a touch screen (or any pointer that cannot hover finely): in the row, as always; the rules that give it
+   its room follow those of always below, with the same widths */
+@media (not ((hover: hover) and (pointer: fine))) {
+  .header-logo:has(> .a4-env-hover) { gap: var(--a4-space-2); }
+}
+@keyframes a4-env-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* Up to 767px: the short code in words, no dot, so the environment is never told by its color alone (phones too:
+   the logo is the mark alone there, which leaves the room) */
+@media screen and (max-width: 767.98px) {
+  #header .a4-env-always { max-width: 4rem; padding: 0 var(--a4-space-2); }
+  #header .a4-env-always .a4-env-dot { display: none; }
+  #header .a4-env-always .a4-env-short { display: block; overflow: hidden; text-overflow: ellipsis; }
+  #header .a4-env-always .a4-env-name,
+  #header .a4-env-always .a4-env-release {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    border: 0;
+  }
+  #header:has(.a4-env-always) { --a4-env-room: calc(4rem + var(--a4-space-2) - 122px); }   /* the code, less the 122px the logo gives up below */
+}
+/* 576 to 767px with a badge: the logo is the mark alone, as on phones (36px instead of 152px), so the search field
+   keeps its width beside the short code */
+@media screen and (min-width: 576px) and (max-width: 767.98px) {
+  #header:has(.a4-env-always) #header-logo .a4-logo-full { display: none; }
+  #header:has(.a4-env-always) #header-logo .a4-logo-mark { display: block; }
+  #header:has(.a4-env-always) #header-logo .brand { justify-content: center; min-width: 36px; height: 36px; }
+}
+@media screen and (min-width: 768px) and (max-width: 1279.98px) {
+  #header:has(.a4-env-always) { --a4-env-room: calc(13rem + var(--a4-space-2)); }
+}
+@media screen and (min-width: 1280px) {
+  #header .a4-env-always { max-width: 18rem; }   /* the main menu gives the room, its last tabs going into "More" */
+}
+@media screen and (min-width: 576px) and (max-width: 1279.98px) {
+  #header:has(.a4-env-always) .searchblock input.searchtext { width: clamp(5.5rem, calc(100vw - 502px - var(--a4-env-room)), 230px); }
+}
+/* the same for hover where the pointer cannot hover finely (touch screens): the badge is in the row there */
+@media screen and (max-width: 767.98px) and (not ((hover: hover) and (pointer: fine))) {
+  #header .a4-env-hover { max-width: 4rem; padding: 0 var(--a4-space-2); }
+  #header .a4-env-hover .a4-env-dot { display: none; }
+  #header .a4-env-hover .a4-env-short { display: block; overflow: hidden; text-overflow: ellipsis; }
+  #header .a4-env-hover .a4-env-name,
+  #header .a4-env-hover .a4-env-release {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    border: 0;
+  }
+  #header:has(.a4-env-hover) { --a4-env-room: calc(4rem + var(--a4-space-2) - 122px); }
+}
+@media screen and (min-width: 576px) and (max-width: 767.98px) and (not ((hover: hover) and (pointer: fine))) {
+  #header:has(.a4-env-hover) #header-logo .a4-logo-full { display: none; }
+  #header:has(.a4-env-hover) #header-logo .a4-logo-mark { display: block; }
+  #header:has(.a4-env-hover) #header-logo .brand { justify-content: center; min-width: 36px; height: 36px; }
+}
+@media screen and (min-width: 768px) and (max-width: 1279.98px) and (not ((hover: hover) and (pointer: fine))) {
+  #header:has(.a4-env-hover) { --a4-env-room: calc(13rem + var(--a4-space-2)); }
+}
+@media screen and (min-width: 1280px) and (not ((hover: hover) and (pointer: fine))) {
+  #header .a4-env-hover { max-width: 18rem; }
+}
+@media screen and (min-width: 576px) and (max-width: 1279.98px) and (not ((hover: hover) and (pointer: fine))) {
+  #header:has(.a4-env-hover) .searchblock input.searchtext { width: clamp(5.5rem, calc(100vw - 502px - var(--a4-env-room)), 230px); }
+}
+/* the sign-in page: the name beside the logo at every width (it has the room), no release (nobody is signed in);
+   with hover, as in the header */
+.a4-login-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--a4-space-3);
+}
+@media (forced-colors: active) {
+  .a4-env {
+    border-color: CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+    forced-color-adjust: none;
+  }
+  .a4-env-dot { background-color: CanvasText; }
+  .a4-env-production { border-width: 2px; }
+}
+
+/* "More": the tabs the one-line menu has no room for, in a list under the button (a disclosure: aria-expanded,
+   aria-controls; Escape closes it and gives the focus back). The button looks like a tab, and like the selected tab
+   when the current page's tab is in its list. */
+.a4-nav-more { position: relative; }
+.a4-nav-more[hidden],
+.a4-nav-more-list[hidden] { display: none; }
+.a4-nav-more-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--a4-space-1);
+  min-height: 28px;
+  margin: 0;
+  padding: var(--a4-space-1) var(--a4-space-3);
+  border: 0;
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--a4-header-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.a4-nav-more-toggle:hover,
+.a4-nav-more-toggle[aria-expanded="true"] { background-color: var(--a4-header-hover); }
+.a4-nav-more-toggle:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+.a4-nav-more-toggle .a4-icon { width: 12px; height: 12px; transition: transform var(--a4-duration) ease; }
+.a4-nav-more-toggle[aria-expanded="true"] .a4-icon { transform: rotate(180deg); }
+.a4-nav-more-toggle:disabled { opacity: .45; cursor: default; background-color: transparent; }
+.a4-nav-more-toggle.has-current {
+  background-color: var(--a4-accent-strong);
+  color: var(--a4-on-accent);
+}
+.a4-nav-more-list,
+.a4-user-menu {
+  position: absolute;
+  top: calc(100% + var(--a4-space-2));
+  inset-inline-end: 0;
+  z-index: var(--a4-z-popover);
+  min-width: 13rem;
+  max-height: calc(100vh - var(--header-height) - var(--a4-space-5));
+  max-height: calc(100dvh - var(--header-height) - var(--a4-space-5));   /* iOS: the visible height, not the one with the bars collapsed */
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--a4-space-1);
+  list-style: none;
+  background-color: var(--a4-card);
+  border: 1px solid var(--a4-line);
+  border-radius: var(--a4-radius-s);
+  box-shadow: var(--a4-shadow-m);
+  color: var(--a4-ink);
+  text-align: start;
+}
+.a4-nav-more-list > li { margin: 0; }
+.navbar-menu .a4-nav-more-list li a,
+.navbar-menu .a4-nav-more-list li a.selected,
+.navbar-menu .a4-nav-more-list li a.selected:hover {
+  display: flex;
+  justify-content: flex-start;
+  min-height: 32px;
+  padding: var(--a4-space-1) var(--a4-space-3);
+  border-radius: var(--a4-radius-s);
+  color: var(--a4-ink);
+  box-shadow: none;
+}
+.navbar-menu .a4-nav-more-list li a:hover { background-color: var(--a4-soft); }
+.navbar-menu .a4-nav-more-list li a.selected,
+.navbar-menu .a4-nav-more-list li a.selected:hover {
+  background-color: var(--a4-accent-strong);
+  color: var(--a4-on-accent);
+}
+.navbar-menu .a4-nav-more-list li a:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: -3px; }
+
+/* The site link, the help link, the user menu and the logout button: round icon buttons as high as light/dark and the search field (36px, more
+   than the 32px a header control is meant to have at least), in the header's colours */
+.header-site,
+.header-help,
+.header-user {
+  display: flex;
+  align-items: center;
+  gap: var(--a4-space-2);
+}
+.a4-user-menu-wrap { position: relative; }
+.a4-header-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--a4-header-field-line);
+  border-radius: 999px;
+  background-color: var(--a4-header-field);
+  color: var(--a4-header-ink);
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color var(--a4-duration) ease, box-shadow var(--a4-duration) ease;
+}
+.a4-header-btn:hover { border-color: var(--a4-orange); color: var(--a4-header-ink); }
+.a4-header-btn:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+.a4-header-btn[aria-expanded="true"] { border-color: var(--a4-accent); background-color: var(--a4-accent-soft); }
+.a4-header-btn .a4-icon { width: 18px; height: 18px; }
+/* the "?" on the help's own pages (parts/a4_header_help.tpl), marked as a current tab is */
+.header-help.is-current .a4-header-btn { border-color: var(--a4-accent); background-color: var(--a4-accent-soft); color: var(--a4-accent); }
+.a4-header-btn.disabled { opacity: .45; cursor: default; pointer-events: none; }
+.a4-user-menu[hidden] { display: none; }
+.a4-user-menu-name {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 var(--a4-space-1);
+  padding: var(--a4-space-2) var(--a4-space-3);
+  border-bottom: 1px solid var(--a4-line);
+}
+.a4-user-menu-display { font-weight: var(--a4-weight-strong); overflow-wrap: anywhere; }
+.a4-user-menu-login { color: var(--a4-muted); font-size: var(--a4-text-xs); }
+/* The name as a link to the user's own object: the whole name block is the target, hover and focus as the links below */
+.a4-user-menu-self {
+  display: flex;
+  flex-direction: column;
+  margin: calc(-1 * var(--a4-space-2)) calc(-1 * var(--a4-space-3));
+  padding: var(--a4-space-2) var(--a4-space-3);
+  border-radius: var(--a4-radius-s);
+  color: var(--a4-ink);
+  text-decoration: none;
+}
+.a4-user-menu-self:hover { background-color: var(--a4-soft); color: var(--a4-ink); }
+.a4-user-menu-self:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: -3px; }
+.a4-user-menu-links { margin: 0; padding: 0; list-style: none; }
+.a4-user-menu-links li { margin: 0; }
+/* li > : not the icon inside a link (the icons of the phone menu's action tiles, parts/a4_header_user.tpl) */
+.a4-user-menu-links li > :is(a, span) {
+  display: flex;
+  align-items: center;
+  gap: var(--a4-space-2);
+  min-height: 32px;
+  padding: var(--a4-space-1) var(--a4-space-3);
+  border-radius: var(--a4-radius-s);
+  color: var(--a4-ink);
+  text-decoration: none;
+}
+.a4-user-menu-links a:hover { background-color: var(--a4-soft); color: var(--a4-ink); }
+.a4-user-menu-links a:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: -3px; }
+.a4-user-menu-links span.disabled { color: var(--a4-disabled); }
+/* The site menu (parts/a4_header_site.tpl): the globe as a disclosure, in the place of the site link; a panel as the
+   user menu's, a little wider for the addresses. Each entry: the name, then identifier, locale and the address. */
+.a4-site-menu-wrap { position: relative; }
+.a4-site-menu-wrap[hidden],
+.a4-header-btn[hidden],
+.a4-site-menu[hidden] { display: none; }
+.a4-site-menu {
+  position: absolute;
+  top: calc(100% + var(--a4-space-2));
+  inset-inline-end: 0;
+  z-index: var(--a4-z-popover);
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 16rem;
+  max-width: min(26rem, calc(100vw - 2 * var(--a4-space-4)));
+  max-height: calc(100vh - var(--header-height) - var(--a4-space-5));
+  max-height: calc(100dvh - var(--header-height) - var(--a4-space-5));   /* iOS: 100vh is the height with the bars collapsed */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--a4-space-1);
+  background-color: var(--a4-card);
+  border: 1px solid var(--a4-line);
+  border-radius: var(--a4-radius-s);
+  box-shadow: var(--a4-shadow-m);
+  color: var(--a4-ink);
+  text-align: start;
+}
+.a4-site-menu a {
+  display: flex;
+  flex-direction: column;
+  gap: var(--a4-space-1);
+  min-height: var(--a4-control-h);
+  padding: var(--a4-space-1) var(--a4-space-3);
+  border-radius: var(--a4-radius-s);
+  color: var(--a4-ink);
+  text-decoration: none;
+}
+.a4-site-menu a:hover { background-color: var(--a4-soft); color: var(--a4-ink); }
+.a4-site-menu a:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: -3px; }
+/* the first entry opens the site, as the globe did: set apart from the list */
+.a4-site-menu .a4-site-menu-front {
+  margin-bottom: var(--a4-space-1);
+  background-color: var(--a4-accent-soft);
+}
+.a4-site-menu .a4-site-menu-front .a4-site-menu-name { font-weight: var(--a4-weight-strong); }
+.a4-site-menu a[aria-current="true"] { box-shadow: inset 3px 0 0 var(--a4-accent); }
+:where([dir="rtl"]) .a4-site-menu a[aria-current="true"] { box-shadow: inset -3px 0 0 var(--a4-accent); }
+.a4-site-menu-name { overflow-wrap: anywhere; }
+.a4-site-menu-meta,
+.a4-site-menu-url {
+  color: var(--a4-muted);
+  font-size: var(--a4-text-xs);
+  overflow-wrap: anywhere;
+}
+.a4-site-menu-here { font-weight: var(--a4-weight-strong); color: var(--a4-ink); }
+.a4-site-menu-heading {
+  margin: var(--a4-space-2) 0 0;
+  padding: var(--a4-space-2) var(--a4-space-3) var(--a4-space-1);
+  border-top: 1px solid var(--a4-line);
+  color: var(--a4-muted);
+  font-size: var(--a4-text-xs);
+  font-weight: var(--a4-weight-strong);
+  letter-spacing: var(--a4-tracking);
+  text-transform: uppercase;
+}
+.a4-site-menu-list { margin: 0; padding: 0; list-style: none; }
+.a4-site-menu-list li { margin: 0; }
+/* The header items of the extensions (parts/a4_header_item.tpl, design.ini [AdminHeaderSettings] HeaderItems[]): round
+   tools as Help, side by side; the count on the button's corner, in the accent's colours, hidden at 0. The count is
+   also in the button's name, so the badge itself is aria-hidden. */
+.header-items,
+.header-item {
+  display: flex;
+  align-items: center;
+  gap: var(--a4-space-2);
+}
+.a4-header-item-toggle { position: relative; }
+.a4-header-count {
+  position: absolute;
+  top: calc(-1 * var(--a4-space-1));
+  inset-inline-end: calc(-1 * var(--a4-space-1));
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--a4-space-1);
+  border: 1px solid var(--a4-card);
+  border-radius: 999px;
+  background-color: var(--a4-accent-strong);
+  color: var(--a4-on-accent);
+  font-size: var(--a4-text-xs);
+  font-weight: var(--a4-weight-bold);
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+.a4-header-count[hidden],
+.a4-header-panel-empty[hidden] { display: none; }
+.a4-header-panel { min-width: 18rem; }
+.a4-header-panel .a4-header-panel-heading { margin-top: 0; border-top: 0; }
+.a4-header-panel-empty {
+  margin: 0;
+  padding: var(--a4-space-2) var(--a4-space-3);
+  color: var(--a4-muted);
+}
+.a4-header-panel .a4-header-panel-all { margin: var(--a4-space-1) 0 0; }
+@media (forced-colors: active) {
+  .a4-header-count {
+    border-color: CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+/* The Help menu (parts/a4_header_help.tpl): the site menu's panel and entries, with a search of the help on top and
+   the Help center at the end */
+.a4-help-menu { min-width: 18rem; }
+.a4-help-menu-search {
+  display: flex;
+  gap: var(--a4-space-2);
+  margin: 0 0 var(--a4-space-1);
+  padding: var(--a4-space-2);
+}
+.a4-help-menu-search .a4-input { flex: 1 1 auto; min-width: 0; }
+.a4-help-menu-search .a4-btn { flex: 0 0 auto; }
+/* the Help center, right below the search, set apart from the page's own help by a line */
+.a4-site-menu .a4-help-menu-center {
+  margin-bottom: var(--a4-space-1);
+  border-bottom: 1px solid var(--a4-line);
+  border-radius: var(--a4-radius-s) var(--a4-radius-s) 0 0;
+  font-weight: var(--a4-weight-strong);
+}
+/* Phones: the globe stands mid-row, so the panel is placed under the header, the window's width less the gutters */
+@media screen and (max-width: 575.98px) {
+  .a4-site-menu {
+    position: fixed;
+    top: calc(var(--header-height) + var(--a4-space-2));
+    inset-inline-start: var(--a4-space-4);
+    inset-inline-end: var(--a4-space-4);
+    z-index: var(--a4-z-menu);   /* over the sidebar tabs on the window's edges, as the mega menu */
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+}
+@media (forced-colors: active) {
+  .a4-header-btn,
+  .a4-nav-more-list,
+  .a4-user-menu { border-color: ButtonText; }
+  .a4-site-menu { border-color: ButtonText; }
+  .a4-site-menu .a4-site-menu-front { border: 1px solid ButtonText; }
+  .a4-site-menu a[aria-current="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .a4-site-menu a:hover { text-decoration: underline; }
+  .a4-header-btn[aria-expanded="true"],
+  .a4-nav-more-toggle[aria-expanded="true"],
+  .a4-nav-more-toggle.has-current { outline: 2px solid Highlight; }
+  /* the hover background is dropped in forced colors: an underline shows the pointer on a user menu link */
+  .a4-user-menu-links a:hover,
+  .a4-user-menu-self:hover { text-decoration: underline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .a4-nav-more-toggle .a4-icon { transition: none; }
+}
+
+/* The mega menu (prototype, opt-in: menu.ini [TopAdminMenu] MegaMenuTabs[]; page_topmenuitem.tpl, a4_mega_menu.js):
+   a small disclosure button beside its tab and a card under the header with a choice of the links of the tab's left
+   menu in their groups: up to three groups side by side, each 17rem wide, so a short choice makes a narrower card,
+   centred under the header. From 576px, where the main menu is one line (the second header row up to 1279px, so also
+   at 960px with 200% zoom): below that (the phone menu), and in the "More" list, the button is not drawn and the tab
+   is a plain link. */
+.a4-mega-toggle,
+.a4-mega-panel { display: none; }
+@media screen and (min-width: 576px) {
+  /* the button is a caret inside the tab's pill, in its end padding (24px instead of 12px): a tab with a mega menu is
+     12px wider than one without (26px with the button beside it until 6.0.15), and a selected tab keeps its pill, the
+     caret in it. The tab stays a link (Enter follows it); the caret is the button (Enter, Space, ArrowDown open). */
+  .navbar-bar > li.a4-mega-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .navbar-menu .navbar-bar > li.a4-mega-item > a,
+  .navbar-menu .navbar-bar > li.a4-mega-item > a.selected,
+  .navbar-menu .navbar-bar > li.a4-mega-item > a.selected:hover { padding-inline-end: var(--a4-space-5); }
+  .navbar-bar > li.a4-mega-item > .a4-mega-toggle {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 50%;
+    margin-top: calc(-1 * var(--a4-space-3));
+  }
+  .navbar-bar > li.a4-mega-item > a.selected + .a4-mega-toggle { color: var(--a4-on-accent); }
+  .a4-mega-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background-color: transparent;
+    color: var(--a4-header-ink);
+    cursor: pointer;
+  }
+  .a4-mega-toggle:hover,
+  .a4-mega-toggle[aria-expanded="true"] { background-color: var(--a4-header-hover); }
+  .a4-mega-toggle:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+  .a4-mega-toggle .a4-icon { width: 12px; height: 12px; transition: transform var(--a4-duration) ease; }
+  .a4-mega-toggle[aria-expanded="true"] .a4-icon { transform: rotate(180deg); }
+  .a4-nav-more-list .a4-mega-toggle,
+  .a4-nav-more-list .a4-mega-panel { display: none; }
+
+  .a4-mega-panel {
+    display: block;
+    position: fixed;
+    top: calc(var(--header-height) + var(--a4-space-2));
+    inset-inline-start: var(--a4-space-5);
+    inset-inline-end: var(--a4-space-5);
+    z-index: var(--a4-z-menu);   /* over the sidebar tabs on the window's edges, as a context menu */
+    box-sizing: border-box;
+    width: fit-content;   /* as wide as its groups need; centred by the auto margins */
+    max-width: min(var(--a4-content-max), calc(100vw - 2 * var(--a4-space-5)));
+    max-height: calc(100vh - var(--header-height) - var(--a4-space-6));
+    max-height: calc(100dvh - var(--header-height) - var(--a4-space-6));
+    margin-inline: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--a4-space-5);
+    background-color: var(--a4-card);
+    border: 1px solid var(--a4-line);
+    border-radius: var(--a4-radius-s);
+    box-shadow: var(--a4-shadow-m);
+    color: var(--a4-ink);
+    text-align: start;
+    white-space: normal;
+  }
+  .a4-mega-panel[hidden] { display: none; }
+  /* under its own tab (a4_mega_menu.js sets --a4-mega-start: the tab's start edge, kept inside the window with the
+     margin of the centred card, --a4-space-5); right to left the start is the right edge. Without the script the
+     panel stays centred under the header. */
+  .a4-mega-panel.is-anchored {
+    inset-inline-start: var(--a4-mega-start, var(--a4-space-5));
+    inset-inline-end: auto;
+    margin-inline: 0;
+  }
+  /* the hover bridge: the gap between the header and the card belongs to the panel, so the mouse crossing it does
+     not leave the menu (the script's 400 ms close delay covers the rest of the way from the tab) */
+  .a4-mega-panel::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
+    bottom: 100%;
+    height: calc(var(--a4-space-2) + 1px);
+  }
+  /* up to three groups side by side: three columns of 17rem and their gaps, then the next row */
+  .a4-mega-groups {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--a4-space-5) var(--a4-space-6);
+    max-width: calc(3 * 17rem + 2 * var(--a4-space-6));
+  }
+  .a4-mega-group {
+    flex: 0 0 17rem;
+    margin: 0;
+  }
+  /* menu.ini [Topmenu_<tab>] MegaMenuLayout=wide (the Dashboard): a long choice in up to four balanced columns of
+     15rem, so it fits the window's height instead of scrolling: the card takes the width of four columns where the
+     window has it, three at 960px (200% zoom), two below; a group is never split between two columns */
+  .a4-mega-panel.a4-mega-wide {
+    width: min(calc(4 * 15rem + 3 * var(--a4-space-5) + 2 * var(--a4-space-5) + 2px), calc(100vw - 2 * var(--a4-space-5)));
+    max-width: none;
+  }
+  .a4-mega-wide .a4-mega-groups {
+    display: block;
+    max-width: none;
+    columns: 15rem 4;
+    column-gap: var(--a4-space-5);
+  }
+  .a4-mega-wide .a4-mega-group {
+    break-inside: avoid;
+    margin-bottom: var(--a4-space-4);
+  }
+  .a4-mega-group-title {
+    margin: 0 0 var(--a4-space-1);
+    padding: 0 var(--a4-space-2);
+    color: var(--a4-muted);
+    font-size: var(--a4-text-xs);
+    font-weight: var(--a4-weight-heading);
+    letter-spacing: var(--a4-tracking);
+    line-height: var(--a4-leading-tight);
+    text-transform: uppercase;
+  }
+  .a4-mega-links {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* the icon beside the name, the description under it, whole (two lines and more if need be); the name is the link,
+     stretched over the entry */
+  .navbar-bar .a4-mega-links > li.a4-mega-link {
+    position: relative;
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    column-gap: var(--a4-space-2);
+    align-items: start;
+    min-height: 28px;
+    margin: 0;
+    padding: var(--a4-space-1) var(--a4-space-2);
+    border-radius: var(--a4-radius-s);
+    font-size: var(--a4-text-s);
+    line-height: var(--a4-leading-tight);
+  }
+  .navbar-bar .a4-mega-links > li.a4-mega-link:hover { background-color: var(--a4-soft); }
+  .a4-mega-link > .a4-icon {
+    grid-row: 1 / span 2;
+    margin-top: 1px;
+    width: 16px;
+    height: 16px;
+    color: var(--a4-accent-text);
+  }
+  .navbar-menu .a4-mega-link a,
+  .navbar-menu .a4-mega-link a:hover,
+  .a4-mega-name {
+    display: block;
+    grid-column: 2;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+    background-color: transparent;
+    color: var(--a4-ink);
+    font-size: inherit;
+    font-weight: var(--a4-weight-strong);
+    text-decoration: none;
+    white-space: normal;
+    justify-content: flex-start;
+  }
+  .navbar-menu .a4-mega-link a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  /* the focus ring is drawn around the line */
+  .navbar-menu .a4-mega-link a:focus-visible { outline: 2px solid transparent; }
+  .navbar-menu .a4-mega-link a:focus-visible::after { outline: 3px solid var(--a4-ring); outline-offset: -3px; }
+  .navbar-menu .a4-mega-link a[aria-current="page"] { color: var(--a4-accent-text); }
+  .a4-mega-link.is-disabled .a4-mega-name,
+  .a4-mega-link.is-disabled > .a4-icon { color: var(--a4-disabled); }
+  .a4-mega-text {
+    grid-column: 2;
+    margin-top: 2px;
+    color: var(--a4-muted);
+    font-size: var(--a4-text-xs);
+    line-height: var(--a4-leading);
+  }
+  .a4-mega-status {
+    margin: 0 0 var(--a4-space-4);
+    color: var(--a4-muted);
+    font-size: var(--a4-text-s);
+  }
+  /* under a failed load's status line: "Try again", or the way to sign in (a4_mega_menu.js; .a4-btn) */
+  .a4-mega-actions { margin: calc(-1 * var(--a4-space-2)) 0 var(--a4-space-4); }
+  .a4-mega-all {
+    margin: 0;
+    padding-top: var(--a4-space-3);
+    border-top: 1px solid var(--a4-line);
+  }
+  .navbar-menu .a4-mega-all a,
+  .navbar-menu .a4-mega-all a:hover {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--a4-space-1);
+    min-height: 28px;
+    padding: var(--a4-space-1) var(--a4-space-2);
+    color: var(--a4-accent-text);
+    font-size: var(--a4-text-s);
+    font-weight: var(--a4-weight-strong);
+  }
+  .navbar-menu .a4-mega-all a:hover { background-color: var(--a4-soft); }
+  .navbar-menu .a4-mega-all a:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: -3px; }
+  .a4-mega-all .a4-icon { width: 12px; height: 12px; }
+}
+@media screen and (min-width: 576px) and (forced-colors: active) {
+  .a4-mega-panel { border-color: CanvasText; }
+  .a4-mega-toggle[aria-expanded="true"] { outline: 2px solid Highlight; }
+  .navbar-menu .a4-mega-link a[aria-current="page"] { text-decoration: underline; }
+  .a4-mega-link > .a4-icon { color: CanvasText; }
+  .navbar-menu .a4-mega-link a:focus-visible::after { outline-color: Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .a4-mega-toggle .a4-icon { transition: none; }
+}
+#header .searchblock input.searchtext {
+  box-sizing: border-box;
+  height: 36px;   /* the light/dark switch next to it is 36px high */
+  background-color: var(--a4-header-field);
+  border: 1px solid var(--a4-field-line);
+  border-radius: 999px;
+  color: var(--a4-ink);
+}
+#header .searchblock input.searchtext.disabled,
+#header .searchblock input.searchtext[disabled] {
+  background-image: repeating-linear-gradient(135deg, var(--a4-line) 0 1px, transparent 1px 5px);
+  color: var(--a4-muted);
+}
+#header .searchblock input.searchtext:focus {
+  border-color: var(--a4-orange);
+  box-shadow: 0 0 0 3px var(--a4-ring);
+  outline: 2px solid transparent;
+}
+
+/* The light/dark toggle, after the search box */
+.header-theme {
+  display: flex;
+  align-items: center;
+  padding: 0;   /* the header row's gap spaces it */
+}
+.a4-theme-toggle {
+  box-sizing: border-box;
+  height: 36px;   /* as high as the search field */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--a4-space-2);
+  margin: 0;
+  padding: var(--a4-space-2);   /* the same round icon button at every width (the label is read by screen readers, not shown) */
+  border: 1px solid var(--a4-header-field-line);
+  border-radius: 999px;
+  background-color: var(--a4-header-field);
+  color: var(--a4-ink);
+  font: var(--a4-weight-strong) var(--a4-text-s)/var(--a4-leading-tight) var(--a4-font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--a4-duration) ease, box-shadow var(--a4-duration) ease;
+}
+.a4-theme-toggle:hover {
+  border-color: var(--a4-orange);
+}
+.a4-theme-toggle:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 3px var(--a4-ring);
+}
+.a4-theme-toggle .a4-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--a4-orange);
+}
+/* The icon names the chosen mode: sun (light), moon (dark), half circle (system). Without the script (no choice
+   attribute) the sun shows, as the page is light then. */
+.a4-theme-toggle .a4-icon-moon,
+.a4-theme-toggle .a4-icon-system { display: none; }
+html[data-a4-theme-choice="dark"] .a4-theme-toggle .a4-icon-sun,
+html[data-a4-theme-choice="system"] .a4-theme-toggle .a4-icon-sun { display: none; }
+html[data-a4-theme-choice="dark"] .a4-theme-toggle .a4-icon-moon,
+html[data-a4-theme-choice="system"] .a4-theme-toggle .a4-icon-system { display: inline-block; }
+.a4-theme-toggle .a4-theme-label {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.header-theme { gap: var(--a4-space-2); }
+
+/* ---- The three columns as cards: soft, edged by light and shadow rather than boxes -------------------------- */
+
+#leftmenu-design,
+#rightmenu-design,
+#maincontent {
+  background-color: var(--a4-card-bg);
+  border-radius: var(--a4-radius);
+  box-shadow: 0 0 0 1px var(--a4-card-edge), var(--a4-card-shadow);
+}
+#leftmenu-design,
+#rightmenu-design {
+  background-color: var(--a4-side-bg);
+}
+#maincolumn {
+  background-color: transparent;
+}
+#maincontent {
+  padding: var(--a4-space-3) var(--a4-space-4) var(--a4-space-4);
+}
+#leftmenu-design,
+#rightmenu-design {
+  padding: var(--a4-space-2) var(--a4-space-2) var(--a4-space-3);   /* the right column's card is 208px wide (16rem less the 24px edge and the gutter): more would push its buttons past the card */
+}
+/* The left card with the content tree fills the column, and the tree is the part that scrolls: the parts after it
+   (Trash, the content finder, the width buttons) stand at the card's foot from the first paint. The tree is built by
+   contentstructuremenu_dynamic.js after the page is parsed; until 2026-10 it grew the card, and every part below it
+   moved down 20-600px as it opened to the current node (a layout shift on every page with the tree). A column too
+   short for the tree's least height (8rem) and the parts scrolls as a whole.
+   Every rule starts at #leftmenu-design > #content-tree, the card the column makes a flex column. A menu that wraps
+   the tree in its own box (the newsletter menu: #newsletter-menu > #content-tree, then its Administer and Settings
+   lists) keeps the ordinary flow: there the inner boxes with flex-basis 0 had no height of their own, the card ended
+   under its heading and the tree was drawn over the lists after it. */
+#leftmenu-design:has(> #content-tree) { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+#leftmenu-design:has(> #content-tree) > * { flex: none; }
+#leftmenu-design > #content-tree,
+#leftmenu-design > #content-tree > .box-bc,
+#leftmenu-design > #content-tree > .box-bc > .box-ml,
+#leftmenu-design > #content-tree > .box-bc > .box-ml > .box-content { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+#leftmenu-design > #content-tree #contentstructure { flex: 1 1 0; min-height: 8rem; overflow: auto; }
+
+/* One gutter between the cards: --a4-gutter (24px) between a side column's card and the content, under
+   the header and at the cards' bottom, the gap of a common 24px layout grid. The window's edges keep at least 24px
+   (--a4-space-5): the side columns' tabs are 24px wide and stand there. Until 2026-10 a card's 16px margin, the
+   body's 8px and the content's 24px padding added up to 48px between the columns. */
+.sidebar > div,
+.sidebar.left > div {
+  margin: var(--a4-gutter) var(--a4-gutter) var(--a4-gutter) var(--a4-space-5);
+}
+:where([dir="rtl"]) .sidebar > div, :where([dir="rtl"]) .sidebar.left > div { margin: var(--a4-gutter) var(--a4-space-5) var(--a4-gutter) var(--a4-gutter); }
+.sidebar.right > div {
+  margin: var(--a4-gutter) var(--a4-space-5) var(--a4-gutter) var(--a4-gutter);
+}
+:where([dir="rtl"]) .sidebar.right > div { margin: var(--a4-gutter) var(--a4-gutter) var(--a4-gutter) var(--a4-space-5); }
+/* The right column: its card keeps the 208px it had before the gutter (16rem minus the 24px edge and the gutter), so
+   a tool's name and its switch still share a row */
+:root { --a4-right-width: 16rem; }
+.sidebar.right { width: var(--a4-right-width); }
+.content-wrapper {
+  padding: var(--a4-gutter) var(--a4-space-5);   /* 24px a side where a tab stands at the window's edge */
+}
+/* a column beside the content: the column ends where the content begins, its card's margin is the whole gap */
+@media screen and (min-width: 1024px) {
+  html body:has(.sidebar.left.show) { margin-inline-start: var(--left-sidebar-width, 15rem); }
+  body:has(.sidebar.left.show) .content-wrapper { padding-inline-start: 0; }
+}
+@media screen and (min-width: 1280px) {
+  html body:has(.sidebar.right.show) { margin-inline-end: var(--a4-right-width); }
+  body:has(.sidebar.right.show) .content-wrapper { padding-inline-end: 0; }
+}
+/* The first paint already has the columns the page ends with. ezadmin_menubar.js opens a column (.show) once the
+   document is parsed, and a page drawn before that showed the content across the whole window, then moved it aside
+   for the columns (a cumulative layout shift of 0.87 on the dashboard at 1440px). Until the script has applied its state, the
+   page layouts' html.a4-preload draws the columns from the user's preferences on <html>
+   (parts/a4_preference_attributes.tpl), with the script's own rules: beside the content open unless saved closed
+   (admin_left_sidebar, admin_right_sidebar 0), the right drawer open on a tablet-sized window when saved open
+   (admin_right_drawer 1), and from 1024px the left column steps aside for it. An anonymous page has no preferences:
+   both columns as by default. The script takes html.a4-preload away two frames after it has applied its state; till
+   then nothing moves by a transition either (the tabs' arrows turning to their state). Without the script the
+   columns stay as the preferences say. Which columns the page has comes from the server as well, <body data-a4-columns>
+   (left, right): .sidebar.right stands after the content in the source, so a paint of the half-parsed page did not match
+   body:has(.sidebar.right) yet and drew the content 232px wider until the column was parsed (a shift of 0.12-0.14
+   on the node view at 1440px). :has() stays for a page layout without the attribute. */
+html.a4-preload *,
+html.a4-preload *::before,
+html.a4-preload *::after { transition: none !important; }
+@media screen and (min-width: 1024px) {
+  html.a4-preload:not([data-a4-pref-admin-left-sidebar="0"]) .sidebar.left { opacity: 1; visibility: visible; }
+  html.a4-preload:not([data-a4-pref-admin-left-sidebar="0"]) body:is([data-a4-columns~="left"], :has(.sidebar.left)) { margin-inline-start: var(--left-sidebar-width, 15rem); }
+  html.a4-preload:not([data-a4-pref-admin-left-sidebar="0"]) body:is([data-a4-columns~="left"], :has(.sidebar.left)) .content-wrapper { padding-inline-start: 0; }
+}
+@media screen and (min-width: 1280px) {
+  html.a4-preload:not([data-a4-pref-admin-right-sidebar="0"]) .sidebar.right { opacity: 1; visibility: visible; }
+  html.a4-preload:not([data-a4-pref-admin-right-sidebar="0"]) body:is([data-a4-columns~="right"], :has(.sidebar.right)) { margin-inline-end: var(--a4-right-width); }
+  html.a4-preload:not([data-a4-pref-admin-right-sidebar="0"]) body:is([data-a4-columns~="right"], :has(.sidebar.right)) .content-wrapper { padding-inline-end: 0; }
+}
+@media screen and (min-width: 576px) and (max-width: 1279.98px) {
+  html.a4-preload[data-a4-pref-admin-right-drawer="1"] .sidebar.right { opacity: 1; visibility: visible; }
+}
+@media screen and (min-width: 1024px) and (max-width: 1279.98px) {
+  html.a4-preload[data-a4-pref-admin-right-drawer="1"] .sidebar.left { opacity: 0; visibility: hidden; }
+  html.a4-preload[data-a4-pref-admin-right-drawer="1"] body:is([data-a4-columns~="left"], :has(.sidebar.left)) { margin-inline-start: 0; }
+  html.a4-preload[data-a4-pref-admin-right-drawer="1"] body:is([data-a4-columns~="left"], :has(.sidebar.left)) .content-wrapper { padding-inline-start: var(--a4-space-5); }
+}
+@media screen and (max-width: 1023.98px) {
+  .content-wrapper {
+    padding: 0.5rem var(--a4-space-5);
+  }
+}
+/* The website sidebar (expwt) beside the page. While its panel pushes the page, expwt names the room it takes on
+   <html>: --expwt-push-left or --expwt-push-right (the panel's width), --expwt-push-top or --expwt-push-bottom (the
+   bar's height). For left and right it gives the root that much padding on that side, so the content and the columns
+   in the body's margins move with it. What this layout fixes to the window steps aside the same way: the side
+   columns, the buttons on their edges and the toasts; on top and bottom the columns start below the bar or end above
+   it. On a phone the sidebar lies over the page and pushes nothing. */
+html[data-expwt-push="right"] .sidebar-controls { right: var(--expwt-push-right, 0px); }
+html[data-expwt-push="left"] .sidebar-controls { left: var(--expwt-push-left, 0px); }
+html:not([dir="rtl"])[data-expwt-push="right"] .sidebar.right,
+html[dir="rtl"][data-expwt-push="right"] .sidebar.left { right: var(--expwt-push-right, 0px); }
+html:not([dir="rtl"])[data-expwt-push="left"] .sidebar.left,
+html[dir="rtl"][data-expwt-push="left"] .sidebar.right { left: var(--expwt-push-left, 0px); }
+html:not([dir="rtl"])[data-expwt-push="right"] .a4-toasts { right: calc(var(--expwt-push-right, 0px) + var(--a4-space-4)); }
+html[dir="rtl"][data-expwt-push="left"] .a4-toasts { left: calc(var(--expwt-push-left, 0px) + var(--a4-space-4)); }
+html[data-expwt-push="top"] .sidebar { top: calc(var(--header-height) + var(--expwt-push-top, 0px)); }
+html[data-expwt-push="bottom"] .sidebar { bottom: var(--expwt-push-bottom, 0px); }
+
+/* The sidebar buttons: the desktop tab shape (admin3's 20 x 40 tab, flat on the window's edge) at every width,
+   fixed at 48% of the window's height on its left and right edges, instead of the round buttons in the header. */
+.sidebar-controls {
+  position: fixed;
+  top: 48%;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  transform: translateY(-50%);
+  z-index: var(--a4-z-sidebar-toggle);
+}
+.sidebar-control {
+  width: 1.5rem;   /* 24px: the smallest target WCAG 2.5.8 allows */
+  height: 2.5rem;
+}
+.sidebar-control.left {
+  border-radius: 0 var(--a4-radius-s) var(--a4-radius-s) 0;
+}
+:where([dir="rtl"]) .sidebar-control.left { border-radius: var(--a4-radius-s) 0 0 var(--a4-radius-s); }
+.sidebar-control.right {
+  border-radius: var(--a4-radius-s) 0 0 var(--a4-radius-s);
+}
+:where([dir="rtl"]) .sidebar-control.right { border-radius: 0 var(--a4-radius-s) var(--a4-radius-s) 0; }
+.sidebar-control:focus-visible {
+  outline: 3px solid var(--a4-ring);
+  outline-offset: 2px;
+}
+/* An open side menu below 1024px is a drawer over the page: a deeper shadow and a solid edge set it apart
+   from the content it covers. */
+@media screen and (max-width: 1023.98px) {
+  .sidebar.show #leftmenu-design,
+  .sidebar.show #rightmenu-design {
+    box-shadow: 0 0 0 1px var(--a4-card-edge), var(--a4-shadow-m);
+  }
+}
+
+/* ---- Inside the columns: no added weight (:where), so extensions' own rules win ----------------------------- */
+
+:where(#maincontent, #leftmenu, #rightmenu) {
+  font-family: var(--a4-font);
+  color: var(--a4-ink);
+}
+:where(#maincontent, #leftmenu, #rightmenu) a {
+  color: var(--a4-accent-text);
+}
+:where(#maincontent, #leftmenu, #rightmenu) a:hover {
+  color: var(--a4-ink);
+}
+/* Note for every rule here: ezjscore's packer used to drop the space in ") :" (fixed in the kernel copy, 2026-10-02), turning ":where(#a) :where(b)" into
+   ":where(#a):where(b)" (nothing). A descendant goes INSIDE one :where(), so admin4 also works with an older packer. */
+:where(#maincontent h1, #maincontent h2, #maincontent h3),
+:where(#leftmenu, #rightmenu) h4 {
+  color: var(--a4-ink);
+  font-family: var(--a4-font);
+  font-weight: var(--a4-weight-heading);
+  letter-spacing: 0;
+}
+:where(#path, #path-design) {
+  color: var(--a4-muted);
+}
+/* No dashed rule above every .box-header (the base drew one); a page section's title row (div.context-block's
+   .box-header: the page title, Sub items, Relations ...) has a solid line under it instead, so the sections of a
+   page read at a glance. The base rule's own selector, so an extension's own header rule still wins. */
+.box-header {
+  border-top: 0;
+}
+div.context-block .box-header {
+  margin-bottom: var(--a4-space-3);
+  padding-bottom: var(--a4-space-2);
+  border-bottom: 1px solid var(--a4-line);
+}
+:focus-visible {
+  outline: 3px solid var(--a4-ring);
+  outline-offset: 2px;
+}
+
+/* Tabs (the node view's View/Details/..., and every ul.tabs): a quiet row, the current one marked in orange */
+ul.tabs li a,
+ul.tabs li span.disabled,
+ul.tabs li span.current {
+  border-radius: var(--a4-radius-s);
+  color: var(--a4-muted);
+  text-decoration: none;
+  transition: background-color var(--a4-duration) ease, color var(--a4-duration) ease;
+}
+ul.tabs li a:hover {
+  background-color: var(--a4-soft);
+  color: var(--a4-ink);
+}
+ul.tabs li.selected a,
+ul.tabs li.selected span.disabled,
+ul.tabs li.selected span.current {
+  background-color: var(--a4-accent-soft);
+  color: var(--a4-accent-text);
+  box-shadow: inset 0 -2px 0 var(--a4-accent);
+}
+/* forced colors drop the tint and the bar: an outline marks the current tab */
+@media (forced-colors: active) {
+  ul.tabs li.selected :is(a, span.disabled, span.current) { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+.tab-content {
+  border-color: var(--a4-line);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-soft);
+}
+
+/* Buttons: outlined, the form's main action in orange (as in the wizard). Colours only: no background shorthand,
+   so a button's own icon (background-image) stays. */
+input.button, input.defaultbutton, input.button-disabled {
+  border-radius: var(--a4-radius-s);
+  font-family: var(--a4-font);
+  font-weight: var(--a4-weight-strong);
+  text-shadow: none;
+  transition: background-color var(--a4-duration) ease, border-color var(--a4-duration) ease;
+}
+input.button {
+  background-color: var(--a4-card);
+  border: 1px solid var(--a4-line-strong);
+  color: var(--a4-ink);
+}
+/* a focused button looks hovered (base.css paints both); the ring marks the keyboard focus */
+input.button:hover,
+input.button:focus {
+  background-color: var(--a4-soft);
+  border-color: var(--a4-field-line);
+}
+input.defaultbutton {
+  background-color: var(--a4-accent-strong);
+  border: 1px solid var(--a4-accent-strong);
+  color: var(--a4-on-accent);
+}
+/* base.css paints a focused default button teal with yellow text: keep the accent, the ring shows the focus */
+input.defaultbutton:focus {
+  background-color: var(--a4-accent-strong);
+  color: var(--a4-on-accent);
+}
+input.defaultbutton:hover {
+  background-color: var(--a4-accent-press);
+  border-color: var(--a4-accent-press);
+  color: var(--a4-on-accent-hover);
+}
+input.button-disabled, input.button[disabled], input.button[disabled="disabled"] {
+  background-color: var(--a4-soft);
+  /* the base's light hatch texture (diagonal_pattern.png), drawn in the line token so it suits both modes */
+  background-image: repeating-linear-gradient(135deg, var(--a4-line) 0 1px, transparent 1px 5px);
+  border: 1px solid var(--a4-line);
+  color: var(--a4-disabled);
+}
+input.defaultbutton:active {
+  background-color: var(--a4-accent-strong);
+  color: var(--a4-on-accent);
+}
+/* The legacy controls of the module pages (input.button, input.defaultbutton, input.button-disabled, button.button)
+   take the size of the .a4-btn components and of the node's action row: --a4-control-h high (32px), the type
+   scale's small step, the space tokens. Selectors keep the base rules' weight, element plus class
+   (:where(#page *) adds none and keeps the login page and the editor's dialogs, which have no #page, out of it), so
+   they win over base.css by loading later, and every rule with one more class
+   (the node's action row, the edit bars, an extension's own button) still wins. A minimum height, never a fixed one:
+   a long label may still wrap. */
+:is(input.button, input.defaultbutton, input.button-disabled, button.button):where(#page *) {
+  box-sizing: border-box;
+  min-height: var(--a4-control-h);
+  margin: var(--a4-space-1) var(--a4-space-1) var(--a4-space-1) 0;
+  padding: 0 var(--a4-space-3);
+  font-size: var(--a4-text-s);
+  line-height: var(--a4-leading-tight);
+  vertical-align: middle;
+}
+:where([dir="rtl"]) :is(input.button, input.defaultbutton, input.button-disabled, button.button):where(#page *) { margin: var(--a4-space-1) 0 var(--a4-space-1) var(--a4-space-1); }
+button.button:where(#page *) {
+  border: 1px solid var(--a4-line-strong);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-card);
+  color: var(--a4-ink);
+  font-family: var(--a4-font);
+  font-weight: var(--a4-weight-strong);
+  cursor: pointer;
+}
+button.button:where(#page *):is(:hover, :focus):not(:disabled) { background-color: var(--a4-soft); border-color: var(--a4-field-line); }
+:is(input.button, input.button-disabled, button.button)[disabled]:where(#page *) { cursor: not-allowed; }
+/* a control right after a field (a select and its "Set", two selects of one setting) stands a small step away */
+:is(select, input):where(#page *) + :is(input.button, input.defaultbutton, input.button-disabled, button.button, select):where(#page *) {
+  margin-inline-start: var(--a4-space-1);
+}
+
+/* Fields with no class of their own (and the base's input.box/input.halfbox) at the same height, so a field and the
+   button beside it stand on one line; a select gets the field's edge and a chevron drawn in the tokens (a native
+   select ignores padding). Zero weight beyond the element: any class or id rule (.a4-input, .a4-field select, the
+   data tables', the editor's) wins, and fields with another class are not touched at all. A list box (multiple, or a
+   size above 1) keeps its own height. */
+select:where(#page *):where(:not([class])):where(:not([multiple]):not([size]), [size="1"]),
+input:where(#page *):where(:not([type]), [type=text], [type=password], [type=email], [type=number], [type=url], [type=tel],
+                           [type=date], [type=time], [type=datetime-local], [type=search]):where(:not([class]), .box, .halfbox) {
+  box-sizing: border-box;
+  min-height: var(--a4-control-h);
+  margin-block: var(--a4-space-1);
+  padding: 0 var(--a4-space-2);
+  font-size: var(--a4-text-m);   /* field text as .a4-input's */
+  line-height: var(--a4-leading-tight);
+  vertical-align: middle;
+}
+select:where(#page *):where(:not([class])):where(:not([multiple]):not([size]), [size="1"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  max-width: 100%;
+  padding-inline-end: var(--a4-space-6);
+  background-image: linear-gradient(45deg, transparent 50%, var(--a4-muted) 50%),
+                    linear-gradient(135deg, var(--a4-muted) 50%, transparent 50%);
+  background-position: calc(100% - var(--a4-space-4) - 1px) 55%, calc(100% - var(--a4-space-3)) 55%;
+  background-size: calc(var(--a4-space-1) + 1px) calc(var(--a4-space-1) + 1px);   /* the chevron: two 5px halves */
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+:where([dir="rtl"]) select:where(#page *):where(:not([class])):where(:not([multiple]):not([size]), [size="1"]) { background-position: var(--a4-space-3) 55%, calc(var(--a4-space-4) + 1px) 55%; }
+select:where(#page *):where(:not([class])):where(:not([multiple]):not([size]), [size="1"]):hover:not(:disabled) {
+  border-color: var(--a4-accent);
+}
+select:where(#page *):where(:not([class])):disabled { color: var(--a4-disabled); background-color: var(--a4-soft); cursor: not-allowed; }
+/* forced colors: the native select comes back (the drawn chevron would vanish), the default button keeps a thicker
+   edge so the form's main action still stands out */
+@media (forced-colors: active) {
+  select:where(#page *):where(:not([class])):where(:not([multiple]):not([size]), [size="1"]) {
+    -webkit-appearance: auto;
+    appearance: auto;
+    padding-inline-end: var(--a4-space-2);
+    background-image: none;
+  }
+  :is(input.button, input.defaultbutton, input.button-disabled, button.button):where(#page *) { border: 1px solid ButtonText; }
+  input.defaultbutton:where(#page *) { border-width: 2px; }
+  :is(input.button, input.button-disabled, button.button)[disabled]:where(#page *) { border-color: GrayText; color: GrayText; }
+}
+
+/* buttons and fields with no class of their own: the field and card tokens (no weight, so any class wins) */
+:where(#page button, #page input[type=button], #page input[type=submit], #page input[type=reset]) {
+  background-color: var(--a4-card);
+  border-color: var(--a4-line-strong);
+  color: var(--a4-ink);
+}
+
+/* Fields: rounded, the orange focus ring */
+:where(#page input:not([type]), #page input[type=text], #page input[type=password], #page input[type=email], #page input[type=number],
+       #page input[type=url], #page input[type=tel], #page input[type=date], #page input[type=time], #page input[type=datetime-local],
+       #page input[type=search], #page select, #page textarea) {
+  border: 1px solid var(--a4-field-line);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-field);
+  color: var(--a4-ink);
+  font-family: var(--a4-font);
+}
+:where(#page input:not([type]), #page input[type=text], #page input[type=password], #page input[type=email], #page input[type=number],
+       #page input[type=url], #page input[type=tel], #page input[type=date], #page input[type=time], #page input[type=datetime-local],
+       #page input[type=search], #page select, #page textarea):focus {
+  border-color: var(--a4-orange);
+  box-shadow: 0 0 0 3px var(--a4-ring);
+  outline: 2px solid transparent;
+}
+:where(input[type=radio], input[type=checkbox]) {
+  accent-color: var(--a4-accent-strong);
+}
+
+/* List tables (table.list, the kernel's and most extensions'): a light header in place of the black bar.
+   Their cells take --a4-list-pad: the same 8/12px as .a4-table (base.css had .4em). */
+table.list th, table.list td { padding: var(--a4-list-pad); }
+table.list th, table.special th {
+  background-color: var(--a4-head-bg);
+  color: var(--a4-ink);
+  border-left: 0;   /* base.css's line, physical: replaced by the logical one below */
+  border-inline-start: 1px solid var(--a4-line-strong);   /* the column separators: the eye needs them */
+  border-bottom: 1px solid var(--a4-line);
+  font-weight: var(--a4-weight-heading);
+}
+/* no separator before the first column: the header's rounded edge stands free */
+table.list tr > th:first-child, table.special tr > th:first-child { border-inline-start: 0; }
+/* The header row in the shape of the rest (fields, buttons, cards): rounded top corners, as .a4-table in a card.
+   A collapsed table (base.css) ignores a cell's radius, so the cells are separate with no spacing; the cells
+   draw only a bottom line (th) or none (td), so no line doubles. */
+table.list, table.special {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+table.list > :is(thead, tbody):first-of-type > tr:first-child > th:first-child,
+table.special > :is(thead, tbody):first-of-type > tr:first-child > th:first-child { border-start-start-radius: var(--a4-radius-s); }
+table.list > :is(thead, tbody):first-of-type > tr:first-child > th:last-child,
+table.special > :is(thead, tbody):first-of-type > tr:first-child > th:last-child { border-start-end-radius: var(--a4-radius-s); }
+table.list th a, table.special th a {
+  color: var(--a4-ink);
+}
+/* The sorted column of a list table (trash: "Date trashed" ...): a soft orange keeps it marked and readable, over
+   the datatable theme's own header colours (base.css, tokens as well since 2026-10). A list table
+   inside an .admin-dt wrapper (trash) takes the light header on its sortable headers too. */
+.admin-dt table.list th.admin-dt-sortable {
+  background-color: var(--a4-head-bg);
+}
+.admin-dt th {
+  border-left: 0;   /* base.css's line, physical: replaced by the logical one, not before the first column */
+  border-inline-start: 1px solid var(--a4-line-strong);
+}
+.admin-dt th:first-child { border-inline-start: 0; }
+table.list th.admin-dt-asc, table.list th.admin-dt-desc {
+  background-color: var(--a4-accent-soft) !important;
+  color: var(--a4-ink);
+}
+/* Zebra rows (doc/eng-us/bc/6.0/admin4-styling.md, Tables): every data table -- table.list, .a4-table, the sub-items
+   table -- stripes its even data rows with --a4-zebra. Only rows with data cells count (a header row of th inside
+   tbody, or a row with the hidden attribute, does not), so the first data row is plain, whatever bglight/bgdark
+   sequence a template writes; a row header (th scope=row) takes the stripe with its cells; the hovered row wins.
+   A row hidden by a script (display: none) still counts: a known limit. Tables used for layout have none of these
+   classes, and a form laid out as a list (.a4-plain) stays plain too. */
+table.list tr.bglight, table.list tr.bgdark,
+table.list tr.bglight td, table.list tr.bgdark td, table.list tr.bgdark th[scope="row"] { background-color: transparent; }
+table.list:not(.a4-plain) > tbody > tr > th[scope="row"] { background-color: transparent; }   /* a row header is its row's colour */
+table.list:not(.a4-plain) > tbody > tr:where(:nth-child(even of :has(> td):not([hidden]))) > :is(td, th[scope="row"]) { background-color: var(--a4-zebra); }
+table.list:not(.a4-plain) > tbody > tr:hover > :is(td, th[scope="row"]) { background-color: var(--a4-info-bg); }
+table.list td { border-color: var(--a4-line); }
+/* Cells of a data table sit in the middle of their row (a checkbox, an icon and a two-line name line up); a form
+   laid out as a list (.a4-plain) keeps its labels at the top. A row whose selection checkbox (a checkbox straight in
+   one of its cells) is ticked takes the selection tint, without a script; it comes after stripe and hover and is
+   more specific than both. */
+table.list:not(.a4-plain) td, table.list:not(.a4-plain) th { vertical-align: middle; }
+table.list:not(.a4-plain) > tbody > tr:has(> td > input[type="checkbox"]:checked) > :is(td, th[scope="row"]) { background-color: var(--a4-accent-soft); }
+html .exp-dt tbody tr:has(> td > input[type="checkbox"]:checked) > td { background-color: var(--a4-accent-soft); }
+
+/* Messages: the classic div.message-* (the result of an action, rendered by the module) look like .a4-notice: a
+   state tint, a 4px edge in the state's colour, the heading's icon (base.css) in that colour too. The #page id
+   outweighs base.css, which cleared border and background inside div.box-content. */
+#page div:is(.message-warning, .message-error, .message-feedback, .message-confirmation) {
+  margin: 0 0 var(--a4-space-3);
+  padding: var(--a4-space-2) var(--a4-space-3);
+  border: 1px solid var(--a4-line);
+  border-inline-start-width: 4px;
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-soft);
+  color: var(--a4-ink);
+}
+#page div:is(.message-feedback, .message-confirmation) { border-color: var(--a4-ok-line); border-inline-start-color: var(--a4-ok); background-color: var(--a4-ok-bg); }
+#page div.message-warning { border-color: var(--a4-warn-line); border-inline-start-color: var(--a4-warn); background-color: var(--a4-warn-bg); }
+#page div.message-error { border-color: var(--a4-bad-line); border-inline-start-color: var(--a4-bad); background-color: var(--a4-bad-bg); }
+#page div:is(.message-feedback, .message-confirmation) h2 { color: var(--a4-ok); }
+#page div.message-warning h2 { color: var(--a4-warn); }
+#page div.message-error h2 { color: var(--a4-bad); }
+#page div:is(.message-warning, .message-error, .message-feedback, .message-confirmation) h2 {
+  margin: 0 0 var(--a4-space-1);
+  padding: 0 0 0 calc(var(--a4-space-4) + var(--a4-space-1) + var(--a4-space-2));
+  font-size: var(--a4-text-l);
+}
+:where([dir="rtl"]) #page div:is(.message-warning, .message-error, .message-feedback, .message-confirmation) h2 { padding: 0 calc(var(--a4-space-4) + var(--a4-space-1) + var(--a4-space-2)) 0 0; }
+#page div:is(.message-warning, .message-error, .message-feedback, .message-confirmation) h2::before {
+  inset-inline-start: 0;
+  top: 0.1em;
+}
+/* A message without a heading (a paragraph or a list only) takes the icon on the block itself */
+#page div:is(.message-warning, .message-error, .message-feedback, .message-confirmation):not(:has(> h2)) {
+  position: relative;
+  padding-inline-start: calc(var(--a4-space-3) + var(--a4-space-4) + var(--a4-space-1) + var(--a4-space-2));
+}
+#page div:is(.message-warning, .message-error, .message-feedback, .message-confirmation):not(:has(> h2))::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: var(--a4-space-3);
+  top: calc(var(--a4-space-2) + 1px);
+  width: calc(var(--a4-space-4) + var(--a4-space-1));
+  height: calc(var(--a4-space-4) + var(--a4-space-1));
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+#page div:is(.message-feedback, .message-confirmation):not(:has(> h2))::before { background-color: var(--a4-ok); -webkit-mask-image: url(../../../share/icons/bootstrap-icons/svg/check-circle-fill.svg); mask-image: url(../../../share/icons/bootstrap-icons/svg/check-circle-fill.svg); }
+#page div.message-warning:not(:has(> h2))::before { background-color: var(--a4-warn); -webkit-mask-image: url(../../../share/icons/bootstrap-icons/svg/exclamation-triangle-fill.svg); mask-image: url(../../../share/icons/bootstrap-icons/svg/exclamation-triangle-fill.svg); }
+#page div.message-error:not(:has(> h2))::before { background-color: var(--a4-bad); -webkit-mask-image: url(../../../share/icons/bootstrap-icons/svg/x-circle-fill.svg); mask-image: url(../../../share/icons/bootstrap-icons/svg/x-circle-fill.svg); }
+@media (forced-colors: active) {
+  #page div:is(.message-warning, .message-error, .message-feedback, .message-confirmation):not(:has(> h2))::before { forced-color-adjust: none; background-color: CanvasText; }
+}
+
+/* ---- Footer: quiet text on the page ------------------------------------------------------------------------- */
+
+#footer, #footer p {
+  color: var(--a4-footer-ink);
+}
+#footer a {
+  color: var(--a4-footer-link);
+}
+.a4-footer-help .a4-icon { margin-inline-end: var(--a4-space-1); }   /* the Help center link (page_copyright.tpl) */
+#footer a:hover {
+  color: var(--a4-footer-link-hover);
+}
+
+/* ---- Compatibility: extensions that paint a column themselves ----------------------------------------------- */
+
+/* explayouts_ui's design/admin menu (nav.explayouts-sidebar) paints the left column navy on its own pages
+   (#page.ezexplayoutsuinavigationpart #leftmenu) with light menu text, and expects the box inside it to stay
+   clear. admin4's card is that inner box, so on those pages the card takes explayouts' navy and the column around
+   it stays clear: the extension's dark menu, in admin4's card. (Its rule has two ids and a class and loads after
+   this file, hence the html and .sidebar.) Only while that menu is in the card: an explayouts_ui with admin4
+   templates draws admin4's left menu (parts/ini_menu.tpl), which keeps admin4's card. */
+html #page.ezexplayoutsuinavigationpart #leftmenu.sidebar {
+  background-color: transparent;
+}
+#page.ezexplayoutsuinavigationpart #leftmenu-design:has(.explayouts-sidebar) {
+  background-color: var(--a4-explayouts-nav);
+  box-shadow: 0 0 0 1px var(--a4-explayouts-nav-edge), var(--a4-card-shadow);
+}
+
+/* ---- The dashboard (content/dashboard.tpl): welcome, figures, activity, system, the configured blocks -------- */
+
+.a4-dashboard { display: grid; gap: var(--a4-space-5); }
+.a4-dash-hero {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--a4-space-4);
+  padding: var(--a4-space-5) var(--a4-space-5); border-radius: var(--a4-radius);
+  background: linear-gradient(135deg, var(--a4-accent-soft), transparent 70%), var(--a4-soft);
+  box-shadow: inset 0 0 0 1px var(--a4-line);
+}
+.a4-dash-hero h1 { margin: 2px 0 var(--a4-space-1); font-size: var(--a4-text-xl); font-weight: var(--a4-weight-heading); line-height: var(--a4-leading-tight); }
+.a4-dash-date { margin: 0; font-size: var(--a4-text-xs); font-weight: var(--a4-weight-bold); letter-spacing: var(--a4-tracking); text-transform: uppercase; color: var(--a4-muted); }
+.a4-dash-sub { margin: 0; color: var(--a4-muted); }
+.a4-dash-actions { display: flex; flex-wrap: wrap; gap: var(--a4-space-2); }
+:where(.a4-dash-actions) .a4-dash-action {
+  display: inline-flex; align-items: center; gap: var(--a4-space-2); padding: var(--a4-space-2) var(--a4-space-3); border-radius: 999px;
+  background-color: var(--a4-card); color: var(--a4-ink); font-weight: var(--a4-weight-strong); text-decoration: none;
+  box-shadow: 0 0 0 1px var(--a4-line), var(--a4-shadow-s);
+  transition: box-shadow var(--a4-duration) ease, transform var(--a4-duration) ease;
+}
+:where(.a4-dash-actions) .a4-dash-action:hover { color: var(--a4-ink); transform: translateY(-1px); box-shadow: 0 0 0 1px var(--a4-accent), 0 6px 16px var(--a4-accent-soft); }
+:where(.a4-dash-actions) .a4-dash-action.a4-primary { background-color: var(--a4-accent-strong); color: var(--a4-on-accent); box-shadow: 0 6px 16px var(--a4-accent-soft); }
+.a4-dash-ico { font-size: var(--a4-text-m); line-height: var(--a4-leading-none); opacity: .85; }
+
+.a4-dash-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: var(--a4-space-3); }
+:where(.a4-dash-figures) .a4-dash-figure {
+  display: flex; flex-direction: column; gap: var(--a4-space-1); padding: var(--a4-space-3) var(--a4-space-4); border-radius: var(--a4-radius);
+  background-color: var(--a4-card); color: var(--a4-muted); text-decoration: none;
+  box-shadow: 0 0 0 1px var(--a4-line), var(--a4-shadow-s);
+  transition: box-shadow var(--a4-duration) ease;
+}
+:where(.a4-dash-figures) a.a4-dash-figure:hover { color: var(--a4-muted); box-shadow: 0 0 0 1px var(--a4-accent), var(--a4-shadow-m); }
+.a4-dash-figure strong { font-size: var(--a4-text-2xl); line-height: var(--a4-leading-tight); font-weight: var(--a4-weight-bold); color: var(--a4-ink); font-variant-numeric: tabular-nums; }
+.a4-dash-figure span { font-size: var(--a4-text-xs); }
+.a4-dash-figure.a4-accent { background: linear-gradient(135deg, var(--a4-card), var(--a4-accent-soft)); }
+.a4-dash-figure.a4-accent strong { color: var(--a4-accent-text); }
+/* A figure with an icon tile: the tile left over value and label, the trend on its own line under them; a figure
+   that is a link shows an arrow in its corner (the drill-down; the link's own text names where it goes). */
+:where(.a4-dash-figures) .a4-dash-figure:has(> .a4-dash-figure-ico) {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start;
+  column-gap: var(--a4-space-3); row-gap: 0;
+}
+.a4-dash-figure > .a4-dash-figure-ico {
+  grid-row: span 2; display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: var(--a4-radius-s);
+  background-color: var(--a4-accent-soft); color: var(--a4-accent-text); font-size: var(--a4-text-l);
+}
+.a4-dash-figure > .a4-dash-figure-ico .a4-icon { font-size: inherit; width: 1.25em; height: 1.25em; }
+.a4-dash-figure > strong { grid-column: 2; }
+.a4-dash-figure > span:not(.a4-dash-figure-ico):not(.a4-dash-trend) { grid-column: 2; }
+.a4-dash-figure > .a4-dash-trend {
+  grid-column: 1 / -1; display: inline-flex; align-items: center; gap: var(--a4-space-1);
+  margin-top: var(--a4-space-2); color: var(--a4-muted); font-size: var(--a4-text-xs); font-weight: var(--a4-weight-strong);
+}
+a.a4-dash-figure:has(> .a4-dash-figure-ico)::after {
+  content: ""; position: absolute; top: var(--a4-space-3); inset-inline-end: var(--a4-space-3); width: 14px; height: 14px;
+  background-color: var(--a4-muted);
+  -webkit-mask: url(../../../share/icons/bootstrap-icons/svg/chevron-right.svg) no-repeat center / contain;
+  mask: url(../../../share/icons/bootstrap-icons/svg/chevron-right.svg) no-repeat center / contain;
+}
+:where([dir="rtl"]) a.a4-dash-figure:has(> .a4-dash-figure-ico)::after { scale: -1 1; }
+a.a4-dash-figure:hover::after, a.a4-dash-figure:focus-visible::after { background-color: var(--a4-accent-text); }
+/* A figure that is a link says so beyond its arrow: its label underlines on hover and focus; the focus ring is the
+   global :focus-visible one, which follows the tile's radius. */
+a.a4-dash-figure:is(:hover, :focus-visible) > span:not(.a4-dash-figure-ico):not(.a4-dash-trend) { text-decoration: underline; text-underline-offset: 2px; }
+@media (forced-colors: active) {
+  .a4-dash-figure > .a4-dash-figure-ico { border: 1px solid CanvasText; }
+  a.a4-dash-figure::after { forced-color-adjust: none; background-color: LinkText; }
+}
+
+.a4-dash-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--a4-space-5); }
+@media (max-width: 1100px) { .a4-dash-row { grid-template-columns: minmax(0, 1fr); } }
+.a4-dash-card {
+  min-width: 0; padding: var(--a4-space-4) var(--a4-space-4) var(--a4-space-4); border-radius: var(--a4-radius); background-color: var(--a4-card); color: var(--a4-ink);
+  box-shadow: 0 0 0 1px var(--a4-line), var(--a4-shadow-s);
+}
+.a4-dash-card > header h2, .a4-dash-card h2 { margin: 0 0 var(--a4-space-3); font-size: var(--a4-text-l); font-weight: var(--a4-weight-heading); }
+.a4-dash-card table.list { width: 100%; }
+
+.a4-dash-bars { display: flex; align-items: flex-end; gap: var(--a4-space-2); height: 170px; padding-top: var(--a4-space-4); }
+.a4-dash-bar { position: relative; flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+.a4-dash-bar-fill { width: 100%; max-width: 26px; min-height: 0; border-radius: var(--a4-radius-s) var(--a4-radius-s) 0 0; background: linear-gradient(180deg, var(--a4-accent), var(--a4-accent-strong)); }
+.a4-dash-bar-value { font-size: var(--a4-text-xs); font-weight: var(--a4-weight-bold); color: var(--a4-muted); margin-bottom: var(--a4-space-1); overflow-wrap: anywhere; text-align: center; }
+.a4-dash-bar-day { margin-top: var(--a4-space-2); font-size: var(--a4-text-xs); color: var(--a4-muted); overflow-wrap: anywhere; text-align: center; }
+.a4-dash-bar:last-child .a4-dash-bar-day { color: var(--a4-accent-text); font-weight: var(--a4-weight-bold); }
+/* The chart's numbers as a table, folded under it */
+.a4-dash-data { margin-top: var(--a4-space-3); }
+.a4-dash-data > summary { cursor: pointer; color: var(--a4-accent-text); font-size: var(--a4-text-s); font-weight: var(--a4-weight-strong); }
+.a4-dash-data > .a4-table { margin-top: var(--a4-space-2); }
+
+.a4-dash-system #dashboard-logo { display: none; }
+.a4-dash-system #mainteinance-text h2 { display: none; }
+.a4-dash-system #mainteinance-text p { margin: 0 0 var(--a4-space-2); color: var(--a4-muted); font-size: var(--a4-text-s); line-height: var(--a4-leading); }
+.a4-dash-facts { display: grid; grid-template-columns: auto 1fr; gap: var(--a4-space-2) var(--a4-space-3); margin: var(--a4-space-3) 0; }
+.a4-dash-facts dt { color: var(--a4-muted); }
+.a4-dash-facts dd { margin: 0; font-weight: var(--a4-weight-strong); unicode-bidi: plaintext; text-align: left; } /* a value (6.0.15stable, ezmysqli) takes the direction of its own first letter */
+:where([dir="rtl"]) .a4-dash-facts dd { text-align: right; }   /* and stands beside its label whatever its own direction (plaintext would align it to its own start) */
+.a4-dash-links { display: flex; flex-wrap: wrap; gap: var(--a4-space-2) var(--a4-space-3); margin: 0; }
+
+.a4-dash-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--a4-space-5); align-items: start; }
+.a4-dash-blocks .a4-dash-card { overflow-x: auto; }
+/* admin3 drew a dashed rule above each block; the cards' edge replaces it (the base rule's own selector) */
+.dashboard-item {
+  border: 0;
+}
+.a4-dash-blocks .a4-dash-block-all_latest_content,
+.a4-dash-blocks .a4-dash-block-latest_content {
+  grid-column: 1 / -1;
+}
+
+/* The dashboard's "Stay secure" card: the two updates, as numbered steps */
+.a4-dash-secure {
+  background: linear-gradient(135deg, var(--a4-ok-bg), transparent 70%), var(--a4-card);
+  box-shadow: 0 0 0 1px var(--a4-ok-line), var(--a4-shadow-s);
+}
+.a4-dash-secure h2 { display: flex; align-items: center; gap: var(--a4-space-2); }
+.a4-dash-secure-ico { flex: 0 0 auto; }
+.a4-dash-secure-intro { margin: calc(-1 * var(--a4-space-1)) 0 var(--a4-space-3); color: var(--a4-muted); max-width: 70ch; }
+.a4-dash-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--a4-space-3); margin: 0; padding: 0; list-style: none; }
+.a4-dash-steps > li { display: flex; gap: var(--a4-space-3); padding: var(--a4-space-3) var(--a4-space-4); border-radius: var(--a4-radius-s); background-color: var(--a4-card); box-shadow: 0 0 0 1px var(--a4-line); }
+.a4-dash-step-no {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%; background-color: var(--a4-ok); color: var(--a4-card); font-weight: var(--a4-weight-bold);
+}
+.a4-dash-steps h3 { margin: 2px 0 var(--a4-space-2); font-size: var(--a4-text-m); font-weight: var(--a4-weight-heading); }
+.a4-dash-steps p { margin: 0 0 var(--a4-space-2); color: var(--a4-muted); line-height: var(--a4-leading); }
+:where(.a4-dash-steps) .a4-dash-step-link { font-weight: var(--a4-weight-heading); text-decoration: none; }
+.a4-dash-step-note { font-style: italic; }
+
+/* ---- The main body chrome, every admin page (node views, Design, extensions' module pages) ------------------
+   The kernel's page parts: div.context-block (a page section), its .box-header with h1/h2.context-title (the
+   title bar), .context-information (the line under it), .controlbar (the row of buttons under a form or list)
+   and #controlbar-top. Each restyled by its base selector, so extension rules that beat the base still win. */
+
+/* one title style for every page, as .a4-pagehead-title (components.css): the kernel's title bar, the node view
+   and the dashboard used three sizes (1.35em, 1.45em, 26px) */
+h1.context-title {
+  margin: 0 0 var(--a4-space-1);
+  font-size: var(--a4-text-xl);
+  font-weight: var(--a4-weight-heading);
+  letter-spacing: -.01em;
+  line-height: var(--a4-leading-tight);
+  color: var(--a4-ink);
+}
+/* narrow windows: every page title one step smaller, at the breakpoint of .a4-pagehead-title (components.css) */
+@media (max-width: 600px) {
+  h1.context-title,
+  .a4-dash-hero h1 { font-size: var(--a4-text-l); }
+}
+h2.context-title {
+  font-size: 1.2em;
+  font-weight: var(--a4-weight-heading);
+  color: var(--a4-ink);
+}
+div.context-block h1.context-title img,
+div.context-block h2.context-title img {
+  vertical-align: -4px;
+}
+div.context-information,
+span.classattribute-description {
+  color: var(--a4-muted);
+}
+/* the control bar under a list or form: a soft rounded toolbar */
+.controlbar form .button-left {
+  margin-top: 0;
+}
+.controlbar form .button-left .block select {
+  height: auto;
+}
+.controlbar form .button-left .block input.button,
+.controlbar form .button-left .block input.button-disabled {
+  margin-top: 0;
+}
+#controlbar-top .box-bc {
+  border: 0;
+  background-color: var(--a4-soft);
+  background-image: none;
+  border-radius: var(--a4-radius-s);
+  box-shadow: inset 0 0 0 1px var(--a4-line);
+}
+:where(#maincontent .controlbar) {
+  margin: var(--a4-space-3) 0;
+  padding: var(--a4-space-3) var(--a4-space-3);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-soft);
+  box-shadow: inset 0 0 0 1px var(--a4-line);
+}
+
+/* ---- The node view (node/view/a4_full_body.tpl): compact, the content near the top ------------------------- */
+
+.a4-node-card { margin-bottom: var(--a4-space-3); }
+.a4-node-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--a4-space-3) var(--a4-space-3);
+  padding: 2px 0 var(--a4-space-2);
+}
+.a4-node-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--a4-radius-s);
+  background: linear-gradient(135deg, var(--a4-accent-soft), var(--a4-info-bg));
+  box-shadow: inset 0 0 0 1px var(--a4-line);
+}
+.a4-node-icon:hover { box-shadow: inset 0 0 0 1px var(--a4-accent); }
+.a4-node-heading {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--a4-space-1) var(--a4-space-3);
+}
+.a4-node-head h1.context-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* the node head is the page header; its own padding replaces the component's bottom margin */
+.a4-node-head.a4-pagehead { margin: 0; }
+.a4-node-badges { display: inline-flex; flex-wrap: wrap; gap: var(--a4-space-1); }
+/* the badge itself is components.css; the node head adds only the neutral badge's line (scoped: an unscoped
+   box-shadow here put a grey edge on the neutral badges of every page) */
+.a4-node-badges .a4-badge { box-shadow: inset 0 0 0 1px var(--a4-line); }
+.a4-node-badges .a4-badge-class { color: var(--a4-accent-text); background-color: var(--a4-accent-soft); }
+/* the tinted badges (class, and the state beside the title) have their tint and no line */
+.a4-node-badges .a4-badge-class, .a4-node-badges .a4-badge.is-ok, .a4-node-badges .a4-badge.is-warn,
+.a4-node-badges .a4-badge.is-bad { box-shadow: none; }
+
+/* the actions, on the title's row (wrapping under it on narrow windows) */
+.controlbar.a4-node-actions {
+  /* sized to its buttons, but never wider than the card: with longer words (Latin, German) the groups wrap instead
+     of pushing Remove and the icon buttons past the card, where #page clipped them */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.controlbar.a4-node-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a4-space-2); }
+.controlbar.a4-node-actions .button-left,
+.controlbar.a4-node-actions .button-right { float: none; margin: 0; }
+.controlbar.a4-node-actions .button-left { min-width: 0; max-width: 100%; }
+.controlbar.a4-node-actions .block { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a4-space-2); margin: 0; }
+.controlbar.a4-node-actions .block select,
+.controlbar.a4-node-actions .block input.button,
+.controlbar.a4-node-actions .block input.defaultbutton,
+.controlbar.a4-node-actions .block input.button-disabled {
+  box-sizing: border-box;
+  height: var(--a4-control-h);
+  margin: 0;
+  padding: 0 var(--a4-space-3);
+  font-size: var(--a4-text-s);
+}
+/* the language choice: as high as the buttons beside it (a native select keeps its own height, so it is drawn by the
+   page: edge, radius and a chevron in the tokens); forced colors get the native control back */
+.controlbar.a4-node-actions form .button-left .block select {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  height: var(--a4-control-h);   /* .controlbar form .button-left .block select sets height: auto */
+  padding: 0 var(--a4-space-6) 0 var(--a4-space-3);
+  border: 1px solid var(--a4-field-line);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-card);
+  background-image: linear-gradient(45deg, transparent 50%, var(--a4-muted) 50%),
+                    linear-gradient(135deg, var(--a4-muted) 50%, transparent 50%);
+  background-position: calc(100% - var(--a4-space-4) - 1px) 55%, calc(100% - var(--a4-space-3)) 55%;
+  background-size: calc(var(--a4-space-1) + 1px) calc(var(--a4-space-1) + 1px);   /* the chevron: two 5px halves */
+  background-repeat: no-repeat;
+  color: var(--a4-ink);
+  cursor: pointer;
+}
+:where([dir="rtl"]) .controlbar.a4-node-actions form .button-left .block select { padding: 0 var(--a4-space-3) 0 var(--a4-space-6); background-position: var(--a4-space-3) 55%, calc(var(--a4-space-4) + 1px) 55%; }
+.controlbar.a4-node-actions form .button-left .block select:hover:not(:disabled) { border-color: var(--a4-field-line); background-color: var(--a4-soft); }
+.controlbar.a4-node-actions form .button-left .block select:disabled { color: var(--a4-disabled); cursor: default; }
+@media (forced-colors: active) {
+  .controlbar.a4-node-actions form .button-left .block select { -webkit-appearance: auto; appearance: auto; padding-inline-end: var(--a4-space-3); background-image: none; }
+}
+input.button.a4-danger:hover { border-color: var(--a4-bad); color: var(--a4-bad); background-color: var(--a4-bad-bg); }
+.a4-node-links { display: flex; align-items: center; gap: var(--a4-space-1); }
+.a4-node-links .versions { display: inline-flex; margin: 0; }
+:where(.a4-node-links) .a4-icon-button {
+  display: inline-flex; align-items: center; justify-content: center; width: var(--a4-control-h); height: var(--a4-control-h);
+  border-radius: var(--a4-radius-s); color: var(--a4-muted); background-color: var(--a4-card); background-image: none;
+  box-shadow: inset 0 0 0 1px var(--a4-line-strong); padding: 0;
+}
+:where(.a4-node-links) .a4-icon-button:hover { color: var(--a4-accent-text); box-shadow: inset 0 0 0 1px var(--a4-accent); }
+
+/* one quiet meta line */
+p.context-information.a4-node-meta,
+div.context-information.a4-node-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0;
+  margin: 0 0 var(--a4-space-3); padding: 0; font-size: var(--a4-text-xs); color: var(--a4-muted);
+}
+.a4-node-meta > * + *::before { content: "\00b7"; margin: 0 var(--a4-space-2); color: var(--a4-muted); }
+.a4-node-meta button.a4-copy {
+  margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: copy;
+  /* a 24px target at every pointer (WCAG 2.5.8): the language badges of the same line are 24px high and wrap beside
+     it on a phone, where a shorter button failed axe target-size; the line is 24px high anyway */
+  display: inline-flex; align-items: center; min-height: var(--a4-space-5);
+}
+.a4-node-meta button.a4-copy:hover { color: var(--a4-ink); }
+/* the underline sits on the label, so it starts at the text and not at the separator before it */
+.a4-node-meta button.a4-copy .a4-copy-label { border-bottom: 1px dashed var(--a4-line-strong); }
+.a4-node-meta button.a4-copy:hover .a4-copy-label { border-bottom-color: var(--a4-accent); }
+.a4-node-meta button.a4-copied { color: var(--a4-ok); }
+.a4-node-meta button.a4-copied .a4-copy-label { border-bottom-color: var(--a4-ok); }
+.a4-node-meta button.a4-copied::after { content: " \2713"; }
+.a4-node-langs { display: inline-flex; flex-wrap: wrap; gap: var(--a4-space-1); }
+/* each language badge of the node (a link, or the state of a missing one) is at least 24px high (WCAG 2.5.8), so a
+   wrapped row of them keeps its targets apart at every width (axe target-size at 1024px) */
+.a4-node-langs .a4-lang { display: inline-flex; align-items: center; min-height: var(--a4-space-5); }
+
+/* the tabs as a quiet segmented row, the open panel as a soft card under it */
+.a4-node-tabs ul.tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 var(--a4-space-2); padding: var(--a4-space-1); border-radius: var(--a4-radius-s); background-color: var(--a4-soft); box-shadow: inset 0 0 0 1px var(--a4-line); }
+.a4-node-tabs ul.tabs li { float: none; margin: 0; }
+.a4-node-tabs ul.tabs li a,
+.a4-node-tabs ul.tabs li span.disabled { display: inline-block; padding: var(--a4-space-1) var(--a4-space-3); font-size: var(--a4-text-s); }
+.a4-node-tabs ul.tabs li.selected a,
+.a4-node-tabs ul.tabs li.selected span.disabled { background-color: var(--a4-card); box-shadow: var(--a4-shadow-s), inset 0 0 0 1px var(--a4-line); color: var(--a4-accent-text); }
+.a4-node-tabs .tabs-content { border-radius: var(--a4-radius-s); }
+.a4-node-children { margin-top: var(--a4-space-1); }
+/* The tab box is a grid: the tab row (with the tabs switch and its label at its end) on top, the open tab under it
+   filling exactly what is left of the box's height, also after the box is resized by its grip or the tab row wraps
+   onto two lines. The base sized the panel as 100% - 2.5em, which cut off the bottom of the panel (17 to 36px) under
+   the taller admin4 tab row, and with it the last button of a tab scrolled to the end. The panel keeps room below its
+   last row so the resize grip does not cover it. */
+#window-controls.a4-node-tabs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+#window-controls.a4-node-tabs > * { min-width: 0; }   /* a wide table in a tab scrolls inside it, never widens the box */
+/* The tabs switch and its label on a row of their own above the tabs, at its end: beside the tab row they took it
+   some 170px, and a node's tabs (with Ordering, an extension's Layouts ...) wrapped onto a second line. The node
+   view draws the switch in its meta line instead (parts/a4_tabs_switch.tpl); the row then stays empty, 0px high. */
+#window-controls.a4-node-tabs > ul.tabs { grid-column: 1 / -1; grid-row: 2; }
+#window-controls.a4-node-tabs > .button-left { grid-column: 2; grid-row: 1; align-self: center; margin-bottom: var(--a4-space-2); }
+#window-controls.a4-node-tabs > .a4-tabs-switch-label { grid-column: 3; grid-row: 1; align-self: center; margin-bottom: var(--a4-space-2); }
+#window-controls.a4-node-tabs > .tabs-content {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  height: auto;
+  min-height: 0;
+}
+#window-controls.a4-node-tabs > .tabs-content > .tab-content {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  padding-bottom: var(--a4-space-5);
+}
+/* The tab box's height (parts/a4_tabs_height.tpl, admin4.js): one height of the user's own for every node, the
+   eZPreference admin_node_preview_height (localStorage on an anonymous page), set by admin4.js on <html> as
+   --a4-node-tabs-height before the page is drawn. It holds from 576px only (a phone keeps the default) and while the
+   tabs are on, between 10em (half the default 20em of base.css) and 60em (three times), and never taller than
+   85% of the window, so a height saved on a large screen still fits a small one. With admin4.js the grip below takes
+   the place of the browser's resize grip: it works with the keyboard and on touch screens too. */
+@media screen and (min-width: 576px) {
+  html[data-a4-node-tabs-height] #window-controls:has(> .a4-tabs-height):not(:has(.tabs-content.disabled)) {
+    height: clamp(10em, var(--a4-node-tabs-height), min(60em, 85vh));
+    min-height: 10em;
+  }
+}
+#window-controls:has(> .a4-tabs-height) { position: relative; }
+#window-controls.a4-tabs-sizable { resize: none; }
+#window-controls:not(.a4-node-tabs):has(> .a4-tabs-height) .tab-content { padding-bottom: var(--a4-space-5); }
+.a4-tabs-height {
+  position: absolute;
+  inset-inline-end: var(--a4-space-4);   /* clear of the tab panel's scroll bar */
+  bottom: var(--a4-space-2);  /* room for the focus ring: the box clips what overflows it */
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--a4-space-1);
+}
+.a4-tabs-height[hidden],
+.a4-tabs-height-reset[hidden],
+#window-controls:has(.tabs-content.disabled) > .a4-tabs-height { display: none; }
+/* opaque over the panel's text: one class more than .a4-icon-btn (components.css, loaded later, sets no background) */
+.a4-tabs-height > .a4-tabs-height-reset { background-color: var(--a4-card); box-shadow: 0 0 0 1px var(--a4-line); }
+/* the grip: a small card with two rows of dots, the resize cursor and the focus ring */
+.a4-tabs-height-grip {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--a4-space-7);
+  height: var(--a4-space-5);
+  border-radius: var(--a4-radius-s);
+  background: var(--a4-card);
+  box-shadow: 0 0 0 1px var(--a4-line-strong), var(--a4-shadow-s);
+  color: var(--a4-muted);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.a4-tabs-height-grip::before {
+  content: "";
+  position: absolute;
+  inset: 6px 15px;   /* three dots by two, whole */
+  background-image: radial-gradient(circle, currentColor 1.5px, transparent 2px);
+  background-size: 6px 6px;
+}
+.a4-tabs-height-grip:hover,
+.a4-tabs-height-grip:focus-visible,
+.a4-tabs-height-grip.is-dragging { color: var(--a4-accent-text); box-shadow: 0 0 0 1px var(--a4-accent), var(--a4-shadow-s); }
+.a4-tabs-height-grip:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+body.a4-tabs-resizing { cursor: ns-resize; user-select: none; }
+@media screen and (max-width: 575.98px) {
+  .a4-tabs-height { display: none; }
+}
+@media (forced-colors: active) {
+  .a4-tabs-height-grip,
+  .a4-tabs-height-reset { border: 1px solid CanvasText; }
+  .a4-tabs-height-grip::before { forced-color-adjust: none; color: CanvasText; }
+  .a4-tabs-height-grip:focus-visible { outline-color: Highlight; }
+}
+/* the node view needs no rules between its parts: spacing separates them (the base drew a dashed line above the
+   tabs, a line under the closed tab panel, and a dashed line above the sub items) */
+.a4-node-tabs.tab-block { border-top: 0; padding-top: 0; }
+.a4-node-tabs .tabs-content.disabled { border-top: 0; }
+/* explayouts_ui's stylesheet also loads on node views (for the Layouts tab) and paints the left column white
+   on sections 1 and 7 (".ezcontentnavigationpart.section_id_1 .dashboard-flex #leftmenu.sidebar.left.show"), the
+   admin3 look; in admin4 the column around the card stays clear, as everywhere else. */
+html .ezcontentnavigationpart.section_id_1 .dashboard-flex #leftmenu.sidebar.left.show,
+html .ezcontentnavigationpart.section_id_7 .dashboard-flex #leftmenu.sidebar.left.show {
+  background-color: transparent;
+}
+
+/* ---- The sign-in page (loginpagelayout.tpl + user/login.tpl) --------------------------------------------------
+   One calm form. Wide windows: the form on the left, a brand panel on the right. Phones and narrow windows: the
+   form alone, full width, 48px fields and button, 16px text (no zoom on focus in mobile Safari). */
+
+body.a4-login-page {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--a4-surface);
+  color: var(--a4-ink);
+  font: var(--a4-text-m)/var(--a4-leading) var(--a4-font);
+  text-shadow: none;
+}
+html:has(body.a4-login-page) { background: var(--a4-surface); }
+.a4-login { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
+.a4-login-side { display: flex; flex-direction: column; padding: var(--a4-space-5) var(--a4-space-6); }
+.a4-login-top { flex: 0 0 auto; }   /* a row: the logo and the environment badge (see the badge's rules) */
+.a4-login-logo { display: inline-flex; align-items: center; height: 40px; color: var(--a4-ink); }   /* parts/a4_logo.tpl */
+.a4-login-logo .a4-logo-full { width: calc(28px * 380 / 60); height: 28px; }
+.a4-login-box { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 380px; margin: 0 auto; padding: var(--a4-space-6) 0; }
+.a4-login-legal { flex: 0 0 auto; text-align: center; font-size: var(--a4-text-xs); color: var(--a4-muted); }
+.a4-login-legal p { margin: var(--a4-space-1) 0; }
+.a4-login-legal a { color: var(--a4-muted); text-decoration: underline; text-underline-offset: 2px; }
+
+.a4-login-title { margin: 0 0 var(--a4-space-2); font-size: var(--a4-text-2xl); line-height: var(--a4-leading-tight); font-weight: var(--a4-weight-heading); letter-spacing: -.01em; text-align: center; color: var(--a4-ink); }
+.a4-login-sub { margin: 0 0 var(--a4-space-5); text-align: center; color: var(--a4-muted); font-size: var(--a4-text-m); }
+
+.a4-login-alert.message-warning {
+  margin: 0 0 var(--a4-space-4); padding: var(--a4-space-3) var(--a4-space-3); border: 1px solid var(--a4-warn-line); border-radius: var(--a4-radius-s);
+  background-color: var(--a4-warn-bg); color: var(--a4-warn); font-size: var(--a4-text-m);
+}
+.a4-login-alert p { margin: 0; }
+.a4-login-alert p + p { margin-top: var(--a4-space-1); }
+.a4-login-alert-title { font-weight: var(--a4-weight-heading); }
+
+.a4-login-form { display: flex; flex-direction: column; }
+.a4-field-label { display: block; margin: 0 0 var(--a4-space-2); font-size: var(--a4-text-m); font-weight: var(--a4-weight-strong); color: var(--a4-ink); }
+.a4-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--a4-space-3); margin-top: var(--a4-space-4); }
+.a4-field-head .a4-field-label { margin-bottom: var(--a4-space-2); }
+.a4-login-forgot-row { margin: var(--a4-space-3) 0 0; text-align: center; }
+.a4-login-forgot { font-size: var(--a4-text-s); color: var(--a4-accent-text); text-decoration: none; }
+.a4-login-forgot:hover { text-decoration: underline; }
+.a4-login-form #logintext, .a4-login-form #passwordtext, .a4-login-form #email {   /* by id, so the rule wins over the global field rules */
+  box-shadow: none; outline: none;
+  box-sizing: border-box; width: 100%; height: 46px; margin: 0; padding: 0 var(--a4-space-3);
+  border: 1px solid var(--a4-field-line); border-radius: var(--a4-radius-s); background-color: var(--a4-field); color: var(--a4-ink);
+  font: var(--a4-text-l)/var(--a4-leading-tight) var(--a4-font); transition: border-color var(--a4-duration) ease, box-shadow var(--a4-duration) ease;
+}
+.a4-login-form #logintext:focus, .a4-login-form #passwordtext:focus, .a4-login-form #email:focus { outline: 2px solid transparent; border-color: var(--a4-accent); box-shadow: 0 0 0 3px var(--a4-ring); }
+.a4-field-wrap { position: relative; }
+.a4-field-wrap #passwordtext { padding-inline-end: var(--a4-space-7); }
+.a4-reveal {
+  position: absolute; top: 3px; inset-inline-end: 3px; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center;
+  margin: 0; padding: 0; border: 0; border-radius: var(--a4-radius-s); background: transparent; color: var(--a4-muted); cursor: pointer;
+}
+.a4-reveal:hover { color: var(--a4-ink); background-color: var(--a4-soft); }
+.a4-reveal:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 0; }
+.a4-reveal .a4-eye-off { display: none; }
+.a4-reveal[aria-pressed="true"] .a4-eye { display: none; }
+.a4-reveal[aria-pressed="true"] .a4-eye-off { display: inline-block; }
+/* scoped to the form: a bare .a4-check here reached every checkbox row of the admin (components.css only overrides part of it) */
+.a4-login-form .a4-check { display: flex; align-items: center; gap: var(--a4-space-3); margin: var(--a4-space-4) 0 0; font-size: var(--a4-text-m); font-weight: var(--a4-weight-medium); color: var(--a4-ink); cursor: pointer; }
+.a4-login-form .a4-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--a4-accent-strong); }
+.a4-login-note { margin: var(--a4-space-3) 0 0; font-size: var(--a4-text-s); color: var(--a4-muted); }
+.a4-login-form #loginbutton, .a4-login-box .a4-login-submit {
+  box-sizing: border-box; width: 100%; height: 48px; margin: var(--a4-space-5) 0 0; padding: 0 var(--a4-space-4);
+  border: 0; border-radius: var(--a4-radius-s); background-color: var(--a4-accent-strong); color: var(--a4-on-accent);
+  font: var(--a4-weight-strong) var(--a4-text-l)/var(--a4-leading-none) var(--a4-font); cursor: pointer; box-shadow: 0 6px 16px var(--a4-accent-soft);
+  transition: background-color var(--a4-duration) ease, box-shadow var(--a4-duration) ease;
+}
+.a4-login-form #loginbutton:hover, .a4-login-box .a4-login-submit:hover { background-color: var(--a4-accent-press); color: var(--a4-on-accent-hover); }
+.a4-login-form #loginbutton:focus-visible, .a4-login-box .a4-login-submit:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+.a4-login-form #loginbutton.a4-busy, .a4-login-box .a4-login-submit.a4-busy { opacity: .75; cursor: progress; pointer-events: none; }
+/* The other steps of signing in share the frame (user/forgotpassword.tpl, user/success.tpl, user/activate.tpl): a
+   next step that is a link ("Sign in") looks like the sign-in button, a result is an .a4-notice under the title, an
+   address the kernel refused marks the field */
+a.a4-login-submit { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+a.a4-login-submit:hover { text-decoration: none; }
+.a4-login-box .a4-notice { margin: var(--a4-space-3) 0 0; }
+.a4-login-box .a4-notice p + p { margin-top: var(--a4-space-2); }
+.a4-login-form #email[aria-invalid="true"] { border-color: var(--a4-bad); }
+/* "Sign in with a passkey" (doc/eng-us/guides/passkeys.md): the second way in, as wide as the first, outlined */
+.a4-login-form #passkeybutton {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--a4-space-2);
+  box-sizing: border-box; width: 100%; height: 48px; margin: var(--a4-space-3) 0 0; padding: 0 var(--a4-space-4);
+  border: 1px solid var(--a4-field-line); border-radius: var(--a4-radius-s); background-color: var(--a4-card); color: var(--a4-ink);
+  font: var(--a4-weight-strong) var(--a4-text-l)/var(--a4-leading-none) var(--a4-font); cursor: pointer;
+  transition: border-color var(--a4-duration) ease, background-color var(--a4-duration) ease;
+}
+.a4-login-form #passkeybutton:hover { border-color: var(--a4-accent); background-color: var(--a4-soft); }
+.a4-login-form #passkeybutton:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+.a4-login-form #passkeybutton[hidden] { display: none; }
+.a4-login-form .a4-notice { margin: var(--a4-space-3) 0 0; font-size: var(--a4-text-s); }
+.a4-login-alt { margin: var(--a4-space-4) 0 0; text-align: center; font-size: var(--a4-text-m); color: var(--a4-muted); }
+.a4-login-alt a { color: var(--a4-accent-text); font-weight: var(--a4-weight-strong); text-decoration: none; }
+
+/* the brand panel: the wizard's orange, a quiet pattern, one line of text */
+.a4-login-brand {
+  position: relative; overflow: hidden; display: flex; align-items: center; padding: var(--a4-space-7) calc(2 * var(--a4-space-6));
+  color: var(--a4-on-accent);
+  background:
+    repeating-linear-gradient(135deg, var(--a4-accent-soft) 0 2px, transparent 2px 9px),
+    linear-gradient(160deg, var(--a4-accent-strong) 0%, var(--a4-accent-strong) 100%);
+  background-color: var(--a4-accent-strong);   /* white text on every part of the panel at least 5.2:1 */
+}
+.a4-login-brand-inner { max-width: 440px; }
+.a4-login-brand-kicker { margin: 0 0 var(--a4-space-3); font: var(--a4-weight-strong) var(--a4-text-s)/var(--a4-leading) var(--a4-mono); letter-spacing: var(--a4-tracking); opacity: .9; }
+.a4-login-brand-title { margin: 0 0 var(--a4-space-3); font-size: var(--a4-text-3xl); line-height: var(--a4-leading-tight); font-weight: var(--a4-weight-heading); letter-spacing: -.01em; }
+.a4-login-brand-sub { margin: 0; font-size: var(--a4-text-m); opacity: .9; }
+
+/* phones and narrow windows: the form alone */
+@media (max-width: 899px) {
+  .a4-login { grid-template-columns: minmax(0, 1fr); }
+  .a4-login-brand { display: none; }
+  .a4-login-side { padding: var(--a4-space-4) var(--a4-space-4) calc(var(--a4-space-4) + env(safe-area-inset-bottom)); }
+  .a4-login-box { justify-content: flex-start; padding: var(--a4-space-5) 0 var(--a4-space-5); max-width: 420px; }
+  .a4-login-title { font-size: var(--a4-text-xl); }
+  .a4-login-form #logintext, .a4-login-form #passwordtext, .a4-login-form #email { height: 48px; }
+}
+
+/* ---- Edit-type pages (content/edit, history, version view ...) ------------------------------------------------
+   Their templates bring their own columns (#leftmenu with the object information, #maincontent, #rightmenu)
+   straight into .dashboard-flex, without the #maincolumn wrapper whose padding spaces the main card elsewhere. */
+.dashboard-flex > #maincontent {
+  margin: var(--a4-space-4);
+}
+
+/* The edit form's buttons (Send for publishing / Store draft / Store draft and exit / Discard draft) stay in view
+   under the header while the form scrolls. This is CSS only: sticky, just under the header (--header-height,
+   kept current by
+   admin4.js). #page clipped with overflow: hidden, which made it the scroll box sticky works against (one that
+   never scrolls); overflow: clip clips the same and is no scroll box. */
+#page {
+  overflow: clip;
+}
+#controlbar-top {
+  position: sticky;
+  top: calc(var(--header-height, 6.25rem) + 6px);
+  z-index: var(--a4-z-controlbar-top);
+}
+#controlbar-top .box-bc {
+  background-color: var(--a4-soft);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 0 1px var(--a4-line), var(--a4-shadow-m);
+}
+
+/* The edit form's button bar: one slim line. It was a box in a box in a box (the generic control-bar panel,
+   the bar's own panel, the block inside), and its buttons wrapped onto two lines. Now one bar, 30px buttons,
+   one line; on narrow windows the line scrolls sideways instead of wrapping (no scrollbar shown). */
+#maincontent #controlbar-top.controlbar {
+  margin: 0 0 var(--a4-space-3);
+  padding: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+#controlbar-top .box-bc {
+  padding: var(--a4-space-2) var(--a4-space-2);
+  border-radius: var(--a4-radius-s);
+}
+#controlbar-top .box-bc .box-ml {
+  margin: 0;
+  padding: 0;
+}
+#controlbar-top .button-left {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--a4-space-2);
+  float: none;
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#controlbar-top .button-left::-webkit-scrollbar { display: none; }
+#controlbar-top .button-right:empty,
+#controlbar-top .float-break { display: none; }
+#controlbar-top .button-left input.defaultbutton,
+#controlbar-top .button-left input.button,
+#controlbar-top .button-left input.button-disabled {
+  flex: 0 0 auto;
+  height: 30px;
+  margin: 0;
+  padding: 0 var(--a4-space-3);
+  font-size: var(--a4-text-s);
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+/* The draft's save status (ezautosave puts #ez-as-place, and the preview link, into .button-right) stands in the bar's
+   line beside the buttons, on one line that never grows: the text appears and changes when a field loses the focus,
+   that is between the press and the release of a click on a button. Floated under the buttons it hung out of the bar
+   over the form; anything that changes the bar's height there moves every button and field under the pointer, and
+   the click is lost. */
+#controlbar-top .box-bc .box-ml {
+  display: flex;
+  align-items: center;
+  gap: var(--a4-space-3);
+}
+#controlbar-top .button-left {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#controlbar-top .button-right {
+  float: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--a4-space-2);
+  overflow: hidden;
+}
+#controlbar-top #ez-as-place {
+  float: none;
+  display: block;
+  min-width: 0;
+  max-width: 22rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--a4-text-s);
+  color: var(--a4-muted);
+}
+#controlbar-top #ez-as-place.as-error { color: var(--a4-bad); }
+/* With the autosave (content/edit.tpl sets .a4-edit-bar-autosave and, for autosave.ini HideStoreDraftButton,
+   .a4-edit-bar-autosave-store) the first paint already has the bar its script makes: the place of the save status
+   and preview link (on phones a line of its own under the buttons), and no Store draft button. Drawn later, the
+   buttons reflowed and the form moved down (CLS 0.18 at 375px). Without a script the bar stays as it is. */
+html.a4-js #controlbar-top.a4-edit-bar-autosave .button-right:empty { display: flex; }
+html.a4-js #editform:has(#controlbar-top.a4-edit-bar-autosave-store) input[name="StoreButton"] { display: none; }
+
+/* Room for the rich text editor's toolbar under the header and this bar: --a4-sticky-edge (admin4.js) is where the
+   visible part of the page starts. A field or an editor reached with the keyboard is scrolled to below it, not under
+   the bar, and TinyMCE 3's toolbar stays below the bar while its editor is in view (TinyMCE 8 gets the same edge as
+   toolbar_sticky_offset). */
+html {
+  scroll-padding-top: var(--a4-sticky-edge, 0px);
+}
+#editform table.mceLayout td.mceToolbar {
+  position: sticky;
+  top: var(--a4-sticky-edge, 0px);
+  z-index: var(--a4-z-sticky);
+  background-color: var(--a4-card);
+}
+
+/* Phones and small tablets: the main body uses the width. The column (.content-wrapper, 1rem here), the card's
+   own padding and the edit pages' 32px margin took about 42-58px a side of a 390px screen. */
+@media (max-width: 767px) {
+  .content-wrapper {
+    padding: var(--a4-space-2) var(--a4-space-5);   /* the 24px sidebar tabs on the edges */
+  }
+  .dashboard-flex > #maincontent {
+    margin: var(--a4-space-2) var(--a4-space-2);
+  }
+  #maincontent {
+    padding: var(--a4-space-3) var(--a4-space-3) var(--a4-space-4);
+    border-radius: var(--a4-radius);
+  }
+  #maincontent fieldset { padding: var(--a4-space-2) var(--a4-space-2) var(--a4-space-3); margin-inline-start: 0; margin-inline-end: 0; }
+  #controlbar-top .box-bc { padding: var(--a4-space-1) var(--a4-space-2); }
+}
+/* On phones every button of the edit bar shows without swiping: the buttons share the bar's width at 12px
+   (the three labels need about 330px, a 390px phone has about 366px inside the bar); a narrower phone wraps
+   the bar onto a second line rather than hiding a button. */
+@media (max-width: 767px) {
+  #controlbar-top .button-left {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: var(--a4-space-1);
+  }
+  /* the save status gets a line of its own under the buttons, there from the start, so its text does not change
+     how the buttons wrap */
+  #controlbar-top .box-bc .box-ml { flex-wrap: wrap; }
+  #controlbar-top .button-right { flex: 1 0 100%; min-height: 1.5em; }
+  #controlbar-top #ez-as-place { max-width: none; font-size: var(--a4-text-xs); }
+  #controlbar-top .button-left input.defaultbutton,
+  #controlbar-top .button-left input.button,
+  #controlbar-top .button-left input.button-disabled {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 var(--a4-space-2);
+    font-size: var(--a4-text-xs);
+  }
+}
+
+/* The edit form's second button bar, at the bottom of the form (content/edit.tpl .a4-edit-bar-bottom): the same
+   compact bar as the one at the top, in place (the top one is the sticky one). */
+#maincontent .controlbar.a4-edit-bar-bottom {
+  margin: var(--a4-space-3) 0 0;
+  padding: var(--a4-space-2) var(--a4-space-2);
+  border-radius: var(--a4-radius-s);
+}
+.a4-edit-bar-bottom .block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--a4-space-2);
+  margin: 0;
+}
+.a4-edit-bar-bottom .block input.defaultbutton,
+.a4-edit-bar-bottom .block input.button,
+.a4-edit-bar-bottom .block input.button-disabled {
+  flex: 0 0 auto;
+  height: 30px;
+  margin: 0;
+  padding: 0 var(--a4-space-3);
+  font-size: var(--a4-text-s);
+  line-height: 28px;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  #maincontent .controlbar.a4-edit-bar-bottom { padding: var(--a4-space-1) var(--a4-space-2); }
+  .a4-edit-bar-bottom .block { gap: var(--a4-space-1); }
+  .a4-edit-bar-bottom .block input.defaultbutton,
+  .a4-edit-bar-bottom .block input.button,
+  .a4-edit-bar-bottom .block input.button-disabled {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 var(--a4-space-2);
+    font-size: var(--a4-text-xs);
+  }
+}
+
+/* The node view's actions on phones and small tablets: the group takes the card's width and wraps, instead of
+   one line sized to its content that ran past the card (Remove and the three icon buttons were cut off). The
+   language choice and the buttons share the lines; the icon buttons follow. */
+@media (max-width: 767px) {
+  .controlbar.a4-node-actions {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .controlbar.a4-node-actions form,
+  .controlbar.a4-node-actions .button-left,
+  .controlbar.a4-node-actions .block {
+    width: 100%;
+    min-width: 0;
+  }
+  .controlbar.a4-node-actions .block { gap: var(--a4-space-1); }
+  /* the language choice keeps room for its longest usual label ("English (American)"); the buttons wrap first */
+  .controlbar.a4-node-actions .block select {
+    flex: 1 1 10.5em;
+    min-width: 10.5em;
+  }
+  .controlbar.a4-node-actions .block input.button,
+  .controlbar.a4-node-actions .block input.defaultbutton,
+  .controlbar.a4-node-actions .block input.button-disabled,
+  .controlbar.a4-node-actions .block .a4-node-upload {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 var(--a4-space-2);
+    font-size: var(--a4-text-xs);
+  }
+}
+/* ... and all the controls flow as one set: the groups around them (the node view's own markup) step aside, so
+   the language choice, Edit, Move, Remove and the icon buttons fill the lines together, the choice growing,
+   the buttons at their own width. */
+@media (max-width: 767px) {
+  .controlbar.a4-node-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a4-space-1); width: 100%; }
+  .controlbar.a4-node-actions .button-left,
+  .controlbar.a4-node-actions .block,
+  .controlbar.a4-node-actions .a4-node-links,
+  .controlbar.a4-node-actions .a4-node-links .versions { display: contents; }
+  .controlbar.a4-node-actions .block input.button,
+  .controlbar.a4-node-actions .block input.defaultbutton,
+  .controlbar.a4-node-actions .block input.button-disabled,
+  .controlbar.a4-node-actions .block .a4-node-upload { flex: 0 0 auto; }
+}
+
+/* ---- Change password (user/password.tpl, design:javascript/exp_password_field.js) ------------------------------
+   One card: current password, the new one with its checklist and strength, the confirmation. Errors inline and in
+   a summary. The controls the script brings (show / hide, meter, match, Generate) are hidden in the markup until it
+   runs. Colours are the shared tokens (components.css), which meet WCAG AA (4.5:1) in both modes: the accent as
+   text (--a4-accent-text), the button in --a4-accent-strong. */
+.a4pw { max-width: 40rem; color: var(--a4-ink); font-family: var(--a4-font); }
+.a4pw *, .a4pw *::before, .a4pw *::after { box-sizing: border-box; }
+.a4pw [hidden] { display: none !important; }
+.a4pw h1, .a4pw h2 { margin: 0; padding: 0; border: 0; background: none; color: inherit; }
+.a4pw-head { margin: 0 0 var(--a4-space-4); }
+.a4pw-head h1 { font-size: 1.5em; line-height: var(--a4-leading-tight); font-weight: var(--a4-weight-heading); }
+.a4pw-head p { margin: var(--a4-space-1) 0 0; color: var(--a4-muted); }
+
+.a4pw-card { margin: 0; padding: var(--a4-space-4); border: 1px solid var(--a4-line); border-radius: var(--a4-radius); background-color: var(--a4-card); }
+.a4pw-username { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; opacity: 0; }
+.a4pw-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.a4pw-field { margin: 0 0 var(--a4-space-4); }
+.a4pw-label-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--a4-space-1) var(--a4-space-3); }
+.a4pw label.a4pw-label { display: block; margin: 0 0 var(--a4-space-2); padding: 0; font-size: var(--a4-text-m); font-weight: var(--a4-weight-heading); color: var(--a4-ink); }
+.a4pw-input { position: relative; display: flex; align-items: stretch; }
+.a4pw-input input {
+  flex: 1 1 auto; min-width: 0; width: 100%; height: 44px; margin: 0; padding: 0 var(--a4-space-3);
+  border: 1px solid var(--a4-field-line); border-radius: var(--a4-radius-s); background-color: var(--a4-field); color: var(--a4-ink);
+  font: var(--a4-text-l)/var(--a4-leading-tight) var(--a4-font); box-shadow: none;
+}
+.exp-pw-js .a4pw-input input { padding-inline-end: var(--a4-pw-toggle-room); }   /* room for .a4pw-toggle (two 12px insets, 8px gap, icon and "Show") */
+.a4pw-input input:focus { outline: 2px solid transparent; border-color: var(--a4-accent); box-shadow: 0 0 0 3px var(--a4-ring); }
+.a4pw-field.invalid .a4pw-input input { border-color: var(--a4-bad); border-width: 2px; padding-inline-start: calc(var(--a4-space-3) - 1px); }   /* the 1px wider border: the text stays put */
+.a4pw-toggle {
+  position: absolute; top: 4px; inset-inline-end: 4px; bottom: 4px; display: inline-flex; align-items: center; gap: var(--a4-space-2);
+  margin: 0; padding: 0 var(--a4-space-3); border: 1px solid transparent; border-radius: var(--a4-radius-s); background: transparent;
+  color: var(--a4-muted); font: var(--a4-weight-strong) var(--a4-text-s)/var(--a4-leading-none) var(--a4-font); cursor: pointer;
+}
+.a4pw-toggle:hover { background: var(--a4-soft); color: var(--a4-ink); }
+.a4pw-toggle:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 0; }
+.a4pw-toggle[aria-pressed="true"] { background: var(--a4-soft); border-color: var(--a4-line); color: var(--a4-ink); }
+.a4pw-toggle .a4pw-eye-off, .a4pw-toggle[aria-pressed="true"] .a4pw-eye { display: none; }
+.a4pw-toggle[aria-pressed="true"] .a4pw-eye-off { display: inline-block; }
+
+.a4pw-link { margin: 0 0 var(--a4-space-2); padding: 2px 0; border: 0; background: none; color: var(--a4-accent-text); font: var(--a4-weight-strong) var(--a4-text-s)/var(--a4-leading-tight) var(--a4-font); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.a4pw-link:hover { color: var(--a4-ink); }
+
+.a4pw-error { margin: var(--a4-space-2) 0 0; color: var(--a4-bad); font-size: var(--a4-text-m); font-weight: var(--a4-weight-strong); }
+.a4pw-error span { display: block; }
+.a4pw-error span::before { content: "! "; }
+
+.a4pw-meter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a4-space-2) var(--a4-space-3); margin: var(--a4-space-3) 0 0; font-size: var(--a4-text-s); color: var(--a4-muted); }
+.a4pw-meter-bar { display: inline-grid; grid-template-columns: repeat(5, 1fr); gap: var(--a4-space-1); width: 12rem; max-width: 100%; }
+.a4pw-meter-bar span { height: 6px; border-radius: var(--a4-radius-s); background-color: var(--a4-line); }
+.a4pw-meter[data-score="0"] .a4pw-meter-bar span:nth-child(-n+1) { background-color: var(--a4-bad); }
+.a4pw-meter[data-score="1"] .a4pw-meter-bar span:nth-child(-n+2) { background-color: var(--a4-accent-strong); }
+.a4pw-meter[data-score="2"] .a4pw-meter-bar span:nth-child(-n+3) { background-color: var(--a4-warn); }
+.a4pw-meter[data-score="3"] .a4pw-meter-bar span:nth-child(-n+4) { background-color: var(--a4-chart-3); }
+.a4pw-meter[data-score="4"] .a4pw-meter-bar span { background-color: var(--a4-ok); }
+.a4pw-meter-label b { color: var(--a4-ink); }
+.a4pw-meter:not([data-score]) .a4pw-meter-label, .a4pw-meter[data-score=""] .a4pw-meter-label { visibility: hidden; }
+
+.a4pw-rules-title { margin: var(--a4-space-3) 0 var(--a4-space-1); font-size: var(--a4-text-s); font-weight: var(--a4-weight-heading); color: var(--a4-muted); }
+.a4pw-rules { margin: 0; padding: 0; list-style: none; font-size: var(--a4-text-m); }
+.a4pw-rules li { display: flex; align-items: flex-start; gap: var(--a4-space-2); margin: var(--a4-space-1) 0; padding: 0; color: var(--a4-ink); background: none; }
+.a4pw-rule-icon { position: relative; flex: 0 0 auto; width: 16px; height: 16px; margin-top: 2px; border: 2px solid var(--a4-field-line); border-radius: 50%; }
+.a4pw-rules li[data-state="met"] { color: var(--a4-ok); }
+.a4pw-rules li[data-state="met"] .a4pw-rule-icon { border-color: var(--a4-ok); background: var(--a4-ok); }
+/* the tick is a mask in the card's colour (a white stroke was 1.4:1 on the light green of dark mode) */
+.a4pw-rules li[data-state="met"] .a4pw-rule-icon::after {
+  content: ""; position: absolute; inset: -1px; background-color: var(--a4-card);
+  -webkit-mask: url(../../../share/icons/bootstrap-icons/svg/check-lg.svg) center / contain no-repeat;
+  mask: url(../../../share/icons/bootstrap-icons/svg/check-lg.svg) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  .a4pw-rules li[data-state="met"] .a4pw-rule-icon { forced-color-adjust: none; border-color: CanvasText; background: CanvasText; }
+  .a4pw-rules li[data-state="met"] .a4pw-rule-icon::after { forced-color-adjust: none; background-color: Canvas; }
+}
+.a4pw-rules li[data-state="unmet"] .a4pw-rule-icon { border-color: var(--a4-field-line); }
+.a4pw-field.invalid .a4pw-rules li[data-state="unmet"] { color: var(--a4-bad); }
+.a4pw-field.invalid .a4pw-rules li[data-state="unmet"] .a4pw-rule-icon { border-color: var(--a4-bad); }
+.a4pw-rules li[data-failed="true"]:not([data-state="met"]) { color: var(--a4-bad); font-weight: var(--a4-weight-strong); }
+.a4pw-rules li[data-failed="true"]:not([data-state="met"]) .a4pw-rule-icon { border-color: var(--a4-bad); }
+
+.a4pw-match { margin: var(--a4-space-2) 0 0; font-size: var(--a4-text-m); font-weight: var(--a4-weight-strong); }
+.a4pw-match[data-state="match"] { color: var(--a4-ok); }
+.a4pw-match[data-state="match"]::before { content: "\2713  "; }
+.a4pw-match[data-state="nomatch"] { color: var(--a4-muted); }
+.a4pw-status { margin: 0 0 var(--a4-space-4); padding: var(--a4-space-3) var(--a4-space-3); border-radius: var(--a4-radius-s); background-color: var(--a4-soft); color: var(--a4-ink); font-size: var(--a4-text-m); }
+
+.a4pw-actions { display: flex; flex-wrap: wrap; gap: var(--a4-space-3); margin: var(--a4-space-1) 0 0; padding: var(--a4-space-4) 0 0; border-top: 1px solid var(--a4-line); }
+.a4pw-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin: 0; padding: 0 var(--a4-space-4);
+  border: 1px solid var(--a4-field-line); border-radius: var(--a4-radius-s); background-color: var(--a4-card); color: var(--a4-ink);
+  font: var(--a4-weight-strong) var(--a4-text-m)/var(--a4-leading-tight) var(--a4-font); text-decoration: none; cursor: pointer; text-shadow: none;
+}
+.a4pw a.a4pw-btn { color: var(--a4-ink); }
+.a4pw-btn:hover { border-color: var(--a4-accent); }
+.a4pw-btn:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+.a4pw-btn.primary, .a4pw a.a4pw-btn.primary { background-color: var(--a4-accent-strong); border-color: var(--a4-accent-strong); color: var(--a4-on-accent); }
+.a4pw-btn.primary:hover, .a4pw a.a4pw-btn.primary:hover { background-color: var(--a4-accent-press); border-color: var(--a4-accent-press); color: var(--a4-on-accent-hover); }
+
+.a4pw-summary { margin: 0 0 var(--a4-space-4); padding: var(--a4-space-3) var(--a4-space-4); border: 1px solid var(--a4-bad-line); border-inline-start: 4px solid var(--a4-bad); border-radius: var(--a4-radius-s); background-color: var(--a4-bad-bg); color: var(--a4-bad); }
+.a4pw-summary:focus { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+.a4pw-summary h2 { font-size: var(--a4-text-l); font-weight: var(--a4-weight-heading); color: var(--a4-bad); }
+.a4pw-summary ul { margin: var(--a4-space-2) 0 0; padding: 0 0 0 var(--a4-space-4); }
+:where([dir="rtl"]) .a4pw-summary ul { padding: 0 var(--a4-space-4) 0 0; }
+.a4pw-summary li { margin: 2px 0; }
+.a4pw .a4pw-summary a { color: var(--a4-bad); text-decoration: underline; font-weight: var(--a4-weight-strong); }
+
+.a4pw-done { display: flex; gap: var(--a4-space-3); align-items: flex-start; padding: var(--a4-space-4) var(--a4-space-4); border: 1px solid var(--a4-ok-line); border-radius: var(--a4-radius); background-color: var(--a4-ok-bg); color: var(--a4-ok); }
+.a4pw-done:focus { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+.a4pw-done-icon { flex: 0 0 auto; color: var(--a4-ok); }
+.a4pw-done h2 { font-size: var(--a4-text-l); font-weight: var(--a4-weight-heading); color: var(--a4-ok); }
+.a4pw-done p { margin: var(--a4-space-2) 0 0; }
+.a4pw-done-actions { padding-top: var(--a4-space-2); }
+
+@media (max-width: 767px) {
+  .a4pw-card { padding: var(--a4-space-3) var(--a4-space-3); border: 0; padding-inline-start: 0; padding-inline-end: 0; }
+  .a4pw-head h1 { font-size: 1.3em; }
+  .a4pw-btn { flex: 1 1 auto; }
+  .exp-pw-js .a4pw-input input { padding-inline-end: calc(var(--a4-pw-toggle-room) - var(--a4-space-2)); }
+}
+
+/* ---- Compatibility: Exponential UI (expui) in admin4's tokens ----------------------------------------------------
+   expui's components take their colours from --exp-* (exp/core.css, on :root) and the tables from --exp-dt-*
+   (exp/datatable.css, on .exp-dt); both load after this file, so html in front of their own selectors gives these
+   one more element of weight. Mapped to the --a4-* tokens, they follow the light and dark mode with the rest. The
+   table's buttons, menu, pager and dialog had white painted in: the same selectors, the tokens. */
+html:root {
+  --exp-ink: var(--a4-ink); --exp-muted: var(--a4-muted); --exp-faint: var(--a4-disabled); --exp-line: var(--a4-line);
+  --exp-soft: var(--a4-soft); --exp-card: var(--a4-card);
+  /* the accent is a FILL under white text in expui (primary dialog button, upload button, selected day): the strong
+     and the pressed orange, 5.2:1 and 7.3:1 with white (admin4's --a4-accent, #f15a28, is 3.4:1). The ring is the
+     tint expui lays over the drop zone; its focus ring is set to --a4-ring below. */
+  --exp-accent: var(--a4-accent-strong); --exp-accent-dark: var(--a4-accent-press); --exp-accent-ring: var(--a4-accent-soft);
+  --exp-ok: var(--a4-ok); --exp-ok-bg: var(--a4-ok-bg); --exp-warn: var(--a4-warn); --exp-warn-bg: var(--a4-warn-bg);
+  --exp-bad: var(--a4-bad); --exp-bad-bg: var(--a4-bad-bg); --exp-info: var(--a4-info); --exp-info-bg: var(--a4-info-bg);
+  --exp-shadow: var(--a4-shadow-s); --exp-shadow-up: var(--a4-shadow-m); --exp-mono: var(--a4-mono);
+}
+/* in dark mode --a4-accent-press is a light orange, which white text cannot sit on: the hover fill stays the strong one */
+html[data-a4-theme="dark"]:root { --exp-accent-dark: var(--a4-accent-strong); }
+/* expui draws its focus as a box-shadow in --exp-accent-ring, now a tint: the 3 px ring of admin4 instead (3:1) */
+html .exp-focus-ring:focus-visible, html .exp-scope :focus-visible, html .exp-dialog :focus-visible,
+html .exp-upload :focus-visible, html .exp-upload-select:focus-within, html .exp-datepicker button:focus-visible,
+html img.datepicker-icon:focus-visible { box-shadow: 0 0 0 3px var(--a4-ring); }
+html .exp-dt-menu [role=menuitem]:focus-visible { box-shadow: inset 0 0 0 2px var(--a4-ring); }
+html .exp-dt, html .exp-dt-actions, html .exp-dt-pager, html .exp-dt-dialog {
+  --exp-dt-head: var(--a4-head-bg); --exp-dt-head-sortable: var(--a4-head-bg); --exp-dt-head-sorted: var(--a4-accent-soft);
+  --exp-dt-head-ink: var(--a4-ink); --exp-dt-head-line: var(--a4-line-strong); --exp-dt-row: var(--a4-surface);
+  --exp-dt-row-alt: var(--a4-zebra); --exp-dt-row-hover: var(--a4-info-bg); --exp-dt-line: var(--a4-line);
+  --exp-dt-link: var(--a4-accent-text); --exp-dt-button-ink: var(--a4-accent-text); --exp-dt-button-line: var(--a4-line-strong);
+  --exp-dt-button-hover: var(--a4-field-line); --exp-dt-disabled: var(--a4-disabled); --exp-dt-panel: var(--a4-soft);
+  --exp-dt-frame: var(--a4-line-strong);
+}
+/* the table's header in the shape of the list tables (table.list above): separators between the columns, none
+   before the first, the top corners rounded; logical, so a right-to-left table matches */
+html .exp-dt-table thead th { border-left: 0; border-inline-start: 1px solid var(--exp-dt-head-line); }
+html .exp-dt-table thead th:first-child { border-inline-start: 0; border-start-start-radius: var(--a4-radius-s); }
+html .exp-dt-table thead th:last-child { border-start-end-radius: var(--a4-radius-s); }
+html .exp-dt-action { background-color: var(--a4-card); background-image: none; color: var(--a4-ink); text-shadow: none; }
+html .exp-dt-button { background-color: var(--a4-soft); }
+html .exp-dt-button:disabled { color: var(--a4-disabled); }
+html .exp-dt-menu { border-color: var(--a4-line-strong); background-color: var(--a4-card); }
+html .exp-dt-menu-group { color: var(--a4-muted); }
+html .exp-dt-menu [role=menuitem] { color: var(--a4-ink); }
+html .exp-dt-first, html .exp-dt-prev, html .exp-dt-next, html .exp-dt-last {
+  background-color: var(--a4-card); background-image: none; color: var(--a4-ink);
+}
+html .exp-dt-first:disabled, html .exp-dt-prev:disabled, html .exp-dt-next:disabled, html .exp-dt-last:disabled {
+  background-color: var(--a4-soft); background-image: none;
+}
+html .exp-dt-page { border-color: var(--a4-line); background-color: var(--a4-card); }
+html .exp-dt-dialog { color: var(--a4-ink); }
+html .exp-dt-dialog-title { background-color: var(--a4-soft); background-image: none; color: var(--a4-ink); }
+
+/* The sub-items toolbar and pagers draw like the node's action buttons above them: one height (--a4-control-h),
+   the button radius and edge, ink text in the buttons' weight, the same hover and the global focus ring. */
+html #action-controls .exp-dt-action-group { vertical-align: middle; }
+html #action-controls .exp-dt-action {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: var(--a4-control-h);
+  margin-inline-start: 0;   /* the toolbar's gap spaces the buttons (below) */
+  border: 1px solid var(--a4-line-strong);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-card);
+  font-size: var(--a4-text-s);
+}
+html #action-controls .exp-dt-action:hover { border-color: var(--a4-field-line); background-color: var(--a4-soft); }
+html #action-controls .exp-dt-action-disabled,
+html #action-controls .exp-dt-action-disabled:hover { border-color: var(--a4-line); background-color: var(--a4-soft); }
+html #action-controls .exp-dt-button {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 var(--a4-space-3);
+  border-radius: var(--a4-radius-s);
+  background-color: transparent;
+  color: var(--a4-ink);
+  font-family: var(--a4-font);
+  font-size: var(--a4-text-s);
+  font-weight: var(--a4-weight-strong);
+}
+html #action-controls .exp-dt-button:disabled { color: var(--a4-disabled); }
+html #action-controls .exp-dt-button:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+/* room for the icon in front (12px in, 14px wide) and the caret of "More actions" */
+html #action-controls #ezbtn-items-button,
+html #action-controls #ezbtn-new-button,
+html #action-controls #ezbtn-options-button { padding-inline-start: var(--a4-space-6); }
+html #action-controls #ezbtn-items-button::before,
+html #action-controls #ezbtn-new-button::before,
+html #action-controls #ezbtn-options-button::before { inset-inline-start: var(--a4-space-3); }
+html #action-controls #ezbtn-more button { padding-inline-end: var(--a4-space-6); }
+html #action-controls #ezbtn-more button::after { inset-inline-end: var(--a4-space-3); }
+html .exp-dt-first, html .exp-dt-prev, html .exp-dt-next, html .exp-dt-last, html .exp-dt-page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: auto;
+  min-width: var(--a4-control-h);
+  height: var(--a4-control-h);
+  margin: 0 0 0 var(--a4-space-1);
+  padding: 0 var(--a4-space-2);
+  border: 1px solid var(--a4-line-strong);
+  border-radius: var(--a4-radius-s);
+  color: var(--a4-ink);
+  font-family: var(--a4-font);
+  font-size: var(--a4-text-m);
+  font-weight: var(--a4-weight-strong);
+  line-height: var(--a4-leading-none);
+  vertical-align: middle;
+}
+html:where([dir="rtl"]) .exp-dt-first, html:where([dir="rtl"]) .exp-dt-prev, html:where([dir="rtl"]) .exp-dt-next, html:where([dir="rtl"]) .exp-dt-last, html:where([dir="rtl"]) .exp-dt-page { margin: 0 var(--a4-space-1) 0 0; }
+html .exp-dt-first:hover, html .exp-dt-prev:hover, html .exp-dt-next:hover, html .exp-dt-last:hover, html .exp-dt-page:hover {
+  border-color: var(--a4-field-line); background-color: var(--a4-soft);
+}
+html .exp-dt-first:disabled, html .exp-dt-prev:disabled, html .exp-dt-next:disabled, html .exp-dt-last:disabled {
+  border-color: var(--a4-line); color: var(--a4-disabled);
+}
+/* the arrows are IcoMoon glyphs ([data-icon]::before, base.css), which keep their own font family */
+html .exp-dt-first [data-icon], html .exp-dt-prev [data-icon], html .exp-dt-next [data-icon], html .exp-dt-last [data-icon] { font-size: var(--a4-text-l); }
+html .exp-dt-page.exp-dt-current { border-color: var(--a4-accent); background-color: var(--a4-accent-soft); color: var(--a4-accent-text); }
+html .exp-dt-first:focus-visible, html .exp-dt-prev:focus-visible, html .exp-dt-next:focus-visible, html .exp-dt-last:focus-visible,
+html .exp-dt-page:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+
+/* The class, file type and other icons of the bootstrap-icons theme (share/icons/bootstrap-icons, switched on in the
+   admin siteaccess's icon.ini) come as <img src="....svg">. An SVG in an <img> is drawn apart from the page, so its
+   currentColor is black and no rule here reaches its fill: in dark mode a filter turns the black into the light grey
+   of the text (invert gives white, brightness(.92) about #ebebeb, over 13:1 on the dark card). */
+html[data-a4-theme="dark"] img[src*="/share/icons/bootstrap-icons/"] { filter: invert(1) brightness(.92); }
+/* Windows high contrast with a dark canvas: the same black SVGs would vanish, so they follow the canvas text. */
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  img[src*="/share/icons/bootstrap-icons/"] { filter: invert(1); }
+}
+/* Forced colors force every background to the canvas, and the icons drawn as a mask on a ::before or ::after take
+   their colour from the background: they would vanish (the tree's open and closed state with them). They keep
+   the canvas text colour, as .a4-icon does in components.css. */
+@media (forced-colors: active) {
+  div.message-feedback h2::before, div.message-warning h2::before, div.message-error h2::before,
+  th.admin-dt-asc .admin-dt-liner::after, th.admin-dt-desc .admin-dt-liner::after,
+  #ezbtn-more button::after, #ezbtn-new-button::before, #ezbtn-options-button::before, #ezbtn-items-button::before,
+  [id^="ezopt-menu-"]::before,
+  div#contentstructure ul#content_tree_menu a[class^="openclose-"]::before,
+  div.popupmenu a.more::after, .searchblock .searchbuttonfield::before, .searchblock .searchscope::before,
+  .searchscope-pane .close::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+
+/* Targets of at least 24 x 24px (WCAG 2.5.8): where the drawn control stays small, an invisible ::after around it
+   takes the click. The content tree's open/close (16px), the search scope switch (20px), the dialog close, the page
+   numbers and the row checkboxes of the lists. */
+div#contentstructure ul#content_tree_menu ul a.openclose-open::after,
+div#contentstructure ul#content_tree_menu ul a.openclose-close::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0 -4px -8px;   /* 24 x 24px (the rows are 24px apart, so it stays inside its own row) */
+}
+/* the node's menu button ("Actions for ..."): its 16px icon gets the same 24 x 24px target; coarse pointers below
+   give the button itself that size instead */
+div#contentstructure ul#content_tree_menu a.nodeicon { position: relative; }
+div#contentstructure ul#content_tree_menu a.nodeicon::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+:where([dir="rtl"]) div#contentstructure ul#content_tree_menu ul a.openclose-open::after, :where([dir="rtl"]) div#contentstructure ul#content_tree_menu ul a.openclose-close::after { inset: -4px -8px -4px 0; }
+#header .searchblock .searchscope {   /* the button itself is 24 x 24px (WCAG 2.5.8), at the field's left edge */
+  inset-inline-start: var(--a4-space-1);
+  width: var(--a4-space-5);
+  height: var(--a4-space-5);
+  margin-top: calc(-0.5 * var(--a4-space-5));
+}
+
+/* ---- The side columns: their first heading at the card's top, a compact tree, a visible width grip ------------- */
+
+/* Blocks in a side column are separated by space, not by a line: a heading that follows a block (an earlier sibling
+   of it, or of one of its wrappers, holds a block's content, .box-bc) stands --a4-gutter (24px) below that block,
+   however deep the menu template nests it. The space is the header's padding, not a margin: without the old border
+   the header's and its heading's margins collapsed into one 12px. The first heading sits at the card's top. */
+:is(#leftmenu-design, #rightmenu-design) :is(.box-bc, :has(.box-bc)) ~ .box-header,
+:is(#leftmenu-design, #rightmenu-design) :is(.box-bc, :has(.box-bc)) ~ * .box-header {
+  margin-top: 0;
+  padding-top: var(--a4-gutter);
+}
+:is(#leftmenu-design, #rightmenu-design) :is(.box-bc, :has(.box-bc)) ~ .box-header h4,
+:is(#leftmenu-design, #rightmenu-design) :is(.box-bc, :has(.box-bc)) ~ * .box-header h4 { margin-top: 0; }
+/* a block ends at its content: the last element's bottom margin (a .block's .5em) would add to the gutter */
+:is(#leftmenu-design, #rightmenu-design) .box-content > :last-child { margin-bottom: 0; }
+/* The block titles of both side columns: one size, weight and spacing in every module (the content tree's title as
+   the ini menus' and the tools'), sized from the column's font (the body's, at every column size); a long word breaks
+   with a hyphen instead of running past the right column's 208px card. */
+:is(#leftmenu-design, #rightmenu-design) .box-header { font-size: inherit; }
+:is(#leftmenu-design, #rightmenu-design) .box-header h4 {
+  margin: var(--a4-space-3) 0 var(--a4-space-2);
+  padding: 0;
+  padding-inline-start: 2px;   /* off the card's rounded edge: flush with it the title looked pinched */
+  font-size: 1.25em;
+  line-height: var(--a4-leading-tight);
+  overflow-wrap: break-word;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+}
+:is(#leftmenu-design, #rightmenu-design) > :first-child .box-header:first-child h4,
+:is(#leftmenu-design, #rightmenu-design) > .box-header:first-child h4 { margin-top: var(--a4-space-1); }   /* below the rounded top corner, not against it */
+
+/* The plain link lists of both side columns (an ini menu without groups, the inbox shortcuts, the current user's
+   links): no bullets and no indent, as the grouped setup menu. The content tree draws its own lines. */
+:is(#leftmenu, #rightmenu) :is(ul.leftmenu-items, .box-content > ul, .settings > ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:is(#leftmenu, #rightmenu) :is(ul.leftmenu-items, .box-content > ul, .settings > ul) > li { margin: 0; list-style: none; }
+/* their links are 24px targets (WCAG 2.5.8): with the list margins gone, an extension's plain menu (the newsletter
+   menu, the current user's links) would otherwise put 15px links right under each other */
+:is(#leftmenu, #rightmenu) .box-content > ul > li > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--a4-space-5);
+}
+
+/* The core tools of the right column (a 208px card; cache, quick settings, bookmarks — an extension's box keeps its own
+   layout): fields on the column's width, the buttons at its end, right under the field they belong to (the cache tool's choice and "Clear", the siteaccess and "Set"). A long cache name keeps
+   its whole width instead of sharing a row with the button. */
+:is(#clearcache-tool, #quicksettings-tool, #bookmarks) .box-content :is(select, input[type=text]) { width: 100%; }
+:is(#clearcache-tool, #quicksettings-tool, #bookmarks) .block:has(> :is(input.button, input.defaultbutton, input.button-disabled)) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--a4-space-2);
+}
+:is(#clearcache-tool, #quicksettings-tool, #bookmarks) .box-content :is(input.button, input.defaultbutton, input.button-disabled) { margin: 0; }
+:is(#clearcache-tool, #quicksettings-tool, #bookmarks) .box-content :is(select, input[type=text]) { display: block; margin: 0; }
+:is(#clearcache-tool, #quicksettings-tool, #bookmarks) .box-content form { display: grid; gap: var(--a4-space-2); }
+:is(#clearcache-tool, #quicksettings-tool, #bookmarks) .box-content form > .block { margin: 0; padding: 0; }
+:is(#clearcache-tool, #quicksettings-tool, #bookmarks) .box-content div.block { padding-bottom: 0; }
+:is(#clearcache-tool, #quicksettings-tool, #bookmarks) .box-content form > :is(input.button, input.defaultbutton, input.button-disabled) { justify-self: end; }
+/* The user preferences: the setting's name and its on/off choice on one row, the choice drawn as the design's tabs
+   (ul.tabs: muted, the current one, the pressed button in li.selected, in the accent tint with the bar under it);
+   only a name too long for the column puts the tabs under it. In the narrow column the tabs sit side by side,
+   unfloated, each at least 24px high (WCAG 2.5.8). The two states are buttons of a POST form
+   (toolbar/full/admin_preferences.tpl): drawn like the tabs' links, without the native button's face. */
+#currentuserpreferences .settings > ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--a4-space-1) var(--a4-space-2);
+  padding-block: var(--a4-space-1);
+}
+#currentuserpreferences .a4-pref-label { min-width: 0; overflow-wrap: break-word; }
+#currentuserpreferences .a4-pref-tabs ul.tabs { display: flex; flex-wrap: nowrap; gap: 2px; width: auto; margin: 0; padding: 0; }
+#currentuserpreferences .a4-pref-tabs ul.tabs li { float: none; margin: 0; padding: 0; }
+#currentuserpreferences .a4-pref-form { margin: 0; }
+#currentuserpreferences .a4-pref-tabs ul.tabs li button {
+  border: 0;
+  border-radius: var(--a4-radius-s);
+  background-color: transparent;
+  color: var(--a4-muted);
+  font-family: inherit;
+  line-height: var(--a4-leading-tight);
+  cursor: pointer;
+  transition: background-color var(--a4-duration) ease, color var(--a4-duration) ease;
+}
+#currentuserpreferences .a4-pref-tabs ul.tabs li button:hover {
+  background-color: var(--a4-soft);
+  color: var(--a4-ink);
+}
+#currentuserpreferences .a4-pref-tabs ul.tabs li.selected button {
+  background-color: var(--a4-accent-soft);
+  color: var(--a4-accent-text);
+  box-shadow: inset 0 -2px 0 var(--a4-accent);
+}
+@media (forced-colors: active) {
+  #currentuserpreferences .a4-pref-tabs ul.tabs li button { border: 1px solid ButtonText; }
+  #currentuserpreferences .a4-pref-tabs ul.tabs li.selected button { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+#currentuserpreferences .a4-pref-tabs ul.tabs li :is(a, span.current, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--a4-space-6);
+  min-height: var(--a4-space-5);
+  margin: 0;
+  padding: 0 var(--a4-space-2);
+  font-size: var(--a4-text-s);
+  font-weight: var(--a4-weight-bold);
+  white-space: nowrap;
+}
+
+/* The interface choices (toolbar/full/admin_ui_switch.tpl, uiswitch/choices.tpl): per provider its name, then a
+   disclosure button with the current choice (a chevron after it, turned while open) and below it the list of the
+   choices, each a full-width submit button at least 24px high (WCAG 2.5.8); the current one in the accent tint with
+   the bar on its left, as the tree's current node. Without the script the button stays hidden and the list open. */
+.a4-uiswitch-provider { display: grid; gap: var(--a4-space-1); padding-block: var(--a4-space-1); }
+.a4-uiswitch-label { color: var(--a4-muted); font-size: var(--a4-text-s); }
+.a4-uiswitch-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--a4-space-2);
+  width: 100%;
+  min-height: var(--a4-control-h);
+  padding: 0 var(--a4-space-2);
+  border: 1px solid var(--a4-field-line);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-card);
+  color: var(--a4-ink);
+  font-family: inherit;
+  font-size: var(--a4-text-s);
+  text-align: start;
+  cursor: pointer;
+}
+.a4-uiswitch-toggle[hidden] { display: none; }
+.a4-uiswitch-toggle::after {
+  content: "";
+  flex: none;
+  width: .45em;
+  height: .45em;
+  border-right: 2px solid currentColor; /* a drawn chevron, turned: the same in both directions */
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-25%) rotate(45deg);
+}
+.a4-uiswitch-toggle[aria-expanded="true"]::after { transform: translateY(25%) rotate(-135deg); }
+.a4-uiswitch-toggle:hover { border-color: var(--a4-line-strong); background-color: var(--a4-soft); }
+.a4-uiswitch-menu { margin: 0; }
+.a4-uiswitch-menu[hidden] { display: none; }
+/* With the script (html.a4-js, set by a4_head.js before the first paint) the first paint already shows the button
+   and closes the list, as admin4.js does once the document is parsed: until 2026-10 the open list was drawn first and
+   the tools below it moved up 96px when it closed. Opened, the button's aria-expanded is true and the list shows. */
+html.a4-js .a4-uiswitch-toggle[data-a4-disclosure][hidden] { display: flex; }
+html.a4-js .a4-uiswitch-toggle[data-a4-disclosure][aria-expanded="false"] + .a4-uiswitch-menu { display: none; }
+.a4-uiswitch-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.a4-uiswitch-list li { margin: 0; padding: 0; }
+.a4-uiswitch-option {
+  display: block;
+  width: 100%;
+  min-height: var(--a4-space-5);
+  padding: var(--a4-space-1) var(--a4-space-2);
+  border: 0;
+  border-radius: var(--a4-radius-s);
+  background-color: transparent;
+  color: var(--a4-ink);
+  font-family: inherit;
+  font-size: var(--a4-text-s);
+  text-align: start;
+  cursor: pointer;
+}
+.a4-uiswitch-option:hover { background-color: var(--a4-soft); }
+.a4-uiswitch-option[aria-current="true"] {
+  background-color: var(--a4-accent-soft);
+  box-shadow: inset 3px 0 0 var(--a4-accent);
+  color: var(--a4-accent-text);
+  font-weight: var(--a4-weight-strong);
+}
+:where([dir="rtl"]) .a4-uiswitch-option[aria-current="true"] { box-shadow: inset -3px 0 0 var(--a4-accent); }
+/* A long grouped list (uiswitch/grouped.tpl, the interface languages) is a native select: as wide as the column,
+   never wider because of its longest entry, without the legacy select margin. */
+.a4-uiswitch-provider select.a4-input { min-width: 0; max-width: 100%; margin: 0; }
+@media (forced-colors: active) {
+  .a4-uiswitch-toggle { border: 1px solid ButtonText; }
+  .a4-uiswitch-option[aria-current="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+/* The content tree: rows 24px apart at the small and medium column sizes (a 20px line and the item's 4px below it),
+   the smallest spacing WCAG 2.5.8 allows for its links and the 20px open/close areas; a larger font (the "Large"
+   column size) gets a line of 1.25em instead. The connector elbow, the open/close symbol and the class icon sit on
+   the 20px line's middle. */
+div#contentstructure ul#content_tree_menu li { line-height: max(calc(var(--a4-space-5) - var(--a4-space-1)), 1.25em); }
+div#contentstructure ul#content_tree_menu ul li { background-position: 8px 0, 8px 10px; }
+:where([dir="rtl"]) div#contentstructure ul#content_tree_menu ul li { background-position: calc(100% - 8px) 0, calc(100% - 8px) 10px; }
+div#contentstructure ul#content_tree_menu ul li.lastli { background-size: 1px 11px, 9px 1px; }
+/* The current node and the path to it: the current node's name in the accent tint with a bar on its left, the
+   nodes above it in a stronger weight, so the tree shows where the page is. The bar is an inset shadow: its corners
+   stay square, or the rounding bends it into a "(". */
+div#contentstructure li.currentnode > a.image-text :is(span.node-name-normal, span.node-name-hidden, span.node-name-hiddenbyparent) {
+  padding: 0 var(--a4-space-1) 0 var(--a4-space-2);
+  border-radius: 0 var(--a4-radius-s) var(--a4-radius-s) 0;
+  background-color: var(--a4-accent-soft);
+  box-shadow: inset 3px 0 0 var(--a4-accent);
+  color: var(--a4-ink);
+  font-weight: var(--a4-weight-strong);
+}
+:where([dir="rtl"]) div#contentstructure li.currentnode > a.image-text :is(span.node-name-normal, span.node-name-hidden, span.node-name-hiddenbyparent) { padding: 0 var(--a4-space-2) 0 var(--a4-space-1); border-radius: var(--a4-radius-s) 0 0 var(--a4-radius-s); box-shadow: inset -3px 0 0 var(--a4-accent); }
+div#contentstructure li:has(li.currentnode) > a.image-text :is(span.node-name-normal, span.node-name-hidden, span.node-name-hiddenbyparent) {
+  font-weight: var(--a4-weight-strong);
+}
+@media (forced-colors: active) {
+  div#contentstructure li.currentnode > a.image-text :is(span.node-name-normal, span.node-name-hidden, span.node-name-hiddenbyparent) {
+    box-shadow: none;
+    border-left: 3px solid Highlight;
+  }
+}
+div#contentstructure ul#content_tree_menu ul a.openclose-open,
+div#contentstructure ul#content_tree_menu ul a.openclose-close,
+div#contentstructure ul#content_tree_menu ul a.openclose-busy,
+div#contentstructure ul#content_tree_menu ul a.openclose-error { top: 2px; }
+
+/* The left column's width grip (page_leftmenu.tpl, ezadmin_menubar.js): a small card on the column's right edge with
+   two rows of dots, the resize cursor, the focus ring; the arrow keys change the width too. */
+.leftmenu-resize-handle {
+  box-sizing: border-box;
+  width: var(--a4-space-3);
+  height: var(--a4-space-7);
+  inset-inline-end: calc((var(--a4-gutter) - var(--a4-space-3)) / 2);   /* in the gutter between the card and the content */
+  border-radius: var(--a4-radius-s);
+  background: var(--a4-card);
+  box-shadow: 0 0 0 1px var(--a4-line-strong), var(--a4-shadow-s);
+  color: var(--a4-muted);
+  cursor: col-resize;
+}
+.leftmenu-resize-handle::before {
+  content: "";
+  position: absolute;
+  inset: var(--a4-space-3) var(--a4-space-1);
+  background-image: radial-gradient(circle, currentColor 1.5px, transparent 2px);
+  background-size: 6px 6px;
+  background-position: center;
+}
+.leftmenu-resize-handle:hover,
+.leftmenu-resize-handle:focus-visible,
+body.leftmenu-resizing .leftmenu-resize-handle { color: var(--a4-accent-text); box-shadow: 0 0 0 1px var(--a4-accent), var(--a4-shadow-s); }
+.leftmenu-resize-handle:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .leftmenu-resize-handle { border: 1px solid CanvasText; }
+  .leftmenu-resize-handle::before { forced-color-adjust: none; color: CanvasText; }
+}
+.window-close {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  background-position: center;
+}
+.pagenavigator {
+  overflow-wrap: anywhere;
+}
+.pagenavigator a {
+  display: inline-block;
+  min-width: 24px;
+  min-height: 24px;
+  line-height: 24px;
+  text-align: center;
+}
+#page td.exp-dt-col-checkbox > input[type=checkbox],
+#page td.tight > input[type=checkbox] {
+  width: 18px;
+  height: 18px;
+}
+
+/* The node view's tabs switch (window_controls.tpl, node/top_node_full.tpl: .button-left > .show-hide-tabs, the
+   ids #maincontent-show / #maincontent-hide, later a button with aria-pressed): a labelled 36 x 24px switch above
+   the right end of the tab row instead of a 16px icon in the gap. Styled by class, id and aria-pressed only, so it
+   works with the link and with the button. The text "Tabs" beside it is the visible label; the control's own name
+   (its title, or the button's name) contains it. */
+.tab-block:has(> .button-left > .show-hide-tabs) > .button-left,
+.tab-block:has(> .button-left > .show-hide-tabs) > .a4-tabs-switch-label {
+  float: right;   /* both precede the tab row: it shrinks beside them, so they share its line, at its right end */
+  display: flex;
+  align-items: center;
+  height: 40px;   /* the tab row of the node view: 4px inset, 32px tabs, 4px inset */
+  margin: 0 0 0 var(--a4-space-2);
+}
+:where([dir="rtl"]) .tab-block:has(> .button-left > .show-hide-tabs) > .button-left, :where([dir="rtl"]) .tab-block:has(> .button-left > .show-hide-tabs) > .a4-tabs-switch-label { float: left; margin: 0 var(--a4-space-2) 0 0; }
+.tab-block:not(.a4-node-tabs):has(> .button-left > .show-hide-tabs) > .button-left,
+.tab-block:not(.a4-node-tabs):has(> .button-left > .show-hide-tabs) > .a4-tabs-switch-label {
+  height: 28px;   /* the classic tab row of the top node's view */
+}
+.tab-block:has(> .button-left > .show-hide-tabs) > ul.tabs {
+  width: auto;           /* not 100%: beside the floats */
+  overflow: hidden;      /* its own formatting context, also for the classic tabs of floated items */
+}
+.tab-block:has(> .button-left > .show-hide-tabs) > .tabs-content {
+  clear: both;
+}
+/* the node view's switch after the languages of the meta line (parts/a4_tabs_switch.tpl): no dot before it, a
+   little room instead; the switch, then its label */
+.a4-node-meta > .a4-node-tabs-switch { display: inline-flex; align-items: center; gap: var(--a4-space-2); margin-inline-start: var(--a4-space-4); }
+.a4-node-meta > .a4-node-tabs-switch::before { content: none; }
+.a4-tabs-switch-label {
+  color: var(--a4-muted);
+  font-size: var(--a4-text-s);
+  font-weight: var(--a4-weight-strong);
+}
+:is(.tab-block, .a4-node-tabs-switch) .show-hide-tabs {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-block;
+  width: 36px;
+  min-width: 36px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;   /* a pill, as every pill of admin4 */
+  background: transparent;
+  color: var(--a4-muted);
+  font-size: 0;
+  line-height: 0;
+  vertical-align: middle;
+  cursor: pointer;
+}
+:is(.tab-block, .a4-node-tabs-switch) .show-hide-tabs::before {   /* the track: the field edge (3:1) while off */
+  content: "";
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 0;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--a4-field-line);
+  border-radius: 999px;
+  background-color: var(--a4-field);
+  -webkit-mask: none;
+  mask: none;
+}
+/* base.css draws the old icon through a#maincontent-hide::before (an id): no mask on the track */
+:is(.tab-block, .a4-node-tabs-switch) #maincontent-show.show-hide-tabs::before,
+:is(.tab-block, .a4-node-tabs-switch) #maincontent-hide.show-hide-tabs::before {
+  -webkit-mask: none;
+  mask: none;
+}
+:is(.tab-block, .a4-node-tabs-switch) .show-hide-tabs::after {    /* the knob */
+  content: "";
+  position: absolute;
+  top: 6px;
+  inset-inline-start: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--a4-muted);
+  transition: left var(--a4-duration) ease, background-color var(--a4-duration) ease;
+}
+:is(.tab-block, .a4-node-tabs-switch) .show-hide-tabs[aria-pressed="true"]::before,
+:is(.tab-block, .a4-node-tabs-switch) #maincontent-hide.show-hide-tabs:not([aria-pressed="false"])::before {
+  border-color: var(--a4-accent-text);   /* the edge keeps 5:1 on a dark card too */
+  background-color: var(--a4-accent-strong);
+}
+:is(.tab-block, .a4-node-tabs-switch) .show-hide-tabs[aria-pressed="true"]::after,
+:is(.tab-block, .a4-node-tabs-switch) #maincontent-hide.show-hide-tabs:not([aria-pressed="false"])::after {
+  inset-inline-start: 20px;
+  background-color: var(--a4-on-accent);
+}
+@media (forced-colors: active) {
+  :is(.tab-block, .a4-node-tabs-switch) .show-hide-tabs::before { border-color: ButtonText; background-color: Canvas; }
+  :is(.tab-block, .a4-node-tabs-switch) .show-hide-tabs::after { background-color: ButtonText; }
+  :is(.tab-block, .a4-node-tabs-switch) .show-hide-tabs[aria-pressed="true"]::before,
+  :is(.tab-block, .a4-node-tabs-switch) #maincontent-hide.show-hide-tabs:not([aria-pressed="false"])::before { border-color: Highlight; background-color: Highlight; }
+  :is(.tab-block, .a4-node-tabs-switch) .show-hide-tabs[aria-pressed="true"]::after,
+  :is(.tab-block, .a4-node-tabs-switch) #maincontent-hide.show-hide-tabs:not([aria-pressed="false"])::after { background-color: HighlightText; }
+}
+
+/* Visitors who ask for less motion get none: the frame's sidebar slides, the dashboard's lift and every fade end at
+   once. Components keep their own rule for the running-status pulse. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;   /* a delayed one would still wait */
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The fields of the frame and of #page on touch screens: 16px, so a phone's browser does not zoom in on focus */
+@media (pointer: coarse) {
+  #header .searchblock input.searchtext,
+  #page input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]):not([type=hidden]),
+  #page select,
+  #page textarea { font-size: var(--a4-text-l); }
+}
+
+/* The left menu (parts/ini_menu.tpl, parts/ini_menu_items.tpl): a long menu in groups. A group is a <details> whose
+   summary is a quiet title (small capitals, muted), with a caret that turns when it opens; a group that holds the
+   current page opens. The current page's link (aria-current="page") takes the accent tint with a bar on its left,
+   as the content tree marks its current node. */
+#leftmenu details.a4-navgroup { margin: 0 0 var(--a4-space-2); }
+#leftmenu details.a4-navgroup > summary.a4-nav-title {
+  display: flex;
+  align-items: center;
+  gap: var(--a4-space-2);
+  min-height: 24px;
+  padding: var(--a4-space-1) 0;
+  list-style: none;
+  cursor: pointer;
+  color: var(--a4-muted);
+  font-size: var(--a4-text-xs);
+  font-weight: var(--a4-weight-heading);
+  letter-spacing: var(--a4-tracking);
+  text-transform: uppercase;
+}
+#leftmenu details.a4-navgroup > summary.a4-nav-title::-webkit-details-marker { display: none; }
+#leftmenu details.a4-navgroup > summary.a4-nav-title::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background-color: currentColor;
+  -webkit-mask: url(../../../share/icons/bootstrap-icons/svg/caret-right-fill.svg) no-repeat center / contain;
+  mask: url(../../../share/icons/bootstrap-icons/svg/caret-right-fill.svg) no-repeat center / contain;
+  transition: transform var(--a4-duration) ease;
+}
+:where([dir="rtl"]) #leftmenu details.a4-navgroup > summary.a4-nav-title::before { scale: -1 1; }
+#leftmenu details.a4-navgroup[open] > summary.a4-nav-title::before { transform: rotate(90deg); }
+#leftmenu details.a4-navgroup > summary.a4-nav-title:hover { color: var(--a4-ink); }
+#leftmenu details.a4-navgroup > .leftmenu-items { margin: 0; padding: 0; list-style: none; }
+/* the lead links (LeadLinks[], the Setup overview) stand before the groups, as plain rows of the same look */
+#leftmenu .a4-navlead > .leftmenu-items { margin: 0 0 var(--a4-space-2); padding: 0; list-style: none; }
+/* the trail links (TrailLinks[]) stand after the groups, as the lead links before them */
+#leftmenu .a4-navtrail > .leftmenu-items { margin: var(--a4-space-2) 0 0; padding: 0; list-style: none; }
+#leftmenu :is(details.a4-navgroup, .a4-navlead, .a4-navtrail) > .leftmenu-items li { margin: 0; }
+#leftmenu :is(details.a4-navgroup, .a4-navlead, .a4-navtrail) > .leftmenu-items li > div > :is(a, span) {
+  display: block;
+  min-height: 24px;
+  padding: var(--a4-space-1) var(--a4-space-2);
+  border-radius: var(--a4-radius-s);
+}
+/* Rows of small links that stand on their own (the column size presets, the classes of a class group card) are
+   24px targets too (WCAG 2.5.8) */
+#widthcontrol-links a,
+.a4-card-body > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--a4-space-5);
+}
+/* Every link of the side columns' menus and tools is a 24px target (WCAG 2.5.8): a row of 16px links stood too close
+   for the spacing exception. */
+#leftmenu ul.leftmenu-items li > div > :is(a, span),
+#rightmenu .box-content ul li > div > a,
+#rightmenu .box-content ul li > a {
+  display: block;
+  min-height: var(--a4-space-5);
+  padding-block: var(--a4-space-1);
+  box-sizing: border-box;
+}
+/* every ini menu's links (grouped or not) take the grouped setup menu's inset and rounding */
+#leftmenu ul.leftmenu-items li > div > :is(a, span) {
+  padding-inline: var(--a4-space-2);
+  border-radius: var(--a4-radius-s);
+}
+/* The trash link and the column size switch under the menus: the same inset and 24px targets as the links above */
+#leftmenu #trash { margin: var(--a4-space-2) 0 0; }
+#leftmenu #trash > a {
+  display: flex;
+  align-items: center;
+  gap: var(--a4-space-1);
+  min-height: var(--a4-space-5);
+  padding-inline: var(--a4-space-2);
+  text-decoration: none;
+}
+#leftmenu #widthcontrol-links {
+  margin: var(--a4-gutter) 0 0;   /* separated from the menu above by space, as the blocks are */
+}
+
+/* The bar on the left is an inset shadow: its corners stay square, or the rounding bends it into a "(". */
+#leftmenu ul.leftmenu-items li > div > a[aria-current] {
+  display: block;
+  padding: var(--a4-space-1) var(--a4-space-2);
+  border-radius: 0 var(--a4-radius-s) var(--a4-radius-s) 0;
+  background-color: var(--a4-accent-soft);
+  box-shadow: inset 3px 0 0 var(--a4-accent-text);
+  color: var(--a4-accent-text);
+  font-weight: var(--a4-weight-strong);
+  text-decoration: none;
+}
+:where([dir="rtl"]) #leftmenu ul.leftmenu-items li > div > a[aria-current] { border-radius: var(--a4-radius-s) 0 0 var(--a4-radius-s); box-shadow: inset -3px 0 0 var(--a4-accent-text); }
+@media (prefers-reduced-motion: reduce) {
+  #leftmenu details.a4-navgroup > summary.a4-nav-title::before { transition: none; }
+}
+/* Forced colors repaint the titles, but -webkit-text-fill-color (currentcolor) still resolves to the author's ink, and
+   contrast checkers that read it measure the light ink on the forced canvas (1.35:1). The titles name the system
+   colour themselves, so what is painted and what is measured agree. */
+@media (forced-colors: active) {
+  #leftmenu details.a4-navgroup > summary.a4-nav-title::before { forced-color-adjust: none; background-color: CanvasText; }
+  #leftmenu details.a4-navgroup > summary.a4-nav-title, #leftmenu h4[id^="leftmenu-title-"],
+  #content-tree .box-header h4 { color: CanvasText; -webkit-text-fill-color: CanvasText; }
+  #leftmenu ul.leftmenu-items li > div > a[aria-current] { border-inline-start: 3px solid Highlight; box-shadow: none; }
+}
+
+/* No text below 12px (WCAG 1.4.4 in practice, the owner's floor): the browser draws <small> and <code> smaller than
+   their parent, which under the 13px body lands at about 11px. They keep the type scale's smallest step at least. */
+#page small,
+#page code { font-size: max(var(--a4-text-xs), .9em); }
+
+/* The quick settings' checkboxes stand in rows 24px apart, so each keeps its 24px target (WCAG 2.5.8) */
+#quicksettings-tool label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: var(--a4-space-2);
+  min-height: var(--a4-space-5);
+}
+
+/* Printing: the page's content on the full width of the paper, without the frame around it (header, menus, side
+   columns, control bars, notices that come and go) and without shadows. Paper is light: the head script switches
+   html[data-a4-theme] to light before printing and back afterwards (page_head_style.tpl), so no print colours. */
+@media print {
+  /* wide tables print whole: no horizontal scroller on paper */
+  div:has(> table) { overflow: visible !important; max-width: none !important; }
+  #header,
+  .navbar-menu,
+  .header-search-mobile,
+  .sidebar,
+  .sidebar-controls,
+  .leftmenu-resize-handle,
+  .a4-tabs-height,
+  #controlbar-top,
+  .controlbar-fixed,
+  .scroll-to-top,
+  .a4-skip-link,
+  .a4-toasts,
+  div.popupmenu,
+  #overlay-mask,
+  #footer { display: none !important; }
+  html { background: none; }
+  body { margin: 0 !important; }
+  .dashboard-flex { padding-top: 0; }
+  .content-wrapper { min-width: 0 !important; padding: 0; border-image-source: none; }
+  *, *::before, *::after { box-shadow: none !important; text-shadow: none !important; }
+}
+
+/* ---- Viewports: phone (390px), tablet (820px), small desktop (1180px), wide (2560px) ------------------------------- */
+
+/* The phone menu (its panel: "The phone menu" above): the side columns' tabs out of the way while it is open (they
+   stood over the menu). */
+@media screen and (max-width: 575.98px) {
+  body.navbar-open .sidebar-controls,
+  body:has(.navbar-menu.show) .sidebar-controls { visibility: hidden; }
+}
+
+/* Below 1280px only the left column takes room beside the content; the right one opens over it as a drawer (with
+   both inline, 1180px left the content 652px and the sub-items table scrolled). */
+@media screen and (min-width: 1024px) and (max-width: 1279.98px) {
+  html body:has(.sidebar.right.show) { margin-inline-end: 0; }
+  .sidebar.right.show #rightmenu-design { box-shadow: 0 0 0 1px var(--a4-card-edge), var(--a4-shadow-m); }
+}
+
+/* The left drawer (below 1024px) as the right one: its tab stays fixed on the window's edge, open or closed, in the
+   24px the card leaves there (.sidebar.left > div), so it neither covers the tree nor moves with the column's width.
+   Until 2026-10 the open drawer moved its tab to its far edge: by the width dragged on a wide window, which put it
+   in the middle of a phone's screen over the page (and, right to left, off the screen). The drawer leaves 48px of
+   the page visible at any saved width, and on a phone it has no width grip: dragging there moved the page. */
+@media screen and (max-width: 1023.98px) {
+  .sidebar.left { max-width: calc(100vw - var(--a4-space-7)); }
+}
+@media screen and (max-width: 575.98px) {
+  .leftmenu-resize-handle { display: none; }
+}
+/* A touch screen: both tabs 48px high, a comfortable target where only 24px of the width is free */
+@media (pointer: coarse) {
+  .sidebar-control { height: var(--a4-space-7); }
+}
+
+/* A very wide window: the content column stops growing, so a page's actions stay near what they act on */
+#maincolumn > #maincontent {
+  max-width: var(--a4-content-max);
+  margin-inline: auto;
+}
+
+/* The node's tabs on a phone: the tabs on their own row, scrolling sideways, the tabs switch under them; a wide
+   table in a tab scrolls sideways inside it instead of being cut off */
+#window-controls.a4-node-tabs > .tabs-content > .tab-content { overflow-x: auto; }
+@media screen and (max-width: 575.98px) {
+  #window-controls.a4-node-tabs { grid-template-rows: auto auto minmax(0, 1fr); }
+  #window-controls.a4-node-tabs > ul.tabs {
+    grid-column: 1 / -1;
+    grid-row: 1;   /* on a phone the tabs come first, the switch under them */
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  #window-controls.a4-node-tabs > ul.tabs li { flex: 0 0 auto; }
+  #window-controls.a4-node-tabs > :is(.button-left, .a4-tabs-switch-label) {
+    grid-row: 2;
+    align-self: center;
+    height: auto;
+    margin: 0 0 var(--a4-space-2) var(--a4-space-2);
+  }
+  :where([dir="rtl"]) #window-controls.a4-node-tabs > :is(.button-left, .a4-tabs-switch-label) { margin: 0 var(--a4-space-2) var(--a4-space-2) 0; }
+  #window-controls.a4-node-tabs > .tabs-content { grid-row: 3; }
+}
+
+/* A sub-item's status mark, class icon and name stay together; the name wraps on its own. The mark (components.css
+   .a4-mark) and a user account's badge sit on the line's middle. */
+.a4-subitem-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--a4-space-1);
+  max-width: 100%;
+}
+.a4-subitem-name > a:first-of-type { flex: none; }
+.a4-subitem-name > a:last-of-type { min-width: 0; overflow-wrap: break-word; }
+.a4-subitem-name > .a4-mark,
+.a4-subitem-name > .a4-badge { align-self: center; }
+/* the Visibility column: the mark beside the text */
+.a4-subitem-status { display: inline-flex; align-items: center; gap: var(--a4-space-1); }
+/* The content tree marks only what differs (a hidden node, a disabled account), after the name */
+div#contentstructure a.image-text .a4-mark { margin-inline-start: var(--a4-space-1); }
+
+/* The sub-items toolbar wraps with an even gap instead of each button's left margin */
+html #action-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--a4-space-2);
+}
+
+/* The sub-items table's place while it loads (children_detailed.tpl .a4-subitems-reserve): the script draws the
+   table after the page, empty until its rows arrive, and everything under it (the pager, the footer) moved down by the
+   whole table on every node view. The reserve holds the toolbar and the header (2 x 32px + the toolbar's 10px
+   margins - 8px of the gap = 76px), a 32px line per row of the first page and the pager, while the list is empty
+   (before the script) or loading (aria-busy). The loading message takes the first line, as tall as a row. */
+.a4-subitems-reserve { display: none; visibility: hidden; }   /* hidden: its own move when it gives way is no layout shift */
+html.exp-js #content-sub-items-list:empty + .a4-subitems-reserve,
+#content-sub-items-list:has(table[aria-busy]) + .a4-subitems-reserve { display: block; }
+.a4-subitems-reserve > span { display: block; height: var(--a4-control-h); }
+.a4-subitems-reserve > .a4-subitems-reserve-head { height: calc(2 * var(--a4-control-h) + var(--a4-space-3)); }
+.a4-subitems-reserve > .a4-subitems-reserve-pager { height: calc(var(--a4-control-h) + var(--a4-space-2)); }
+#content-sub-items-list:has(table[aria-busy]) + .a4-subitems-reserve > .a4-subitems-reserve-head { display: none; }
+#content-sub-items-list:has(table[aria-busy] > .exp-dt-message:not([hidden])) + .a4-subitems-reserve > .a4-subitems-reserve-head + span { display: none; }
+html #content-sub-items-list .exp-dt-message td { box-sizing: border-box; height: var(--a4-control-h); }
+
+/* On a phone a long search result name breaks rather than widening the result table past the screen */
+@media screen and (max-width: 575.98px) {
+  table.a4-search-results td a { overflow-wrap: anywhere; }
+}
+
+/* The header search: no square frame around the round field and button (it showed as a light square in dark mode,
+   in both modes the wrapper's transparent 4px border). The field keeps its own edge, also in forced colors. */
+#header .searchtextwrapper { border: 0; border-radius: 999px; background-color: transparent; }
+#header .searchblock .searchbuttonfield { border-radius: 999px; }
+
+/* The body text grows a little on very wide windows (--a4-text-body: 13px up to 1920px, 14px at 2560px). this
+   rule is the body text of admin4 (base.css has none; its var(--a4-text-s) is the floor of the clamp). */
+body { font-size: var(--a4-text-body); }
+
+/* Search results: the path of each result under its name; on a phone the type stands under them too, so no column
+   is pushed out of the screen. A row drawn as a grid can lose its table role in some browsers: the template states
+   the roles (table, row, columnheader, cell) explicitly. */
+.a4-search-path { display: block; color: var(--a4-muted); font-size: var(--a4-text-xs); overflow-wrap: anywhere; }
+@media screen and (max-width: 575.98px) {
+  table.a4-search-results tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  table.a4-search-results tr > :nth-child(3) { grid-column: 2; padding-top: 0; color: var(--a4-muted); }
+  table.a4-search-results tr > th:nth-child(3) { display: none; }   /* the type is no column on a phone */
+}
+
+/* Touch screens: the small controls get a 24px target (WCAG 2.5.8) */
+@media (pointer: coarse) {
+  div#contentstructure ul#content_tree_menu a.nodeicon::after { content: none; }
+  div#contentstructure ul#content_tree_menu a.nodeicon { display: inline-flex; min-width: var(--a4-space-5); min-height: var(--a4-space-5); align-items: center; justify-content: center; }
+  #header .searchblock .searchscope,
+  #searchscope-mobile { width: var(--a4-space-5); height: var(--a4-space-5); margin-top: calc(-0.5 * var(--a4-space-5)); }
+  .a4-node-meta button.a4-copy { min-height: var(--a4-space-5); }
+  :is(#leftmenu, #rightmenu) input:is([type=checkbox], [type=radio]) { width: calc(var(--a4-space-4) + var(--a4-space-1)); height: calc(var(--a4-space-4) + var(--a4-space-1)); }
+}

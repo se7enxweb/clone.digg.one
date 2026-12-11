@@ -2,6 +2,7 @@
 /**
  * File containing the eZTemplateMultiPassParser class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -424,16 +425,30 @@ class eZTemplateMultiPassParser extends eZTemplateParser
                         $stopPosition),
                     $templateFile);
             }
+	    else
+	    {
+                $placement = array( array(), array(), null );
+	    }
 
             switch ( $element["type"] )
             {
                 case eZTemplate::ELEMENT_TEXT:
                 {
                     unset( $node );
-                    $node = array( eZTemplate::NODE_TEXT,
-                                   false,
-                                   $element['text'],
-                                   $placement );
+		    if ( isset( $placement ) )
+		    {
+                        $node = array( eZTemplate::NODE_TEXT,
+                                       false,
+                                       $element['text']
+                                );
+		    }
+		    else
+		    {
+                        $node = array( eZTemplate::NODE_TEXT,
+                                       false,
+                                       $element['text'],
+                                       $placement );
+		    }
                     $this->appendChild( $currentRoot, $node );
                 } break;
                 case eZTemplate::ELEMENT_VARIABLE:
@@ -746,6 +761,16 @@ class eZTemplateMultiPassParser extends eZTemplateParser
                             $startColumn = $placement['start']['column'];
                             $tpl->error( "", "parser error @ $relatedTemplateName:$startLine" . "[$startColumn]" . "\n" .
                                          "End tag \"$tag\" for function which does not accept children, ignoring tag",
+                                         $element['placement'] );
+                        }
+                        else if ( count( $tagStack ) == 0 )
+                        {
+                            // nothing is open: popping the empty stack lost the root and the rest of the template
+                            $placement = $element['placement'];
+                            $startLine = $placement['start']['line'];
+                            $startColumn = $placement['start']['column'];
+                            $tpl->error( "", "parser error @ $relatedTemplateName:$startLine" . "[$startColumn]" . "\n" .
+                                         "End tag \"$tag\" without a start tag, ignoring tag",
                                          $element['placement'] );
                         }
                         else

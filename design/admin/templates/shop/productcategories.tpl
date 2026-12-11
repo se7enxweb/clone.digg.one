@@ -25,7 +25,7 @@
 {if $categories}
 <table class="list" cellspacing="0">
 <tr>
-    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/productcategories' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/productcategories' )}" onclick="ezjs_toggleCheckboxes( document.ProductCategories, 'CategoryIDList[]' ); return false;" /></th>
+    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/productcategories' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/productcategories' )}" data-a4-toggle-checkboxes="CategoryIDList[]" data-a4-form="ProductCategories" /></th>
     <th>{'Name'|i18n( 'design/admin/shop/productcategories' )}</th>
 </tr>
 
@@ -40,6 +40,19 @@
 </tr>
 {/foreach}
 </table>
+
+{* Paged; the size is admininterface.ini [PaginationSettings]. *}
+{if $productcategory_count|gt( $limit )}
+<div class="context-toolbar">
+{include name=CategoryNavigator
+         uri='design:navigator/google.tpl'
+         page_uri='/shop/productcategories'
+         item_count=$productcategory_count
+         view_parameters=$view_parameters
+         item_limit=$limit}
+</div>
+{/if}
+
 {else}
 <div class="block">
 <p>{'There are no product categories.'|i18n( 'design/admin/shop/productcategories' )}</p>

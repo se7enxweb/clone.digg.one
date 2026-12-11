@@ -1,4 +1,16 @@
-# This must be set to the directory where eZ Publish is installed.
+# DEPRECATED: this file has been renamed to exponential.cron.
+#
+# Use exponential.cron for new installations; this copy will be removed in a
+# later release. It is kept so that instructions and deployment scripts that
+# still install "ezpublish.cron" keep working, which is also why its variable
+# and placeholder below keep their former names (EZPUBLISHROOT,
+# /path/to/the/ez/publish/directory): a script that fills them in by name
+# still finds them.
+#
+# A crontab cannot include another file, so this is a copy rather than a
+# pointer. Its entries run the same parts as exponential.cron.
+
+# This must be set to the directory where Exponential is installed.
 EZPUBLISHROOT=/path/to/the/ez/publish/directory
 
 # Location of the PHP Command Line Interface binary.

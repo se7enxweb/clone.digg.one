@@ -2,8 +2,11 @@
 /**
  * File containing the eZPostgreSQLDB class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 3d18f47551), Copyright (C) Mugo Web, GPL v2
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 1bd250d4c6), Copyright (C) Mugo Web, GPL v2
  * @version //autogentag//
  * @package lib
  */
@@ -19,6 +22,18 @@
 */
 class eZPostgreSQLDB extends eZDBInterface
 {
+    /**
+     * The range of an integer column: signed 32-bit (eZDBInterface::clampInteger()).
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 3774a54ead), Copyright (C) Mugo Web, GPL v2
+     *
+     * @var int
+     */
+    const MAX_INT = 2147483647;
+
+    /** @var int see MAX_INT */
+    const MIN_INT = -2147483648;
+
     /**
      * Creates a new eZPostgreSQLDB object and connects to the database.
      *
@@ -85,6 +100,7 @@ class eZPostgreSQLDB extends eZDBInterface
             if ( $this->DBConnection )
             {
                 $this->IsConnected = true;
+                $this->setErrorVerbosity();
             }
             else
             {
@@ -121,6 +137,7 @@ class eZPostgreSQLDB extends eZDBInterface
             if ( $this->DBConnection )
             {
                 $this->IsConnected = true;
+                $this->setErrorVerbosity();
             }
             else
             {
@@ -155,27 +172,48 @@ class eZPostgreSQLDB extends eZDBInterface
 
     function availableDatabases()
     {
-        $query = "SELECT datname FROM pg_database";
-        $result = $this->query( $query );
+        // The databases this user may connect to, by name. Templates, and
+        // databases that accept no connections, cannot hold a site. (The loop
+        // this replaces counted down to 1 and so always left out the first row.)
+        $query = "SELECT datname FROM pg_database" .
+                 " WHERE NOT datistemplate AND datallowconn" .
+                 "   AND has_database_privilege( current_user, datname, 'CONNECT' )" .
+                 " ORDER BY datname";
+        $rows = $this->arrayQuery( $query, array( 'column' => 'datname' ) );
 
-        $databases = array();
-        $counter = pg_num_rows( $result ) - 1;
-
-        while ( $counter > 0 )
-        {
-            $row = pg_fetch_result( $result, $counter, "datname" );
-            $databases[] = $row;
-            $counter--;
-        }
-
-        pg_free_result( $result );
-
-        return $databases;
+        return is_array( $rows ) ? array_values( $rows ) : array();
     }
 
     function databaseName()
     {
         return 'postgresql';
+    }
+
+    /**
+     * The SQL dialect of the portable helpers (eZDBInterface::sqlLimit() ...): PostgreSQL.
+     *
+     * @return string
+     * @since 6.0.15
+     */
+    public function sqlHelperDialect()
+    {
+        return 'postgresql';
+    }
+
+    /**
+     * Whether this connection's string literals take a backslash literally (standard_conforming_strings, on by
+     * default since PostgreSQL 9.1). Read from the connection: the server reports every change of the setting,
+     * a SET in this session included, so asking costs no statement. Null without a connection.
+     * eZDBQueryCache::backslashEscapes() asks it to tell where a literal ends.
+     *
+     * @return bool|null
+     */
+    function standardConformingStrings()
+    {
+        if ( !$this->DBConnection || !function_exists( 'pg_parameter_status' ) )
+            return null;
+        $value = @pg_parameter_status( $this->DBConnection, 'standard_conforming_strings' );
+        return $value === false ? null : $value === 'on';
     }
 
     function bindingType( )
@@ -197,9 +235,17 @@ class eZPostgreSQLDB extends eZDBInterface
             {
                 $this->startTimer();
             }
+            // A read replica ([DatabaseSettings] UseSlaveServer): a plain SELECT of an anonymous GET/HEAD request that
+            // has written nothing yet may run there; anything else, or a failure there, runs on the primary.
+            $result = false;
+            $replica = $this->replicaConnectionFor( $sql, $server );
+            if ( $replica )
+                $result = $this->replicaQuery( $replica, $sql );
+            else
+                $this->notePrimaryStatement( $sql );
             // postgres will by default cast an error if a query fails
             // exception handling mode needs to catch this exception and set the $result variable to false
-            if ( $this->errorHandling == eZDB::ERROR_HANDLING_EXCEPTIONS )
+            if ( $result === false && $this->errorHandling == eZDB::ERROR_HANDLING_EXCEPTIONS )
             {
                 $oldHandling = eZDebug::setHandleType( eZDebug::HANDLE_EXCEPTION );
                 try {
@@ -209,7 +255,7 @@ class eZPostgreSQLDB extends eZDBInterface
                 }
                 eZDebug::setHandleType( $oldHandling );
             }
-            else
+            else if ( $result === false )
             {
                 $result = pg_query( $this->DBConnection, $sql );
             }
@@ -227,13 +273,24 @@ class eZPostgreSQLDB extends eZDBInterface
             if ( !$result )
             {
                 $this->setError();
-                eZDebug::writeError( "Error: error executing query: $sql: {$this->ErrorMessage}", "eZPostgreSQLDB" );
+                // A driver for a database of the PostgreSQL protocol may send the statement again (a serialization
+                // failure, a lost connection): expPostgreSQLWireDB
+                $retried = $this->retryFailedQuery( $sql, $server );
+                if ( $retried )
+                    $result = $retried;
+            }
+            if ( !$result )
+            {
+                eZDebug::writeError( self::failedQueryMessage( $this->ErrorMessage, $sql ), "eZPostgreSQLDB" );
                 if ( $this->errorHandling == eZDB::ERROR_HANDLING_EXCEPTIONS )
                 {
                     throw new eZDBException( $this->ErrorMessage, $this->ErrorNumber );
                 }
                 $this->reportError();
             }
+            // A write makes the query cache's results for its tables stale.
+            if ( $result )
+                eZDBQueryCache::noteWrite( $this, $sql );
         }
         else
             $result = false;
@@ -241,9 +298,28 @@ class eZPostgreSQLDB extends eZDBInterface
     }
 
 
+    /**
+     * A failed statement's second chance: the result of running it again, or false. PostgreSQL itself gives none
+     * (an error there is the statement's); expPostgreSQLWireDB repeats a statement outside a transaction after a
+     * serialization failure or a lost connection. setError() has run: ErrorNumber is the SQLSTATE.
+     *
+     * @param string $sql
+     * @param int|bool $server
+     * @return resource|object|false
+     * @since 6.0.15
+     */
+    protected function retryFailedQuery( $sql, $server )
+    {
+        return false;
+    }
+
     function arrayQuery( $sql, $params = array(), $server = false )
     {
         $retArray = array();
+        // The query cache (settings/querycache.ini): the rows, while current.
+        $cacheTicket = eZDBQueryCache::lookup( $this, $sql, $params, $cached );
+        if ( $cached !== null )
+            return $cached;
         if ( $this->isConnected() )
         {
             $limit = -1;
@@ -255,14 +331,15 @@ class eZPostgreSQLDB extends eZDBInterface
 
 
                 $column = false;
+                // Written into the SQL text: integers only, a negative limit means none (-1)
                 if ( isset( $params["limit"] ) and is_numeric( $params["limit"] ) )
                 {
-                    $limit = $params["limit"];
+                    $limit = max( -1, (int)$params["limit"] );
                 }
 
                 if ( isset( $params["offset"] ) and is_numeric( $params["offset"] ) )
                 {
-                    $offset = $params["offset"];
+                    $offset = max( 0, (int)$params["offset"] );
                 }
                 if ( isset( $params["column"] ) and ( is_numeric( $params["column"] ) or is_string( $params["column"] ) ) )
                     $column = $params["column"];
@@ -283,7 +360,7 @@ class eZPostgreSQLDB extends eZDBInterface
 
             eZDebug::accumulatorStart( 'postgresql_query', 'postgresql_total', 'Postgresql queries' );
 
-            $result = $this->query( $sql );
+            $result = $this->query( $sql, $server );
 
             eZDebug::accumulatorStop( 'postgresql_query' );
 
@@ -292,19 +369,19 @@ class eZPostgreSQLDB extends eZDBInterface
                 return false;
             }
 
-            if ( pg_numrows( $result ) > 0 )
+            if ( pg_num_rows( $result ) > 0 )
             {
                 eZDebug::accumulatorStart( 'postgresql_loop', 'postgresql_total', 'Looping result' );
                 if ( !is_string( $column ) )
                 {
-                    for($i = 0; $i < pg_numrows($result); $i++)
+                    for($i = 0; $i < pg_num_rows($result); $i++)
                     {
                         $retArray[$i + $offset] = pg_fetch_array( $result, $i, PGSQL_ASSOC );
                     }
                 }
                 else
                 {
-                    for ($i = 0; $i < pg_numrows( $result ); $i++ )
+                    for ($i = 0; $i < pg_num_rows( $result ); $i++ )
                     {
                         $tmp_row = pg_fetch_array( $result, $i, PGSQL_ASSOC );
                         $retArray[$i + $offset] =& $tmp_row[$column];
@@ -313,6 +390,7 @@ class eZPostgreSQLDB extends eZDBInterface
                 eZDebug::accumulatorStart( 'postgresql_loop' );
             }
             pg_free_result( $result );
+            eZDBQueryCache::store( $cacheTicket, $retArray );
         }
         return $retArray;
     }
@@ -578,7 +656,7 @@ class eZPostgreSQLDB extends eZDBInterface
             $result = pg_query( $this->DBConnection, $sql );
             if ( !$result )
             {
-                eZDebug::writeError( "Error: error executing query: $sql " . pg_last_error( $this->DBConnection ), "eZPostgreSQLDB" );
+                eZDebug::writeError( self::failedQueryMessage( pg_last_error( $this->DBConnection ), $sql ), "eZPostgreSQLDB" );
             }
 
             if ( $result )
@@ -591,34 +669,229 @@ class eZPostgreSQLDB extends eZDBInterface
         return $id;
     }
 
+    /**
+     * Asks the server for the SQLSTATE in every error message (libpq's verbose errors), so that setError() can
+     * make it the error number. The message keeps its usual form: setError() takes the code and the extra lines
+     * of the verbose form out again. libpq builds the message on the client, nothing more is sent.
+     */
+    protected function setErrorVerbosity()
+    {
+        if ( $this->DBConnection && function_exists( 'pg_set_error_verbosity' ) )
+            pg_set_error_verbosity( $this->DBConnection, PGSQL_ERRORS_VERBOSE );
+    }
+
+    /**
+     * The error of the last statement: ErrorNumber is its SQLSTATE, the five characters PostgreSQL names every error
+     * with ('23505' unique violation, '42P01' undefined table, '25P02' transaction aborted), and 1 when the message
+     * has none (an error of the client library); ErrorMessage the message in its usual form, without the code and
+     * the LOCATION and ... NAME lines of the verbose form.
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 3d18f47551), Copyright (C) Mugo Web, GPL v2
+     */
     function setError( )
     {
         if ( $this->DBConnection )
         {
-
-            $this->ErrorMessage = pg_last_error( $this->DBConnection );
-            if ( $this->ErrorMessage != '' )
-            {
-                $this->ErrorNumber = 1;
-            }
-            else
-            {
-                $this->ErrorNumber = 0;
-            }
-
+            $message = (string)pg_last_error( $this->DBConnection );
+            list( $this->ErrorNumber, $this->ErrorMessage ) = self::splitErrorMessage( $message );
         }
+    }
+
+    /**
+     * Splits a message of libpq into the SQLSTATE and the message as the default verbosity writes it.
+     *
+     * @param string $message
+     * @return array array( SQLSTATE, or 1 when the message has none, or 0 when it is empty; message )
+     */
+    static function splitErrorMessage( $message )
+    {
+        if ( $message === '' )
+            return array( 0, '' );
+        if ( !preg_match( '/^([A-Z]+):  ([0-9A-Z]{5}): /', $message, $m ) )
+            return array( 1, $message );
+        $message = $m[1] . ':  ' . substr( $message, strlen( $m[0] ) );
+        $message = preg_replace( '/^(?:LOCATION|SCHEMA NAME|TABLE NAME|COLUMN NAME|DATATYPE NAME|CONSTRAINT NAME):  .*(?:\n|$)/m', '', $message );
+        return array( $m[2], $message );
     }
 
     function escapeString( $str )
     {
-        $str = str_replace("\0", '', $str);
-        $str = pg_escape_string( $str );
+        // As the MySQLi and SQLite3 drivers do: null is an empty string (PHP 8.1 deprecates passing null
+        // to str_replace() and pg_escape_string())
+        if ( $str === null )
+            return '';
+        $str = str_replace("\0", '', (string)$str);
+        $str = pg_escape_string( $this->DBConnection, $str );
         return $str;
     }
 
     function close()
     {
-        pg_close( $this->DBConnection );
+        // only an open connection: pg_close( false ) throws a TypeError on PHP 8, and the
+        // Velocity warm-up closes the parent's connection before its workers fork
+        if ( $this->DBConnection )
+            pg_close( $this->DBConnection );
+        $this->DBConnection = false;
+        $this->IsConnected = false;
+        if ( $this->ReplicaConnection )
+            @pg_close( $this->ReplicaConnection );
+        $this->ReplicaConnection = false;
+        $this->ReplicaState = null;
+        $this->ReplicaPinned = false;
+    }
+
+    /**
+     * Whether a statement may run on a read replica: a plain SELECT that changes nothing and takes no lock. A WITH
+     * can hold a data-modifying statement; sequence functions write (and currval() is per session), FOR UPDATE/SHARE
+     * and advisory locks lock on the primary only, SELECT ... INTO creates a table. The test is on the text, so a
+     * literal that only contains such a word also goes to the primary: that costs a round trip, never correctness.
+     *
+     * @param string $sql
+     * @return bool
+     * @since 6.0.15
+     */
+    public static function isReplicaReadable( $sql )
+    {
+        $sql = ltrim( (string)$sql, " \t\r\n(" );
+        if ( strncasecmp( $sql, 'select', 6 ) !== 0 || !preg_match( '/^select\b/i', $sql ) )
+            return false;
+        return !preg_match( '/\b(?:nextval|currval|setval|lastval|pg_advisory\w*|pg_try_advisory\w*|txid_current\w*'
+                          . '|pg_current_\w+|pg_notify|set_config|lo_\w+|dblink\w*|pg_sleep\w*)\s*\('
+                          . '|\bfor\s+(?:update|share|no\s+key\s+update|key\s+share)\b|\binto\b/i', $sql );
+    }
+
+    // requestMayReadReplica(), notePrimaryStatement(), resetReplicaState() and the replica properties are shared by
+    // every driver that reads from a replica: eZDBInterface.
+
+    /**
+     * The replica connection for this statement, or false for the primary. The first statement of a request that
+     * may use the replica decides for the whole request: the request must be allowed to (requestMayReadReplica()),
+     * the replica must answer, and it must be streaming from its primary (or be a primary itself), so a replica
+     * whose stream is broken is not read. A node without a replica (nothing listens on the configured port) reads
+     * the primary, so the same settings serve every node of a cluster.
+     *
+     * @param string $sql
+     * @param int|bool $server eZDBInterface::SERVER_MASTER forces the primary
+     * @return resource|object|false
+     */
+    protected function replicaConnectionFor( $sql, $server )
+    {
+        if ( !$this->UseSlaveServer || $this->ReplicaPinned || $this->ReplicaState === 'off'
+             || $this->TransactionCounter > 0 || $server === eZDBInterface::SERVER_MASTER
+             || !self::isReplicaReadable( $sql ) )
+            return false;
+        if ( $this->ReplicaState === null )
+        {
+            $this->ReplicaState = 'off';
+            if ( !$this->SlaveServer || !self::requestMayReadReplica( $_SERVER, $_COOKIE, self::isReplicaWebProcess() ) )
+                return false;
+            if ( !$this->ReplicaConnection || pg_connection_status( $this->ReplicaConnection ) !== PGSQL_CONNECTION_OK )
+                $this->ReplicaConnection = $this->connectReplica();
+            if ( !$this->ReplicaConnection )
+                return false;
+            $status = $this->replicaQueryValue( $this->replicaStatusQuery() );
+            if ( $status !== 'streaming' && $status !== 'primary' )
+            {
+                eZDebug::writeWarning( "The read replica {$this->SlaveServer}:{$this->SlavePort} is not streaming ("
+                                     . var_export( $status, true ) . "), reading from the primary", __METHOD__ );
+                return false;
+            }
+            $this->ReplicaState = 'on';
+        }
+        return $this->ReplicaConnection;
+    }
+
+    /**
+     * The statement that tells whether the replica may be read: 'primary', 'streaming', or anything else (not read).
+     * A PostgreSQL standby must be streaming from its primary; Amazon Aurora's readers replicate in the storage and
+     * have no WAL receiver (expPostgreSQLWireDB asks pg_is_in_recovery() alone there).
+     *
+     * @return string
+     * @since 6.0.15
+     */
+    protected function replicaStatusQuery()
+    {
+        return "SELECT CASE WHEN NOT pg_is_in_recovery() THEN 'primary'"
+             . " ELSE (SELECT status FROM pg_stat_wal_receiver) END";
+    }
+
+    /**
+     * Opens the replica connection: once, no retries, a short timeout.
+     *
+     * @return resource|object|false
+     */
+    protected function connectReplica()
+    {
+        $connectString = self::connectString( $this->SlaveServer, $this->SlavePort, $this->SlaveDB, $this->SlaveUser,
+                                              $this->SlavePassword ) . " connect_timeout='2'";
+        $oldHandling = eZDebug::setHandleType( eZDebug::HANDLE_EXCEPTION );
+        try {
+            $connection = @pg_connect( $connectString, PGSQL_CONNECT_FORCE_NEW );
+        } catch ( Throwable $e ) {
+            $connection = false;
+        }
+        eZDebug::setHandleType( $oldHandling );
+        if ( !$connection )
+            eZDebugSetting::writeDebug( 'kernel-db-postgresql', "No read replica at {$this->SlaveServer}:{$this->SlavePort}, reading from the primary", __METHOD__ );
+        return $connection ?: false;
+    }
+
+    /**
+     * Runs a SELECT on the replica. On any failure the replica is not used again in this request (and its
+     * connection is dropped when it broke) and false is returned, so the caller runs the statement on the primary.
+     *
+     * @param resource|object $replica
+     * @param string $sql
+     * @return resource|object|false
+     */
+    protected function replicaQuery( $replica, $sql )
+    {
+        $oldHandling = eZDebug::setHandleType( eZDebug::HANDLE_EXCEPTION );
+        try {
+            $result = @pg_query( $replica, $sql );
+        } catch ( Throwable $e ) {
+            $result = false;
+        }
+        eZDebug::setHandleType( $oldHandling );
+        if ( $result === false )
+        {
+            $this->ReplicaState = 'off';
+            eZDebug::writeWarning( 'A statement failed on the read replica and runs on the primary: '
+                                 . trim( (string)@pg_last_error( $replica ) ), __METHOD__ );
+            if ( pg_connection_status( $replica ) !== PGSQL_CONNECTION_OK )
+            {
+                @pg_close( $replica );
+                $this->ReplicaConnection = false;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * The first column of the first row of a statement on the replica, or null.
+     *
+     * @param string $sql
+     * @return string|null
+     */
+    protected function replicaQueryValue( $sql )
+    {
+        $result = $this->replicaQuery( $this->ReplicaConnection, $sql );
+        if ( !$result )
+            return null;
+        $row = pg_fetch_row( $result );
+        pg_free_result( $result );
+        return ( $row && $row[0] !== null ) ? (string)$row[0] : null;
+    }
+
+    /**
+     * Resets the replica state of the current database; the reset hook itself is eZDBInterface::resetReplicaRequest(),
+     * which does this for every driver.
+     *
+     * @since 6.0.15
+     */
+    public static function resetRequest()
+    {
+        eZDBInterface::resetReplicaRequest();
     }
 
     function createDatabase( $dbName )
@@ -652,7 +925,7 @@ class eZPostgreSQLDB extends eZDBInterface
             $result = pg_query( $this->DBConnection, $sql );
             if ( !$result )
             {
-                eZDebug::writeError( "Error: error executing query: $sql " . pg_last_error( $this->DBConnection ), "eZPostgreSQLDB" );
+                eZDebug::writeError( self::failedQueryMessage( pg_last_error( $this->DBConnection ), $sql ), "eZPostgreSQLDB" );
             }
 
             if ( $result )
@@ -668,19 +941,25 @@ class eZPostgreSQLDB extends eZDBInterface
         return false;
     }
 
-    /*!
-     Sets PostgreSQL sequence values to the maximum values used in the corresponding columns.
-    */
+    /**
+     * Sets PostgreSQL sequence values to the maximum values used in the corresponding columns. Only the tables of
+     * the search path: an extension keeps tables with serial columns in schemas of its own (TimescaleDB's
+     * _timescaledb_config), which setval() without the schema would not find, and none of the system catalogue
+     * (Citus keeps pg_dist_node there).
+     */
     function correctSequenceValues()
     {
         if ( $this->isConnected() )
         {
             $rows = $this->arrayQuery( "SELECT pg_class.relname AS table, pg_attribute.attname AS column
                 FROM pg_class,pg_attribute,pg_attrdef
-                WHERE pg_attrdef.adsrc LIKE 'nextval(%'
+                WHERE pg_get_expr(pg_attrdef.adbin, pg_attrdef.adrelid) LIKE 'nextval(%'
                     AND pg_attrdef.adrelid=pg_attribute.attrelid
                     AND pg_attrdef.adnum=pg_attribute.attnum
-                    AND pg_attribute.attrelid=pg_class.oid" );
+                    AND pg_attribute.attrelid=pg_class.oid
+                    AND pg_catalog.pg_table_is_visible(pg_class.oid)
+                    AND pg_class.relnamespace NOT IN ( SELECT oid FROM pg_catalog.pg_namespace
+                                                       WHERE nspname IN ( 'pg_catalog', 'information_schema' ) )" );
             foreach ( $rows as $row )
             {
                 $this->query( "SELECT setval('".$row['table'].'_'.$row['column']."_seq', max(".$row['column'].")) from ".$row['table'] );
@@ -691,7 +970,6 @@ class eZPostgreSQLDB extends eZDBInterface
     }
 
     /// \privatesection
-
 }
 
 ?>

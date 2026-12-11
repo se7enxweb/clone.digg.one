@@ -2,6 +2,7 @@
 /**
  * File containing the eZXMLTextType class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -99,7 +100,6 @@ class eZXMLTextType extends eZDataType
     {
         parent::__construct( self::DATA_TYPE_STRING, ezpI18n::tr( 'kernel/classes/datatypes', "XML block", 'Datatype name' ),
                            array( 'serialize_supported' => true ) );
-        $this->deletedStoredObjectAttribute = array();
     }
 
     /*!
@@ -171,26 +171,15 @@ class eZXMLTextType extends eZDataType
             $xmlText = eZXMLTextType::rawXMLText( $attribute );
 
             $dom = new DOMDocument( '1.0', 'utf-8' );
-            if ( empty( $xmlText ) || !$dom->loadXML( $xmlText ) )
+            $useInternalErrors = libxml_use_internal_errors( true );
+            $shouldContinue = ( empty( $xmlText ) || !$dom->loadXML( $xmlText ) );
+            libxml_clear_errors();
+            libxml_use_internal_errors( $useInternalErrors );
+            if ( $shouldContinue )
                 continue;
 
-            // urls
-            $urlIdArray = array();
-            foreach ( $dom->getElementsByTagName( 'link' ) as $link )
-            {
-                // We are looking for external 'http://'-style links, not the internal
-                // object or node links.
-                if ( $link->hasAttribute( 'url_id' ) )
-                {
-                    $urlIdArray[] = $link->getAttribute( 'url_id' );
-                }
-            }
-            $urlIdArray = array_unique( $urlIdArray );
-
-            $db = eZDB::instance();
-            $db->begin();
-            eZSimplifiedXMLInput::updateUrlObjectLinks( $attribute, $urlIdArray );
-            $db->commit();
+            // urls: the links this version names are kept in ezurl_object_link
+            self::syncUrlObjectLinks( $attribute, self::urlIDsOfDOM( $dom ) );
 
             // linked objects
             $linkedObjectIdArray = $this->getRelatedObjectList( $dom->getElementsByTagName( 'link' ) );
@@ -264,12 +253,14 @@ class eZXMLTextType extends eZDataType
         $tagPreset = $base . self::TAG_PRESET_VARIABLE . $classAttribute->attribute( 'id' );
         if ( $http->hasPostVariable( $column ) )
         {
+            // The row count is a number and the preset a name; a crafted
+            // form posting arrays must not reach the class attribute columns
             $columnValue = $http->postVariable( $column );
-            $classAttribute->setAttribute( self::COLS_FIELD,  $columnValue );
+            $classAttribute->setAttribute( self::COLS_FIELD, is_scalar( $columnValue ) ? (int)$columnValue : 10 );
             if ( $http->hasPostVariable( $tagPreset ) )
             {
                 $tagPresetValue = $http->postVariable( $tagPreset );
-                $classAttribute->setAttribute( self::TAG_PRESET_FIELD, $tagPresetValue );
+                $classAttribute->setAttribute( self::TAG_PRESET_FIELD, is_scalar( $tagPresetValue ) ? (string)$tagPresetValue : '' );
             }
             return true;
         }
@@ -295,6 +286,11 @@ class eZXMLTextType extends eZDataType
     */
     function postInitializeObjectAttribute( $objectAttribute, $currentVersion, $originalContentObjectAttribute )
     {
+        // A new version, translation or copy names the addresses of the text it copied.
+        if ( $currentVersion != false )
+        {
+            self::syncUrlObjectLinks( $objectAttribute );
+        }
     }
 
     /*!
@@ -303,6 +299,15 @@ class eZXMLTextType extends eZDataType
     function storeObjectAttribute( $attribute )
     {
         $attribute->setAttribute( 'data_int', self::VERSION_TIMESTAMP );
+    }
+
+    /*!
+     Makes the stored link rows of this version match the text that was just stored,
+     whoever wrote the text.
+    */
+    function postStore( $objectAttribute )
+    {
+        self::syncUrlObjectLinks( $objectAttribute );
     }
 
     function viewTemplate( $contentobjectAttribute )
@@ -355,6 +360,133 @@ class eZXMLTextType extends eZDataType
         return $inputHandler->informationTemplateSuffix( $contentobjectAttribute );
     }
 
+    /**
+     * Makes the rows of ezurl_object_link of one stored version match the external
+     * addresses its text names, and removes addresses that nothing names any more.
+     * Rows of other attributes and versions are not touched.
+     *
+     * @param eZContentObjectAttribute $objectAttribute
+     * @param array|null $urlIDList url_id values of the text; read from the text when null.
+     *        A text that does not parse leaves the rows as they are.
+     * @return void
+     */
+    public static function syncUrlObjectLinks( $objectAttribute, $urlIDList = null )
+    {
+        $attributeID = (int)$objectAttribute->attribute( 'id' );
+        $version = (int)$objectAttribute->attribute( 'version' );
+        if ( $attributeID <= 0 )
+        {
+            return;
+        }
+
+        if ( $urlIDList === null )
+        {
+            $urlIDList = self::urlIDList( self::rawXMLText( $objectAttribute ) );
+            if ( $urlIDList === null )
+            {
+                return;
+            }
+        }
+
+        $wanted = array();
+        foreach ( $urlIDList as $urlID )
+        {
+            if ( (int)$urlID > 0 )
+            {
+                $wanted[(int)$urlID] = (int)$urlID;
+            }
+        }
+
+        $db = eZDB::instance();
+        $db->begin();
+        try
+        {
+            $named = array();
+            foreach ( (array)eZURLObjectLink::fetchLinkList( $attributeID, $version, false ) as $urlID )
+            {
+                $named[(int)$urlID] = (int)$urlID;
+            }
+
+            // An id without an address in ezurl gets no row.
+            $missing = array_diff( $wanted, $named );
+            foreach ( array_chunk( $missing, 500 ) as $chunk )
+            {
+                $rows = eZPersistentObject::fetchObjectList( eZURL::definition(),
+                                                             array( 'id' ),
+                                                             array( 'id' => array( $chunk ) ),
+                                                             null, null, false );
+                foreach ( (array)$rows as $row )
+                {
+                    eZURLObjectLink::create( (int)$row['id'], $attributeID, $version )->store();
+                }
+            }
+
+            $stale = array_diff( $named, $wanted );
+            foreach ( $stale as $urlID )
+            {
+                eZPersistentObject::removeObject( eZURLObjectLink::definition(),
+                                                  array( 'contentobject_attribute_id' => $attributeID,
+                                                         'contentobject_attribute_version' => $version,
+                                                         'url_id' => $urlID ) );
+            }
+            if ( count( $stale ) > 0 )
+            {
+                eZURL::removeUnlinked( $stale );
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
+        $db->commit();
+    }
+
+    /**
+     * The url_id values of the link elements of stored XML.
+     *
+     * @param string $xmlText
+     * @return int[]|null unique positive ids, or null when the text does not parse
+     */
+    public static function urlIDList( $xmlText )
+    {
+        if ( $xmlText === null || strpos( $xmlText, 'url_id' ) === false )
+        {
+            return array();
+        }
+
+        $dom = new DOMDocument( '1.0', 'utf-8' );
+        $useInternalErrors = libxml_use_internal_errors( true );
+        $parsed = $dom->loadXML( $xmlText );
+        libxml_clear_errors();
+        libxml_use_internal_errors( $useInternalErrors );
+        if ( !$parsed )
+        {
+            return null;
+        }
+        return self::urlIDsOfDOM( $dom );
+    }
+
+    /**
+     * @param DOMDocument $dom
+     * @return int[] unique positive url_id values of the link elements
+     */
+    private static function urlIDsOfDOM( $dom )
+    {
+        $ids = array();
+        foreach ( $dom->getElementsByTagName( 'link' ) as $link )
+        {
+            // External 'http://'-style links only, not the internal object or node links.
+            if ( $link->hasAttribute( 'url_id' ) && (int)$link->getAttribute( 'url_id' ) > 0 )
+            {
+                $ids[(int)$link->getAttribute( 'url_id' )] = (int)$link->getAttribute( 'url_id' );
+            }
+        }
+        return array_values( $ids );
+    }
+
     /*!
      \return the RAW XML text from the attribute \a $contentobjectAttribute.
              If the XML format is older than the current one it will
@@ -364,7 +496,10 @@ class eZXMLTextType extends eZDataType
     {
         $text = $contentObjectAttribute->attribute( 'data_text' );
         $timestamp = $contentObjectAttribute->attribute( 'data_int' );
-        if ( $timestamp < self::VERSION_30_TIMESTAMP )
+        // An attribute that was never stored has no text (NULL) and no
+        // timestamp; there is nothing to convert, and the text codec does not
+        // take null.
+        if ( $timestamp < self::VERSION_30_TIMESTAMP && $text !== null )
         {
             $charset = 'UTF-8';
             $codec = eZTextCodec::instance( false, $charset );
@@ -403,11 +538,14 @@ class eZXMLTextType extends eZDataType
 
         $dom = new DOMDocument( '1.0', 'utf-8' );
         $text = eZXMLTextType::rawXMLText( $contentObjectAttribute );
-        if ( trim( $text ) == '' )
+        if ( !is_string( $text ) || trim( $text ) == '' )
         {
             return $metaData;
         }
+        $useInternalErrors = libxml_use_internal_errors( true );
         $success = $dom->loadXML( $text );
+        libxml_clear_errors();
+        libxml_use_internal_errors( $useInternalErrors );
 
         if ( $success )
         {
@@ -458,6 +596,12 @@ class eZXMLTextType extends eZDataType
 
     function fromString( $contentObjectAttribute, $string )
     {
+        // The value is the stored XML as toString() gives it, stored as is;
+        // anything that is not a string is refused and the value kept
+        if ( !is_string( $string ) )
+        {
+            return false;
+        }
         return $contentObjectAttribute->setAttribute( 'data_text', $string );
     }
 
@@ -468,9 +612,17 @@ class eZXMLTextType extends eZDataType
     function title( $contentObjectAttribute, $value = null )
     {
         $text = eZXMLTextType::rawXMLText( $contentObjectAttribute );
+        // An empty value has no title; loadXML( '' ) throws a ValueError
+        if ( !is_string( $text ) || trim( $text ) === '' )
+        {
+            return '';
+        }
 
         $dom = new DOMDocument( '1.0', 'utf-8' );
+        $useInternalErrors = libxml_use_internal_errors( true );
         $success = $dom->loadXML( $text );
+        libxml_clear_errors();
+        libxml_use_internal_errors( $useInternalErrors );
 
         // Get first text element of xml
         if ( !$success )
@@ -479,23 +631,26 @@ class eZXMLTextType extends eZDataType
         }
 
         $root = $dom->documentElement;
-        $section = $root->firstChild;
+        $section = $root ? $root->firstChild : null;
         $textDom = false;
         if ( $section )
         {
             $textDom = $section->firstChild;
         }
 
+        // A document without text (the empty <section/> of a new object) has
+        // no title; the stored XML used to be returned as the title instead
+        $title = '';
         if ( $textDom && $textDom->hasChildNodes() )
         {
-            $text = $textDom->firstChild->textContent;
+            $title = $textDom->firstChild->textContent;
         }
         elseif ( $textDom )
         {
-            $text = $textDom->textContent;
+            $title = $textDom->textContent;
         }
 
-        return $text;
+        return $title;
     }
 
     function hasObjectAttributeContent( $contentObjectAttribute )
@@ -537,8 +692,12 @@ class eZXMLTextType extends eZDataType
 
     function unserializeContentClassAttribute( $classAttribute, $attributeNode, $attributeParametersNode )
     {
-        $textColumns = $attributeParametersNode->getElementsByTagName( 'text-column-count' )->item( 0 )->textContent;
-        $classAttribute->setAttribute( self::COLS_FIELD, $textColumns );
+        // A package without the element keeps the default row count
+        $textColumnsNode = $attributeParametersNode->getElementsByTagName( 'text-column-count' )->item( 0 );
+        if ( $textColumnsNode )
+        {
+            $classAttribute->setAttribute( self::COLS_FIELD, $textColumnsNode->textContent );
+        }
     }
 
     function customObjectAttributeHTTPAction( $http, $action, $contentObjectAttribute, $parameters )
@@ -559,8 +718,18 @@ class eZXMLTextType extends eZDataType
 
         if ( $xmlString != '' )
         {
+            // A stored value that does not parse is exported without content
+            // rather than stopping the whole package export
             $doc = new DOMDocument( '1.0', 'utf-8' );
+            $useInternalErrors = libxml_use_internal_errors( true );
             $success = $doc->loadXML( $xmlString );
+            libxml_clear_errors();
+            libxml_use_internal_errors( $useInternalErrors );
+            if ( !$success || !$doc->documentElement )
+            {
+                eZDebug::writeWarning( 'Stored XML of attribute #' . $objectAttribute->attribute( 'id' ) . ' does not parse, exported empty', __METHOD__ );
+                return $DOMNode;
+            }
 
             /* For all links found in the XML, do the following:
              * - add "href" attribute fetching it from ezurl table.
@@ -683,8 +852,15 @@ class eZXMLTextType extends eZDataType
     function postUnserializeContentObjectAttribute( $package, $objectAttribute )
     {
         $xmlString = $objectAttribute->attribute( 'data_text' );
+        if ( !is_string( $xmlString ) || trim( $xmlString ) === '' )
+        {
+            return false;
+        }
         $doc = new DOMDocument( '1.0', 'utf-8' );
+        $useInternalErrors = libxml_use_internal_errors( true );
         $success = $doc->loadXML( $xmlString );
+        libxml_clear_errors();
+        libxml_use_internal_errors( $useInternalErrors );
 
         if ( !$success )
         {
@@ -778,56 +954,31 @@ class eZXMLTextType extends eZDataType
     {
         $contentObjectAttributeID = $contentObjectAttribute->attribute( "id" );
 
-        if ( isset( $this->deletedStoredObjectAttribute[ $contentObjectAttributeID ] ) )
+        if ( isset( self::$deletedStoredObjectAttribute[ $contentObjectAttributeID ] ) )
             return;
 
+        $linkVersion = $version ? $version : false;
         $db = eZDB::instance();
-
-        /* First we remove the link between the keyword and the object
-         * attribute to be removed */
-        if ( $version == null )
+        $db->begin();
+        try
         {
-            eZPersistentObject::removeObject( eZURLObjectLink::definition(),
-                                              array( 'contentobject_attribute_id' => $contentObjectAttributeID ) );
-
+            // Only the addresses this attribute (version) named are candidates for removal.
+            $urlIDs = eZURLObjectLink::fetchLinkList( $contentObjectAttributeID, $linkVersion, false );
+            eZURLObjectLink::removeURLlinkList( $contentObjectAttributeID, $linkVersion );
+            eZURL::removeUnlinked( $urlIDs );
         }
-        else
+        catch ( Throwable $e )
         {
-            eZPersistentObject::removeObject( eZURLObjectLink::definition(),
-                                              array( 'contentobject_attribute_id' => $contentObjectAttributeID,
-                                                     'contentobject_attribute_version' => $version ) );
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
-
-        /* Here we figure out which which URLs are not in use at all */
-        if ( $db->databaseName() == 'oracle' )
-        {
-            $res = $db->arrayQuery( "SELECT DISTINCT id
-                                     FROM ezurl, ezurl_object_link
-                                     WHERE ezurl.id = ezurl_object_link.url_id(+)
-                                         AND url_id IS NULL" );
-        }
-        else
-        {
-            $res = $db->arrayQuery(" SELECT DISTINCT id
-                                     FROM ezurl LEFT JOIN ezurl_object_link ON (ezurl.id  = ezurl_object_link.url_id)
-                                     WHERE url_id IS NULL" );
-        }
-
-        /* And if there are some, we delete them */
-        if ( count( $res ) )
-        {
-            $unusedUrlIDs = array();
-            foreach ( $res as $record )
-                $unusedUrlIDs[] = $record['id'];
-            $unusedUrlIDString = implode( ', ', $unusedUrlIDs );
-
-            $db->query( "DELETE FROM ezurl WHERE id IN ($unusedUrlIDString)" );
-        }
+        $db->commit();
 
         /* If all the versions/urls of the attribute were removed, do not try to remove them again */
         if ( $version == null )
         {
-            $this->deletedStoredObjectAttribute[ $contentObjectAttributeID ] = true;
+            self::$deletedStoredObjectAttribute[ $contentObjectAttributeID ] = true;
         }
     }
 
@@ -856,10 +1007,12 @@ class eZXMLTextType extends eZDataType
     }
 
     /**
-     * List of fully deleted object attributes by id, used to know when we don't need to perform additional url cleanup
+     * List of fully deleted object attributes by id, used to know when we don't need to perform additional url cleanup.
+     * Static, per request: the datatype object is a kept global in a persistent worker, so an
+     * instance property grew for the worker's life and crossed siteaccess databases.
      * @var array
      */
-    protected $deletedStoredObjectAttribute;
+    protected static $deletedStoredObjectAttribute = array();
 }
 
 eZDataType::register( eZXMLTextType::DATA_TYPE_STRING, "eZXMLTextType" );

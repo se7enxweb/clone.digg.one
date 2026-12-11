@@ -2,10 +2,13 @@
 /**
  * File containing the eZPackageCreationHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
+ *
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 04b3b6985a), Copyright (C) Mugo Web, GPL v2
  */
 
 /*!
@@ -337,6 +340,26 @@ class eZPackageCreationHandler
     }
 
     /**
+     * The wizard a link opens by its creator alone, package/create/(creator)/<creator id> (the class page's "Export
+     * classes as a package…" of the transfer registry): the creator id when Creator is the only entry parameter and
+     * looks like an id, else false. The view then checks that the user may use that creator (creatorList()).
+     * With a node too it is the content tree's entry (eZContentObjectPackageCreator::entryParameters()).
+     *
+     * @param array<string, mixed> $params the view's parameters: Creator, NodeID, Subtree, IncludeClasses, Versions
+     * @return string|false
+     */
+    static function creatorEntry( array $params )
+    {
+        foreach ( array( 'NodeID', 'Subtree', 'IncludeClasses', 'Versions' ) as $name )
+        {
+            if ( isset( $params[$name] ) && $params[$name] !== false && $params[$name] !== null )
+                return false;
+        }
+        $creator = isset( $params['Creator'] ) && is_string( $params['Creator'] ) ? $params['Creator'] : '';
+        return preg_match( '/^[a-z][a-z0-9_]{0,63}$/', $creator ) ? $creator : false;
+    }
+
+    /**
      * Returns a shared instance of the eZPackageCreationHandler class
      * pr $handlerName as defined in package.ini[CreationSettings]HandlerAlias
      *
@@ -353,7 +376,10 @@ class eZPackageCreationHandler
         if( isset( $handlers[$handlerName] ) )
         {
             $handler = $handlers[$handlerName];
-            $handler->reset();
+            // A second call in one request (creatorList() made the handler first): only handlers that keep state
+            // between requests have reset(); the kernel's own creators have none
+            if ( method_exists( $handler, 'reset' ) )
+                $handler->reset();
         }
         else
         {
@@ -380,6 +406,7 @@ class eZPackageCreationHandler
         return array( 'id' => 'packageinfo',
                       'name' => ezpI18n::tr( 'kernel/package', 'Package information' ),
                       'methods' => array( 'initialize' => 'initializePackageInformation',
+                                          'load' => 'loadPackageInformation',
                                           'validate' => 'validatePackageInformation',
                                           'commit' => 'commitPackageInformation' ),
                       'use_standard_template' => true,
@@ -532,9 +559,9 @@ class eZPackageCreationHandler
             $package->appendChange( $changelogPerson, $changelogEmail, $changelogEntries );
         }
 
-        if ( $persistentData['licence'] == 'GPL' )
+        if ( $persistentData['licence'] )
         {
-            eZPackageCreationHandler::appendLicence( $package );
+            eZPackageCreationHandler::appendLicence( $package, $persistentData['licence'] );
         }
 
 
@@ -613,8 +640,12 @@ class eZPackageCreationHandler
         $persistentData['name'] = false;
         $persistentData['summary'] = false;
         $persistentData['description'] = false;
-        $persistentData['licence'] = 'GPL';
-        $persistentData['version'] = '1.0';
+        // The license is a choice from package.ini [LicenseSettings], see eZPackageLicense
+        $persistentData['licence'] = eZPackageLicense::defaultIdentifier();
+        // Three parts, Semantic Versioning 2.0.0, see eZPackageVersion
+        $persistentData['version'] = eZPackageVersion::DEFAULT_NEW_VERSION;
+        // the format the package is kept in: the classic XML one or the JSON one (doc/eng-us/bc/6.0/package-json-format.md)
+        $persistentData['format'] = eZPackage::FORMAT_XML;
         if ( isset( $_SERVER['HOSTNAME'] ) )
             $host = $_SERVER['HOSTNAME'];
         else
@@ -631,6 +662,24 @@ class eZPackageCreationHandler
         // Make sure the package name contains only valid characters
         $trans = eZCharTransform::instance();
         $persistentData['name'] = $trans->transformByGroup( $persistentData['name'], 'identifier' );
+
+        // A creator may have preset a license; keep it only when it is a configured one
+        $licence = eZPackageLicense::normalize( $persistentData['licence'] );
+        $persistentData['licence'] = $licence !== false ? $licence : eZPackageLicense::defaultIdentifier();
+    }
+
+    /*!
+     Gives the package information step the licenses to choose from: \c licence_groups
+     (see eZPackageLicense::groupedList()) and \c licence_selected, the entry of the license
+     the drop-down preselects.
+    */
+    function loadPackageInformation( $package, $http, $step, &$persistentData, $tpl, &$module )
+    {
+        $selected = eZPackageLicense::fetch( $persistentData['licence'] );
+        if ( !$selected )
+            $selected = eZPackageLicense::fetch( eZPackageLicense::defaultIdentifier() );
+        $tpl->setVariable( 'licence_groups', eZPackageLicense::groupedList() );
+        $tpl->setVariable( 'licence_selected', $selected );
     }
 
     /*!
@@ -644,7 +693,7 @@ class eZPackageCreationHandler
         $packageSummary = false;
         $packageVersion = false;
         $packageDescription = false;
-        $packageLicence = 'GPL';
+        $packageLicence = false;
         $packageHost = false;
         $packagePackager = false;
         if ( $http->hasPostVariable( 'PackageName' ) )
@@ -668,11 +717,32 @@ class eZPackageCreationHandler
         $persistentData['summary'] = $packageSummary;
         $persistentData['description'] = $packageDescription;
         $persistentData['version'] = $packageVersion;
-        $persistentData['licence'] = $packageLicence;
         $persistentData['host'] = $packageHost;
         $persistentData['packager'] = $packagePackager;
+        if ( $http->hasPostVariable( 'PackageFormat' ) )
+            $persistentData['format'] = $http->postVariable( 'PackageFormat' ) === eZPackage::FORMAT_JSON ? eZPackage::FORMAT_JSON : eZPackage::FORMAT_XML;
 
         $result = true;
+
+        // The license must be one of package.ini [LicenseSettings] LicenseList (or an alias of
+        // one, stored as the license it stands for). Anything else is refused, whatever the
+        // form sent, and the previous choice is kept.
+        $validLicence = eZPackageLicense::normalize( $packageLicence );
+        if ( $validLicence !== false )
+        {
+            $persistentData['licence'] = $validLicence;
+        }
+        else
+        {
+            if ( is_string( $packageLicence ) and trim( $packageLicence ) !== '' )
+                $description = ezpI18n::tr( 'kernel/package', 'The license %licence is not one of the licenses packages can be given here, choose one from the list', false, array( '%licence' => $packageLicence ) );
+            else
+                $description = ezpI18n::tr( 'kernel/package', 'License is missing, choose one from the list' );
+            $errorList[] = array( 'field' => ezpI18n::tr( 'kernel/package', 'License' ),
+                                  'description' => $description );
+            $result = false;
+        }
+
         if ( $packageName == '' )
         {
             $errorList[] = array( 'field' => ezpI18n::tr( 'kernel/package', 'Package name' ),
@@ -707,10 +777,11 @@ class eZPackageCreationHandler
                                   'description' => ezpI18n::tr( 'kernel/package', 'Summary is missing' ) );
             $result = false;
         }
-        if ( !preg_match( "#^[0-9](\.[0-9]([a-zA-Z]+[0-9]*)?)*$#", $packageVersion ) )
+        // A new package gets a Semantic Versioning 2.0.0 version; older packages keep whatever they have
+        if ( !eZPackageVersion::isValidNew( $packageVersion ) )
         {
             $errorList[] = array( 'field' => ezpI18n::tr( 'kernel/package', 'Version' ),
-                                  'description' => ezpI18n::tr( 'kernel/package', 'The version must only contain numbers (optionally followed by text) and must be delimited by dots (.), e.g. 1.0, 3.4.0beta1' ) );
+                                  'description' => ezpI18n::tr( 'kernel/package', 'The version must follow Semantic Versioning 2.0.0: three numbers delimited by dots (MAJOR.MINOR.PATCH), optionally followed by -prerelease and +build, at most %max characters, e.g. 1.0.0, 1.2.3, 3.4.0-beta.1', false, array( '%max' => eZPackageVersion::MAX_NEW_LENGTH ) ) );
             $result = false;
         }
         return $result;
@@ -796,29 +867,26 @@ class eZPackageCreationHandler
         $changelogEntries = array();
         $changelogText = $persistentData['changelog_text'];
         $lines = preg_split( "#\r\n|\n|\r#", $changelogText );
-        $currentEntries = false;
+        // A line starting with - or * starts an entry, other lines continue the current one; empty lines
+        // separate nothing and are left out (they made "entry " out of a final line break)
+        $currentEntries = array();
         foreach ( $lines as $line )
         {
-            if ( strlen( $line ) > 0 and
-                 ( $line[0] == '-' or $line[0] == '*' ) )
+            $line = rtrim( $line );
+            if ( trim( $line ) === '' )
+                continue;
+            if ( $line[0] == '-' or $line[0] == '*' )
             {
-                if ( $currentEntries !== false )
-                {
+                if ( $currentEntries )
                     $changelogEntries[] = implode( ' ', $currentEntries );
-                }
-                $currentEntries = array();
-                $currentEntries[] = trim( substr( $line, 1 ) );
+                $currentEntries = array( trim( substr( $line, 1 ) ) );
             }
             else
             {
-                if ( $currentEntries === false )
-                {
-                    $changelogEntries = array();
-                }
                 $currentEntries[] = trim( $line );
             }
         }
-        if ( $currentEntries !== false )
+        if ( $currentEntries )
         {
             $changelogEntries[] = implode( ' ', $currentEntries );
         }
@@ -906,7 +974,7 @@ class eZPackageCreationHandler
                 $maintainers = $package->attribute( 'maintainers' );
                 foreach ( $maintainers as $maintainer )
                 {
-                    if ( $maintainer['person'] == $maintainerPerson )
+                    if ( $maintainer['name'] == $maintainerPerson )
                     {
                            return false;
                     }
@@ -934,7 +1002,7 @@ class eZPackageCreationHandler
         if ( !eZHTTPFile::canFetch( 'PackageThumbnail' ) )
             return true;
 
-        if ( !self::httpFileIsImage( ezpI18n::tr( 'kernel/package', 'PackageThumbnail' ), $errorList ) )
+        if ( !self::httpFileIsImage( 'PackageThumbnail', $errorList ) )
         {
             return false;
         }
@@ -954,11 +1022,16 @@ class eZPackageCreationHandler
     }
 
     /*!
-     Check if the HTTP file is an image.
+     Check if the HTTP file is an image: named as one and, by its content, of a type on image.ini
+     [ImageUploadSettings] AllowedMIMETypes[] (see expImageUploadValidator and
+     eZImageType::imageFileError()). A refused file is not stored.
     */
     static function httpFileIsImage( $httpFileName, &$errorList )
     {
-        if ( !isset( $_FILES[$httpFileName] ) || $_FILES[$httpFileName]["tmp_name"] === "" )
+        if ( !isset( $_FILES[$httpFileName] ) || !is_array( $_FILES[$httpFileName] ) ||
+             !isset( $_FILES[$httpFileName]['tmp_name'], $_FILES[$httpFileName]['name'] ) ||
+             !is_string( $_FILES[$httpFileName]['tmp_name'] ) || !is_string( $_FILES[$httpFileName]['name'] ) ||
+             $_FILES[$httpFileName]["tmp_name"] === "" )
         {
             $errorList[] = array( 'field' => $httpFileName,
                                   'description' => ezpI18n::tr( 'kernel/package', 'The file does not exist.' ) );
@@ -966,7 +1039,7 @@ class eZPackageCreationHandler
         }
 
         $imagefile = $_FILES[$httpFileName]['tmp_name'];
-        if ( !$_FILES[$httpFileName]["size"] )
+        if ( empty( $_FILES[$httpFileName]["size"] ) )
         {
             $errorList[] = array( 'field' => $httpFileName,
                                   'description' => ezpI18n::tr( 'kernel/package', 'The image file must have non-zero size.' ) );
@@ -974,12 +1047,21 @@ class eZPackageCreationHandler
         }
 
         $mimeType = eZMimeType::findByURL( $_FILES[$httpFileName]['name'] );
-        $nameMimeType = $mimeType['name'];
+        $nameMimeType = isset( $mimeType['name'] ) ? (string)$mimeType['name'] : '';
         $nameMimeTypes = explode("/", $nameMimeType);
         if ( $nameMimeTypes[0] != 'image' )
         {
             $errorList[] = array( 'field' => $httpFileName,
                                   'description' => ezpI18n::tr( 'kernel/package', 'A valid image file is required.' ) );
+            return false;
+        }
+
+        // The name says image; the content must say so as well
+        $imageError = eZImageType::imageFileError( $imagefile, $_FILES[$httpFileName]['name'], false );
+        if ( $imageError !== false )
+        {
+            $errorList[] = array( 'field' => $httpFileName,
+                                  'description' => $imageError );
             return false;
         }
 
@@ -995,10 +1077,26 @@ class eZPackageCreationHandler
 
     /*!
      \static
-     Appends the GPL licence file to the package object \a $package.
+     Appends the LICENCE document to the package object \a $package, for the license
+     \a $licence (a package.ini [LicenseSettings] identifier or alias). The GNU GPL v2.0 or
+     later, the default, gets its usual notice; any other configured license a notice with its
+     name, identifier and URL. Nothing is appended for a license that is not configured.
     */
-    static function appendLicence( $package )
+    static function appendLicence( $package, $licence = 'GPL-2.0-or-later' )
     {
+        $license = eZPackageLicense::fetch( $licence );
+        if ( !$license )
+            return;
+        if ( $license['identifier'] != 'GPL-2.0-or-later' )
+        {
+            $package->appendDocument( 'LICENCE', false, false, false, true,
+                                      "This file is part of the package " . $package->attribute( 'name' ) . ".\n" .
+                                      "\n" .
+                                      "This package is licensed under the " . $license['name'] . ".\n" .
+                                      "SPDX-License-Identifier: " . $license['identifier'] . "\n" .
+                                      ( $license['url'] ? "\nThe license text: " . $license['url'] . "\n" : '' ) );
+            return;
+        }
         $package->appendDocument( 'LICENCE', false, false, false, true,
                                   "This file is part of the package " . $package->attribute( 'name' ) . ".\n" .
                                   "\n" .

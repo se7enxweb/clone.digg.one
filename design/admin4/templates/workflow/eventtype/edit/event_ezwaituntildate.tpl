@@ -1,0 +1,75 @@
+{* Class *}
+<div class="block">
+    <label for="workflowevent-event-ezwaituntildate-class-{$event.id}">{'Class'|i18n( 'design/admin/workflow/eventtype/edit' )}:</label>
+    <select id="workflowevent-event-ezwaituntildate-class-{$event.id}" name="WorkflowEvent_event_ezwaituntildate_class_{$event.id}[]">
+    {section var=Classes loop=$event.workflow_type.contentclass_list}
+        {if and( and( is_set( $selectedClass ), $selectedClass ), eq( $selectedClass, $Classes.item.id ) )}
+        <option value="{$Classes.item.id}" selected=true>{$Classes.item.name|wash}</option>
+        {else}
+                <option value="{$Classes.item.id}">{$Classes.item.name|wash}</option>
+    {/if}
+    {/section}
+    </select>
+    <input class="button" type="submit" id="custom-action-button-{$event.id}-load-class-attribute-list" name="CustomActionButton[{$event.id}_load_class_attribute_list]" value="{'Update attributes'|i18n( 'design/admin/workflow/eventtype/edit' )}" />
+</div>
+
+
+{* Attributes *}
+<div class="block">
+    {let possibleClassAttributes=$event.workflow_type.contentclassattribute_list}
+    <label for="workflowevent-event-ezwaituntildate-class-attribute-{$event.id}">{'Attribute'|i18n( 'design/admin/workflow/eventtype/edit' )}:</label>
+    <select id="workflowevent-event-ezwaituntildate-class-attribute-{$event.id}" name="WorkflowEvent_event_ezwaituntildate_classattribute_{$event.id}[]">
+    {section name=HasClassAttributes loop=$possibleClassAttributes}
+        <option value="{$HasClassAttributes:item.id}">{$HasClassAttributes:item.name|wash}</option>
+    {/section}
+    </select>
+    {/let}
+    <input class="button" type="submit" name="CustomActionButton[{$event.id}_new_classelement]" value="{'Select attribute'|i18n( 'design/admin/workflow/eventtype/edit' )}" />
+</div>
+
+
+{* Class/attribute list *}
+<div class="block">
+<label>{'Class/attribute combinations (%count)'|i18n( 'design/admin/workflow/eventtype/edit',, hash( '%count', $event.content.entry_list|count ) )}:</label>
+{section show=$event.content.entry_list}
+<table class="list" cellspacing="0">
+<tr>
+<th scope="col" class="tight">&nbsp;</th>
+<th scope="col">{'Class'|i18n( 'design/admin/workflow/eventtype/edit' )}</th>
+<th scope="col">{'Attribute'|i18n( 'design/admin/workflow/eventtype/edit' )}</th>
+</tr>
+{section var=Entries loop=$event.content.entry_list sequence=array( bglight, bgdark )}
+<tr class="{$Entries.sequence}">
+<td><input type="checkbox" aria-labelledby="waituntil-{$event.id}-{$Entries.item.id}" name="WorkflowEvent_data_waituntildate_remove_{$event.id}[]" value="{$Entries.item.id}" /></td>
+<td id="waituntil-{$event.id}-{$Entries.item.id}">{if $Entries.item.class_name|is_null|not}{$Entries.item.class_name|wash}{else}<b><i>{"Item can not be found"|i18n("design/standard/workflow/eventtype/view")}</i></b>{/if}</td>
+<td>{if $Entries.item.classattribute_name|is_null|not}{$Entries.item.classattribute_name|wash}{else}<b><i>{"Item can not be found"|i18n("design/standard/workflow/eventtype/view")}</i></b>{/if}</td>
+</tr>
+{/section}
+</table>
+{section-else}
+<p class="a4-empty">{'There are no combinations'|i18n( 'design/admin/workflow/eventtype/edit' )}</p>
+{/section}
+<div class="controlbar">
+<input class="button" type="submit" name="CustomActionButton[{$event.id}_remove_selected]" value="{'Remove selected'|i18n( 'design/admin/workflow/eventtype/edit' )}" {if $event.content.entry_list|not}disabled="disabled"{/if} />
+</div>
+</div>
+
+
+{* Modify publishing dates *}
+<div class="block">
+<label for="a4f-WorkflowEvent_data_waituntildate_modifydate_{$event.id}">{"Modify the objects' publishing dates"|i18n( 'design/admin/workflow/eventtype/edit' )}:</label>
+<input id="a4f-WorkflowEvent_data_waituntildate_modifydate_{$event.id}" type="checkbox" name="WorkflowEvent_data_waituntildate_modifydate_{$event.id}[]" value="1" {if $event.data_int1}checked="checked"{/if} />
+</div>
+
+{* The attributes of every class, as [ class id, [ [ attribute id, name ], ... ] ] pairs: the attribute list follows
+   the chosen class without the Update attributes button (page/workflow_event_ezwaituntildate.js). *}
+{def $waituntil_classes = array()
+     $waituntil_attributes = array()}
+{foreach $event.workflow_type.contentclass_list as $class}
+{set $waituntil_attributes = array()}
+{foreach fetch( 'class', 'attribute_list', hash( 'class_id', $class.id ) ) as $attribute}{set $waituntil_attributes = $waituntil_attributes|append( array( $attribute.id, $attribute.name ) )}{/foreach}
+{set $waituntil_classes = $waituntil_classes|append( array( $class.id, $waituntil_attributes ) )}
+{/foreach}
+<div class="exp-waituntildate-data" hidden data-class-select="workflowevent-event-ezwaituntildate-class-{$event.id}" data-attribute-select="workflowevent-event-ezwaituntildate-class-attribute-{$event.id}" data-update-button="custom-action-button-{$event.id}-load-class-attribute-list" data-classes="{json_encode( $waituntil_classes )|wash}"></div>
+{undef $waituntil_classes $waituntil_attributes}
+{ezscript( array( 'page/workflow_event_ezwaituntildate.js' ) )}

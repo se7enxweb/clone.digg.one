@@ -2,6 +2,7 @@
 /**
  * File containing the ezpContentFieldSet class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -69,6 +70,7 @@ class ezpContentFieldSet implements ArrayAccess, Iterator
      *
      * Again, this operation might not belong to the fields set (data map) but to the content itself
     */
+    #[\ReturnTypeWillChange]
     public function offsetExists( $offset )
     {
     }
@@ -82,6 +84,7 @@ class ezpContentFieldSet implements ArrayAccess, Iterator
      * </code>
      * Semantically speaking, this belongs to the content, not the fields. Maybe no need to implement that.
      */
+    #[\ReturnTypeWillChange]
     public function offsetSet( $offset, $value )
     {
     }
@@ -92,6 +95,7 @@ class ezpContentFieldSet implements ArrayAccess, Iterator
      *
      * @return ezpContentFieldSet
      */
+    #[\ReturnTypeWillChange]
     public function offsetGet( $offset )
     {
         // This needs to check if this language can be instanciated (e.g. is active on the installation)
@@ -110,6 +114,7 @@ class ezpContentFieldSet implements ArrayAccess, Iterator
      * unset( $content->fields['eng-GB'] );
      * </code>
      */
+    #[\ReturnTypeWillChange]
     public function offsetUnset( $offset )
     {
     }
@@ -183,6 +188,7 @@ class ezpContentFieldSet implements ArrayAccess, Iterator
     /**
      * Iterator::key()
      */
+    #[\ReturnTypeWillChange]
     public function key()
     {
         return current( $this->iteratorPointer );
@@ -191,6 +197,7 @@ class ezpContentFieldSet implements ArrayAccess, Iterator
     /**
      * Iterator::current()
      */
+    #[\ReturnTypeWillChange]
     public function current()
     {
         return $this->iteratorData[current( $this->iteratorPointer )];
@@ -199,6 +206,7 @@ class ezpContentFieldSet implements ArrayAccess, Iterator
     /**
      * Iterator::next()
      */
+    #[\ReturnTypeWillChange]
     public function next()
     {
         next( $this->iteratorPointer );
@@ -207,6 +215,7 @@ class ezpContentFieldSet implements ArrayAccess, Iterator
     /**
      * Iterator::rewind()
      */
+    #[\ReturnTypeWillChange]
     public function rewind ()
     {
         reset( $this->iteratorPointer );
@@ -215,6 +224,7 @@ class ezpContentFieldSet implements ArrayAccess, Iterator
     /**
      * Iterator::valid()
      */
+    #[\ReturnTypeWillChange]
     public function valid()
     {
         return isset( $this->iteratorData[current( $this->iteratorPointer )] );
@@ -228,12 +238,16 @@ class ezpContentFieldSet implements ArrayAccess, Iterator
         // level 1 ezpFieldSet
         if ( $this->childrenFieldSets !== null )
         {
-            $this->iteratorData = $this->childrenFieldSets[$this->activeLanguage]->fields;
+            // a language the object has no translation in has no fields
+            $this->iteratorData = isset( $this->childrenFieldSets[$this->activeLanguage] )
+                ? $this->childrenFieldSets[$this->activeLanguage]->fields
+                : array();
             $this->iteratorPointer = array_keys( $this->iteratorData );
         }
         else
         {
-            $this->iteratorData =  $this->fields;
+            // A data map without attributes leaves no fields: an empty set, not array_keys( null )
+            $this->iteratorData = (array)$this->fields;
             $this->iteratorPointer = array_keys( $this->iteratorData );
         }
     }

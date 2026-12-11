@@ -2,6 +2,7 @@
 /**
  * File containing the eZPackageFunctionCollection class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -14,8 +15,33 @@
 
 */
 
+
+if ( !class_exists( 'eZPackageFunctionCollection', false ) ) {
 class eZPackageFunctionCollection
 {
+    /**
+     * How many packages the list would hold, for the pager.
+     *
+     * Counted by asking for the list without a window, which reads every
+     * package definition the repository holds. Packages live on disk and an
+     * installation has tens of them rather than thousands, so this is the
+     * honest price of a pager here; a repository that ever grew past that
+     * should be given a count that does not read them all.
+     *
+     * @param array|false $filterArray
+     * @param string|false $repositoryID
+     * @return array
+     */
+    function fetchListCount( $filterArray, $repositoryID )
+    {
+        $all = $this->fetchList( $filterArray, false, false, $repositoryID );
+
+        if ( !isset( $all['result'] ) || !is_array( $all['result'] ) )
+            return array( 'result' => 0 );
+
+        return array( 'result' => count( $all['result'] ) );
+    }
+
     function fetchList( $filterArray, $offset, $limit, $repositoryID )
     {
         $filterParams = array();
@@ -82,6 +108,19 @@ class eZPackageFunctionCollection
         if ( $packageList === null )
             return array( 'error' => array( 'error_type' => 'kernel',
                                             'error_code' => eZError::KERNEL_NOT_FOUND ) );
+
+        // The window is applied here because fetchPackages() does not apply it:
+        // it passes the parameters on to packageRepositories(), which reads
+        // repository_id out of them and nothing else, so offset and limit have
+        // always been accepted and ignored. A caller asking for twenty five
+        // received every package there was, which is why the package list drew
+        // the whole repository on every page of itself.
+        //
+        // Cutting here rather than inside fetchPackages() keeps every other
+        // caller of it exactly as it was.
+        if ( $limit !== false && (int)$limit > 0 )
+            $packageList = array_slice( $packageList, max( 0, (int)$offset ), (int)$limit );
+
         return array( 'result' => $packageList );
     }
 
@@ -224,6 +263,15 @@ class eZPackageFunctionCollection
         return array( 'result' => eZPackage::canUsePolicyFunction( 'read' ) );
     }
 
+    /**
+     * Whether the current user may export content as a package (the content object wizard and the download of the
+     * package): fetch( 'package', 'content_export_access' ).
+     */
+    function contentExportAccess()
+    {
+        return array( 'result' => eZContentObjectPackageCreator::currentUserCanExportContent() );
+    }
+
     function canList()
     {
         return array( 'result' => eZPackage::canUsePolicyFunction( 'list' ) );
@@ -234,5 +282,7 @@ class eZPackageFunctionCollection
         return array( 'result' => eZPackage::canUsePolicyFunction( 'remove' ) );
     }
 }
+}
+
 
 ?>

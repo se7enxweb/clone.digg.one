@@ -2,6 +2,7 @@
 /**
  * File containing the eZVATManager class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -204,11 +205,20 @@ class eZVATManager
     /**
      * Set user's country.
      *
+     * The anonymous user is refused (false): its object is shared by every visitor, so a country saved
+     * there would become the country of all of them. A guest's country stays in the order.
+     *
      * \public
      * \static
      */
     static function setUserCountry( $user, $country )
     {
+        if ( !$user->isRegistered() )
+        {
+            eZDebug::writeNotice( "Not saving country '$country' for the anonymous user", __METHOD__ );
+            return false;
+        }
+
         $userObject = $user->attribute( 'contentobject' );
         $requireUserCountry = eZVATManager::isUserCountryRequired();
         $countryAttributeName = eZVATManager::getUserCountryAttributeName( $requireUserCountry );
@@ -284,27 +294,30 @@ class eZVATManager
         $repositoryDirectories = $shopINI->variable( 'VATSettings', 'RepositoryDirectories' );
         $extensionDirectories = $shopINI->variable( 'VATSettings', 'ExtensionDirectories' );
 
-        $baseDirectory = eZExtension::baseDirectory();
         foreach ( $extensionDirectories as $extensionDirectory )
         {
-            $extensionPath = $baseDirectory . '/' . $extensionDirectory . '/vathandlers';
+            $extensionBase = eZExtension::extensionPath( $extensionDirectory );
+            if ( $extensionBase === false )
+                continue;
+
+            $extensionPath = $extensionBase . '/vathandlers';
             if ( file_exists( $extensionPath ) )
                 $repositoryDirectories[] = $extensionPath;
         }
 
-        $foundHandler = false;
+        $includeFile = false;
         foreach ( $repositoryDirectories as $repositoryDirectory )
         {
-            $includeFile = "$repositoryDirectory/{$handlerName}vathandler.php";
+            $candidate = "$repositoryDirectory/" . strtolower( $handlerName ) . "vathandler.php";
 
-            if ( file_exists( $includeFile ) )
+            if ( file_exists( $candidate ) )
             {
-                $foundHandler = true;
+                $includeFile = $candidate;
                 break;
             }
         }
 
-        if ( !$foundHandler )
+        if ( $includeFile === false )
         {
             eZDebug::writeError( "VAT handler '$handlerName' not found, " .
                                    "searched in these directories: " .
@@ -313,7 +326,18 @@ class eZVATManager
             return false;
         }
 
+        // The file name is the handler name in lower case, as shop.ini documents it. The class
+        // name may be written in any case, but only a class declared by a file included here is
+        // found whatever its case: the autoload array knows eZDefaultVATHandler, not ezdefaultVATHandler.
+        // A class already declared (from the engine archive, say) is not declared a second time.
         $className = $handlerName . 'VATHandler';
+        if ( !class_exists( $className ) )
+            require_once( $includeFile );
+        if ( !class_exists( $className, false ) )
+        {
+            eZDebug::writeError( "VAT handler file '$includeFile' does not declare the class '$className'", __METHOD__ );
+            return false;
+        }
         return new $className;
     }
 }

@@ -7,6 +7,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ JSCore extension for eZ Publish
 // SOFTWARE RELEASE: 1.x
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -83,7 +84,8 @@ class ezjscEncodingTemplateFunctions
             case 'json_encode':
             {
                 // Lets you use json_encode from templates
-                $operatorValue = json_encode( $namedParameters['hash'] );
+                // through ezjscAjaxContent::jsonEncode(): invalid UTF-8 gave false, an empty value in the page
+                $operatorValue = ezjscAjaxContent::jsonEncode( $namedParameters['hash'] );
             } break;
             case 'xml_encode':
             {

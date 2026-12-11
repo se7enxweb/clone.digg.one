@@ -2,12 +2,15 @@
 /**
  * File containing the eZWorkflowFunctions class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
  */
 
+
+if ( !class_exists( 'eZWorkflowFunctions', false ) ) {
 class eZWorkflowFunctions
 {
     static function addGroup( $workflowID, $workflowVersion, $selectedGroup )
@@ -40,14 +43,26 @@ class eZWorkflowFunctions
         {
             $db = eZDB::instance();
             $db->begin();
-            foreach(  $selectedGroup as $group_id )
+            try
             {
-                eZWorkflowGroupLink::removeByID( $workflowID, $workflowVersion, $group_id );
+                foreach(  $selectedGroup as $group_id )
+                {
+                    eZWorkflowGroupLink::removeByID( $workflowID, $workflowVersion, $group_id );
+                }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
             $db->commit();
         }
         return true;
     }
 }
+}
+
 
 ?>

@@ -14,7 +14,7 @@
 {if eq( $original_currency_code, '' )}
     {'Create currency'|i18n( 'design/admin/shop/editcurrency' )}
 {else}
-    {'Edit \'%currency_code\' currency'|i18n( 'design/admin/shop/editcurrency',, hash( '%currency_code', $original_currency_code ) )}
+    {'Edit \'%currency_code\' currency'|i18n( 'design/admin/shop/editcurrency',, hash( '%currency_code', $original_currency_code|wash ) )}
 {/if}
 </h1>
 
@@ -31,28 +31,28 @@
     <table class="list" cellspacing="0">
         <tr>
             <td class="nowrap">{'Currency code'|i18n( 'design/admin/shop/editcurrency' )}</td>
-            <td><input type="text" name="CurrencyData[code]" value="{$currency_data['code']}" />{'(Use three capital letters)'|i18n( 'design/admin/shop/editcurrency' )}</td>
+            <td><input type="text" name="CurrencyData[code]" value="{$currency_data['code']|wash}" />{'(Use three capital letters)'|i18n( 'design/admin/shop/editcurrency' )}</td>
         </tr>
         <tr>
             <td class="nowrap">{'Currency symbol'|i18n( 'design/admin/shop/editcurrency' )}</td>
-            <td><input type="text" name="CurrencyData[symbol]" value="{$currency_data['symbol']}" /></td>
+            <td><input type="text" name="CurrencyData[symbol]" value="{$currency_data['symbol']|wash}" /></td>
         </tr>
         <tr>
             <td class="nowrap">{'Formatting locale'|i18n( 'design/admin/shop/editcurrency' )}</td>
             <td><select name="CurrencyData[locale]" title="{'Select locale for formatting price values.'|i18n( 'design/admin/shop/editcurrency' )}">
                 {foreach $locale_list as $locale}
-                    <option value="{$locale.locale_full_code}" {if $locale.locale_full_code|compare( $currency_data['locale'] )}selected="selected"{/if}>{$locale.locale_full_code}</option>
+                    <option value="{$locale.locale_full_code|wash}" {if $locale.locale_full_code|compare( $currency_data['locale'] )}selected="selected"{/if}>{$locale.locale_full_code|wash}</option>
                 {/foreach}
                 </select>
             </td>
         </tr>
         <tr>
             <td class="nowrap">{'Custom rate'|i18n( 'design/admin/shop/editcurrency' )}</td>
-            <td><input type="text" name="CurrencyData[custom_rate_value]" value="{$currency_data['custom_rate_value']}" /></td>
+            <td><input type="text" name="CurrencyData[custom_rate_value]" value="{$currency_data['custom_rate_value']|wash}" /></td>
         </tr>
         <tr>
             <td class="nowrap">{'Rate factor'|i18n( 'design/admin/shop/editcurrency' )}</td>
-            <td><input type="text" name="CurrencyData[rate_factor]" value="{$currency_data['rate_factor']}" /></td>
+            <td><input type="text" name="CurrencyData[rate_factor]" value="{$currency_data['rate_factor']|wash}" /></td>
         </tr>
     </table>
 {else}
@@ -95,5 +95,5 @@
 
 </div>
 
-<input type="hidden" name="OriginalCurrencyCode" value="{$original_currency_code}" />
+<input type="hidden" name="OriginalCurrencyCode" value="{$original_currency_code|wash}" />
 </form>

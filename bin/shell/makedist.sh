@@ -1,11 +1,13 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# @description Build a full Exponential release distribution package (deprecated since 5.0)
+# @long-description Produces a release-ready distribution archive of Exponential CMS. Deprecated and unmaintained since version 5.0. Modern packaging uses a CI/CD pipeline instead.
 
 # @deprecated and unmaintained since 5.0
 
 DIST_TYPE='full'
-NAME="ezpublish"
+NAME="Exponential"
 DEST_ROOT="/tmp/ez-$USER"
-DEFAULT_SVN_SERVER="http://svn.ez.no/svn/ezpublish"
+DEFAULT_SVN_SERVER="http://svn.ez.no/svn/Exponential"
 DEFAULT_SVN_RELEASE_PATH="releases"
 DEFAULT_SVN_VERSION_PATH="versions"
 DIST_SRC=`pwd`
@@ -53,7 +55,7 @@ fi
 function ezdist_write_cache_file
 {
     echo -n '' > $CACHE
-    echo '# Cache file for eZ Publish makedist.sh' >> $CACHE
+    echo '# Cache file for Exponential makedist.sh' >> $CACHE
 
     ezdist_is_def "$MYSQL_USER" && echo "MYSQL_USER=\"$MYSQL_USER\"" >> $CACHE
     ezdist_is_def "$MYSQL_PASSWD" && echo "MYSQL_PASSWD=\"$MYSQL_PASSWD\"" >> $CACHE
@@ -726,13 +728,13 @@ fi
 
 #if [ -z "$SKIP_TEST_FRAMEWORK" ]; then
     if [ "$DEVELOPMENT" == "true" ]; then
-        if [ -d "doc/features/$VERSION_ONLY" ]; then
+        if [ -d "doc/eng-us/features/$VERSION_ONLY" ]; then
             echo -n "Copying `ez_color_em feature docs` framework"
-            mkdir -p "$DEST/doc/features"
+            mkdir -p "$DEST/doc/eng-us/features"
             if [ "$SVN_EXPORT" == "svn" ]; then
-                svn export "$CURRENT_URL/doc/features/$VERSION_ONLY" "$DEST/doc/features/$VERSION_ONLY" &>.export.log
+                svn export "$CURRENT_URL/doc/eng-us/features/$VERSION_ONLY" "$DEST/doc/eng-us/features/$VERSION_ONLY" &>.export.log
             else
-                svn export "doc/features/$VERSION_ONLY" "$DEST/doc/features/$VERSION_ONLY" &>.export.log
+                svn export "doc/eng-us/features/$VERSION_ONLY" "$DEST/doc/eng-us/features/$VERSION_ONLY" &>.export.log
             fi
             ez_result_file $? .export.log || exit 1
             rm .export.log
@@ -1394,7 +1396,7 @@ if [ -z "$SKIP_EXTENSIONS" ]; then
 fi
 
 if [ "$BUILD_SNAPSHOT" == "1" ]; then
-    DISTROOT="$HOME/ezpublish-dist"
+    DISTROOT="$HOME/Exponential-dist"
     VERSIONROOT="$DISTROOT/$VERSION_ONLY/$VERSION/builds/build-$CURRENT_BUILD_NUMBER"
     mkdir -p $VERSIONROOT
 
@@ -1437,7 +1439,7 @@ if [ "$BUILD_SNAPSHOT" == "1" ]; then
 
 fi
 if [ -n "$FINAL" ]; then
-    DISTROOT="$HOME/ezpublish-dist"
+    DISTROOT="$HOME/Exponential-dist"
     VERSIONROOT="$DISTROOT/$VERSION_ONLY/$VERSION"
     mkdir -p $VERSIONROOT
     if [ ! -f "$VERSIONROOT/filelist.md5" ]; then
@@ -1501,7 +1503,7 @@ if [ -n "$FINAL" ]; then
 
     current_date=`date '+%e-%b-%Y'`
     from_rev=`svn info | grep 'Revision:' | sed 's/Revision: //'`
-    echo "The following must be added to the doc/release-overview in trunk"
+    echo "The following must be added to the doc/eng-us/release-overview in trunk"
     echo
     echo "$VERSION:"
     echo "- From revision=$from_rev"

@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -40,10 +41,17 @@
       available directly.
 */
 
+// Whether the user may edit the object; an extension may let further editors of the draft in (filter
+// content/edit/access)
+$canEdit = $contentObject->editAccess( isset( $versionObject ) ? $versionObject : null );
+
+// The view mode of content/versionview ((view_mode), full by default)
+$viewMode = isset( $viewMode ) ? $viewMode : 'full';
+
 /* Module action checks */
 if ( $Module->isCurrentAction( 'Edit' ) and
      $versionObject->attribute( 'status' ) == eZContentObjectVersion::STATUS_DRAFT and
-     $contentObject->attribute( 'can_edit' ) and
+     $canEdit and
      $isCreator )
 {
     return $Module->redirectToView( 'edit', array( $ObjectID, $EditVersion, $LanguageCode ) );
@@ -54,14 +62,14 @@ if ( $Module->isCurrentAction( 'Edit' ) and
 // a new version for us and start the edit operation
 if ( $Module->isCurrentAction( 'Edit' ) and
      $contentObject->attribute( 'status' ) == eZContentObject::STATUS_ARCHIVED and
-     $contentObject->attribute( 'can_edit' ) )
+     $canEdit )
 {
     return $Module->redirectToView( 'edit', array( $ObjectID, false, $LanguageCode, $FromLanguage ) );
 }
 
 if ( $Module->isCurrentAction( 'Publish' ) and
      $versionObject->attribute( 'status' ) == eZContentObjectVersion::STATUS_DRAFT and
-     $contentObject->attribute( 'can_edit' ) and
+     $canEdit and
      $isCreator )
 {
     $conflictingVersions = $versionObject->hasConflicts( $LanguageCode );
@@ -80,6 +88,7 @@ if ( $Module->isCurrentAction( 'Publish' ) and
         $tpl->setVariable( 'current_version', $versionObject->attribute( 'version' ) );
         $tpl->setVariable( 'object', $contentObject );
         $tpl->setVariable( 'draft_versions', $conflictingVersions );
+        $tpl->setVariable( 'publish_without_notification', eZContentOperationCollection::publishWithoutNotification( 'PreviewPublishNotNotifyButton' ) );
 
         $Result = array();
         $Result['content'] = $tpl->fetch( 'design:content/edit_conflict.tpl' );
@@ -100,7 +109,8 @@ if ( $Module->isCurrentAction( 'Publish' ) and
     ezpContentPublishingBehaviour::setBehaviour( $behaviour );
 
     $operationResult = eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $ObjectID,
-                                                                                 'version' => $EditVersion ) );
+                                                                                 'version' => $EditVersion,
+                                                                                 'notify' => !eZContentOperationCollection::publishWithoutNotification( 'PreviewPublishNotNotifyButton' ) ) );
     // redirect if requested by the publishing operation
     if ( isset( $operationResult['status'] ) && ( $operationResult['status'] == eZModuleOperationInfo::STATUS_HALTED ) )
     {
@@ -152,6 +162,17 @@ if ( $Module->hasActionParameter( 'SiteAccess' ) )
     $siteaccess = $Module->actionParameter( 'SiteAccess' );
 }
 
+// The siteaccess the node belongs to (site.ini [SiteAccessSettings] PreviewInOwningSiteAccess, since 6.0.15): the one
+// whose content root contains the node, the most specific first, in the language of the version; DefaultAccess when
+// none contains it. The form below can still choose another one.
+$siteaccessLocaleMap = array();
+if ( !$siteaccess && isset( $node ) && class_exists( 'expSiteAccessForNode' ) && expSiteAccessForNode::previewInOwningSiteAccess() )
+{
+    $owning = expSiteAccessForNode::forNode( (string)$node->attribute( 'path_string' ), isset( $LanguageCode ) ? (string)$LanguageCode : '' );
+    if ( $owning['reason'] === expSiteAccessForNode::REASON_TREE )
+        $siteaccess = $owning['siteaccess'];
+}
+
 // Find ContentObjectLocale for all site accesses in RelatedSiteAccessList
 foreach ( $ini->variable( 'SiteAccessSettings', 'RelatedSiteAccessList' ) as $relatedSA )
 {
@@ -168,6 +189,13 @@ foreach ( $ini->variable( 'SiteAccessSettings', 'RelatedSiteAccessList' ) as $re
 if ( !$siteaccess )
 {
     $siteaccess = $ini->variable( 'SiteSettings', 'DefaultAccess' );
+}
+
+// The chosen siteaccess is in the list the form offers, also when it is not related (DefaultAccess, a resolved one)
+if ( is_string( $siteaccess ) && $siteaccess !== '' && !isset( $siteaccessLocaleMap[$siteaccess] )
+     && in_array( $siteaccess, (array)$ini->variable( 'SiteAccessSettings', 'AvailableSiteAccessList' ), true ) )
+{
+    $siteaccessLocaleMap[$siteaccess] = eZSiteAccess::getIni( $siteaccess, 'site.ini' )->variable( 'RegionalSettings', 'ContentObjectLocale' );
 }
 
 // Try to find a version that has the language we want, by going backwards in the version history
@@ -205,9 +233,12 @@ if ( !$viewVersionObject )
 
 if ( $LanguageCode )
 {
-    $oldLanguageCode = $node->currentLanguage();
+    if ( isset( $node ) )
+    {
+        $oldLanguageCode = $node->currentLanguage();
+        $node->setCurrentLanguage( $LanguageCode );
+    }
     $oldObjectLanguageCode = $contentObject->currentLanguage();
-    $node->setCurrentLanguage( $LanguageCode );
     $contentObject->setCurrentLanguage( $LanguageCode );
 }
 
@@ -229,6 +260,12 @@ $tpl->setVariable( 'siteaccess', $siteaccess );
 $tpl->setVariable( 'is_creator', $isCreator );
 $tpl->setVariable( 'from_language', $FromLanguage );
 $tpl->setVariable( 'translation_list', $foundTranslationList );
+// The location the preview shows (node assignment id): the versionview templates mark it in their location list.
+// Content/versionview includes this file with $placementID in scope. It may come from the request, and
+// design/standard prints it into a form field, so only a positive integer is handed over.
+$tpl->setVariable( 'placement', isset( $placementID )
+    ? filter_var( $placementID, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) )
+    : false );
 
 $res = eZTemplateDesignResource::instance();
 
@@ -243,7 +280,7 @@ $keyArray = array( array( 'object', $contentObject->attribute( 'id' ) ),
                    array( 'parent_node', $node->attribute( 'parent_node_id' ) ),
                    array( 'class', $contentObject->attribute( 'contentclass_id' ) ),
                    array( 'class_identifier', $node->attribute( 'class_identifier' ) ),
-                   array( 'viewmode', 'full' ),
+                   array( 'viewmode', $viewMode ),
                    array( 'remote_id', $contentObject->attribute( 'remote_id' ) ),
                    array( 'node_remote_id', $node->attribute( 'remote_id' ) ),
                    array( 'navigation_part_identifier', $navigationPartIdentifier ),
@@ -264,7 +301,7 @@ if ( is_object( $parentNode ) )
     }
 }
 
-$parents = $node->attribute( 'path' );
+$parents = \Exponential\View\Kernel\Content\Versionview::previewParentNodes( $node );
 $path = array();
 $titlePath = array();
 foreach ( $parents as $parent )
@@ -286,6 +323,7 @@ $titlePath[] = array( 'text' => $contentObject->attribute( 'name' ),
                       'url_alias' => false );
 
 $tpl->setVariable( 'node_path', $path );
+$tpl->setVariable( 'view_mode', $viewMode );
 
 
 $res->setKeys( $keyArray );
@@ -301,7 +339,8 @@ $Result['section_id'] = $contentObject->attribute( 'section_id' );
 
 if ( $LanguageCode )
 {
-    $node->setCurrentLanguage( $oldLanguageCode );
+    if ( isset( $node, $oldLanguageCode ) )
+        $node->setCurrentLanguage( $oldLanguageCode );
     $contentObject->setCurrentLanguage( $oldObjectLanguageCode );
 }
 

@@ -2,6 +2,7 @@
 /**
  * File containing the eZDateOperatorCollection class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -71,7 +72,9 @@ class eZDateOperatorCollection
             {
                 $month = array();
                 $month['year'] = $dateInfo['year'];
-                $month['month'] = $locale->longMonthName( $dateInfo['mon'] );
+                // #16654: the month stands on its own here (a heading), not inside a date: the stand-alone name.
+                // With longMonthName() the rus-RU calendar read "октября 2025" instead of "октябрь 2025".
+                $month['month'] = $locale->longMonthNameStandalone( $dateInfo['mon'] );
                 $weekDays = $locale->weekDays();
                 $weekDaysMap = array();
                 $i = 0;
@@ -243,7 +246,7 @@ class eZDateOperatorCollection
                 {
                     $nextTimestamp = mktime( 0, 0, 0, $dateInfo['mon'] + 1, 1, $dateInfo['year'] );
                     $nextInfo = getdate( $nextTimestamp );
-                    $month['next'] = array( 'month' => $locale->longMonthName( $nextInfo['mon'] ),
+                    $month['next'] = array( 'month' => $locale->longMonthNameStandalone( $nextInfo['mon'] ),
                                             'year' => $nextInfo['year'] );
                     $nextLink = $next['link'];
                     $nextLink .= '/(year)/' . $nextInfo['year'];
@@ -253,9 +256,10 @@ class eZDateOperatorCollection
                 else
                     $month['next'] = false;
 
-                $month['current'] = array( 'month' => $locale->longMonthName( $info['mon'] ),
+                $month['current'] = array( 'month' => $locale->longMonthNameStandalone( $info['mon'] ),
                                            'year' => $info['year'] );
-                $currentLink = $next['link'];
+                // The link of the current month is built on the one of the next month, when there is one
+                $currentLink = ( is_array( $next ) && isset( $next['link'] ) ) ? $next['link'] : '';
                 $currentLink .= '/(year)/' . $info['year'];
                 $currentLink .= '/(month)/' . $info['mon'];
                 $month['current']['link'] = $currentLink;
@@ -269,7 +273,7 @@ class eZDateOperatorCollection
                 {
                     $previousTimestamp = mktime( 0, 0, 0, $dateInfo['mon'] - 1, 1, $dateInfo['year'] );
                     $previousInfo = getdate( $previousTimestamp );
-                    $month['previous'] = array( 'month' => $locale->longMonthName( $previousInfo['mon'] ),
+                    $month['previous'] = array( 'month' => $locale->longMonthNameStandalone( $previousInfo['mon'] ),
                                                 'year' => $previousInfo['year'] );
                     $previousLink = $previous['link'];
                     $previousLink .= '/(year)/' . $previousInfo['year'];

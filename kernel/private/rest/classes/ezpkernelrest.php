@@ -2,6 +2,7 @@
 /**
  * File containing the ezpKernelRest class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -85,8 +86,14 @@ class ezpKernelRest implements ezpKernelHandler
         );
         unset( $settings, $injectedSettings, $file, $section, $setting, $keySetting, $injectedSetting );
 
-        // lazy loaded database driver
-        include __DIR__ . '/lazy.php';
+        // lazy loaded database driver. Once only: the autoload map points at the
+        // same file, and a persistent worker constructs this kernel once per request.
+        if ( !class_exists( 'ezpRestDbConfig', false ) )
+        {
+            require_once __DIR__ . '/lazy.php';
+        }
+        // Every time: such a worker also resets ezcBaseInit's callback map.
+        ezpRestDbConfig::registerCallbacks();
 
         $this->setUseExceptions( $this->settings['use-exceptions'] );
 
@@ -104,7 +111,9 @@ class ezpKernelRest implements ezpKernelHandler
             {
                 if ( !headers_sent() )
                 {
-                    header( $_SERVER['SERVER_PROTOCOL'] . ' 500 Internal Server Error' );
+                    // http_response_code() writes the request's protocol under every SAPI;
+                    // SERVER_PROTOCOL is not set on the command line
+                    http_response_code( 500 );
                 }
             }
         );
@@ -113,6 +122,14 @@ class ezpKernelRest implements ezpKernelHandler
         // Trick to get eZSys working with a script other than index.php (while index.php still used in generated URLs):
         $_SERVER['SCRIPT_FILENAME'] = str_replace( '/index_rest.php', '/index.php', $_SERVER['SCRIPT_FILENAME'] );
         $_SERVER['PHP_SELF'] = str_replace( '/index_rest.php', '/index.php', $_SERVER['PHP_SELF'] );
+
+        // The kernel service container (settings/kernelservices.ini), booted as the web kernel boots it: with a
+        // compiled container the two extension activation passes below apply what was recorded for this installation
+        // instead of reading the settings directory of every extension on every request (most of the start of a
+        // request: about 14 of 26 ms with alpha's 90 extensions). Without a compiled container, with another Mode, or
+        // when this request does not start from exactly the recorded state, the passes run as they always did.
+        if ( class_exists( 'expKernelServices' ) )
+            expKernelServices::bootWeb( $this->settings );
 
         $ini = eZINI::instance();
         $timezone = $ini->variable( 'TimeZoneSettings', 'TimeZone' );
@@ -132,6 +149,8 @@ class ezpKernelRest implements ezpKernelHandler
         eZExtension::activateExtensions( 'default' );
 
         require_once __DIR__ . '/restkernel_functions.php';
+        // Set every time: a persistent worker may have run another front controller before.
+        eZDebugSettingsMode( 'rest' );
 
         // set siteaccess from X-Siteaccess header if given and exists
         if ( isset( $_SERVER['HTTP_X_SITEACCESS'] ) && eZSiteAccess::exists( $_SERVER['HTTP_X_SITEACCESS'] ) )
@@ -151,6 +170,13 @@ class ezpKernelRest implements ezpKernelHandler
         // Now that all extensions are activated and siteaccess has been changed, reset
         // all eZINI instances as they may not take into account siteaccess specific settings.
         eZINI::resetAllInstances( false );
+        // With the compiled container applied: the container of the request has the compiled definitions, and the
+        // settings files of this siteaccess come from the worker scope, as in the web kernel
+        if ( class_exists( 'expKernelServices', false ) )
+            expKernelServices::enterSiteAccess();
+
+        // The listeners of site.ini [Event] Listeners[], as in the web kernel: without this none of them ran for REST
+        ezpEvent::getInstance()->registerEventListeners();
 
         if( ezpRestDebug::isDebugEnabled() )
         {
@@ -183,6 +209,14 @@ class ezpKernelRest implements ezpKernelHandler
      */
     public function run()
     {
+        // CORS (rest.ini [CorsSettings], off by default): a preflight is answered here and the request is not run;
+        // an actual request gets its Access-Control-* headers before the response writer sends the rest.
+        if ( expRestCors::fromIni( eZINI::instance( 'rest.ini' ) )->handle( $_SERVER ) )
+        {
+            $this->shutdown();
+            return new ezpKernelResult( '', array( 'cors_preflight' => true ) );
+        }
+
         $mvcConfig = new ezpMvcConfiguration( $this->responseWriterClass );
         $frontController = new ezpMvcConfigurableDispatcher( $mvcConfig );
         $result = $frontController->run();

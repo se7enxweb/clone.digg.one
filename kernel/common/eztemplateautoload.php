@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -43,6 +44,12 @@ $eZTemplateOperatorArray[] = array( 'class' => 'eZWordToImageOperator',
 $eZTemplateOperatorArray[] = array( 'class' => 'eZKernelOperator',
                                     'operator_names' => array( 'ezpreference' ) );
 
+$eZTemplateOperatorArray[] = array( 'class' => 'ezpSiteAccessURLOperator',
+                                    'operator_names' => array( 'siteaccess_url' ) );
+
+$eZTemplateOperatorArray[] = array( 'class' => 'ezpSiteAccessMenuOperator',
+                                    'operator_names' => array( 'siteaccess_menu', 'siteaccess_menu_key' ) );
+
 
 $eZTemplateOperatorArray[] = array( 'function' => 'eZPHPOperatorInit',
                                     'operator_names_function' => 'eZPHPOperatorNameInit' );
@@ -61,6 +68,34 @@ $eZTemplateOperatorArray[] = array( 'class' => 'eZTOCOperator',
 
 $eZTemplateOperatorArray[] = array( 'class' => 'eZModuleOperator',
                                     'operator_names' => array( 'ezmodule' ) );
+
+$eZTemplateOperatorArray[] = array( 'class' => 'ExpInstallationOperator',
+                                    'operator_names' => array( 'installation_name', 'is_production_system' ) );
+
+$eZTemplateOperatorArray[] = array( 'class' => 'expAuditTemplateOperator',
+                                    'operator_names' => array( 'audit_label' ) );
+
+$eZTemplateOperatorArray[] = array( 'class' => 'expEnvironmentOperator',
+                                    'operator_names' => array( 'exp_environment', 'exp_environment_badge' ) );
+
+// The address a node is published at on the site it belongs to (the administration's "View on site")
+$eZTemplateOperatorArray[] = array( 'class' => 'expNodeSiteURLOperator',
+                                    'operator_names' => array( 'exp_node_site_url' ) );
+
+$eZTemplateOperatorArray[] = array( 'class' => 'expDemoModeOperator',
+                                    'operator_names' => array( 'exp_demo_mode' ) );
+
+$eZTemplateOperatorArray[] = array( 'class' => 'expContentSecurityPolicyOperator',
+                                    'operator_names' => array( 'csp_nonce' ) );
+
+$eZTemplateOperatorArray[] = array( 'class' => 'expViewParameterOperator',
+                                    'operator_names' => array( 'view_parameter' ) );
+
+$eZTemplateOperatorArray[] = array( 'class' => 'expCacheUntilOperator',
+                                    'operator_names' => array( 'cache_until', 'seconds_until' ) );
+
+$eZTemplateOperatorArray[] = array( 'class' => 'expKernelTransferOperator',
+                                    'operator_names' => array( 'transfer_tools', 'transfer_actions', 'transfer_related', 'transfer_tool' ) );
 
 // Function autoloading
 

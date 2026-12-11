@@ -6,6 +6,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ Online Editor extension for eZ Publish
 // SOFTWARE RELEASE: 5.0
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -49,7 +50,7 @@ class eZOEXMLInput extends eZXMLInputHandler
                 $this->IsStrictHeader = true;
         }
 
-        $this->eZPublishVersion = eZPublishSDK::majorVersion() + eZPublishSDK::minorVersion() * 0.1;
+        $this->eZPublishVersion = ExponentialSDK::majorVersion() + ExponentialSDK::minorVersion() * 0.1;
 
         $ezxmlIni = eZINI::instance( 'ezxml.ini' );
         if ( $ezxmlIni->hasVariable( 'InputSettings', 'AllowMultipleSpaces' ) === true )
@@ -93,7 +94,18 @@ class eZOEXMLInput extends eZXMLInputHandler
                       'version',
                       'ezpublish_version',
                       'xml_tag_alias',
-                      'json_xml_tag_alias' ),
+                      'json_xml_tag_alias',
+                      'custom_tag_definitions',
+                      'custom_tag_controls_enabled',
+                      'engine_switch_enabled',
+                      'engine',
+                      'engine_switch_choices',
+                      'engine_switch_options',
+                      'tinymce8_cache_key',
+                      'literal_definition',
+                      'embed_definitions',
+                      'table_definitions',
+                      'general_definitions' ),
                       parent::attributes() );
     }
 
@@ -123,6 +135,53 @@ class eZOEXMLInput extends eZXMLInputHandler
             $attr =  self::getXmlTagAliasList();
         else if ( $name === 'json_xml_tag_alias' )
             $attr =  json_encode( self::getXmlTagAliasList() );
+        else if ( $name === 'custom_tag_definitions' )
+            $attr = self::getCustomTagDefinitions();
+        else if ( $name === 'custom_tag_controls_enabled' )
+            $attr = self::customTagControlsEnabled();
+        else if ( $name === 'engine_switch_enabled' )
+            $attr = self::engineSwitchEnabled();
+        else if ( $name === 'engine' )
+            $attr = expOEEditor::info( expOEEditor::resolve() );
+        else if ( $name === 'engine_switch_choices' )
+            $attr = expOEEditor::switchChoices( expOEEditor::resolve() );
+        else if ( $name === 'engine_switch_options' )
+            $attr = expOEEditor::switchOptions( expOEEditor::resolve() );
+        else if ( $name === 'tinymce8_cache_key' )
+            $attr = self::getTinyMCE8CacheKey();
+        else if ( $name === 'literal_definition' )
+            $attr = self::getTagDefinition( 'literal' );
+        else if ( $name === 'general_definitions' )
+        {
+            // classes and custom attributes of the tags of the general tag dialog (tag_general.tpl, tag_header.tpl)
+            $attr = array();
+            foreach ( array( 'paragraph', 'header', 'ul', 'ol', 'li', 'strong', 'emphasize' ) as $tagName )
+            {
+                $attr[$tagName] = self::getTagDefinition( $tagName );
+            }
+        }
+        else if ( $name === 'table_definitions' )
+        {
+            // classes and custom attributes of table, tr, td and th plus content.ini [table] Defaults
+            $attr = array();
+            foreach ( array( 'table', 'tr', 'td', 'th' ) as $tagName )
+            {
+                $attr[$tagName] = self::getTagDefinition( $tagName );
+            }
+            $contentIni = eZINI::instance( 'content.ini' );
+            $attr['table']['defaults'] = (object) ( $contentIni->hasVariable( 'table', 'Defaults' ) ? $contentIni->variable( 'table', 'Defaults' ) : array() );
+        }
+        else if ( $name === 'embed_definitions' )
+        {
+            $attr = array();
+            $contentIni = eZINI::instance( 'content.ini' );
+            foreach ( array( 'embed', 'embed-inline' ) as $tagName )
+            {
+                $attr[$tagName] = self::getTagDefinition( $tagName );
+                $attr[$tagName]['views'] = $contentIni->hasVariable( $tagName, 'AvailableViewModes' )
+                                         ? array_values( array_filter( $contentIni->variable( $tagName, 'AvailableViewModes' ) ) ) : array();
+            }
+        }
         else
             $attr = parent::attribute( $name );
         return $attr;
@@ -140,7 +199,8 @@ class eZOEXMLInput extends eZXMLInputHandler
         if ( self::$browserType === null )
         {
             self::$browserType = false;
-            $userAgent = eZSys::serverVariable( 'HTTP_USER_AGENT' );
+            // none on the command line
+            $userAgent = (string)eZSys::serverVariable( 'HTTP_USER_AGENT', true );
             // Opera 9.6+
             if ( strpos( $userAgent, 'Presto' ) !== false &&
                  preg_match('/Presto\/([0-9\.]+)/i', $userAgent, $browserInfo ) )
@@ -190,7 +250,7 @@ class eZOEXMLInput extends eZXMLInputHandler
                     self::$browserType = 'MobileWebKit';
             }
             if ( self::$browserType === false )
-                eZDebug::writeNotice( 'Browser not supported: ' . $userAgent, __METHOD__ );
+                eZDebug::writeDebug( 'Browser not supported: ' . $userAgent, __METHOD__ );
         }
         return self::$browserType;
     }
@@ -210,6 +270,43 @@ class eZOEXMLInput extends eZXMLInputHandler
             self::$xmlTagAliasList = $ezoeIni->variable( 'EditorSettings', 'XmlTagNameAlias' );
         }
         return self::$xmlTagAliasList;
+    }
+
+     /**
+     * getCustomTagDefinitions
+     * Custom tags with their custom attribute settings, resolved like design:ezoe/customattributes.tpl
+     * does for the TinyMCE 3 dialogs, for use by the TinyMCE 8 ezcustomtag plugin.
+     *
+     * @static
+     * hidden: in [CustomTagSettings] IsHidden[], offered only for a tag of that name already in the text.
+     * preview: customTagPreview(), the URL of the example image or ''.
+     *
+     * @return array List of hashes with name, title, inline (true|false|'image'), icon, hidden, preview and attributes
+     */
+    public static function getCustomTagDefinitions()
+    {
+        $contentIni    = eZINI::instance( 'content.ini' );
+        $descriptions  = $contentIni->hasVariable( 'CustomTagSettings', 'CustomTagsDescription' )
+                       ? $contentIni->variable( 'CustomTagSettings', 'CustomTagsDescription' ) : array();
+        $hidden      = self::hiddenCustomTags( $contentIni );
+        $designBases = eZTemplateDesignResource::allDesignBases();
+        $definitions = array();
+
+        foreach ( array_unique( $contentIni->variable( 'CustomTagSettings', 'AvailableCustomTags' ) ) as $tagName )
+        {
+            $inline = self::customTagIsInline( $tagName );
+            $definition = array(
+                'name'       => $tagName,
+                'title'      => isset( $descriptions[$tagName] ) ? $descriptions[$tagName] : $tagName,
+                'inline'     => is_string( $inline ) ? 'image' : $inline,
+                'icon'       => is_string( $inline ) ? self::getDesignFile( $inline ) : '',
+                'hidden'     => in_array( (string)$tagName, $hidden, true ),
+                'preview'    => self::customTagPreview( $tagName, $designBases ),
+                'attributes' => self::getCustomAttributeDefinitions( $tagName ),
+            );
+            $definitions[] = $definition;
+        }
+        return $definitions;
     }
 
      /**
@@ -244,7 +341,7 @@ class eZOEXMLInput extends eZXMLInputHandler
     {
         if ( !$this->currentUserHasAccess() )
         {
-            eZDebug::writeNotice('Current user does not have access to ezoe, falling back to normal xml editor!', __METHOD__ );
+            eZDebug::writeDebug('Current user does not have access to ezoe, falling back to normal xml editor!', __METHOD__ );
             return false;
         }
 
@@ -252,7 +349,7 @@ class eZOEXMLInput extends eZXMLInputHandler
         {
             if ( $this->currentUserHasAccess( 'disable_editor' ) )
             {
-                eZDebug::writeNotice('Current browser is not supported by ezoe, falling back to normal xml editor!', __METHOD__ );
+                eZDebug::writeDebug('Current browser is not supported by ezoe, falling back to normal xml editor!', __METHOD__ );
                 return false;
             }
             eZDebug::writeWarning('Current browser is not supported by ezoe, but user does not have access to disable editor!', __METHOD__ );
@@ -286,9 +383,158 @@ class eZOEXMLInput extends eZXMLInputHandler
             } break;
             default :
             {
-                eZDebug::writeError( 'Unknown custom HTTP action: ' . $action, __METHOD__ );
+                if ( strpos( $action, 'switch_engine_' ) === 0 )
+                {
+                    // ezoe.ini [EditorSettings] EngineSwitch lets editors choose the editor engine themselves,
+                    // any engine registered in [EditorSettings] Engines[] can be chosen
+                    if ( !expOEEditor::switchEnabled() )
+                        eZDebug::writeError( 'Switching the editor engine is disabled in ezoe.ini [EditorSettings] EngineSwitch', __METHOD__ );
+                    else if ( !expOEEditor::setUserEngine( substr( $action, strlen( 'switch_engine_' ) ) ) )
+                        eZDebug::writeError( 'Unknown editor engine in custom HTTP action: ' . $action, __METHOD__ );
+                }
+                else
+                    eZDebug::writeError( 'Unknown custom HTTP action: ' . $action, __METHOD__ );
             } break;
         }
+    }
+
+     /**
+     * getCustomAttributeDefinitions
+     * Custom attributes of a tag (content.ini [<tag>] CustomAttributes) with their settings from
+     * ezoe_attributes.ini, resolved like design:ezoe/customattributes.tpl.
+     *
+     * @static
+     * @param string $tagName
+     * @return array
+     */
+    public static function getCustomAttributeDefinitions( $tagName )
+    {
+        $contentIni    = eZINI::instance( 'content.ini' );
+        $attributesIni = eZINI::instance( 'ezoe_attributes.ini' );
+        $labels        = array(
+            'align'  => ezpI18n::tr( 'design/standard/ezoe', 'Align' ),
+            'author' => ezpI18n::tr( 'design/standard/ezoe', 'Author' ),
+            'title'  => ezpI18n::tr( 'design/standard/ezoe', 'Title' ),
+            'name'   => ezpI18n::tr( 'design/standard/ezoe', 'Name' ),
+            'size'   => ezpI18n::tr( 'design/standard/ezoe', 'Size' ),
+            'class'  => ezpI18n::tr( 'design/standard/ezoe', 'Class' ),
+            'id'     => ezpI18n::tr( 'design/standard/ezoe', 'ID' ),
+        );
+        $attributeNames = $contentIni->hasVariable( $tagName, 'CustomAttributes' )
+                        ? array_unique( $contentIni->variable( $tagName, 'CustomAttributes' ) ) : array();
+        $defaults       = $contentIni->hasVariable( $tagName, 'CustomAttributesDefaults' )
+                        ? $contentIni->variable( $tagName, 'CustomAttributesDefaults' ) : array();
+        $attributes     = array();
+
+        foreach ( $attributeNames as $attributeName )
+        {
+            if ( $attributeName === '' )
+                continue;
+
+            $section = $attributesIni->hasSection( 'CustomAttribute_' . $tagName . '_' . $attributeName )
+                     ? 'CustomAttribute_' . $tagName . '_' . $attributeName
+                     : 'CustomAttribute_' . $attributeName;
+            $setting = function ( $name, $default = '' ) use ( $attributesIni, $section )
+            {
+                return $attributesIni->hasVariable( $section, $name ) ? $attributesIni->variable( $section, $name ) : $default;
+            };
+
+            $attributes[] = array(
+                'id'         => $attributeName,
+                'name'       => $setting( 'Name', isset( $labels[$attributeName] ) ? $labels[$attributeName] : ucfirst( $attributeName ) ),
+                'title'      => $setting( 'Title' ),
+                'type'       => $setting( 'Type', 'text' ),
+                'default'    => $setting( 'Default', isset( $defaults[$attributeName] ) ? $defaults[$attributeName] : '' ),
+                'required'   => $setting( 'Required' ) === 'true',
+                'allowEmpty' => $setting( 'AllowEmpty' ) === 'true',
+                'disabled'   => $setting( 'Disabled' ) === 'true',
+                'selection'  => (object) $setting( 'Selection', array() ),
+                'minimum'    => $setting( 'Minimum', null ),
+                'maximum'    => $setting( 'Maximum', null ),
+                'rows'       => (int) $setting( 'Rows', 0 ),
+            );
+        }
+        return $attributes;
+    }
+
+     /**
+     * getTagDefinition
+     * Classes (content.ini [<tag>] AvailableClasses with ClassDescription) and custom attributes of
+     * a tag, for the general tag dialogs of the TinyMCE 8 editor (literal).
+     *
+     * @static
+     * @param string $tagName
+     * @return array hash with name, classes (class => description) and attributes
+     */
+    public static function getTagDefinition( $tagName )
+    {
+        $contentIni   = eZINI::instance( 'content.ini' );
+        $descriptions = $contentIni->hasVariable( $tagName, 'ClassDescription' ) ? $contentIni->variable( $tagName, 'ClassDescription' ) : array();
+        $classes      = array();
+        if ( $contentIni->hasVariable( $tagName, 'AvailableClasses' ) )
+        {
+            foreach ( $contentIni->variable( $tagName, 'AvailableClasses' ) as $class )
+            {
+                if ( $class !== '' )
+                    $classes[$class] = isset( $descriptions[$class] ) ? $descriptions[$class] : $class;
+            }
+        }
+        return array(
+            'name'       => $tagName,
+            'classes'    => (object) $classes,
+            'attributes' => self::getCustomAttributeDefinitions( $tagName ),
+        );
+    }
+
+     /**
+     * getTinyMCE8CacheKey
+     * Cache key for the files of the TinyMCE 8 editor, TinyMCE loads plugins, skins and language
+     * packs itself so browsers would keep old versions without it. Changes with every file change.
+     *
+     * @static
+     * @return string
+     */
+    public static function getTinyMCE8CacheKey()
+    {
+        // Kept for one request only: a persistent worker (Velocity) would otherwise hand out the key of the files
+        // it saw first, and browsers would keep the old scripts and styles after an update.
+        static $key = null, $request = null;
+        $now = isset( $_SERVER["REQUEST_TIME_FLOAT"] ) ? $_SERVER["REQUEST_TIME_FLOAT"] : microtime( true );
+        if ( $key === null || $request !== $now )
+        {
+            $request = $now;
+            clearstatcache();
+            $dir   = __DIR__ . '/../../../design/standard/javascript';
+            $times = array();
+            foreach ( array( $dir . '/tinymce8_ez', $dir . '/tinymce8/tinymce.min.js' ) as $path )
+            {
+                if ( is_file( $path ) )
+                {
+                    $times[] = filemtime( $path );
+                    continue;
+                }
+                if ( !is_dir( $path ) )
+                    continue;
+                foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $path, FilesystemIterator::SKIP_DOTS ) ) as $file )
+                {
+                    $times[] = $file->getMTime();
+                }
+            }
+            $key = substr( md5( implode( ',', $times ) ), 0, 10 );
+        }
+        return $key;
+    }
+
+     /**
+     * engineSwitchEnabled
+     * If editors may switch between the TinyMCE 3 and TinyMCE 8 editor themselves.
+     *
+     * @static
+     * @return bool
+     */
+    public static function engineSwitchEnabled()
+    {
+        return expOEEditor::switchEnabled();
     }
 
      /**
@@ -743,7 +989,7 @@ class eZOEXMLInput extends eZXMLInputHandler
         }
         else /* if ( $browserEngineName !== 'Presto' ) */
         {
-            $output = str_replace( '<p></p>', '<p><br /></p>', $output );
+            $output = str_replace( '<p></p>', '<p><br></p>', $output );
         }
 
         $output = str_replace( array( "\n", "\xC2\xA0" ), array( '', '&nbsp;' ), $output );
@@ -756,7 +1002,7 @@ class eZOEXMLInput extends eZXMLInputHandler
             }
             else
             {
-                $output .= '<p><br /></p>';
+                $output .= '<p><br></p>';
             }
         }
 
@@ -800,12 +1046,12 @@ class eZOEXMLInput extends eZXMLInputHandler
 
                     if ( $headerClassName )
                     {
-                        $customAttributePart .= ' class="' . $headerClassName . '"';
+                        $customAttributePart .= ' class="' . self::markupValue( $headerClassName ) . '"';
                     }
 
                     if ( $headerAlign )
                     {
-                        $customAttributePart .= ' align="' . $headerAlign . '"';
+                        $customAttributePart .= ' align="' . self::markupValue( $headerAlign ) . '"';
                     }
 
                     $tagContent = '';
@@ -837,8 +1083,8 @@ class eZOEXMLInput extends eZXMLInputHandler
                     $archorName = $sectionNode->getAttribute( 'anchor_name' );
                     if ( $archorName != null )
                     {
-                        $output .= "<h$level$customAttributePart$styleString><a name=\"$archorName\"" .
-                                   ' class="mceItemAnchor"></a>' . $sectionNode->textContent. "</h$level>";
+                        $output .= "<h$level$customAttributePart$styleString><a name=\"" . self::markupValue( $archorName ) . '"' .
+                                   ' class="mceItemAnchor"></a>' . self::markupValue( $sectionNode->textContent ) . "</h$level>";
                     }
                     else
                     {
@@ -950,6 +1196,16 @@ class eZOEXMLInput extends eZXMLInputHandler
                 $output .= $this->inputSectionXML( $tdNode, $currentSectionLevel, $tdSectionLevel );
             }break;
 
+            case '#text' :
+            {
+                // The indentation of XML stored with line breaks (imported content) between the cell and its
+                // paragraphs: nothing to show. Text of its own in a cell is not valid there and is reported.
+                if ( trim( $tdNode->nodeValue ) !== '' )
+                {
+                    eZDebug::writeError( "Unsupported tag at this level: $tagName", __METHOD__ );
+                }
+            }break;
+
             default :
             {
                 eZDebug::writeError( "Unsupported tag at this level: $tagName", __METHOD__ );
@@ -983,12 +1239,12 @@ class eZOEXMLInput extends eZXMLInputHandler
 
         if ( $paragraphAlign )
         {
-            $customAttributePart .= ' align="' . $paragraphAlign . '"';
+            $customAttributePart .= ' align="' . self::markupValue( $paragraphAlign ) . '"';
         }
 
         if ( $paragraphClassName )
         {
-            $customAttributePart .= ' class="' . $paragraphClassName . '"';
+            $customAttributePart .= ' class="' . self::markupValue( $paragraphClassName ) . '"';
         }
 
         $openPara = "<p$customAttributePart$styleString>";
@@ -1070,10 +1326,38 @@ class eZOEXMLInput extends eZXMLInputHandler
                     break;
                 }
 
-                $tagContent = htmlspecialchars( $tagContent );
+                // inputXML() removes every line break of its output at the end. Inside a custom tag (e.g. a formula)
+                // that glued the lines together: "\\cdot<line break>x" became "\\cdotx". There the line break and
+                // the white space around it become one space, as TeX reads it.
+                // In TeX source (content.ini [CustomTagSettings] TeXSource[<tag>]=true) that turned
+                // "a % comment<line break>+ b" into "a % comment + b", commenting out the rest of the formula. An
+                // unescaped % with the rest of its line, the line break and the indentation of the next line is
+                // therefore dropped first, as TeX reads it; leading white space is dropped too, instead of being
+                // stored as &nbsp; (U+00A0).
+                $texSource = false;
+                if ( $tag->parentNode instanceof DOMElement && $tag->parentNode->nodeName === 'custom' )
+                {
+                    $texSource = self::isTeXSourceTag( $tag->parentNode->getAttribute( 'name' ) );
+                    if ( $texSource )
+                    {
+                        $tagContent = self::texWithoutLineComments( $tagContent );
+                    }
+                    $tagContent = preg_replace( '/[ \t]*(?:\r\n|\r|\n)\s*/', ' ', $tagContent );
+                    if ( $texSource && !$tag->previousSibling )
+                    {
+                        $tagContent = ltrim( $tagContent, " \t" );
+                    }
+                    if ( !strlen( $tagContent ) )
+                    {
+                        break;
+                    }
+                }
+
+                $tagContent = htmlspecialchars( $tagContent, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
                 $tagContent = str_replace ( '&amp;nbsp;', '&nbsp;', $tagContent );
 
-                if ( $this->allowMultipleSpaces )
+                // In TeX several spaces are one; an &nbsp; made of them would be a visible "\ "
+                if ( $this->allowMultipleSpaces && !$texSource )
                 {
                     $tagContent = str_replace( '  ', ' &nbsp;', $tagContent );
                 }
@@ -1121,12 +1405,12 @@ class eZOEXMLInput extends eZXMLInputHandler
                 }
 
                 $objectAttr = '';
-                $objectAttr .= ' alt="' . $size . '"';
-                $objectAttr .= ' view="' . $view . '"';
+                $objectAttr .= ' alt="' . self::markupValue( $size ) . '"';
+                $objectAttr .= ' view="' . self::markupValue( $view ) . '"';
 
                 if ( $htmlID != '' )
                 {
-                    $objectAttr .= ' html_id="' . $htmlID . '"';
+                    $objectAttr .= ' html_id="' . self::markupValue( $htmlID ) . '"';
                 }
                 if ( $showPath === 'true' )
                 {
@@ -1207,11 +1491,19 @@ class eZOEXMLInput extends eZXMLInputHandler
 
                             if ( $content->hasAttribute( $size ) )
                             {
-                                $imageAlias  = $content->imageAlias( $size );
-                                eZURI::transformURI( $imageAlias['url'], true );
-                                $srcString   = $imageAlias['url'];
-                                $imageWidth  = $imageAlias['width'];
-                                $imageHeight = $imageAlias['height'];
+                                $preview = self::embedImageAliasPreview( $content->imageAlias( $size ), $imageWidth, $imageHeight );
+                                if ( $preview === null )
+                                {
+                                    // the alias could not be created (its original is missing from the storage):
+                                    // the attachment icon stands in
+                                    eZDebug::writeWarning( "Image alias $size could not be created for object " . $object->attribute( 'id' ),
+                                        __METHOD__ );
+                                    continue;
+                                }
+                                eZURI::transformURI( $preview['url'], true );
+                                $srcString   = $preview['url'];
+                                $imageWidth  = $preview['width'];
+                                $imageHeight = $preview['height'];
                                 break;
                             }
                             else
@@ -1233,13 +1525,13 @@ class eZOEXMLInput extends eZXMLInputHandler
                         $className .= ' ezoeAlignmiddle'; // align="middle" is not taken into account by browsers on img
                     }
                     else if ( $alignment )
-                        $objectAttr .= ' align="' . $alignment . '"';
+                        $objectAttr .= ' align="' . self::markupValue( $alignment ) . '"';
 
                     if ( $className != '' )
-                        $objectAttr .= ' class="' . $className . '"';
+                        $objectAttr .= ' class="' . self::markupValue( $className ) . '"';
 
-                    $output .= '<img id="' . $idString . '" title="' . $objectName . '" src="' .
-                               htmlspecialchars( $srcString ) . '" width="' . $imageWidth . '" height="' . $imageHeight .
+                    $output .= '<img id="' . $idString . '" title="' . self::markupValue( $objectName ) . '" src="' .
+                               htmlspecialchars( $srcString, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) . '" width="' . self::markupValue( $imageWidth ) . '" height="' . self::markupValue( $imageHeight ) .
                                '" ' . $objectAttr . $customAttributePart . $styleString . ' />';
                 }
                 else if ( self::embedTagIsCompatibilityMode() )
@@ -1248,22 +1540,22 @@ class eZOEXMLInput extends eZXMLInputHandler
                     if ( $alignment === 'center' )
                         $objectAttr .= ' align="middle"';
                     else if ( $alignment )
-                        $objectAttr .= ' align="' . $alignment . '"';
+                        $objectAttr .= ' align="' . self::markupValue( $alignment ) . '"';
 
                     if ( $className != '' )
-                        $objectAttr .= ' class="' . $className . '"';
+                        $objectAttr .= ' class="' . self::markupValue( $className ) . '"';
 
-                    $output .= '<img id="' . $idString . '" title="' . $objectName . '" src="' .
+                    $output .= '<img id="' . $idString . '" title="' . self::markupValue( $objectName ) . '" src="' .
                                $srcString . '" width="32" height="32" ' . $objectAttr .
                                $customAttributePart . $styleString . ' />';
                 }
                 else
                 {
                     if ( $alignment )
-                        $objectAttr .= ' align="' . $alignment . '"';
+                        $objectAttr .= ' align="' . self::markupValue( $alignment ) . '"';
 
                     if ( $className )
-                        $objectAttr .= ' class="ezoeItemNonEditable ' . $className . ' ezoeItemContentType' .
+                        $objectAttr .= ' class="ezoeItemNonEditable ' . self::markupValue( $className ) . ' ezoeItemContentType' .
                                        ucfirst( $embedContentType ) . '"';
                     else
                         $objectAttr .= ' class="ezoeItemNonEditable ezoeItemContentType' .
@@ -1302,7 +1594,7 @@ class eZOEXMLInput extends eZXMLInputHandler
                         ));
                     }
 
-                    $output .= '<' . $htmlTagName . ' id="' . $idString . '" title="' . $objectName . '"' .
+                    $output .= '<' . $htmlTagName . ' id="' . $idString . '" title="' . self::markupValue( $objectName ) . '"' .
                                $objectAttr . $customAttributePart . $styleString . '>' . $templateOutput .
                                '</' . $htmlTagName . '>';
                 }
@@ -1314,22 +1606,25 @@ class eZOEXMLInput extends eZXMLInputHandler
                 $align = $tag->getAttribute( 'align' );
                 $customAttributePart = self::getCustomAttrPart( $tag, $styleString );
                 $inline = self::customTagIsInline( $name );
+                $htmlName = self::markupValue( $name );
                 if ( $align )
                 {
-                    $customAttributePart .= ' align="' . $align . '"';
+                    $customAttributePart .= ' align="' . self::markupValue( $align ) . '"';
                 }
 
+                // === '' instead of !$childTagText: a custom tag whose text is "0" is falsy in PHP and reached the
+                // editor as &nbsp;; saving stored a space instead of the 0.
                 if ( isset( self::$nativeCustomTags[ $name ] ))
                 {
-                    if ( !$childTagText ) $childTagText = '&nbsp;';
+                    if ( $childTagText === '' ) $childTagText = '&nbsp;';
                     $output .= '<' . self::$nativeCustomTags[ $name ] . $customAttributePart . $styleString .
                                '>' . $childTagText . '</' . self::$nativeCustomTags[ $name ] . '>';
                 }
                 else if ( $inline === true )
                 {
-                    if ( !$childTagText ) $childTagText = '&nbsp;';
+                    if ( $childTagText === '' ) $childTagText = '&nbsp;';
                     $tagName = $name === 'underline' ? 'u' : 'span';
-                    $output .= '<' . $tagName . ' class="ezoeItemCustomTag ' . $name . '" type="custom"' .
+                    $output .= '<' . $tagName . ' class="ezoeItemCustomTag ' . $htmlName . '" type="custom"' .
                                $customAttributePart . $styleString . '>' . $childTagText . '</' . $tagName . '>';
                 }
                 else if ( $inline )
@@ -1337,18 +1632,23 @@ class eZOEXMLInput extends eZXMLInputHandler
                     $imageUrl = self::getCustomAttribute( $tag, 'image_url' );
                     if ( $imageUrl === null || !$imageUrl )
                     {
+                        // escaped by getDesignFile()
                         $imageUrl = self::getDesignFile( $inline );
                         $customAttributePart .= ' width="22" height="22"';
                     }
-                    $output .= '<img src="' . $imageUrl . '" class="ezoeItemCustomTag ' . $name .
+                    else
+                    {
+                        $imageUrl = self::markupValue( $imageUrl );
+                    }
+                    $output .= '<img src="' . $imageUrl . '" class="ezoeItemCustomTag ' . $htmlName .
                                '" type="custom"' . $customAttributePart . $styleString . ' />';
                 }
                 else if ( $tag->textContent === '' && !$tag->hasChildNodes() )
                 {
                     // for empty custom tag, just put a paragraph with the name
                     // of the custom tag in to handle it in the rich text editor
-                    $output .= '<div class="ezoeItemCustomTag ' . $name . '" type="custom"' .
-                                    $customAttributePart . $styleString . '><p>' . $name . '</p></div>';
+                    $output .= '<div class="ezoeItemCustomTag ' . $htmlName . '" type="custom"' .
+                                    $customAttributePart . $styleString . '><p>' . $htmlName . '</p></div>';
                 }
                 else
                 {
@@ -1359,7 +1659,7 @@ class eZOEXMLInput extends eZXMLInputHandler
                                                                 $currentSectionLevel,
                                                                 $tdSectionLevel );
                     }*/
-                    $output .= '<div class="ezoeItemCustomTag ' . $name . '" type="custom"' .
+                    $output .= '<div class="ezoeItemCustomTag ' . $htmlName . '" type="custom"' .
                                $customAttributePart . $styleString . '>' . $customTagContent . '</div>';
                 }
             }break;
@@ -1375,11 +1675,11 @@ class eZOEXMLInput extends eZXMLInputHandler
 
                 $customAttributePart = self::getCustomAttrPart( $tag, $styleString );
 
-                $literalText = htmlspecialchars( $literalText );
-                $literalText = str_replace( "\n", '<br />', $literalText );
+                $literalText = htmlspecialchars( $literalText, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
+                $literalText = str_replace( "\n", '<br>', $literalText );
 
                 if ( $className != '' )
-                    $customAttributePart .= ' class="' . $className . '"';
+                    $customAttributePart .= ' class="' . self::markupValue( $className ) . '"';
 
                 $output .= '<pre' . $customAttributePart . $styleString . '>' . $literalText . '</pre>';
 
@@ -1427,14 +1727,14 @@ class eZOEXMLInput extends eZXMLInputHandler
                     $LIclassName = $listItemNode->getAttribute( 'class' );
 
                     if ( $LIclassName )
-                        $LIcustomAttributePart .= ' class="' . $LIclassName . '"';
+                        $LIcustomAttributePart .= ' class="' . self::markupValue( $LIclassName ) . '"';
 
                     $listContent .= '<li' . $LIcustomAttributePart . $listItemStyleString . '>' .
                                     $listItemContent . '</li>';
                 }
                 $className = $tag->getAttribute( 'class' );
                 if ( $className != '' )
-                    $customAttributePart .= ' class="' . $className . '"';
+                    $customAttributePart .= ' class="' . self::markupValue( $className ) . '"';
 
                 $output .= '<' . $tagName . $customAttributePart . $styleString . '>' . $listContent . '</' .
                            $tagName . '>';
@@ -1481,23 +1781,23 @@ class eZOEXMLInput extends eZXMLInputHandler
                                                                  'width' );
                         if ( $className != '' )
                         {
-                            $TDcustomAttributePart .= ' class="' . $className . '"';
+                            $TDcustomAttributePart .= ' class="' . self::markupValue( $className ) . '"';
                         }
                         if ( $cellWidth != '' )
                         {
-                            $TDcustomAttributePart .= ' width="' . $cellWidth . '"';
+                            $TDcustomAttributePart .= ' width="' . self::markupValue( $cellWidth ) . '"';
                         }
                         if ( $colspan && $colspan !== '1' )
                         {
-                            $TDcustomAttributePart .= ' colspan="' . $colspan . '"';
+                            $TDcustomAttributePart .= ' colspan="' . self::markupValue( $colspan ) . '"';
                         }
                         if ( $rowspan && $rowspan !== '1' )
                         {
-                            $TDcustomAttributePart .= ' rowspan="' . $rowspan . '"';
+                            $TDcustomAttributePart .= ' rowspan="' . self::markupValue( $rowspan ) . '"';
                         }
                         if ( $cellAlign )
                         {
-                        	$TDcustomAttributePart .= ' align="' . $cellAlign . '"';
+                        	$TDcustomAttributePart .= ' align="' . self::markupValue( $cellAlign ) . '"';
                         }
                         $cellContent = '';
                         $tdSectionLevel = $currentSectionLevel;
@@ -1525,14 +1825,14 @@ class eZOEXMLInput extends eZXMLInputHandler
                         }
                     }
                     if ( $TRclassName )
-                        $TRcustomAttributePart .= ' class="' . $TRclassName . '"';
+                        $TRcustomAttributePart .= ' class="' . self::markupValue( $TRclassName ) . '"';
 
                     $tableRows .= '<tr' . $TRcustomAttributePart . $tableRowStyleString . '>' .
                                   $tableData . '</tr>';
                 }
                 //if ( self::browserSupportsDHTMLType() === 'Trident' )
                 //{
-                    $customAttributePart .= ' width="' . $width . '"';
+                    $customAttributePart .= ' width="' . self::markupValue( $width ) . '"';
                 /*}
                 else
                 {
@@ -1545,17 +1845,17 @@ class eZOEXMLInput extends eZXMLInputHandler
                     if ( $border === '0%' )
                         $border = '0';// Strip % if 0 to make sure TinyMCE shows a dotted border
 
-                    $customAttributePart .= ' border="' . $border . '"';
+                    $customAttributePart .= ' border="' . self::markupValue( $border ) . '"';
                 }
 
                 if ( $align )
                 {
-                    $customAttributePart .= ' align="' . $align . '"';
+                    $customAttributePart .= ' align="' . self::markupValue( $align ) . '"';
                 }
 
                 if ( $tableClassName )
                 {
-                    $customAttributePart .= ' class="' . $tableClassName . '"';
+                    $customAttributePart .= ' class="' . self::markupValue( $tableClassName ) . '"';
                 }
 
                 $output .= '<table' . $customAttributePart . $styleString . '><tbody>' . $tableRows .
@@ -1570,7 +1870,7 @@ class eZOEXMLInput extends eZXMLInputHandler
                 $className = $tag->getAttribute( 'class' );
                 if ( $className )
                 {
-                    $customAttributePart .= ' class="' . $className . '"';
+                    $customAttributePart .= ' class="' . self::markupValue( $className ) . '"';
                 }
                 $output .= '<em' . $customAttributePart . $styleString . '>' . $childTagText  . '</em>';
             }break;
@@ -1582,14 +1882,14 @@ class eZOEXMLInput extends eZXMLInputHandler
                 $className = $tag->getAttribute( 'class' );
                 if ( $className  )
                 {
-                    $customAttributePart .= ' class="' . $className . '"';
+                    $customAttributePart .= ' class="' . self::markupValue( $className ) . '"';
                 }
                 $output .= '<strong' . $customAttributePart . $styleString . '>' . $childTagText  . '</strong>';
             }break;
 
             case 'line' :
             {
-                $output .= $childTagText . '<br />';
+                $output .= $childTagText . '<br>';
             }break;
 
             case 'anchor' :
@@ -1598,7 +1898,7 @@ class eZOEXMLInput extends eZXMLInputHandler
 
                 $customAttributePart = self::getCustomAttrPart( $tag, $styleString );
 
-                $output .= '<a name="' . $name . '" class="mceItemAnchor"' . $customAttributePart .
+                $output .= '<a name="' . self::markupValue( $name ) . '" class="mceItemAnchor"' . $customAttributePart .
                            $styleString . '></a>';
             }break;
 
@@ -1652,28 +1952,28 @@ class eZOEXMLInput extends eZXMLInputHandler
 
                 if ( $className != '' )
                 {
-                    $attributes[] = 'class="' . $className . '"';
+                    $attributes[] = 'class="' . self::markupValue( $className ) . '"';
                 }
 
                 if ( $viewName != '' )
                 {
-                    $attributes[] = 'view="' . $viewName . '"';
+                    $attributes[] = 'view="' . self::markupValue( $viewName ) . '"';
                 }
 
-                $attributes[] = 'href="' . $href . '"';
+                $attributes[] = 'href="' . self::markupValue( $href ) . '"';
                 // Also set mce_href for use by OE to make sure href attribute is not messed up by IE 6 / 7
-                $attributes[] = 'data-mce-href="' . $href . '"';
+                $attributes[] = 'data-mce-href="' . self::markupValue( $href ) . '"';
                 if ( $target != '' )
                 {
-                    $attributes[] = 'target="' . $target . '"';
+                    $attributes[] = 'target="' . self::markupValue( $target ) . '"';
                 }
                 if ( $htmlTitle != '' )
                 {
-                    $attributes[] = 'title="' . $htmlTitle . '"';
+                    $attributes[] = 'title="' . self::markupValue( $htmlTitle ) . '"';
                 }
                 if ( $htmlID != '' )
                 {
-                   $attributes[] = 'id="' . $htmlID . '"';
+                   $attributes[] = 'id="' . self::markupValue( $htmlID ) . '"';
                 }
 
                 $attributeText = '';
@@ -1699,6 +1999,93 @@ class eZOEXMLInput extends eZXMLInputHandler
         return $output;
     }
 
+    /**
+     * A stored value as it goes into the markup of the editor, as an attribute value or as text.
+     *
+     * The values come from the DOM of the stored XML, which has already decoded them ("&amp;" in the XML is "&"
+     * here), so they are escaped exactly once, here, and a value such as 'a" onmouseover="x' stays one attribute
+     * value. Values that are escaped already (getDesignFile(), the custom attributes of getCustomAttrPart(), the
+     * text of #text) do not come through here.
+     *
+     * @param mixed $value
+     * @return string
+     */
+    public static function markupValue( $value )
+    {
+        return htmlspecialchars( (string)$value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401, 'UTF-8' );
+    }
+
+    /**
+     * Whether the text of custom tag $name is TeX source (content.ini [CustomTagSettings] TeXSource[$name]=true)
+     *
+     * @param string $name
+     * @return bool
+     */
+    public static function isTeXSourceTag( $name )
+    {
+        if ( self::$texSourceTags === null )
+        {
+            $ini = eZINI::instance( 'content.ini' );
+            self::$texSourceTags = $ini->hasVariable( 'CustomTagSettings', 'TeXSource' ) ?
+                                   (array)$ini->variable( 'CustomTagSettings', 'TeXSource' ) : array();
+        }
+        return isset( self::$texSourceTags[$name] ) && self::$texSourceTags[$name] === 'true';
+    }
+
+    /**
+     * TeX $text without its line comments, read as TeX reads them: an unescaped % (not preceded by an odd
+     * number of backslashes) up to the end of the line, the line break and the leading blanks of the next line.
+     * A comment on the last line has no line break to lose and stays. The % also ends a control word: when the text
+     * before it ends in one (\alpha, an odd number of backslashes before the letters) and the next line starts with
+     * a letter, a space stays between them, "\alpha%<line break>beta" gives "\alpha beta", not "\alphabeta".
+     *
+     * @param string $text
+     * @return string
+     */
+    public static function texWithoutLineComments( $text )
+    {
+        return preg_replace_callback(
+            // consecutive comment lines are one match, so the control word check sees the line after the last one
+            '/(?<!\\\\)((?:\\\\\\\\)*)(?:%[^\r\n]*(?:\r\n|\r|\n)[ \t]*)+/',
+            static function ( $match ) use ( $text )
+            {
+                if ( $match[1][0] !== '' )
+                {
+                    return $match[1][0];
+                }
+                // TeX letters are ASCII only (ctype_alpha() would follow the locale)
+                $isLetter = static function ( $c )
+                {
+                    return ( $c >= 'a' && $c <= 'z' ) || ( $c >= 'A' && $c <= 'Z' );
+                };
+                $start = $match[0][1];
+                $end = $start + strlen( $match[0][0] );
+                if ( !isset( $text[$end] ) || !$isLetter( $text[$end] ) )
+                {
+                    return '';
+                }
+                // Walk back over the letters and the backslashes before the %, instead of matching a regular
+                // expression against the whole text before it for every comment
+                $i = $start - 1;
+                while ( $i >= 0 && $isLetter( $text[$i] ) )
+                {
+                    --$i;
+                }
+                if ( $i === $start - 1 )
+                {
+                    return '';
+                }
+                $backslashes = 0;
+                while ( $i >= 0 && $text[$i] === '\\' )
+                {
+                    ++$backslashes;
+                    --$i;
+                }
+                return $backslashes % 2 === 1 ? ' ' : '';
+            },
+            $text, -1, $count, PREG_OFFSET_CAPTURE );
+    }
+
     /*
      * Generates custom attribute value, and also sets tag styles to styleString variable (by ref)
      */
@@ -1712,8 +2099,9 @@ class eZOEXMLInput extends eZXMLInputHandler
             // Filtered styles because the browser (ie,ff&opera) convert span tag to
             // font tag in certain circumstances
             $oeini = eZINI::instance( 'ezoe.ini' );
-            $styles = $oeini->variable('EditorSettings', 'CustomAttributeStyleMap' );
-            $customAttributeStyleMap = array();
+            $styles = $oeini->hasVariable( 'EditorSettings', 'CustomAttributeStyleMap' ) ?
+                      (array)$oeini->variable( 'EditorSettings', 'CustomAttributeStyleMap' ) : array();
+            self::$customAttributeStyleMap = array();
             foreach( $styles as $name => $style )
             {
                 if ( preg_match("/(margin|border|padding|width|height)/", $style ) )
@@ -1733,15 +2121,19 @@ class eZOEXMLInput extends eZXMLInputHandler
         {
             if ( $attribute->namespaceURI == 'http://ez.no/namespaces/ezpublish3/custom/' )
             {
+                // inputXML() removes every line break of its output, attribute values included. Multi-line MathML in
+                // custom:mathml ("&lt;mi&gt;a&lt;/mi&gt;&#10;&lt;mo&gt;") became "...&lt;/mi&gt;&lt;mo&gt;", and
+                // "a&#10;b" in a plain text attribute became "ab". Here the line break becomes a space.
+                $attributeValue = preg_replace( '/\r\n|\r|\n/', ' ', $attribute->value );
                 if ( $customAttributePart === '' )
                 {
                     $customAttributePart = ' customattributes="';
-                    $customAttributePart .= $attribute->name . '|' . htmlspecialchars( $attribute->value );
+                    $customAttributePart .= $attribute->name . '|' . htmlspecialchars( $attributeValue, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
                 }
                 else
                 {
                    $customAttributePart .= 'attribute_separation' . $attribute->name . '|' .
-                       htmlspecialchars( $attribute->value );
+                       htmlspecialchars( $attributeValue, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
                 }
                 if ( isset( self::$customAttributeStyleMap[$attribute->name] ) )
                 {
@@ -1757,7 +2149,7 @@ class eZOEXMLInput extends eZXMLInputHandler
         }
         if ( $styleString !== '' )
         {
-            $styleString = ' style="' . $styleString . '"';
+            $styleString = ' style="' . self::markupValue( $styleString ) . '"';
         }
         return $customAttributePart;
     }
@@ -1776,6 +2168,25 @@ class eZOEXMLInput extends eZXMLInputHandler
             }
         }
         return null;
+    }
+
+    /**
+     * The url, width and height of an image alias for the embed preview of the editor, or null when the alias has no
+     * url (it could not be created, for instance because its original is missing from the storage). A missing width
+     * or height falls back to the given default; an alias array without them wrote "Undefined array key height".
+     *
+     * @param array|mixed $imageAlias eZImageAliasHandler::imageAlias()
+     * @param int $defaultWidth
+     * @param int $defaultHeight
+     * @return array|null array( 'url' => string, 'width' => int, 'height' => int )
+     */
+    public static function embedImageAliasPreview( $imageAlias, $defaultWidth = 32, $defaultHeight = 32 )
+    {
+        if ( !is_array( $imageAlias ) || !isset( $imageAlias['url'] ) || $imageAlias['url'] === '' )
+            return null;
+        return array( 'url' => $imageAlias['url'],
+                      'width' => isset( $imageAlias['width'] ) ? $imageAlias['width'] : $defaultWidth,
+                      'height' => isset( $imageAlias['height'] ) ? $imageAlias['height'] : $defaultHeight );
     }
 
     /*
@@ -1821,7 +2232,7 @@ class eZOEXMLInput extends eZXMLInputHandler
             eZDebug::writeWarning( "Could not find: $file", __METHOD__ );
             return $file;
         }
-        return htmlspecialchars( self::getServerURL() . '/' . $match['path'] );
+        return htmlspecialchars( self::getServerURL() . '/' . $match['path'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
     }
 
     /**
@@ -1857,6 +2268,80 @@ class eZOEXMLInput extends eZXMLInputHandler
             }
         }
         return false;
+    }
+
+    /**
+     * The custom tags content.ini [CustomTagSettings] IsHidden[] names: they keep working and rendering where
+     * they are in the text, but the editors do not offer them for new tags (TinyMCE 3, TinyMCE 8, Tiptap).
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit e21ef46691), Copyright (C) Mugo Web, GPL v2
+     *
+     * @param eZINI|null $ini content.ini, the current siteaccess's when not given
+     * @return string[] tag names, each once, empty entries ignored
+     */
+    public static function hiddenCustomTags( $ini = null )
+    {
+        $ini = $ini instanceof eZINI ? $ini : eZINI::instance( 'content.ini' );
+        if ( !$ini->hasVariable( 'CustomTagSettings', 'IsHidden' ) )
+            return array();
+        return array_values( array_unique( array_filter( array_map( 'trim', (array)$ini->variable( 'CustomTagSettings', 'IsHidden' ) ), 'strlen' ) ) );
+    }
+
+    /**
+     * The custom tags an editor's tag list offers: $tags without the hidden ones, except $current, the tag being
+     * edited, so the dialog of a hidden tag that is already in the text still shows its name.
+     *
+     * @param array $tags tag name => description (the order is kept)
+     * @param string $current the custom tag being edited, '' for a new one
+     * @param string[]|null $hidden hiddenCustomTags() when not given
+     * @return array tag name => description
+     */
+    public static function offeredCustomTags( array $tags, $current = '', $hidden = null )
+    {
+        $hidden = is_array( $hidden ) ? $hidden : self::hiddenCustomTags();
+        $offered = array();
+        foreach ( $tags as $name => $description )
+        {
+            if ( (string)$name !== (string)$current && in_array( (string)$name, $hidden, true ) )
+                continue;
+            $offered[$name] = $description;
+        }
+        return $offered;
+    }
+
+    /**
+     * The URL of the example image a custom tag's dialog shows: images/editor/custom_tags_thumbs/<name>.png in
+     * any active design, '' when no design has one.
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 63334f1681), Copyright (C) Mugo Web, GPL v2
+     *
+     * @param string $name custom tag name
+     * @param array|null $designBases eZTemplateDesignResource::allDesignBases() when not given
+     * @return string
+     */
+    public static function customTagPreview( $name, $designBases = null )
+    {
+        $name = (string)$name;
+        if ( $name === '' || !preg_match( '/^[A-Za-z0-9_\-]+$/', $name ) )
+            return '';
+        $designBases = is_array( $designBases ) ? $designBases : eZTemplateDesignResource::allDesignBases();
+        $triedFiles = array();
+        $match =eZTemplateDesignResource::fileMatch( $designBases, '', 'images/editor/custom_tags_thumbs/' . $name . '.png', $triedFiles );
+        if ( $match === false )
+            return '';
+        return htmlspecialchars( self::getServerURL() . '/' . $match['path'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
+    }
+
+    /**
+     * Whether the editors show the custom tag controls: buttons on the focused custom tag to move it up or down,
+     * edit and remove it, with keyboard shortcuts, and a label with the tag's name on every block custom tag.
+     * ezoe.ini [EditorSettings] CustomTagControls=enabled; disabled when not set.
+     *
+     * @return bool
+     */
+    public static function customTagControlsEnabled()
+    {
+        $ini = eZINI::instance( 'ezoe.ini' );
+        return $ini->hasVariable( 'EditorSettings', 'CustomTagControls' )
+            && $ini->variable( 'EditorSettings', 'CustomTagControls' ) === 'enabled';
     }
 
     /*
@@ -1977,6 +2462,7 @@ class eZOEXMLInput extends eZXMLInputHandler
     protected static $designBases = null;
     protected static $userAccessHash = array();
     protected static $customAttributeStyleMap = null;
+    protected static $texSourceTags = null;
     protected static $embedIsCompatibilityMode = null;
     protected static $xmlTagAliasList = null;
 

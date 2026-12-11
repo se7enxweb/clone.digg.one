@@ -2,6 +2,7 @@
 /**
  * File containing the eZCharsetInfo class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -185,8 +186,11 @@ class eZCharsetInfo
     */
     static function realCharsetCode( $charsetCode )
     {
+        if ( $charsetCode === null )
+            return null;
+
         $aliasTable =& eZCharsetInfo::aliasTable();
-        $charsetCode = strtolower( $charsetCode );
+        $charsetCode = strtolower( (string) $charsetCode );
         if ( isset( $aliasTable[$charsetCode] ) )
             return $aliasTable[$charsetCode];
         // Check alias without any dashes

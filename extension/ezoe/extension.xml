@@ -2,10 +2,10 @@
 <software>
     <metadata>
         <name>eZ Online Editor LS</name>
-        <version>//autogentag//</version>
-        <copyright>Copyright (C) eZ Systems AS. All rights reserved.</copyright>
-        <license>This software is distributed under same license as eZ Publish</license>
-        <info_url>https://github.com/ezsystems/ezoe</info_url>
+        <version>6.0.15</version>
+        <copyright>Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved. Copyright (C) eZ Systems AS. All rights reserved.</copyright>
+        <license>GNU General Public License v2.0 (or any later version)</license>
+        <info_url>https://github.com/se7enxweb/ezoe</info_url>
 
         <software>
             <uses>
@@ -13,7 +13,14 @@
                 <license>GNU Lesser General Public License v2.1</license>
                 <copyright>Copyright (C) 2003-2013, Moxiecode Systems AB, All rights reserved.</copyright>
                 <info_url>http://tinymce.com/</info_url>
-                <version>3.5.10.1</version>
+                <version>3.5.12</version>
+            </uses>
+            <uses>
+                <name>TinyMCE (prototype engine, ezoe.ini [EditorSettings] EditorEngine=tinymce8)</name>
+                <license>GNU General Public License v2.0 (or any later version)</license>
+                <copyright>Copyright (C) 2025 Ephox Corporation DBA Tiny Technologies, Inc.</copyright>
+                <info_url>https://www.tiny.cloud/</info_url>
+                <version>8.9.2</version>
             </uses>
             <uses>
                 <name>Tango Icon theme</name>

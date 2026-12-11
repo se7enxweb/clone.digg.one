@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentObjectAttribute class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -217,6 +218,25 @@ class eZContentObjectAttribute extends eZPersistentObject
                                                     $asObject);
     }
 
+    /**
+     * Returns the attribute data for $attr, this is either returned from the
+     * member variables or a member function depending on whether the definition
+     * field or function attributes matched.
+     *
+     * @param string $attr
+     * @param bool $noFunction
+     * @return mixed
+     */
+    public function attribute( $attr, $noFunction = false )
+    {
+        // avoiding returning null values for data_text
+        if($attr == 'data_text' && $this->DataText === null)
+        {
+            return '';
+        }
+        return parent::attribute( $attr, $noFunction );
+    }
+
     /*!
      \return the attributes with alternative translations for the current attribute version and class attribute id
     */
@@ -276,12 +296,22 @@ class eZContentObjectAttribute extends eZPersistentObject
 
             $db = eZDB::instance();
             $db->begin();
+            try
+            {
 
-            // store the content data for this attribute
-            $dataType->storeObjectAttribute( $this );
+                // store the content data for this attribute
+                $dataType->storeObjectAttribute( $this );
 
-            parent::store( $fieldFilters );
-            $dataType->postStore( $this );
+                parent::store( $fieldFilters );
+                $dataType->postStore( $this );
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
         }
     }
@@ -993,10 +1023,20 @@ class eZContentObjectAttribute extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-        $tmp->sync();
-        $tmp->initialize( $currentVersionNumber, $this );
-        $tmp->sync();
-        $tmp->postInitialize( $currentVersionNumber, $this );
+        try
+        {
+            $tmp->sync();
+            $tmp->initialize( $currentVersionNumber, $this );
+            $tmp->sync();
+            $tmp->postInitialize( $currentVersionNumber, $this );
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
 
         return $tmp;
@@ -1020,15 +1060,25 @@ class eZContentObjectAttribute extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-        $tmp->sync();
-        $currentVersionNumber = $this->attribute( 'version' );
-        $tmp->initialize( $currentVersionNumber, $this );
-        $tmp->sync();
-        $tmp->postInitialize( $currentVersionNumber, $this );
-        if ( $updateLanguageMask )
+        try
         {
-            $version = $tmp->objectVersion();
-            $version->updateLanguageMask( (int) $version->languageMask() | (int) $languageID, false );
+            $tmp->sync();
+            $currentVersionNumber = $this->attribute( 'version' );
+            $tmp->initialize( $currentVersionNumber, $this );
+            $tmp->sync();
+            $tmp->postInitialize( $currentVersionNumber, $this );
+            if ( $updateLanguageMask )
+            {
+                $version = $tmp->objectVersion();
+                $version->updateLanguageMask( (int) $version->languageMask() | (int) $languageID, false );
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
 

@@ -2,6 +2,7 @@
 /**
  * File containing the eZSimplifiedXMLEditOutput class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -74,6 +75,12 @@ class eZSimplifiedXMLEditOutput
         $this->NestingLevel = 0;
         $this->Output = '';
         $sectionLevel = -1;
+
+        // A document without a root element has nothing to edit
+        if ( !$dom->documentElement )
+        {
+            return $this->Output;
+        }
 
         $this->createLinksArray( $dom );
 
@@ -150,7 +157,9 @@ class eZSimplifiedXMLEditOutput
 
                     $name = $attributeRules[$name];
                 }
-                $attrString .= ' ' . $name . '="' . $value . '"';
+                // Escaped like the text: a value with a double quote ended the
+                // attribute early and lost the rest when the text was saved again
+                $attrString .= ' ' . $name . '="' . htmlspecialchars( $value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) . '"';
             }
 
             $this->formatBeforeOpeningTag( $element, $isInline, $hasChildren );
@@ -320,7 +329,7 @@ class eZSimplifiedXMLEditOutput
 
         if ( $element->parentNode->nodeName != 'literal' )
         {
-            $text = htmlspecialchars( $text );
+            $text = htmlspecialchars( $text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
             $text = str_replace ( '&amp;nbsp;', '&nbsp;', $text);
             $text = str_replace( "\n", '', $text );
         }
@@ -438,7 +447,8 @@ class eZSimplifiedXMLEditOutput
         elseif ( $linkID )
         {
             // Fetch URL from cached array
-            $href = $this->LinkArray[$linkID];
+            // (a URL row that no longer exists leaves the link without a target)
+            $href = $this->LinkArray[$linkID] ?? '';
         }
         else
         {
@@ -495,7 +505,9 @@ class eZSimplifiedXMLEditOutput
             {
                 continue;
             }
-            if ( !in_array( $linkIDValue, $linkIDArray ) )
+            // the ids go into SQL: whole numbers only, whatever an imported document holds
+            $linkIDValue = (int)$linkIDValue;
+            if ( $linkIDValue && !in_array( $linkIDValue, $linkIDArray ) )
             {
                  $linkIDArray[] = $linkIDValue;
              }

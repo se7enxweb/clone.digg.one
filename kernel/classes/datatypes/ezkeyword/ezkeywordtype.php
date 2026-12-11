@@ -2,6 +2,7 @@
 /**
  * File containing the eZKeywordType class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -61,6 +62,22 @@ class eZKeywordType extends eZDataType
         if ( $http->hasPostVariable( $base . '_ezkeyword_data_text_' . $contentObjectAttribute->attribute( 'id' ) ) )
         {
             $data = $http->postVariable( $base . '_ezkeyword_data_text_' . $contentObjectAttribute->attribute( 'id' ) );
+
+            // The keywords as they will be stored: a value of only commas and
+            // spaces has none, and is empty for the required check
+            $keyword = new eZKeyword();
+            $keyword->initializeKeyword( $data );
+            foreach ( is_array( $data ) ? $data : explode( ',', is_scalar( $data ) ? (string)$data : '' ) as $word )
+            {
+                if ( is_scalar( $word ) && mb_strlen( trim( (string)$word ), 'UTF-8' ) > eZKeyword::MAX_LENGTH )
+                {
+                    $contentObjectAttribute->setValidationError( ezpI18n::tr( 'kernel/classes/datatypes',
+                                                                         'A keyword can be at most %1 characters long.' ), eZKeyword::MAX_LENGTH );
+                    return eZInputValidator::STATE_INVALID;
+                }
+            }
+            if ( count( $keyword->keywordArray() ) == 0 )
+                $data = "";
 
             if ( $data == "" )
             {
@@ -165,15 +182,25 @@ class eZKeywordType extends eZDataType
             return;
         }
 
-        $contentObjectAttributeID = $contentObjectAttribute->attribute( "id" );
+        $contentObjectAttributeID = (int)$contentObjectAttribute->attribute( "id" );
 
         $db = eZDB::instance();
 
-        /* First we retrieve all the keyword ID related to this object attribute */
-        $res = $db->arrayQuery( "SELECT keyword_id
+        /* First we retrieve all the keyword IDs related to this object attribute */
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $res = $db->aggregate( 'ezkeyword_attribute_link', [
+                [ '$match'   => [ 'objectattribute_id' => (int)$contentObjectAttributeID ] ],
+                [ '$project' => [ '_id' => 0, 'keyword_id' => 1 ] ],
+            ] );
+        }
+        else
+        {
+            $res = $db->arrayQuery( "SELECT keyword_id
                                  FROM ezkeyword_attribute_link
                                  WHERE objectattribute_id='$contentObjectAttributeID'" );
-        if ( !count ( $res ) )
+        }
+        if ( !is_array( $res ) || !count ( $res ) )
         {
             /* If there are no keywords at all, we abort the function as there
              * is nothing more to do */
@@ -181,28 +208,50 @@ class eZKeywordType extends eZDataType
         }
         $keywordIDs = array();
         foreach ( $res as $record )
-            $keywordIDs[] = $record['keyword_id'];
+            $keywordIDs[] = (int)$record['keyword_id'];
         $keywordIDString = implode( ', ', $keywordIDs );
 
-        /* Then we see which ones only have a count of 1 */
-        $res = $db->arrayQuery( "SELECT keyword_id
+        /* Then we see which ones only have a count of 1 (i.e. only used by this attribute) */
+        if ( $db->databaseName() === 'mongo' )
+        {
+            // Group links by keyword_id, keep only those with exactly 1 reference
+            $res = $db->aggregate( 'ezkeyword_attribute_link', [
+                [ '$match'  => [ 'keyword_id' => [ '$in' => $keywordIDs ] ] ],
+                [ '$group'  => [ '_id' => '$keyword_id', 'cnt' => [ '$sum' => 1 ] ] ],
+                [ '$match'  => [ 'cnt' => 1 ] ],
+                [ '$project' => [ '_id' => 0, 'keyword_id' => '$_id' ] ],
+            ] );
+        }
+        else
+        {
+            $res = $db->arrayQuery( "SELECT keyword_id
                                  FROM ezkeyword, ezkeyword_attribute_link
                                  WHERE ezkeyword.id = ezkeyword_attribute_link.keyword_id
                                      AND ezkeyword.id IN ($keywordIDString)
                                  GROUP BY keyword_id
                                  HAVING COUNT(*) = 1" );
+        }
         $unusedKeywordIDs = array();
         foreach ( $res as $record )
-            $unusedKeywordIDs[] = $record['keyword_id'];
-        $unusedKeywordIDString = implode( ', ', $unusedKeywordIDs );
+            $unusedKeywordIDs[] = (int)$record['keyword_id'];
 
         /* Then we delete those unused keywords */
-        if ( $unusedKeywordIDString )
-            $db->query( "DELETE FROM ezkeyword WHERE id IN ($unusedKeywordIDString)" );
+        if ( !empty( $unusedKeywordIDs ) )
+        {
+            if ( $db->databaseName() === 'mongo' )
+                $db->deleteWhere( 'ezkeyword', [ 'id' => [ '$in' => $unusedKeywordIDs ] ] );
+            else
+            {
+                $unusedKeywordIDString = implode( ', ', $unusedKeywordIDs );
+                $db->query( "DELETE FROM ezkeyword WHERE id IN ($unusedKeywordIDString)" );
+            }
+        }
 
-        /* And as last we remove the link between the keyword and the object
-         * attribute to be removed */
-        $db->query( "DELETE FROM ezkeyword_attribute_link
+        /* And as last we remove the link between the keyword and the object attribute */
+        if ( $db->databaseName() === 'mongo' )
+            $db->deleteWhere( 'ezkeyword_attribute_link', [ 'objectattribute_id' => (int)$contentObjectAttributeID ] );
+        else
+            $db->query( "DELETE FROM ezkeyword_attribute_link
                      WHERE objectattribute_id='$contentObjectAttributeID'" );
     }
 
@@ -271,7 +320,9 @@ class eZKeywordType extends eZDataType
 
     function unserializeContentObjectAttribute( $package, $objectAttribute, $attributeNode )
     {
-        $keyWordString = $attributeNode->getElementsByTagName( 'keyword-string' )->item( 0 )->textContent;
+        // A package without the element gives no keywords
+        $keywordStringNode = $attributeNode->getElementsByTagName( 'keyword-string' )->item( 0 );
+        $keyWordString = $keywordStringNode ? $keywordStringNode->textContent : '';
         $keyword = new eZKeyword();
         $keyword->initializeKeyword( $keyWordString );
         $objectAttribute->setContent( $keyword );

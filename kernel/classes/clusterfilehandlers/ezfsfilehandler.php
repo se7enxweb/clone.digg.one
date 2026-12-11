@@ -2,6 +2,7 @@
 /**
  * File containing the eZFSFileHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -117,7 +118,15 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
                 eZDebugSetting::writeDebug( 'kernel-clustering', ' clearstatcache called on ' . $this->filePath, __METHOD__ );
             }
 
-            $this->metaData = file_exists( $this->filePath ) ? stat( $this->filePath ) : false;
+            // Only size and mtime are ever read from the metadata (here and
+            // through stat(), as the DFS handler returns). filesize() and
+            // filemtime() give exactly those, and under Exponential Velocity
+            // they are answered without a full stat through the file wrapper,
+            // which costs the worker a resource per call; a page stats every
+            // image variation it shows.
+            $this->metaData = file_exists( $this->filePath )
+                ? array( 'size' => filesize( $this->filePath ), 'mtime' => filemtime( $this->filePath ) )
+                : false;
             eZDebug::accumulatorStop( 'dbfile' );
         }
     }
@@ -186,7 +195,7 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
         eZFile::create( basename( $filePath ), dirname( $filePath ), $contents, true );
 
         $perm = eZINI::instance()->variable( 'FileSettings', 'StorageFilePermissions' );
-        chmod( $filePath, octdec( $perm ) );
+        chmod( $filePath, eZFile::fileMode( octdec( $perm ) ) );
 
         eZDebug::accumulatorStop( 'dbfile' );
     }
@@ -211,7 +220,7 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
 
         eZFile::create( basename( $filePath ), dirname( $filePath ), $contents, true );
         $perm = eZINI::instance()->variable( 'FileSettings', 'StorageFilePermissions' );
-        chmod( $filePath, octdec( $perm ) );
+        chmod( $filePath, eZFile::fileMode( octdec( $perm ) ) );
 
         eZDebug::accumulatorStop( 'dbfile' );
     }
@@ -403,7 +412,18 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
                     $args[] = $extraData;
                 }
 
-                $fileData = call_user_func_array( $generateCallback, $args );
+                try
+                {
+                    $fileData = call_user_func_array( $generateCallback, $args );
+                }
+                catch ( \Throwable $e )
+                {
+                    // a callback that throws (no database, a broken cache source) must not leave the lock taken above
+                    // behind: the lock belongs to this process, is inherited by every process it starts, and the next
+                    // process wanting the file waits for the lock lifetime and then kills the holder
+                    $this->_freeExclusiveLock( 'storeCache' );
+                    throw $e;
+                }
                 return $this->storeCache( $fileData, $storeCache );
             }
 
@@ -505,7 +525,13 @@ class eZFSFileHandler implements eZClusterFileHandlerInterface
         if ( $binaryData === null &&
              $fileContent === null )
         {
-            eZDebug::writeError( "Write callback need to set the 'content' or 'binarydata' entry" );
+            // A callback that returns null has nothing to store (eZUser::generateUserCacheForFile() for a user
+            // removed meanwhile): that is its documented answer, not a faulty callback.
+            if ( $fileData !== null )
+                eZDebug::writeError( "Write callback need to set the 'content' or 'binarydata' entry for '{$this->filePath}'", __METHOD__ );
+            // the lock taken before the callback ran must not outlive it: a leaked lock makes every later
+            // process that wants this file wait for the lifetime of the lock and then kill the process holding it
+            $this->_freeExclusiveLock( 'storeCache' );
             return null;
         }
 

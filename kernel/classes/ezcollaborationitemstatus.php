@@ -2,6 +2,7 @@
 /**
  * File containing the eZCollaborationItemStatus class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -105,7 +106,7 @@ class eZCollaborationItemStatus extends eZPersistentObject
                                                                                    'is_read' => 1 ) );
     }
 
-    static function updateFields( $collaborationID, $userID = false, $fields )
+    static function updateFields( $collaborationID, $userID = false, $fields = array() )
     {
         if ( $userID === false )
             $userID = eZUser::currentUserID();

@@ -2,6 +2,7 @@
 /**
  * File containing the eZMysqlSchema class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -648,6 +649,17 @@ class eZMysqlSchema extends eZDBSchemaInterface
         return true;
     }
 
+    /**
+     * Backticks, so a column named like a reserved word ("interval", "key", "order") can be selected.
+     *
+     * @param string $name
+     * @return string
+     */
+    function quoteSchemaIdentifier( $name )
+    {
+        return '`' . str_replace( '`', '``', $name ) . '`';
+    }
+
     function escapeSQLString( $value )
     {
         if ( $this->DBInstance instanceof eZMySQLiDB )
@@ -655,7 +667,19 @@ class eZMysqlSchema extends eZDBSchemaInterface
             return $this->DBInstance->escapeString( $value );
         }
 
-        return mysqli_real_escape_string( $value );
+        // No connection (an SQL dump made from .dba files): escape what
+        // mysqli_real_escape_string() escapes. That function needs a link, and
+        // called without one it was a fatal error on the first value, so no
+        // MySQL dump could be made from files at all.
+        return strtr( (string)$value, array(
+            '\\'   => '\\\\',
+            "\0"   => '\\0',
+            "\n"   => '\\n',
+            "\r"   => '\\r',
+            "'"    => "\\'",
+            '"'    => '\\"',
+            "\x1a" => '\\Z',
+        ) );
     }
 
     function schemaType()

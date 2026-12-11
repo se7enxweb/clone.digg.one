@@ -2,8 +2,10 @@
 /**
  * File containing the eZMySQLiDB class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 3d18f47551), Copyright (C) Mugo Web, GPL v2
  * @version //autogentag//
  * @package lib
  */
@@ -21,6 +23,18 @@ class eZMySQLiDB extends eZDBInterface
 {
     const RELATION_FOREIGN_KEY = 5;
     const RELATION_FOREIGN_KEY_BIT = 32;
+
+    /**
+     * The range of an INT column (int(11) in the kernel schema): signed 32-bit (eZDBInterface::clampInteger()).
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 3774a54ead), Copyright (C) Mugo Web, GPL v2
+     *
+     * @var int
+     */
+    const MAX_INT = 2147483647;
+
+    /** @var int see MAX_INT */
+    const MIN_INT = -2147483648;
 
     /**
      * Create a new eZMySQLiDB object and connects to the database backend.
@@ -56,23 +70,13 @@ class eZMySQLiDB extends eZDBInterface
             }
         }
 
-        // Connect to slave
-        if ( !$this->DBConnection )
+        // DBConnection is the primary as well. A read replica ([DatabaseSettings] UseSlaveServer) has a connection of
+        // its own, opened on the first statement that may run there (replicaConnectionFor()): a replica that is down
+        // no longer stops the site, and every statement that must not read a replica never sees one.
+        if ( !$this->DBConnection && $this->DBWriteConnection )
         {
-            if ( $this->UseSlaveServer === true )
-            {
-                $connection = $this->connect( $this->SlaveServer, $this->SlaveDB, $this->SlaveUser, $this->SlavePassword, $this->SocketPath, $this->Charset, $this->SlavePort );
-            }
-            else
-            {
-                $connection = $this->DBWriteConnection;
-            }
-
-            if ( $connection && $this->DBWriteConnection )
-            {
-                $this->DBConnection = $connection;
-                $this->IsConnected = true;
-            }
+            $this->DBConnection = $this->DBWriteConnection;
+            $this->IsConnected = true;
         }
 
         // Initialize TempTableList
@@ -104,8 +108,8 @@ class eZMySQLiDB extends eZDBInterface
         $oldHandling = eZDebug::setHandleType( eZDebug::HANDLE_EXCEPTION );
         eZDebug::accumulatorStart( 'mysqli_connection', 'mysqli_total', 'Database connection' );
         try {
-            $connection = mysqli_connect( $server, $user, $password, null, (int)$port, $socketPath );
-        } catch( ErrorException $e ) {}
+            $connection = $this->openConnection( $server, $user, $password, $port, $socketPath );
+        } catch( ErrorException | mysqli_sql_exception $e ) { $connection = false; }
         eZDebug::accumulatorStop( 'mysqli_connection' );
         eZDebug::setHandleType( $oldHandling );
 
@@ -119,8 +123,8 @@ class eZMySQLiDB extends eZDBInterface
             $oldHandling = eZDebug::setHandleType( eZDebug::HANDLE_EXCEPTION );
             eZDebug::accumulatorStart( 'mysqli_connection', 'mysqli_total', 'Database connection' );
             try {
-                $connection = mysqli_connect( $server, $user, $password, null, (int)$port, $socketPath );
-            } catch( ErrorException $e ) {}
+                $connection = $this->openConnection( $server, $user, $password, $port, $socketPath );
+            } catch( ErrorException | mysqli_sql_exception $e ) { $connection = false; }
             eZDebug::accumulatorStop( 'mysqli_connection' );
             eZDebug::setHandleType( $oldHandling );
 
@@ -133,17 +137,28 @@ class eZMySQLiDB extends eZDBInterface
         if ( !$connection )
         {
             eZDebug::writeError( "Connection error: Couldn't connect to database server. Please try again later or inform the system administrator.\n{$this->ErrorMessage}", __CLASS__ );
+            eZLog::write( "eZMySQLiDB connection failed to server '{$server}' error #{$this->ErrorNumber}: {$this->ErrorMessage}", 'error.log' );
             $this->IsConnected = false;
             throw new eZDBNoConnectionException( $server, $this->ErrorMessage, $this->ErrorNumber );
         }
 
         if ( $this->IsConnected && $db != null )
         {
-            $ret = mysqli_select_db( $connection, $db );
+            $oldHandling = eZDebug::setHandleType( eZDebug::HANDLE_EXCEPTION );
+            try
+            {
+                $ret = mysqli_select_db( $connection, $db );
+            }
+            catch( ErrorException | mysqli_sql_exception $e )
+            {
+                $ret = false;
+            }
+            eZDebug::setHandleType( $oldHandling );
             if ( !$ret )
             {
                 $this->setError( $connection );
                 eZDebug::writeError( "Connection error: Couldn't select the database. Please try again later or inform the system administrator.\n{$this->ErrorMessage}", __CLASS__ );
+                eZLog::write( "eZMySQLiDB couldn't select database '{$db}' error #{$this->ErrorNumber}: {$this->ErrorMessage}", 'error.log' );
                 $this->IsConnected = false;
             }
         }
@@ -156,15 +171,78 @@ class eZMySQLiDB extends eZDBInterface
 
         if ( $this->IsConnected and $charset !== null )
         {
-            $status = mysqli_set_charset( $connection, eZMySQLCharset::mapTo( $charset ) );
-            if ( !$status )
+            // Resolve the name BEFORE switching to exception handling.
+            //
+            // This used to read mysqli_set_charset( $connection,
+            // eZMySQLCharset::mapTo( $charset ) ), which puts the class's
+            // autoload inside a window where any notice or warning becomes an
+            // ErrorException and is caught below as "the charset could not be
+            // set". Autoloading probes paths, a probe that misses can raise,
+            // and then the connection silently keeps the server's default --
+            // latin1 here. Nothing is logged and nothing fails: rows just come
+            // back transliterated, so a non-breaking space arrives as "?", XML
+            // fields stop parsing, and pages quietly lose their content.
+            //
+            // It cost a long afternoon to find. Nothing but the call itself
+            // belongs between setHandleType() and the catch.
+            $mappedCharset = eZMySQLCharset::mapTo( $charset );
+
+            $oldHandling = eZDebug::setHandleType( eZDebug::HANDLE_EXCEPTION );
+            try
+            {
+                $status = mysqli_set_charset( $connection, $mappedCharset );
+            }
+            catch( ErrorException | mysqli_sql_exception $e )
+            {
+                $status = false;
+            }
+            eZDebug::setHandleType( $oldHandling );
+
+            // Trust what the connection reports, not what the call returned.
+            // The return value can be false for reasons that have nothing to
+            // do with the connection, and running on the wrong charset
+            // corrupts data silently, so it is worth one more round trip to
+            // be sure -- and worth trying again before giving up.
+            $activeCharset = @mysqli_character_set_name( $connection );
+            if ( $activeCharset !== $mappedCharset )
+            {
+                @mysqli_set_charset( $connection, $mappedCharset );
+                $activeCharset = @mysqli_character_set_name( $connection );
+            }
+
+            if ( $activeCharset !== $mappedCharset )
             {
                 $this->setError();
-                eZDebug::writeWarning( "Connection warning: " . mysqli_errno( $connection ) . ": " . mysqli_error( $connection ), "eZMySQLiDB" );
+                eZDebug::writeWarning( "Connection warning: could not set the connection charset to"
+                    . " '$mappedCharset'; it is '$activeCharset'. Text will be transliterated to that"
+                    . " character set on its way out of the database. "
+                    . mysqli_errno( $connection ) . ": " . mysqli_error( $connection ), "eZMySQLiDB" );
+            }
+            else if ( !$status )
+            {
+                eZDebug::writeNotice( "mysqli_set_charset() reported failure but the connection is"
+                    . " '$activeCharset' as requested; continuing.", "eZMySQLiDB" );
             }
         }
 
         return $connection;
+    }
+
+    /**
+     * Opens the connection itself, for connect(): a driver of a MySQL-wire database (expMySQLWireDB) opens it with
+     * TLS here. Exceptions are caught by connect().
+     *
+     * @param string $server
+     * @param string $user
+     * @param string $password
+     * @param int|string|false $port
+     * @param string|false $socketPath
+     * @return mysqli|false
+     * @since 6.0.15
+     */
+    protected function openConnection( $server, $user, $password, $port, $socketPath )
+    {
+        return mysqli_connect( $server, $user, $password, null, (int)$port, $socketPath );
     }
 
     function databaseName()
@@ -282,14 +360,15 @@ class eZMySQLiDB extends eZDBInterface
 
             $sql = trim( $sql );
 
-            // Check if we need to use the master or slave server by default
-            if ( $server === false )
-            {
-                $server = strncasecmp( $sql, 'select', 6 ) === 0 && $this->TransactionCounter == 0 ?
-                    eZDBInterface::SERVER_SLAVE : eZDBInterface::SERVER_MASTER;
-            }
-
-            $connection = ( $server == eZDBInterface::SERVER_SLAVE ) ? $this->DBConnection : $this->DBWriteConnection;
+            // A read replica ([DatabaseSettings] UseSlaveServer): a plain SELECT of an anonymous GET/HEAD request that
+            // has written nothing yet may run there, while the replica is current; anything else, or a failure there,
+            // runs on the primary. SERVER_SLAVE is a wish, not an order: the rule decides (SERVER_MASTER always wins).
+            $replicaResult = false;
+            $replica = $this->replicaConnectionFor( $sql, $server );
+            if ( !$replica )
+                $this->notePrimaryStatement( $sql );
+            $server = eZDBInterface::SERVER_MASTER;
+            $connection = $this->DBWriteConnection;
 
             $analysisText = false;
             // If query analysis is enable we need to run the query
@@ -376,10 +455,40 @@ class eZMySQLiDB extends eZDBInterface
                 }
             }
 
-            $result = mysqli_query( $connection, $sql );
+            $profileStart = eZDBInterface::$SQLProfileOn === false ? 0 : microtime( true );
+            if ( $replica )
+                $replicaResult = $this->replicaQuery( $replica, $sql );
+            if ( $replicaResult !== false )
+            {
+                $result = $replicaResult;
+                $connection = $replica;
+                $server = eZDBInterface::SERVER_SLAVE;
+            }
+            else if ( $this->errorHandling == eZDB::ERROR_HANDLING_EXCEPTIONS )
+            {
+                // With mysqli reporting errors as exceptions (PHP 8.1's default) a failed statement throws
+                // mysqli_sql_exception past this driver. Code that asked for the database's exceptions gets an
+                // eZDBException from the failure handling below instead, its code the MySQL error number, after
+                // the transaction is rolled back. The standard error handling is left as it was.
+                try
+                {
+                    $result = mysqli_query( $connection, $sql );
+                }
+                catch ( mysqli_sql_exception $e )
+                {
+                    $result = false;
+                }
+            }
+            else
+                $result = mysqli_query( $connection, $sql );
+            if ( eZDBInterface::$SQLProfileOn !== false )
+                eZDBInterface::profileSQL( $sql, microtime( true ) - $profileStart );
+            // A write makes the query cache's results for its tables stale.
+            if ( $result )
+                eZDBQueryCache::noteWrite( $this, $sql );
 
             if ( $this->RecordError and !$result )
-                $this->setError();
+                $this->setError( $connection );
 
             if ( $this->OutputSQL )
             {
@@ -404,9 +513,15 @@ class eZMySQLiDB extends eZDBInterface
             }
             else
             {
-                $this->setError();
-                $errorMessage = 'Query error (' . $this->ErrorNumber . '): ' . $this->ErrorMessage . '. Query: ' . $sql;
+                // The error of the connection the statement ran on: with a separate write server the slave
+                // connection setError() reads by default knows nothing of it, and the number was 0.
+                $this->setError( $connection );
+                $errorMessage = self::failedQueryMessage( '(' . $this->ErrorNumber . ') ' . $this->ErrorMessage, $sql );
                 eZDebug::writeError( $errorMessage, __CLASS__  );
+                // eZDebug writes errors to error.log itself (site.ini [DebugSettings]
+                // AlwaysLog[]=error); written here as well, each failed query was there twice
+                if ( !eZDebug::alwaysLogMessage( eZDebug::LEVEL_ERROR ) )
+                    eZLog::write( $errorMessage, 'error.log' );
                 $oldRecordError = $this->RecordError;
                 // Turn off error handling while we unlock
                 $this->RecordError = false;
@@ -419,7 +534,7 @@ class eZMySQLiDB extends eZDBInterface
                 // functions which throws an error with a failing request.
                 if ( $this->errorHandling == eZDB::ERROR_HANDLING_STANDARD )
                 {
-                    trigger_error( "mysqli_query(): $errorMessage", E_USER_ERROR );
+                    eZFatalUserError::raise( "mysqli_query(): $errorMessage" );
                 }
                 else
                 {
@@ -440,6 +555,10 @@ class eZMySQLiDB extends eZDBInterface
     function arrayQuery( $sql, $params = array(), $server = false )
     {
         $retArray = array();
+        // The query cache (settings/querycache.ini): the rows, while current.
+        $cacheTicket = eZDBQueryCache::lookup( $this, $sql, $params, $cached );
+        if ( $cached !== null )
+            return $cached;
         if ( $this->IsConnected )
         {
             $limit = false;
@@ -448,11 +567,12 @@ class eZMySQLiDB extends eZDBInterface
             // check for array parameters
             if ( is_array( $params ) )
             {
-                if ( isset( $params["limit"] ) and is_numeric( $params["limit"] ) )
-                    $limit = $params["limit"];
+                // Written into the SQL text: integers only, a negative limit means none
+                if ( isset( $params["limit"] ) and is_numeric( $params["limit"] ) and (int)$params["limit"] >= 0 )
+                    $limit = (int)$params["limit"];
 
                 if ( isset( $params["offset"] ) and is_numeric( $params["offset"] ) )
-                    $offset = $params["offset"];
+                    $offset = max( 0, (int)$params["offset"] );
 
                 if ( isset( $params["column"] ) and ( is_numeric( $params["column"] ) or is_string( $params["column"] ) ) )
                     $column = $params["column"];
@@ -518,6 +638,7 @@ class eZMySQLiDB extends eZDBInterface
                     eZDebug::accumulatorStop( 'mysqli_loop' );
                 }
             }
+            eZDBQueryCache::store( $cacheTicket, $retArray );
         }
         return $retArray;
     }
@@ -685,20 +806,20 @@ class eZMySQLiDB extends eZDBInterface
         $tables = array();
         if ( $this->IsConnected )
         {
-            if ( $this->UseSlaveServer && $server == eZDBInterface::SERVER_SLAVE )
-            {
-                $connection = $this->DBConnection;
-                $db = $this->SlaveDB;
-            }
-            else
-            {
-                $connection = $this->DBWriteConnection;
-                $db = $this->DB;
-            }
+            // always the primary: the tables a replica has may lag behind (6.0.15)
+            $connection = $this->DBWriteConnection;
+            $db = $this->DB;
+
+            // Do not attempt to list tables if no database has been selected.
+            // This can happen during the setup wizard before a database name is chosen.
+            if ( !is_string( $db ) || trim( $db ) === '' )
+                return $tables;
 
             $query = 'SHOW TABLES from `' . $db .'`';
             $result = mysqli_query( $connection, $query );
             $this->reportQuery( __CLASS__, $query, false, false );
+            if ( !$result )
+                return $tables;
             while( $row = mysqli_fetch_row( $result ) )
             {
                 $tableName = $row[0];
@@ -837,6 +958,11 @@ class eZMySQLiDB extends eZDBInterface
 
     function escapeString( $str )
     {
+        if ( $str === null )
+	{
+	    return '';
+	}
+
         if ( $this->IsConnected )
         {
             return mysqli_real_escape_string( $this->DBConnection, $str );
@@ -844,17 +970,45 @@ class eZMySQLiDB extends eZDBInterface
         else
         {
             eZDebug::writeDebug( 'escapeString called before connection is made', __METHOD__ );
-            return mysqli_real_escape_string( $str );
+            // mysqli_real_escape_string() needs a link (one argument threw ArgumentCountError on PHP 8). Use the
+            // write connection when there is one, else escape the characters MySQL escapes itself, as the SQLite3
+            // driver escapes without a connection.
+            if ( $this->DBWriteConnection instanceof mysqli )
+            {
+                return mysqli_real_escape_string( $this->DBWriteConnection, (string)$str );
+            }
+            return self::escapeStringWithoutConnection( (string)$str );
         }
+    }
+
+    /**
+     * Escapes $str as mysqli_real_escape_string() does for an ASCII compatible character set (utf8, utf8mb4, latin1),
+     * for the case that no connection is open yet: NUL, \n, \r, backslash, both quotes and Ctrl-Z get a backslash.
+     *
+     * @param string $str
+     * @return string
+     */
+    public static function escapeStringWithoutConnection( $str )
+    {
+        return strtr( (string)$str, array( "\\" => "\\\\", "\0" => "\\0", "\n" => "\\n", "\r" => "\\r",
+                                           "'" => "\\'", '"' => '\\"', "\x1a" => "\\Z" ) );
     }
 
     function close()
     {
+        if ( $this->ReplicaConnection instanceof mysqli )
+        {
+            try { @mysqli_close( $this->ReplicaConnection ); } catch ( Throwable $e ) {}
+        }
+        $this->ReplicaConnection = false;
+        $this->ReplicaState = null;
+        $this->ReplicaPinned = false;
         if ( $this->IsConnected )
         {
-            if ( $this->UseSlaveServer === true )
-                mysqli_close( $this->DBConnection );
             mysqli_close( $this->DBWriteConnection );
+            // closed: a second close() (the Velocity warm-up closes the parent's connection
+            // before its workers fork) must not call mysqli_close() on a closed link, which throws
+            $this->IsConnected = false;
         }
     }
 
@@ -904,7 +1058,7 @@ class eZMySQLiDB extends eZDBInterface
     {
         $databaseArray = mysqli_query( $this->DBConnection, 'SHOW DATABASES' );
 
-        if ( $this->errorNumber() != 0 )
+        if ( !$databaseArray or $this->errorNumber() != 0 )
         {
             return null;
         }
@@ -964,6 +1118,380 @@ class eZMySQLiDB extends eZDBInterface
         return false;
     }
 
+    /**
+     * Whether a statement may run on a read replica: a plain SELECT that changes nothing and takes no lock. FOR
+     * UPDATE/SHARE and LOCK IN SHARE MODE lock on the primary only, SELECT ... INTO writes a file or variables,
+     * named locks, LAST_INSERT_ID() and the sequence functions belong to the primary's session. The test is on the
+     * text, so a literal that only contains such a word also goes to the primary: a round trip, never correctness.
+     *
+     * @param string $sql
+     * @return bool
+     * @since 6.0.15
+     */
+    public static function isReplicaReadable( $sql )
+    {
+        $sql = ltrim( (string)$sql, " \t\r\n(" );
+        if ( strncasecmp( $sql, 'select', 6 ) !== 0 || !preg_match( '/^select\b/i', $sql ) )
+            return false;
+        return !preg_match( '/\b(?:get_lock|release_lock|release_all_locks|is_free_lock|is_used_lock|last_insert_id'
+                          . '|nextval|lastval|setval|master_pos_wait|source_pos_wait'
+                          . '|master_gtid_wait|wait_for_executed_gtid_set|wait_until_sql_thread_after_gtids'
+                          . '|load_file)\s*\(|\b(?:next|previous)\s+value\s+for\b|\bfor\s+(?:update|share)\b'
+                          . '|\block\s+in\s+share\s+mode\b|\binto\b/i', $sql );
+    }
+
+    /**
+     * What a replica's SHOW REPLICA STATUS row says: whether it may be read. A replica is read while both of its
+     * threads run and it is at most $maxLag seconds behind (Seconds_Behind_Master, or _Source since MySQL 8.0.22; NULL
+     * means it does not know, so no). No row: the server is no replica (a primary, or a node whose "replica" is the
+     * primary itself), which is read as it is. False: the status could not be read (no REPLICATION CLIENT or REPLICA
+     * MONITOR privilege) and is trusted only with SlaveServerStatusCheck=disabled.
+     *
+     * @param array|false $row
+     * @param int $maxLag seconds
+     * @return array( bool $usable, string $reason, bool $isReplica )
+     * @since 6.0.15
+     */
+    public static function replicaStatusVerdict( $row, $maxLag )
+    {
+        if ( $row === false )
+            return array( false, 'the replica status could not be read (grant REPLICATION CLIENT, on MariaDB REPLICA MONITOR, or set SlaveServerStatusCheck=disabled)', false );
+        if ( !$row )
+            return array( true, 'not a replica', false );
+        $value = function( array $names ) use ( $row )
+        {
+            foreach ( $names as $name )
+                if ( array_key_exists( $name, $row ) )
+                    return $row[$name];
+            return null;
+        };
+        $io = $value( array( 'Replica_IO_Running', 'Slave_IO_Running' ) );
+        $sqlThread = $value( array( 'Replica_SQL_Running', 'Slave_SQL_Running' ) );
+        $lag = $value( array( 'Seconds_Behind_Source', 'Seconds_Behind_Master' ) );
+        if ( strcasecmp( (string)$io, 'Yes' ) !== 0 || strcasecmp( (string)$sqlThread, 'Yes' ) !== 0 )
+            return array( false, "the replication threads do not run (IO {$io}, SQL {$sqlThread})", true );
+        if ( $lag === null || $lag === '' || !is_numeric( $lag ) )
+            return array( false, 'the replica does not know how far behind it is', true );
+        if ( (int)$lag > (int)$maxLag )
+            return array( false, "the replica is {$lag} s behind (SlaveServerMaxLag {$maxLag})", true );
+        return array( true, "replica, {$lag} s behind", true );
+    }
+
+    /**
+     * The statement that asks the replica whether it has applied the primary's GTID position (read at the start of
+     * the request, before the replica): MariaDB waits up to $waitMs for it (MASTER_GTID_WAIT() answers 0 once it is
+     * there, -1 after the wait), MySQL compares the sets at once (GTID_SUBSET() answers 1). Null without a position
+     * or for one that is not a GTID position.
+     *
+     * @param bool $isMariaDB
+     * @param string $position @@gtid_binlog_pos (MariaDB) or @@gtid_executed (MySQL) of the primary
+     * @param int $waitMs
+     * @return string|null
+     * @since 6.0.15
+     */
+    public static function catchUpStatement( $isMariaDB, $position, $waitMs )
+    {
+        $position = trim( preg_replace( '/\s+/', '', (string)$position ) );
+        if ( $position === '' || !preg_match( '/^[0-9A-Fa-f:,\-]+$/', $position ) )
+            return null;
+        if ( $isMariaDB )
+            return "SELECT MASTER_GTID_WAIT('{$position}', " . sprintf( '%.3F', max( 0, (int)$waitMs ) / 1000 ) . ")";
+        return "SELECT GTID_SUBSET('{$position}', @@GLOBAL.gtid_executed)";
+    }
+
+    /**
+     * Whether the answer of catchUpStatement() says the replica has caught up.
+     *
+     * @param bool $isMariaDB
+     * @param mixed $value
+     * @return bool
+     * @since 6.0.15
+     */
+    public static function catchUpVerdict( $isMariaDB, $value )
+    {
+        return $value !== null && $value !== false && (string)$value === ( $isMariaDB ? '0' : '1' );
+    }
+
+    /**
+     * The replica connection for this statement, or false for the primary. The first statement of a request that
+     * may use the replica decides for the whole request: the request must be allowed to (requestMayReadReplica()),
+     * the replica must answer, both replication threads must run and it must be at most SlaveServerMaxLag seconds
+     * behind (SlaveServerStatusCheck), and it must have applied what the primary had committed when the request
+     * started (SlaveServerCatchUp, by GTID), so a visitor right after an edit sees it, on any node. A node without
+     * a replica (nothing answers on the configured address) reads the primary, so one set of settings serves every
+     * node of a cluster.
+     *
+     * @param string $sql
+     * @param int|bool $server eZDBInterface::SERVER_MASTER forces the primary
+     * @return mysqli|false
+     * @since 6.0.15
+     */
+    protected function replicaConnectionFor( $sql, $server )
+    {
+        if ( !$this->UseSlaveServer || $this->ReplicaPinned || $this->ReplicaState === 'off'
+             || $this->TransactionCounter > 0 || $server === eZDBInterface::SERVER_MASTER
+             || !static::isReplicaReadable( $sql ) )
+            return false;
+        if ( $this->ReplicaState === null )
+        {
+            $this->ReplicaState = 'off';
+            if ( !$this->SlaveServer || !self::requestMayReadReplica( $_SERVER, $_COOKIE, self::isReplicaWebProcess() ) )
+                return false;
+            // the primary's position first: whatever it had committed before this request, the replica must have
+            $catchUp = $this->replicaSetting( 'SlaveServerCatchUp', 'enabled' ) !== 'disabled';
+            $position = $catchUp ? $this->primaryGtidPosition() : '';
+            $kept = (bool)$this->ReplicaConnection;
+            if ( !$kept )
+                $this->ReplicaConnection = $this->connectReplica();
+            if ( !$this->ReplicaConnection )
+                return false;
+            $current = $this->replicaIsCurrent( $position, $failed );
+            if ( !$current && $failed && $kept )
+            {
+                // a connection kept from an earlier request (persistent, a Velocity worker) that broke meanwhile, e.g.
+                // the replica was restarted: once more on a new one
+                $this->dropReplica( 'the kept replica connection failed' );
+                $this->ReplicaConnection = $this->connectReplica();
+                if ( !$this->ReplicaConnection )
+                    return false;
+                $current = $this->replicaIsCurrent( $position, $failed );
+            }
+            if ( !$current )
+            {
+                if ( $failed )
+                    $this->dropReplica( 'a check failed on the replica' );
+                $this->ReplicaState = 'off';
+                return false;
+            }
+            $this->ReplicaState = 'on';
+        }
+        return $this->ReplicaConnection;
+    }
+
+    /**
+     * Whether the open replica may be read now: its status (SlaveServerStatusCheck, SlaveServerMaxLag) and, for a
+     * replica, the primary's GTID position $position (SlaveServerCatchUp).
+     *
+     * @param string $position
+     * @param bool $failed set to whether a statement failed on the replica (rather than its answer saying no)
+     * @return bool
+     */
+    protected function replicaIsCurrent( $position, &$failed = false )
+    {
+        $failed = false;
+        $isReplica = true;
+        if ( $this->replicaSetting( 'SlaveServerStatusCheck', 'enabled' ) !== 'disabled' )
+        {
+            $row = $this->replicaRawRow( 'SHOW REPLICA STATUS', $errno );
+            if ( $row === false && $errno == 1064 )
+                $row = $this->replicaRawRow( 'SHOW SLAVE STATUS', $errno );   // MySQL before 8.0.22, MariaDB before 10.5.1
+            // no privilege (1227) is an answer; anything else that failed is the connection's
+            if ( $row === false && $errno != 1227 && $errno != 1045 && $errno != 1142 )
+                $failed = true;
+            list( $usable, $reason, $isReplica ) = self::replicaStatusVerdict( $row, (int)$this->replicaSetting( 'SlaveServerMaxLag', 0 ) );
+            if ( !$usable )
+            {
+                eZDebug::writeWarning( "The read replica {$this->SlaveServer}:{$this->SlavePort} is not read: {$reason}; reading from the primary", __METHOD__ );
+                return false;
+            }
+        }
+        if ( $isReplica && $position !== '' )
+        {
+            $isMariaDB = $this->isMariaDB();
+            $statement = self::catchUpStatement( $isMariaDB, $position, (int)$this->replicaSetting( 'SlaveServerCatchUpWait', 100 ) );
+            if ( $statement !== null )
+            {
+                $row = $this->replicaRawRow( $statement, $errno, MYSQLI_NUM );
+                if ( $row === false )
+                    $failed = true;
+                if ( !$row || !self::catchUpVerdict( $isMariaDB, $row[0] ) )
+                {
+                    eZDebugSetting::writeDebug( 'kernel-db-mysql', "The read replica {$this->SlaveServer}:{$this->SlavePort} has not applied the primary's position yet, reading from the primary", __METHOD__ );
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The primary's GTID position: @@gtid_binlog_pos on MariaDB, @@gtid_executed on MySQL; '' without one (no
+     * binary log, gtid_mode OFF), then only the replica's lag decides.
+     *
+     * @return string
+     */
+    protected function primaryGtidPosition()
+    {
+        $variable = $this->isMariaDB() ? '@@GLOBAL.gtid_binlog_pos' : '@@GLOBAL.gtid_executed';
+        $position = '';
+        $oldHandling = eZDebug::setHandleType( eZDebug::HANDLE_EXCEPTION );
+        try {
+            $result = mysqli_query( $this->DBWriteConnection, "SELECT {$variable}" );
+            if ( $result )
+            {
+                $row = mysqli_fetch_row( $result );
+                mysqli_free_result( $result );
+                $position = $row && $row[0] !== null ? (string)$row[0] : '';
+            }
+        } catch ( Throwable $e ) {
+            $position = '';
+        }
+        eZDebug::setHandleType( $oldHandling );
+        return $position;
+    }
+
+    /**
+     * Whether the primary is MariaDB (its GTID functions differ from MySQL's).
+     *
+     * @return bool
+     */
+    protected function isMariaDB()
+    {
+        if ( $this->ServerIsMariaDB === null )
+            $this->ServerIsMariaDB = $this->DBWriteConnection instanceof mysqli
+                                     && stripos( (string)@mysqli_get_server_info( $this->DBWriteConnection ), 'mariadb' ) !== false;
+        return $this->ServerIsMariaDB;
+    }
+
+    /**
+     * Opens the replica connection: once, no retries, a short timeout, the primary's character set (a replica on
+     * another one would hand out transliterated text, so it is not used then).
+     *
+     * @return mysqli|false
+     */
+    protected function connectReplica()
+    {
+        $mappedCharset = null;
+        if ( $this->Charset !== null )
+            $mappedCharset = eZMySQLCharset::mapTo( eZCharsetInfo::realCharsetCode( $this->Charset ) );
+        $server = ( $this->UsePersistentConnection ? 'p:' : '' ) . $this->SlaveServer;
+        $database = ( is_string( $this->SlaveDB ) && $this->SlaveDB !== '' ) ? $this->SlaveDB : $this->DB;
+        $connection = false;
+        $oldHandling = eZDebug::setHandleType( eZDebug::HANDLE_EXCEPTION );
+        try {
+            $link = mysqli_init();
+            mysqli_options( $link, MYSQLI_OPT_CONNECT_TIMEOUT, 2 );
+            if ( @mysqli_real_connect( $link, $server, $this->SlaveUser, $this->SlavePassword, $database,
+                                       (int)$this->SlavePort, $this->SocketPath !== false ? $this->SocketPath : null ) )
+            {
+                $connection = $link;
+                if ( $mappedCharset !== null )
+                {
+                    @mysqli_set_charset( $connection, $mappedCharset );
+                    if ( @mysqli_character_set_name( $connection ) !== $mappedCharset )
+                    {
+                        @mysqli_close( $connection );
+                        $connection = false;
+                        eZDebug::writeWarning( "The read replica {$this->SlaveServer}:{$this->SlavePort} cannot use the character set {$mappedCharset}, reading from the primary", __METHOD__ );
+                    }
+                }
+            }
+        } catch ( Throwable $e ) {
+            $connection = false;
+        }
+        eZDebug::setHandleType( $oldHandling );
+        if ( !$connection )
+            eZDebugSetting::writeDebug( 'kernel-db-mysql', "No read replica at {$this->SlaveServer}:{$this->SlavePort}, reading from the primary", __METHOD__ );
+        return $connection;
+    }
+
+    /**
+     * Runs a SELECT on the replica. On any failure the replica is not used again in this request (its connection is
+     * dropped when the failure was the connection's) and false is returned, so the caller runs it on the primary.
+     *
+     * @param mysqli $replica
+     * @param string $sql
+     * @return mysqli_result|bool
+     */
+    protected function replicaQuery( $replica, $sql )
+    {
+        $errno = 0;
+        $error = '';
+        $oldHandling = eZDebug::setHandleType( eZDebug::HANDLE_EXCEPTION );
+        try {
+            $result = mysqli_query( $replica, $sql );
+            if ( $result === false )
+            {
+                $errno = mysqli_errno( $replica );
+                $error = mysqli_error( $replica );
+            }
+        } catch ( Throwable $e ) {
+            $result = false;
+            $errno = (int)$e->getCode();
+            $error = $e->getMessage();
+        }
+        eZDebug::setHandleType( $oldHandling );
+        if ( $result === false )
+        {
+            $this->ReplicaState = 'off';
+            eZDebug::writeWarning( "A statement failed on the read replica and runs on the primary: ({$errno}) {$error}", __METHOD__ );
+            // whatever failed, a new connection next request: a server that went away does not always say so
+            // with a client error (MariaDB answers a shutdown with 1053, a killed connection with 1927)
+            $this->dropReplica( 'a statement failed on the replica' );
+        }
+        return $result;
+    }
+
+    /**
+     * The first row of a statement on the replica, without the fallback of replicaQuery(): an empty array for no
+     * row, false on an error ($errno says which).
+     *
+     * @param string $sql
+     * @param int $errno
+     * @param int $mode MYSQLI_ASSOC or MYSQLI_NUM
+     * @return array|false
+     */
+    protected function replicaRawRow( $sql, &$errno, $mode = MYSQLI_ASSOC )
+    {
+        $errno = 0;
+        $row = false;
+        $oldHandling = eZDebug::setHandleType( eZDebug::HANDLE_EXCEPTION );
+        try {
+            $result = mysqli_query( $this->ReplicaConnection, $sql );
+            if ( $result instanceof mysqli_result )
+            {
+                $row = mysqli_fetch_array( $result, $mode );
+                $row = is_array( $row ) ? $row : array();
+                mysqli_free_result( $result );
+            }
+            else
+                $errno = mysqli_errno( $this->ReplicaConnection );
+        } catch ( Throwable $e ) {
+            $row = false;
+            $errno = (int)$e->getCode();
+        }
+        eZDebug::setHandleType( $oldHandling );
+        return $row;
+    }
+
+    /**
+     * Closes the replica connection for the rest of this request.
+     *
+     * @param string $reason
+     * @return bool false
+     */
+    protected function dropReplica( $reason )
+    {
+        if ( $this->ReplicaConnection instanceof mysqli )
+        {
+            try { @mysqli_close( $this->ReplicaConnection ); } catch ( Throwable $e ) {}
+        }
+        $this->ReplicaConnection = false;
+        $this->ReplicaState = 'off';
+        eZDebugSetting::writeDebug( 'kernel-db-mysql', "Read replica {$this->SlaveServer}:{$this->SlavePort}: {$reason}, reading from the primary", __METHOD__ );
+        return false;
+    }
+
+    /**
+     * The reset hook of the read replica: eZDBInterface::resetReplicaRequest() (expKernelServiceScope 'dbreplica').
+     *
+     * @since 6.0.15
+     */
+    public static function resetRequest()
+    {
+        eZDBInterface::resetReplicaRequest();
+    }
+
     function dropTempTable( $dropTableQuery = '', $server = self::SERVER_SLAVE )
     {
         $dropTableQuery = str_ireplace( 'DROP TABLE', 'DROP TEMPORARY TABLE', $dropTableQuery );
@@ -971,6 +1499,9 @@ class eZMySQLiDB extends eZDBInterface
     }
 
     protected $TempTableList;
+
+    /** @var bool|null whether the primary is MariaDB (isMariaDB()), null until asked */
+    public $ServerIsMariaDB = null;
 
     /// \privatesection
 }

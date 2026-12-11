@@ -1,4 +1,6 @@
-#!/bin/sh
+#!/usr/bin/env sh
+# @description Fix directory and file permissions for an Exponential installation
+# @long-description Sets correct permissions (777 for dirs, 666 for files) on the Exponential tree and creates missing required directories such as var/autoload, var/cache, and extension/. Run from the Exponential root directory.
 
 DIR_MODE=777
 FILE_MODE=666
@@ -8,7 +10,7 @@ if [ ! -f "index.php" -a \
      ! -d "lib" -a \
      ! -d "kernel" ] ; then
      echo "You seem to be in the wrong directory"
-     echo "Place yourself in the eZ Publish 4 root directory and run ./bin/modfix.sh"
+     echo "Place yourself in the Exponential 4 root directory and run ./bin/modfix.sh"
      exit 1
 fi
 

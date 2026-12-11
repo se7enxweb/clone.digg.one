@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -91,6 +92,15 @@ $FunctionList['translation_list'] = array( 'name' => 'translation_list',
                                                                    'method' => 'fetchTranslationList' ),
                                            'parameter_type' => 'standard',
                                            'parameters' => array( ) );
+// The state of each language of an object (main, present, missing, outdated) for the language badges of admin4
+$FunctionList['language_states'] = array( 'name' => 'language_states',
+                                          'operation_types' => array( 'read' ),
+                                          'call_method' => array( 'class' => 'expContentLanguageStates',
+                                                                  'method' => 'fetchForObject' ),
+                                          'parameter_type' => 'standard',
+                                          'parameters' => array( array( 'name' => 'object',
+                                                                        'type' => 'object',
+                                                                        'required' => true ) ) );
 $FunctionList['non_translation_list'] = array( 'name' => 'object',
                                                'operation_types' => array( 'read' ),
                                                'call_method' => array( 'class' => 'eZContentFunctionCollection',
@@ -531,6 +541,19 @@ $FunctionList['search'] = array( 'name' => 'search',
                                                                'required' => false,
                                                                'default' => false ) ) );
 
+// The search of the administration's search page with its filter bar: reads the filters from the request (also
+// the parameters of the former advanced search), runs the search with eZ Find or the built-in engine and returns
+// the results with the filters, facets and active filter chips (expContentSearchFilters).
+$FunctionList['filtered_search'] = array( 'name' => 'filtered_search',
+                                          'operation_types' => array( 'read' ),
+                                          'call_method' => array( 'class' => 'eZContentFunctionCollection',
+                                                                  'method' => 'fetchFilteredSearch' ),
+                                          'parameter_type' => 'standard',
+                                          'parameters' => array( array( 'name' => 'offset',
+                                                                        'type' => 'integer',
+                                                                        'required' => false,
+                                                                        'default' => 0 ) ) );
+
 $FunctionList['trash_count'] = array( 'name' => 'trash_count',
                                       'operation_types' => array( 'read' ),
                                       'call_method' => array( 'class' => 'eZContentFunctionCollection',
@@ -679,6 +702,28 @@ $FunctionList['can_instantiate_class_list'] = array( 'name' => 'can_instantiate_
                                                                                    'required' => false,
                                                                                    'default' => false ) ) );
 
+$FunctionList['class_list'] = array( 'name' => 'class_list',
+                                                     'operation_types' => array( 'read' ),
+                                                     'call_method' => array( 'class' => 'eZContentFunctionCollection',
+                                                                             'method' => 'fetchClassList' ),
+                                                     'parameter_type' => 'standard',
+                                                     'parameters' => array( array( 'name' => 'as_object',
+                                                                                   'type' => 'bool',
+                                                                                   'required' => false,
+                                                                                   'default' => true ),
+                                                                            array( 'name' => 'group_list',
+                                                                                   'type' => 'array',
+                                                                                   'required' => false,
+                                                                                   'default' => false ),
+                                                                            array( 'name' => 'sorts',
+                                                                                   'type' => 'array',
+                                                                                   'required' => false,
+                                                                                   'default' => null ),
+                                                                            array( 'name' => 'limit',
+                                                                                   'type' => 'array',
+                                                                                   'required' => false,
+                                                                                   'default' => null ) ) );
+
 $FunctionList['can_instantiate_classes'] = array( 'name' => 'can_instantiate_classes',
                                                   'operation_types' => array( 'read' ),
                                                   'call_method' => array( 'class' => 'eZContentFunctionCollection',
@@ -715,6 +760,36 @@ $FunctionList['bookmarks'] = array( 'name' => 'bookmarks',
                                                                   'type' => 'integer',
                                                                   'required' => false,
                                                                   'default' => false ) ) );
+
+$FunctionList['bookmark_rows'] = array( 'name' => 'bookmark_rows',
+                                         'operation_types' => array( 'read' ),
+                                         'call_method' => array( 'class' => 'eZContentFunctionCollection',
+                                                                 'method' => 'fetchBookmarkRows' ),
+                                         'parameter_type' => 'standard',
+                                         'parameters' => array( array( 'name' => 'folder_id',
+                                                                       'type' => 'integer',
+                                                                       'required' => false,
+                                                                       'default' => 0 ) ) );
+
+$FunctionList['view_bookmark'] = array( 'name' => 'view_bookmark',
+                                        'operation_types' => array( 'read' ),
+                                        'call_method' => array( 'class' => 'eZContentFunctionCollection',
+                                                                'method' => 'fetchViewBookmark' ),
+                                        'parameter_type' => 'standard',
+                                        'parameters' => array( array( 'name' => 'uri',
+                                                                      'type' => 'string',
+                                                                      'required' => true ),
+                                                               array( 'name' => 'path',
+                                                                      'type' => 'array',
+                                                                      'required' => false,
+                                                                      'default' => array() ) ) );
+
+$FunctionList['bookmark_folders'] = array( 'name' => 'bookmark_folders',
+                                           'operation_types' => array( 'read' ),
+                                           'call_method' => array( 'class' => 'eZContentFunctionCollection',
+                                                                   'method' => 'fetchBookmarkFolders' ),
+                                           'parameter_type' => 'standard',
+                                           'parameters' => array() );
 
 $FunctionList['recent'] = array( 'name' => 'recent',
                                  'operation_types' => array( 'read' ),
@@ -989,6 +1064,46 @@ $FunctionList['keyword_count'] = array( 'name' => 'keyword_count',
                                                                       'required' => false,
                                                                       'default' => 1 ) ) );
 
+
+// The locations of one object, a page at a time.
+//
+// The locations tab used to draw every one of them: an object placed in many
+// thousands of places - a widely reused piece of content - loaded all of them,
+// fetched a path per row, and took the page down before it drew anything. The
+// offset and limit here are honoured by the query, not by the template.
+$FunctionList['assigned_nodes'] = array( 'name' => 'assigned_nodes',
+                                         'operation_types' => array( 'read' ),
+                                         'call_method' => array( 'class' => 'eZContentFunctionCollection',
+                                                                 'method' => 'fetchAssignedNodes' ),
+                                         'parameter_type' => 'standard',
+                                         'parameters' => array( array( 'name' => 'object_id',
+                                                                       'type' => 'integer',
+                                                                       'required' => true ),
+                                                                array( 'name' => 'offset',
+                                                                       'type' => 'integer',
+                                                                       'required' => false,
+                                                                       'default' => 0 ),
+                                                                array( 'name' => 'limit',
+                                                                       'type' => 'integer',
+                                                                       'required' => false,
+                                                                       'default' => false ),
+                                                                array( 'name' => 'sort_field',
+                                                                       'type' => 'string',
+                                                                       'required' => false,
+                                                                       'default' => false ),
+                                                                array( 'name' => 'sort_order',
+                                                                       'type' => 'string',
+                                                                       'required' => false,
+                                                                       'default' => 'asc' ) ) );
+
+$FunctionList['assigned_node_count'] = array( 'name' => 'assigned_node_count',
+                                              'operation_types' => array( 'read' ),
+                                              'call_method' => array( 'class' => 'eZContentFunctionCollection',
+                                                                      'method' => 'fetchAssignedNodeCount' ),
+                                              'parameter_type' => 'standard',
+                                              'parameters' => array( array( 'name' => 'object_id',
+                                                                            'type' => 'integer',
+                                                                            'required' => true ) ) );
 $FunctionList['access'] = array( 'name' => 'access',
                                  'operation_types' => array( 'read' ),
                                  'call_method' => array( 'class' => 'eZContentFunctionCollection',
@@ -1181,6 +1296,18 @@ $FunctionList['country_list'] = array( 'name' => 'country',
                                                                      'type' => 'string',
                                                                      'required' => false ) ) );
 
+// The country list in groups: the ranked groups of countrygroups.ini, then "All countries" A-Z (expCountryGroups).
+// repeat: whether "All countries" repeats the ranked ones (true for a single select); omitted: the setting
+$FunctionList['country_groups'] = array( 'name' => 'country_groups',
+                                         'operation_types' => array( 'read' ),
+                                         'call_method' => array( 'class' => 'eZContentFunctionCollection',
+                                                                 'method' => 'fetchCountryGroups' ),
+                                         'parameter_type' => 'standard',
+                                         'parameters' => array( array( 'name' => 'repeat',
+                                                                       'type' => 'mixed',
+                                                                       'required' => false,
+                                                                       'default' => null ) ) );
+
 $FunctionList['related_objects_ids'] = array( 'name' => 'object',
                                  'operation_types' => array( 'read' ),
                                  'call_method' => array( 'class' => 'eZContentFunctionCollection',
@@ -1214,6 +1341,17 @@ $FunctionList['reverse_related_objects_ids'] = array( 'name' => 'object',
                                                                'type' => 'array',
                                                                'required' => false,
                                                                'default' => false ) ) );
+
+// One row of ezsite_data, read only, for the names of site.ini [SiteDataSettings] TemplateReadable[].
+// Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit a679a13176), Copyright (C) Mugo Web, GPL v2.
+$FunctionList['site_data'] = array( 'name' => 'site_data',
+                                    'operation_types' => array( 'read' ),
+                                    'call_method' => array( 'class' => 'eZContentFunctionCollection',
+                                                            'method' => 'fetchSiteData' ),
+                                    'parameter_type' => 'standard',
+                                    'parameters' => array( array( 'name' => 'name',
+                                                                  'type' => 'string',
+                                                                  'required' => true ) ) );
 
 $FunctionList['content_tree_menu_expiry'] = array( 'name' => 'content_tree_menu_expiry',
                                                    'operation_types' => array( 'read' ),

@@ -2,11 +2,13 @@
 //
 // Definition of Session_GC Cronjob
 /**
+ * @description Garbage-collect expired user sessions from the session store
+ * @link doc/eng-us/guides/sessions.md
+ *
  * File containing the session_gc.php cronjob
  *
- * @copyright Copyright (C) eZ Systems AS. All rights reserved.
- * @license For full copyright and license information view LICENSE file distributed with this source code.
- * @version //autogentag//
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
  * @package kernel
  */
 
@@ -24,14 +26,6 @@
 
 
 // Functions for session to make sure baskets are cleaned up
-function eZSessionBasketGarbageCollector( $db, $time )
-{
-    eZBasket::cleanupExpired( $time );
-}
 
-// Fill in hooks
-eZSession::addCallback( 'gc_pre', 'eZSessionBasketGarbageCollector');
-
-eZSession::garbageCollector();
-
-?>
+// The code is in kernel/private/classes/cronjobs/session_gc.php (#207); this file is the entry point.
+return \Exponential\Cronjob\Kernel\SessionGc::main( __FILE__, get_defined_vars() );

@@ -1,21 +1,30 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
  */
 
+
+if ( !function_exists( 'stateEditPostFetch' ) ) {
 function stateEditPostFetch( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage, $fromLanguage, &$validation )
 {
 }
+}
 
+if ( !function_exists( 'stateEditPreCommit' ) ) {
 function stateEditPreCommit( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage )
 {
 }
+}
 
+if ( !function_exists( 'stateEditActionCheck' ) ) {
 function stateEditActionCheck( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage, $fromLanguage )
 {
+    if ( $object === null )
+        return;
     if ( $module->isCurrentAction( 'StateEdit' ) )
     {
         $http = eZHTTPTool::instance();
@@ -38,11 +47,15 @@ function stateEditActionCheck( $module, $class, $object, $version, $contentObjec
         }
     }
 }
+}
 
+if ( !function_exists( 'stateEditPreTemplate' ) ) {
 function stateEditPreTemplate( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage, $tpl )
 {
 }
+}
 
+if ( !function_exists( 'initializeStateEdit' ) ) {
 function initializeStateEdit( $module )
 {
     $module->addHook( 'post_fetch', 'stateEditPostFetch' );
@@ -50,5 +63,11 @@ function initializeStateEdit( $module )
     $module->addHook( 'action_check', 'stateEditActionCheck' );
     $module->addHook( 'pre_template', 'stateEditPreTemplate' );
 }
+}
+
+
+
+
+
 
 ?>

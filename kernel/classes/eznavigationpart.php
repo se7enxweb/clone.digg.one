@@ -2,6 +2,7 @@
 /**
  * File containing the eZNavigationPart class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -88,6 +89,8 @@ class eZNavigationPart
         ezpI18n::tr( 'kernel/navigationpart', 'Design', 'Navigation part' );
         ezpI18n::tr( 'kernel/navigationpart', 'Setup', 'Navigation part' );
         ezpI18n::tr( 'kernel/navigationpart', 'My account', 'Navigation part' );
+        ezpI18n::tr( 'kernel/navigationpart', 'Update', 'Navigation part' );
+        ezpI18n::tr( 'kernel/navigationpart', 'Audit', 'Navigation part' );
     }
 
 }

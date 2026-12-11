@@ -4,6 +4,7 @@
 /**
  * File containing the eZMail class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -77,7 +78,7 @@ class eZMail
         $this->MessageID = false;
 
         // Sets some default values
-        $version = eZPublishSDK::version();
+        $version = ExponentialSDK::version();
 
         $this->MIMEVersion = '1.0';
         $this->ContentType = array( 'type' => 'text/plain',
@@ -85,12 +86,21 @@ class eZMail
                                     'transfer-encoding' => '8bit',
                                     'disposition' => 'inline',
                                     'boundary' => false );
-        $this->UserAgent = "eZ Publish, Version $version";
+        $this->UserAgent = "Exponential, Version $version";
 
         $ini = eZINI::instance();
 
         if ( $ini->hasVariable( 'MailSettings', 'ContentType' ) )
             $this->setContentType( $ini->variable( 'MailSettings', 'ContentType' ) );
+
+        // One name for the mails of the whole site, instead of a setUserAgent() call before each of them
+        if ( $ini->hasVariable( 'MailSettings', 'UserAgent' ) )
+        {
+            $userAgent = $ini->variable( 'MailSettings', 'UserAgent' );
+            $userAgent = is_string( $userAgent ) ? trim( self::cleanHeaderValue( $userAgent ) ) : '';
+            if ( $userAgent !== '' )
+                $this->setUserAgent( $userAgent );
+        }
     }
 
     /*!
@@ -304,7 +314,7 @@ class eZMail
     function contentType()
     {
 //        return $this->Mail->getHeader( 'Content-Type' );
-        return $this->ContentType['type'];
+        return $this->ContentType['type'] ?? null;
     }
 
     /*!
@@ -315,7 +325,7 @@ class eZMail
     */
     function contentCharset()
     {
-        return $this->ContentType['charset'];
+        return $this->ContentType['charset'] ?? null;
     }
 
     /*!
@@ -326,7 +336,7 @@ class eZMail
     function contentTransferEncoding()
     {
 //        return $this->Mail->getHeader( 'Content-Transfer-Encoding' );
-        return $this->ContentType['transfer-encoding'];
+        return $this->ContentType['transfer-encoding'] ?? null;
     }
 
     /*!
@@ -338,7 +348,7 @@ class eZMail
     {
 //        return $this->Mail->getHeader( 'Content-Disposition' );
 //        return $this->Mail->contentDisposition->disposition;
-        return $this->ContentType['disposition'];
+        return $this->ContentType['disposition'] ?? null;
     }
 
     /*!
@@ -361,6 +371,7 @@ class eZMail
     */
     function setMIMEVersion( $version )
     {
+        $version = self::cleanHeaderValue( $version );
         $this->Mail->setHeader( 'MIME-Version', $version );
         $this->MIMEVersion = $version;
     }
@@ -406,7 +417,12 @@ class eZMail
     */
     function setUserAgent( $agent )
     {
+        $agent = self::cleanHeaderValue( $agent );
         $this->Mail->setHeader( 'User-Agent', $agent );
+        // ezcMail writes its own User-Agent when it generates the headers (SMTP); ezpMail keeps this one instead.
+        // An extension may have put a plain ezcMail in its place, whose magic properties refuse a new one.
+        if ( $this->Mail instanceof ezpMail )
+            $this->Mail->userAgent = $agent;
         $this->UserAgent = $agent;
     }
 
@@ -417,6 +433,7 @@ class eZMail
     */
     function setReceiverElements( $toElements )
     {
+        $toElements = array_map( array( 'eZMail', 'cleanAddressElement' ), $toElements );
         $this->Mail->to = array();
         foreach ( $toElements as $address )
         {
@@ -435,6 +452,8 @@ class eZMail
     */
     function setReceiver( $email, $name = false )
     {
+        $email = self::cleanHeaderValue( $email );
+        $name = self::cleanHeaderValue( $name );
         $this->Mail->to = array( new ezcMailAddress( $email, $name, $this->usedCharset() ) );
         $this->ReceiverElements = array( array( 'name' => $name,
                                                 'email' => $email ) );
@@ -449,7 +468,7 @@ class eZMail
     */
     function setReceiverText( $text )
     {
-        $this->extractEmail( $text, $email, $name );
+        $this->extractEmail( self::cleanHeaderValue( $text ), $email, $name );
         $this->Mail->to = array( new ezcMailAddress( $email, $name, $this->usedCharset() ) );
         $this->ReceiverElements = array( array( 'name' => $name,
                                                 'email' => $email ) );
@@ -462,6 +481,8 @@ class eZMail
     */
     function addReceiver( $email, $name = false )
     {
+        $email = self::cleanHeaderValue( $email );
+        $name = self::cleanHeaderValue( $name );
         $this->Mail->addTo( new ezcMailAddress( $email, $name, $this->usedCharset() ) );
         $this->ReceiverElements[] = array( 'name' => $name,
                                            'email' => $email );
@@ -474,6 +495,8 @@ class eZMail
     */
     function setReplyTo( $email, $name = false )
     {
+        $email = self::cleanHeaderValue( $email );
+        $name = self::cleanHeaderValue( $name );
         $this->Mail->setHeader( 'Reply-To', new ezcMailAddress( $email, $name, $this->usedCharset() ) );
         $this->ReplyTo = array( 'name' => $name,
                                 'email' => $email );
@@ -486,6 +509,8 @@ class eZMail
     */
     function setSender( $email, $name = false )
     {
+        $email = self::cleanHeaderValue( $email );
+        $name = self::cleanHeaderValue( $name );
         $this->Mail->from = new ezcMailAddress( $email, $name, $this->usedCharset() );
         $this->From = array( 'name' => $name,
                              'email' => $email );
@@ -498,7 +523,7 @@ class eZMail
     */
     function setSenderText( $text )
     {
-        $this->extractEmail( $text, $email, $name );
+        $this->extractEmail( self::cleanHeaderValue( $text ), $email, $name );
         $this->Mail->from = new ezcMailAddress( $email, $name, $this->usedCharset() );
         $this->From = array( 'name' => $name,
                              'email' => $email );
@@ -511,6 +536,7 @@ class eZMail
      */
     function setCcElements( $newCc )
     {
+        $newCc = array_map( array( 'eZMail', 'cleanAddressElement' ), $newCc );
         $this->Mail->cc = array();
         foreach ( $newCc as $address )
         {
@@ -527,6 +553,8 @@ class eZMail
     */
     function addCc( $email, $name = false )
     {
+        $email = self::cleanHeaderValue( $email );
+        $name = self::cleanHeaderValue( $name );
         $this->Mail->addCc( new ezcMailAddress( $email, $name, $this->usedCharset() ) );
         $this->CcElements[] = array( 'name' => $name,
                                      'email' => $email );
@@ -539,6 +567,7 @@ class eZMail
      */
     function setBccElements( $newBcc )
     {
+        $newBcc = array_map( array( 'eZMail', 'cleanAddressElement' ), $newBcc );
         $this->Mail->bcc = array();
         foreach ( $newBcc as $address )
         {
@@ -555,6 +584,8 @@ class eZMail
     */
     function addBcc( $email, $name = false )
     {
+        $email = self::cleanHeaderValue( $email );
+        $name = self::cleanHeaderValue( $name );
         $this->Mail->addBcc( new ezcMailAddress( $email, $name, $this->usedCharset() ) );
         $this->BccElements[] = array( 'name' => $name,
                                       'email' => $email );
@@ -577,6 +608,8 @@ class eZMail
     */
     function addExtraHeader( $headerName, $headerValue )
     {
+        $headerName = self::cleanHeaderName( $headerName );
+        $headerValue = self::cleanHeaderValue( $headerValue );
         $this->Mail->setHeader( $headerName, $headerValue );
         return $this->ExtraHeaders[] = array( 'name' => $headerName,
                                               'content' => $headerValue );
@@ -589,6 +622,8 @@ class eZMail
     */
     function setExtraHeader( $headerName, $headerValue )
     {
+        $headerName = self::cleanHeaderName( $headerName );
+        $headerValue = self::cleanHeaderValue( $headerValue );
         $this->Mail->setHeader( $headerName, $headerValue );
         for ( $i = 0; $i < count( $this->ExtraHeaders ); ++$i )
         {
@@ -611,6 +646,27 @@ class eZMail
     */
     function setExtraHeaders( $headers )
     {
+        // Both shapes in use are cleaned: the list extraHeaders() returns (items
+        // with 'name' and 'content') and the name => value map ezcMail takes.
+        if ( is_array( $headers ) )
+        {
+            $cleanHeaders = array();
+            foreach ( $headers as $i => $header )
+            {
+                if ( is_array( $header ) && isset( $header['name'] ) )
+                {
+                    $header['name'] = self::cleanHeaderName( $header['name'] );
+                    if ( isset( $header['content'] ) )
+                        $header['content'] = self::cleanHeaderValue( $header['content'] );
+                }
+                else
+                {
+                    $header = self::cleanHeaderValue( $header );
+                }
+                $cleanHeaders[is_string( $i ) ? self::cleanHeaderName( $i ) : $i] = $header;
+            }
+            $headers = $cleanHeaders;
+        }
         $this->Mail->setHeaders( $headers );
         return $this->ExtraHeaders = $headers;
     }
@@ -634,6 +690,7 @@ class eZMail
     */
     function setMessageID( $newMessageID )
     {
+        $newMessageID = self::cleanHeaderValue( $newMessageID );
         $this->Mail->messageId = $newMessageID;
         $this->MessageID = $newMessageID;
     }
@@ -655,6 +712,7 @@ class eZMail
     */
     function setReferences( $newReference )
     {
+        $newReference = self::cleanHeaderValue( $newReference );
         $this->References = $newReference;
     }
 
@@ -678,6 +736,7 @@ class eZMail
     */
     function setSubject( $newSubject )
     {
+        $newSubject = self::cleanHeaderValue( $newSubject );
         $this->Mail->subject = trim( $newSubject );
         $this->Mail->subjectCharset = $this->usedCharset();
         $this->Subject = trim( $newSubject );
@@ -722,6 +781,8 @@ class eZMail
         }
         $newBody = preg_replace( "/\r\n|\r|\n/", eZMail::lineSeparator(), $newBody );
         $this->BodyText = $newBody;
+        // a new body: the parts of an earlier multipart/alternative body no longer describe it
+        $this->AlternativeParts = null;
     }
 
     /*!
@@ -746,7 +807,74 @@ class eZMail
     */
     static function validate( $address )
     {
-        return preg_match( '/^' . eZMail::REGEXP . '$/', $address );
+        // Only a string can be an address; anything else used to raise a
+        // TypeError (array) or a deprecation (null) inside preg_match().
+        // A control character is never part of an address that can be put in a
+        // header, but the quoted local part of REGEXP let most of them through,
+        // and a plain '$' also matched before a trailing newline, so
+        // "user@example.com\n" was accepted and a line break reached the header.
+        if ( !is_string( $address ) || preg_match( '/[\x00-\x1F\x7F]/', $address ) )
+            return 0;
+        return preg_match( '/^' . eZMail::REGEXP . '$/D', $address );
+    }
+
+    /*!
+      \static
+      Returns \a $value made safe to be placed in a mail header: every run of
+      CR/LF becomes a single space and every other control character except TAB
+      is removed. false and null are returned as they are (they mean "not set"),
+      arrays are cleaned element by element (keys too).
+
+      Every setter below that feeds a header goes through this. The values reach
+      two writers: the SMTP transport sends the ezcMail object, which puts names,
+      addresses, the subject and extra headers into the header block as they are,
+      and the sendmail transport passes the subject straight to mail(). A line
+      break in any of them therefore started a header of the caller's choosing
+      (Bcc, a second Content-Type, ...). Replacing the break with a space keeps
+      the text readable and the mail deliverable, which matters because many
+      callers pass form input they have not validated.
+    */
+    static function cleanHeaderValue( $value )
+    {
+        if ( $value === false || $value === null || is_object( $value ) )
+            return $value;
+        if ( is_array( $value ) )
+        {
+            $clean = array();
+            foreach ( $value as $key => $item )
+                $clean[is_string( $key ) ? self::cleanHeaderValue( $key ) : $key] = self::cleanHeaderValue( $item );
+            return $clean;
+        }
+        return preg_replace( array( '/[\r\n]+/', '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/' ),
+                             array( ' ', '' ),
+                             (string)$value );
+    }
+
+    /*!
+      \static
+      Returns \a $name reduced to the characters RFC 5322 allows in a header
+      field name (printable ASCII except the colon), for the same reason as
+      cleanHeaderValue().
+    */
+    static function cleanHeaderName( $name )
+    {
+        return preg_replace( '/[^\x21-\x39\x3B-\x7E]/', '', (string)$name );
+    }
+
+    /*!
+      \private
+      Cleans the email and name of one address element as used by
+      setReceiverElements(), setCcElements() and setBccElements().
+    */
+    static function cleanAddressElement( $address )
+    {
+        if ( !is_array( $address ) )
+            return $address;
+        if ( isset( $address['email'] ) )
+            $address['email'] = self::cleanHeaderValue( $address['email'] );
+        if ( isset( $address['name'] ) )
+            $address['name'] = self::cleanHeaderValue( $address['name'] );
+        return $address;
     }
 
     /*!
@@ -824,14 +952,19 @@ class eZMail
         if ( $key !== false and
              isset( $item[$key] ) )
             return $item[$key];
-        if ( $item['name'] )
+        // A mail without sender (From is false) gave "Trying to access array offset on false"
+        // here and null, and senderText() passed it on to mb_encode_mimeheader() ("Passing null to parameter #1",
+        // measured with PHP 8.5.4 via eZSMTPTransport::sendMail()). No address is the empty string now.
+        if ( !is_array( $item ) )
+            return is_string( $item ) ? $item : '';
+        if ( !empty( $item['name'] ) )
         {
             if ( $convert )
                 $item['name'] = $this->convertHeaderText( $item['name'] );
-            $text = $item['name'] . ' <' . $item['email'] . '>';
+            $text = $item['name'] . ' <' . ( isset( $item['email'] ) ? $item['email'] : '' ) . '>';
         }
         else
-            $text = $item['email'];
+            $text = isset( $item['email'] ) ? (string)$item['email'] : '';
         return $text;
     }
 
@@ -1059,6 +1192,8 @@ class eZMail
      */
     function encodeMimeHeader( $str )
     {
+        // Null reached mb_encode_mimeheader() (deprecated since PHP 8.1), see composeEmailName()
+        $str = (string)$str;
         if ( !$this->TextCodec )
         {
              $this->TextCodec = eZTextCodec::instance( $this->contentCharset(), $this->outputCharset() );
@@ -1197,6 +1332,33 @@ class eZMail
         return $separator;
     }
 
+    /**
+     * The category of e-mail this message belongs to (mailpreferences.ini [CategorySettings] Categories[]: content,
+     * newsletter, security, ...), or null when the sender did not say. The mail gate (expMailGate, called by
+     * eZMailTransport::send()) sends optional mail only to people who switched its category on and adds the footer,
+     * the unsubscribe link and the List-Unsubscribe headers; mail without a category is sent as before.
+     *
+     * @return string|null
+     */
+    function category()
+    {
+        return $this->Category;
+    }
+
+    /**
+     * Declares the category of e-mail of this message (see category()); also written as the X-Exp-Mail-Category
+     * header. Optional: a message without a category is sent as before.
+     *
+     * @param string|null $identifier
+     */
+    function setCategory( $identifier )
+    {
+        $identifier = $identifier === null ? null : preg_replace( '/[^a-z0-9_]/', '', strtolower( trim( (string)$identifier ) ) );
+        $this->Category = $identifier === '' ? null : $identifier;
+        if ( $this->Category !== null )
+            $this->setExtraHeader( 'X-Exp-Mail-Category', $this->Category );
+    }
+
 /*
 //        $subj = "=?$iso?B?" . trim( chunk_split( base64_encode( $subj ))) . "?=";
 */
@@ -1215,6 +1377,11 @@ class eZMail
     public $TextCodec;
     public $MessageID;
     public $MIMEVersion;
+    /// The category of e-mail (setCategory()), null when not declared
+    public $Category = null;
+    /// The text and the HTML of a multipart/alternative body (expMailTemplateBody::setAlternative()), null otherwise:
+    /// the mail gate adds its footer to both parts and builds the body again
+    public $AlternativeParts = null;
 
     /**
      * Contains an object of type ezcMail, which is used to store the

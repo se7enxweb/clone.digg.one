@@ -2,7 +2,10 @@
 /**
  * File containing the eZDebug class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commits fbbd333a85, e20570a7ad, b7832d110e, e39dde30ff), Copyright (C) Mugo Web, GPL v2
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 4065ed16b3), Copyright (C) Mugo Web, GPL v2
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package lib
@@ -62,6 +65,8 @@ class eZDebug
     const LEVEL_TIMING_POINT = 4;
     const LEVEL_DEBUG = 5;
     const LEVEL_STRICT = 6;
+    /// PHP deprecations (E_DEPRECATED, E_USER_DEPRECATED) and writeDeprecated(): written to deprecated.log, counted, not kept for the report
+    const LEVEL_DEPRECATED = 7;
 
     const SHOW_NOTICE = 1; // 1 << (EZ_LEVEL_NOTICE - 1)
     const SHOW_WARNING = 2; // 1 << (EZ_LEVEL_WARNING - 1)
@@ -69,7 +74,8 @@ class eZDebug
     const SHOW_TIMING_POINT = 8; // 1 << (EZ_LEVEL_TIMING_POINT - 1)
     const SHOW_DEBUG = 16; // 1 << (EZ_LEVEL_DEBUG - 1)
     const SHOW_STRICT = 32; // 1 << (EZ_LEVEL_STRICT - 1)
-    const SHOW_ALL = 63; // EZ_SHOW_NOTICE | EZ_SHOW_WARNING | EZ_SHOW_ERROR | EZ_SHOW_TIMING_POINT | EZ_SHOW_DEBUG | EZ_SHOW_STRICT
+    const SHOW_DEPRECATED = 64; // 1 << (EZ_LEVEL_DEPRECATED - 1)
+    const SHOW_ALL = 127; // EZ_SHOW_NOTICE | EZ_SHOW_WARNING | EZ_SHOW_ERROR | EZ_SHOW_TIMING_POINT | EZ_SHOW_DEBUG | EZ_SHOW_STRICT | SHOW_DEPRECATED
 
     const HANDLE_NONE = 0;
     const HANDLE_FROM_PHP = 1;
@@ -79,8 +85,21 @@ class eZDebug
     const OUTPUT_MESSAGE_SCREEN = 1;
     const OUTPUT_MESSAGE_STORE = 2;
 
-    const MAX_LOGFILE_SIZE = 204800; // 200*1024
+    /// Without site.ini [FileSettings] LogFileMaxSize (and EZPUBLISH_LOG_MAX_FILE_SIZE): 2 MB, was 200 KB
+    const MAX_LOGFILE_SIZE = 2097152; // 2*1024*1024
     const MAX_LOGROTATE_FILES = 3;
+
+    /// Where the log files go unless setLogDirectory() names the log directory of the site
+    const DEFAULT_LOG_DIR = 'var/log/';
+
+    /// The entry flushLogRepeats() writes; readers of the log files (expSetupLog) match it
+    const REPEAT_MESSAGE = 'The entry above was written %d more %s, the last at %s';
+
+    /// See setLogContext()
+    protected static $LogContext = '';
+    /// Per log file while a context is set: the last entry written and how often it came again
+    protected static $LogRepeat = array();
+    protected static $LogContextShutdown = false;
 
     const XDEBUG_SIGNATURE = '--XDEBUG--';
 
@@ -93,7 +112,8 @@ class eZDebug
                                       self::LEVEL_WARNING => array(),
                                       self::LEVEL_ERROR => array(),
                                       self::LEVEL_DEBUG => array(),
-                                      self::LEVEL_STRICT => array() );
+                                      self::LEVEL_STRICT => array(),
+                                      self::LEVEL_DEPRECATED => array() );
 
         $this->OutputFormat = array( self::LEVEL_NOTICE => array( "color" => "green",
                                                                'style' => 'notice',
@@ -118,7 +138,11 @@ class eZDebug
                                      self::LEVEL_STRICT => array( "color" => "purple",
                                                               'style' => 'strict',
                                                               'xhtml-identifier' => 'ezdebug-first-strict',
-                                                              'name' => 'Strict' ) );
+                                                              'name' => 'Strict' ),
+                                     self::LEVEL_DEPRECATED => array( 'color' => 'gray',
+                                                              'style' => 'deprecated',
+                                                              'xhtml-identifier' => 'ezdebug-first-deprecated',
+                                                              'name' => 'Deprecated' ) );
         $this->LogFiles = array( self::LEVEL_NOTICE => array( "var/log/",
                                                            "notice.log" ),
                                  self::LEVEL_WARNING => array( "var/log/",
@@ -128,35 +152,45 @@ class eZDebug
                                  self::LEVEL_DEBUG => array( "var/log/",
                                                           "debug.log" ),
                                  self::LEVEL_STRICT => array( 'var/log/',
-                                                           'strict.log' ) );
+                                                           'strict.log' ),
+                                 self::LEVEL_DEPRECATED => array( 'var/log/',
+                                                           'deprecated.log' ) );
         $this->MessageTypes = array( self::LEVEL_NOTICE,
                                      self::LEVEL_WARNING,
                                      self::LEVEL_ERROR,
                                      self::LEVEL_TIMING_POINT,
                                      self::LEVEL_DEBUG,
-                                     self::LEVEL_STRICT );
+                                     self::LEVEL_STRICT,
+                                     self::LEVEL_DEPRECATED );
         $this->MessageNames = array( self::LEVEL_NOTICE => 'Notice',
                                      self::LEVEL_WARNING => 'Warning',
                                      self::LEVEL_ERROR => 'Error',
                                      self::LEVEL_TIMING_POINT => 'TimingPoint',
                                      self::LEVEL_DEBUG => 'Debug',
-                                     self::LEVEL_STRICT => 'Strict' );
+                                     self::LEVEL_STRICT => 'Strict',
+                                     self::LEVEL_DEPRECATED => 'Deprecated' );
         $this->LogFileEnabled = array( self::LEVEL_NOTICE => true,
                                        self::LEVEL_WARNING => true,
                                        self::LEVEL_ERROR => true,
                                        self::LEVEL_TIMING_POINT => true,
                                        self::LEVEL_DEBUG => true,
-                                       self::LEVEL_STRICT => true );
+                                       self::LEVEL_STRICT => true,
+                                       self::LEVEL_DEPRECATED => true );
         $this->AlwaysLog = array( self::LEVEL_NOTICE => false,
                                   self::LEVEL_WARNING => false,
                                   self::LEVEL_ERROR => true, // Error is on by default, due to its importance
                                   self::LEVEL_TIMING_POINT => false,
                                   self::LEVEL_DEBUG => false,
-                                  self::LEVEL_STRICT => false );
+                                  self::LEVEL_STRICT => false,
+                                  self::LEVEL_DEPRECATED => false );
         $this->GlobalLogFileEnabled = true;
         if ( isset( $GLOBALS['eZDebugLogFileEnabled'] ) )
         {
             $this->GlobalLogFileEnabled = $GLOBALS['eZDebugLogFileEnabled'];
+        }
+        if ( isset( $GLOBALS['eZDebugLogDir'] ) )
+        {
+            $this->applyLogDirectory( $GLOBALS['eZDebugLogDir'] );
         }
         $this->ShowTypes = self::SHOW_ALL;
         $this->HandleType = self::HANDLE_NONE;
@@ -178,11 +212,25 @@ class eZDebug
                                       self::LEVEL_WARNING => array(),
                                       self::LEVEL_ERROR => array(),
                                       self::LEVEL_DEBUG => array(),
-                                      self::LEVEL_STRICT => array() );
+                                      self::LEVEL_STRICT => array(),
+                                      self::LEVEL_DEPRECATED => array() );
         $this->TimeAccumulatorList = array();
         $this->TimeAccumulatorGroupList = array();
         $this->topReportsList = array();
         $this->bottomReportsList = array();
+        self::resetDeprecations();
+    }
+
+    /**
+     * Forgets the deprecations of the request so far: their count and which messages were written
+     * (writeDeprecated()). The web kernel calls it when a request starts, so a persistent worker whose
+     * warm-up saw deprecations still writes them in its requests.
+     *
+     * @return void
+     */
+    static function resetDeprecations()
+    {
+        unset( $GLOBALS['eZDebugDeprecatedCount'], $GLOBALS['eZDebugDeprecatedSeen'] );
     }
 
     /*!
@@ -191,6 +239,50 @@ class eZDebug
     function messageName( $messageType )
     {
         return $this->MessageNames[$messageType];
+    }
+
+    /**
+     * Sets the directory of the log files for the rest of the request: the log directory of the site when
+     * site.ini [FileSettings] UseGlobalLogDir is disabled (eZUpdateDebugLogDirectory()), var/log/ for false.
+     *
+     * The directory is kept in $GLOBALS, so that an instance created later writes there too, and a persistent worker
+     * that clears the globals between requests starts the next request with var/log/.
+     *
+     * @param string|false $logDir
+     * @return void
+     */
+    static function setLogDirectory( $logDir )
+    {
+        $GLOBALS['eZDebugLogDir'] = $logDir;
+        if ( isset( $GLOBALS['eZDebugGlobalInstance'] ) && $GLOBALS['eZDebugGlobalInstance'] instanceof eZDebug )
+        {
+            $GLOBALS['eZDebugGlobalInstance']->applyLogDirectory( $logDir );
+        }
+    }
+
+    /**
+     * The directory the log files are written to, with a trailing slash; eZLog writes its default logs there too.
+     *
+     * @return string
+     */
+    function logDirectory()
+    {
+        return $this->LogFiles[self::LEVEL_ERROR][0];
+    }
+
+    /**
+     * Writes every log file of this instance into $logDir, var/log/ for false or an empty string.
+     *
+     * @param string|false $logDir
+     * @return void
+     */
+    protected function applyLogDirectory( $logDir )
+    {
+        $logDir = ( $logDir === false || $logDir === null || $logDir === '' ) ? self::DEFAULT_LOG_DIR : rtrim( $logDir, '/' ) . '/';
+        foreach ( array_keys( $this->LogFiles ) as $level )
+        {
+            $this->LogFiles[$level][0] = $logDir;
+        }
     }
 
     /**
@@ -258,6 +350,9 @@ class eZDebug
         if ( $type == $instance->HandleType )
             return $instance->HandleType;
 
+        // The handler eZDebug installed itself is removed here, and only that one: HANDLE_TO_PHP and HANDLE_NONE
+        // install nothing. Restoring once more for them took off the handler below eZDebug's (the application's,
+        // a persistent worker's or the test runner's), on every debug message written.
         if ( $instance->HandleType == self::HANDLE_FROM_PHP or $instance->HandleType == self::HANDLE_EXCEPTION )
             restore_error_handler();
         switch ( $type )
@@ -267,19 +362,10 @@ class eZDebug
                 set_error_handler( array( $instance, 'recursionProtectErrorHandler' ) );
             } break;
 
-            case self::HANDLE_TO_PHP:
-            {
-                restore_error_handler();
-            } break;
-
             case self::HANDLE_EXCEPTION:
             {
                 set_error_handler( array( $instance, 'exceptionErrorHandler' ) );
             } break;
-
-            case self::HANDLE_NONE:
-            {
-            }
         }
         $oldHandleType = $instance->HandleType;
         $instance->HandleType = $type;
@@ -310,7 +396,7 @@ class eZDebug
     {
         if ( $this->recursionFlag )
         {
-            print( "Fatal debug error: A recursion in debug error handler was detected, aborting debug message.<br/>" );
+            print( "Fatal debug error: A recursion in debug error handler was detected, aborting debug message.<br>" );
             $this->recursionFlag = false;
             return;
         }
@@ -330,8 +416,16 @@ class eZDebug
     {
         if ( error_reporting() == 0 ) // @ error-control operator is used
             return;
+        if ( !( error_reporting() & $errno ) ) // respect PHP error_reporting levels
+            return true;
         if ( !eZDebug::isDebugEnabled() )
-            return;
+        {
+            // With debug output off a PHP deprecation is still written when site.ini [DebugSettings]
+            // AlwaysLog[]=deprecated asks for it (and deprecated.log is in use); nothing else is.
+            $isDeprecation = ( $errno === E_DEPRECATED || $errno === E_USER_DEPRECATED );
+            if ( !$isDeprecation || !eZDebug::isDeprecatedLogEnabled() || !eZDebug::alwaysLogMessage( self::LEVEL_DEPRECATED ) )
+                return;
+        }
         $str = "$errstr in $errfile on line $errline";
         if ( empty( $GLOBALS['eZDebugPHPErrorNames'] ) )
         {
@@ -347,7 +441,8 @@ class eZDebug
                        E_USER_WARNING => 'E_USER_WARNING',
                        E_NOTICE => 'E_NOTICE',
                        E_USER_NOTICE => 'E_USER_NOTICE',
-                       E_STRICT => 'E_STRICT' );
+                       // E_STRICT => 'E_STRICT'
+		       );
             // Since PHP 5.2
             if ( defined('E_RECOVERABLE_ERROR') )
                 $GLOBALS['eZDebugPHPErrorNames'][E_RECOVERABLE_ERROR] = 'E_RECOVERABLE_ERROR';
@@ -379,10 +474,15 @@ class eZDebug
             case 'E_CORE_WARNING':
             case 'E_COMPILE_WARNING':
             case 'E_USER_WARNING':
+            {
+                $this->writeWarning( $str, 'PHP: ' . $errname );
+            } break;
+
             case 'E_DEPRECATED':
             case 'E_USER_DEPRECATED':
             {
-                $this->writeWarning( $str, 'PHP: ' . $errname );
+                // deprecated.log, once per message and request (a warning, as before, with DeprecatedLog=disabled)
+                $this->writeDeprecated( $str, 'PHP: ' . $errname );
             } break;
 
             case 'E_NOTICE':
@@ -534,6 +634,103 @@ class eZDebug
         }
     }
 
+    /**
+     * Writes a deprecation: PHP's E_DEPRECATED and E_USER_DEPRECATED (errorHandler()), or code that calls it.
+     *
+     * Deprecations used to be warnings, and PHP 8 raises many of them, often the same one hundreds of times in
+     * a request: every one was kept in memory for the debug report and listed in it. With site.ini
+     * [DebugSettings] DeprecatedLog=enabled (the default) a deprecation is written to var/log/deprecated.log
+     * instead, each distinct message once per request, and only counted: deprecatedCount(), the debug bar's
+     * summary, and the warning count (eZDebugWarningCount) it always was part of. Nothing is kept for the
+     * report. With DeprecatedLog=disabled it is a warning, as before.
+     *
+     * It is written while debug output is on, or with AlwaysLog[]=deprecated also while it is off.
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commits fbbd333a85, e20570a7ad, b7832d110e),
+     * Copyright (C) Mugo Web, GPL v2.
+     *
+     * @param mixed $string the message; an array or object is dumped
+     * @param string $label where it came from
+     * @param string $backgroundClass
+     * @return void
+     */
+    static function writeDeprecated( $string, $label = "", $backgroundClass = "" )
+    {
+        if ( !eZDebug::isDeprecatedLogEnabled() )
+        {
+            eZDebug::writeWarning( $string, $label, $backgroundClass );
+            return;
+        }
+
+        $alwaysLog = eZDebug::alwaysLogMessage( self::LEVEL_DEPRECATED );
+        $enabled = eZDebug::isDebugEnabled();
+        if ( !$alwaysLog and !$enabled )
+            return;
+
+        $show = eZDebug::showMessage( self::SHOW_DEPRECATED );
+        if ( !$alwaysLog and !$show )
+            return;
+
+        if ( is_object( $string ) || is_array( $string ) )
+            $string = eZDebug::dumpVariable( $string );
+        $string = (string)$string;
+
+        // Counted every time, as a deprecation and, as before, as a warning
+        if ( !isset( $GLOBALS['eZDebugDeprecatedCount'] ) )
+            $GLOBALS['eZDebugDeprecatedCount'] = 0;
+        ++$GLOBALS['eZDebugDeprecatedCount'];
+        $GLOBALS['eZDebugWarning'] = true;
+        if ( !isset( $GLOBALS['eZDebugWarningCount'] ) )
+            $GLOBALS['eZDebugWarningCount'] = 0;
+        ++$GLOBALS['eZDebugWarningCount'];
+
+        // Written once per message and request. Kept in $GLOBALS, which a persistent worker (Velocity) gives
+        // back as it was before the request, so nothing is carried into the next one; reset() empties it too.
+        $key = md5( $label . "\0" . $string );
+        if ( isset( $GLOBALS['eZDebugDeprecatedSeen'][$key] ) )
+            return;
+        $GLOBALS['eZDebugDeprecatedSeen'][$key] = true;
+
+        $debug = eZDebug::instance();
+        if ( $debug->HandleType == self::HANDLE_TO_PHP )
+        {
+            // If we get here only because of $alwaysLog we should not trigger a PHP error
+            if ( $enabled and $show )
+            {
+                if ( $label )
+                    $string = "$label: $string";
+                trigger_error( $string, E_USER_DEPRECATED );
+            }
+        }
+        else
+        {
+            // write() keeps no LEVEL_DEPRECATED entry for the report; it only writes the file
+            $debug->write( $string, self::LEVEL_DEPRECATED, $label, $backgroundClass, $alwaysLog );
+        }
+    }
+
+    /**
+     * How many deprecations this request wrote (or would have, but for the once-per-message rule), see
+     * writeDeprecated(). 0 with DeprecatedLog=disabled: they are warnings then.
+     *
+     * @return int
+     */
+    static function deprecatedCount()
+    {
+        return isset( $GLOBALS['eZDebugDeprecatedCount'] ) ? (int)$GLOBALS['eZDebugDeprecatedCount'] : 0;
+    }
+
+    /**
+     * Whether deprecations go to deprecated.log (site.ini [DebugSettings] DeprecatedLog, passed in by
+     * updateSettings() as 'deprecated-log'); true until the settings say otherwise.
+     *
+     * @return bool
+     */
+    static function isDeprecatedLogEnabled()
+    {
+        return !isset( $GLOBALS['eZDebugDeprecatedLog'] ) || $GLOBALS['eZDebugDeprecatedLog'];
+    }
+
     /*!
       \static
       Writes a debug error.
@@ -568,7 +765,7 @@ class eZDebug
             {
                 if ( $label )
                     $string = "$label: $string";
-                trigger_error( $string, E_USER_ERROR );
+                eZFatalUserError::raise( $string );
             }
         }
         else
@@ -647,8 +844,8 @@ class eZDebug
     }
 
     /*!
-     Enables/disables the use of external CSS. If false a <style> tag is output
-     before the debug list. Default is to use internal css.
+     Enables/disables the use of external CSS. If false the classic HTML report links
+     design/standard/stylesheets/debug.css itself; true means the design loads it.
     */
     static function setUseExternalCSS( $use )
     {
@@ -690,7 +887,10 @@ class eZDebug
                      "MemoryUsage" => $usedMemory );
         $debug->TimePoints[] = $tp;
         $desc = "Timing Point: $description";
-        foreach ( array( self::LEVEL_NOTICE, self::LEVEL_WARNING, self::LEVEL_ERROR, self::LEVEL_DEBUG, self::LEVEL_STRICT ) as $lvl )
+        // The last timing point is written before the first message of a request as context, into debug.log
+        // only: in error.log, warning.log and notice.log it counted as an entry of its own, a "Timing Point:
+        // Module start" line with no problem in it ahead of every first error, warning or notice.
+        foreach ( array( self::LEVEL_DEBUG ) as $lvl )
         {
             if ( isset( $debug->TmpTimePoints[$lvl] ) )
                 $debug->TmpTimePoints[$lvl] = array();
@@ -724,6 +924,7 @@ class eZDebug
             case self::LEVEL_DEBUG:
             case self::LEVEL_TIMING_POINT:
             case self::LEVEL_STRICT:
+            case self::LEVEL_DEPRECATED:
                 break;
 
             default:
@@ -740,7 +941,8 @@ class eZDebug
             $fileName = $files[$verbosityLevel];
         if ( $this->MessageOutput & self::OUTPUT_MESSAGE_STORE or $alwaysLog )
         {
-            if ( ! eZDebug::isLogOnlyEnabled() and $enabled )
+            // A deprecation is only written to its log file, never kept for the report (writeDeprecated())
+            if ( ! eZDebug::isLogOnlyEnabled() and $enabled and $verbosityLevel !== self::LEVEL_DEPRECATED )
             {
                 $ip = eZSys::clientIP();
                 if ( !$ip )
@@ -792,7 +994,8 @@ class eZDebug
             self::setMaxLogSize( (int)EZPUBLISH_LOG_MAX_FILE_SIZE );
             return (int)EZPUBLISH_LOG_MAX_FILE_SIZE;
         }
-        return self::MAX_LOGFILE_SIZE;
+        $fromINI = class_exists( 'eZLog' ) ? eZLog::fileSetting( 'LogFileMaxSize', 1 ) : null;
+        return $fromINI !== null ? $fromINI : self::MAX_LOGFILE_SIZE;
     }
 
     /*!
@@ -814,12 +1017,13 @@ class eZDebug
         {
             return $GLOBALS['eZDebugMaxLogrotateFiles'];
         }
-        else if ( defined( 'EZPUBLISH_LOG_MAX_FILE_SIZE' ) )
+        else if ( defined( 'EZPUBLISH_LOG_ROTATE_FILES' ) )
         {
             self::setLogrotateFiles( (int)EZPUBLISH_LOG_ROTATE_FILES );
             return (int)EZPUBLISH_LOG_ROTATE_FILES;
         }
-        return self::MAX_LOGROTATE_FILES;
+        $fromINI = class_exists( 'eZLog' ) ? eZLog::fileSetting( 'LogFileRotateCount', 0 ) : null;
+        return $fromINI !== null ? $fromINI : self::MAX_LOGROTATE_FILES;
     }
 
     /*!
@@ -831,20 +1035,27 @@ class eZDebug
         $GLOBALS['eZDebugMaxLogrotateFiles'] = $files;
     }
 
-    /*!
-     \static
-     Rotates logfiles so the current logfile is backed up,
-     old rotate logfiles are rotated once more and those that
-     exceed maxLogrotateFiles() will be removed.
-     Rotated files will get the extension .1, .2 etc.
-    */
-    static function rotateLog( $fileName )
+    /**
+     * Rotates a log file as eZLog::rotateLog() does (expLogRotator), keeping maxLogrotateFiles() archives.
+     *
+     * @param string $fileName
+     * @param int $minSize rotate only when the file is still larger than this under the lock (0: always)
+     * @return bool|null true when rotated (or another process did meanwhile), false when not (also when no longer bigger than $minSize), null when switched off
+     */
+    static function rotateLog( $fileName, $minSize = 0 )
     {
         $maxLogrotateFiles = eZDebug::maxLogrotateFiles();
         if ( $maxLogrotateFiles == 0 )
         {
-            return;
+            return null;
         }
+        if ( class_exists( 'expLogRotator' ) )
+        {
+            $compress = class_exists( 'eZLog' ) ? eZLog::compressArchives() : false;
+            $result = expLogRotator::rotate( $fileName, $maxLogrotateFiles, array( 'compress' => $compress, 'minSize' => (int)$minSize ) );
+            return $result['ok'] || $result['error'] === 'moved';
+        }
+        // A process that loaded its classes before expLogRotator existed (a long running worker)
         for ( $i = $maxLogrotateFiles; $i > 0; --$i )
         {
             $logRotateName = $fileName . '.' . $i;
@@ -856,16 +1067,13 @@ class eZDebug
                 }
                 else
                 {
-                    $newLogRotateName = $fileName . '.' . ($i + 1);
-                    eZFile::rename( $logRotateName, $newLogRotateName );
+                    @rename( $logRotateName, $fileName . '.' . ( $i + 1 ) );
                 }
             }
         }
         if ( file_exists( $fileName ) )
         {
-            $newLogRotateName = $fileName . '.' . 1;
-            eZFile::rename( $fileName, $newLogRotateName );
-            return true;
+            return @rename( $fileName, $fileName . '.1' );
         }
         return false;
     }
@@ -889,14 +1097,32 @@ class eZDebug
         {
             eZDir::mkdir( $logDir, false, true );
         }
-        $oldumask = @umask( 0 );
+        $oldumask = @umask( eZFile::creationUmask() );
         clearstatcache( true, $fileName );
         $fileExisted = file_exists( $fileName );
         if ( $fileExisted and
              filesize( $fileName ) > eZDebug::maxLogSize() )
         {
-            if ( eZDebug::rotateLog( $fileName ) )
-                $fileExisted = false;
+            if ( eZDebug::rotateLog( $fileName, eZDebug::maxLogSize() ) )
+                $fileExisted = file_exists( $fileName );
+        }
+        $text = $string;
+        if ( self::$LogContext !== '' )
+        {
+            // While a setup runs, an entry the same as the one before it in this
+            // file is counted instead of written again; the count follows it as
+            // one entry when something else is written or the setup ends.
+            if ( isset( self::$LogRepeat[$fileName] ) && self::$LogRepeat[$fileName]['string'] === $string )
+            {
+                self::$LogRepeat[$fileName]['count']++;
+                self::$LogRepeat[$fileName]['last'] = date( 'H:i:s' );
+                @umask( $oldumask );
+                eZDebug::setHandleType( $oldHandleType );
+                return;
+            }
+            self::flushLogRepeats( $fileName );
+            self::$LogRepeat[$fileName] = array( 'string' => $string, 'count' => 0, 'last' => '' );
+            $text .= "\n    (" . self::$LogContext . ")";
         }
         $logFile = @fopen( $fileName, "a" );
         if ( $logFile )
@@ -905,14 +1131,16 @@ class eZDebug
             $ip = eZSys::clientIP();
             if ( !$ip )
                 $ip = eZSys::serverVariable( 'HOSTNAME', true );
-            $notice = "[ " . $time . " ] [" . $ip . "] " . $string . "\n";
+            // The request's full address (or a script's command line) after the client IP, so a logged
+            // problem can be repeated: eZLog::requestContext()
+            $notice = "[ " . $time . " ] [" . $ip . "] [" . ( class_exists( "eZLog" ) ? eZLog::siteAccessName() . "] [" . eZLog::requestContext() : "-] [" ) . "] " . $text . "\n";
             @fwrite( $logFile, $notice );
             @fclose( $logFile );
             if ( !$fileExisted )
             {
                 $ini = eZINI::instance();
                 $permissions = octdec( $ini->variable( 'FileSettings', 'LogFilePermissions' ) );
-                @chmod( $fileName, $permissions );
+                @chmod( $fileName, eZFile::fileMode( $permissions ) );
             }
             @umask( $oldumask );
         }
@@ -931,6 +1159,58 @@ class eZDebug
             }
         }
         eZDebug::setHandleType( $oldHandleType );
+    }
+
+    /**
+     * What is running, appended to every entry written to a log file until it
+     * is set to '' again: a setup sets its run id and step here, so each entry
+     * it causes in error.log says which run and step it came from. While it is
+     * set, identical entries in a row are written once, with their count.
+     *
+     * @param string $context
+     */
+    static function setLogContext( $context )
+    {
+        self::flushLogRepeats();
+        self::$LogContext = trim( str_replace( array( "\r", "\n" ), ' ', (string)$context ) );
+        if ( self::$LogContext !== '' && self::$LogContextShutdown !== eZExecution::requestKey() )
+        {
+            // A setup that ends in a fatal error still gets its last count written
+            register_shutdown_function( array( 'eZDebug', 'flushLogRepeats' ) );
+            // per request: a Velocity worker runs and forgets the shutdown functions at the end of each one
+            self::$LogContextShutdown = eZExecution::requestKey();
+        }
+    }
+
+    /** @return string the context setLogContext() set, '' when none */
+    static function logContext()
+    {
+        return self::$LogContext;
+    }
+
+    /**
+     * Writes how often the last entry of each log file (or of $fileName only)
+     * was repeated, when it was.
+     *
+     * @param string|null $fileName
+     */
+    static function flushLogRepeats( $fileName = null )
+    {
+        foreach ( self::$LogRepeat as $file => $repeat )
+        {
+            if ( $fileName !== null && $file !== $fileName )
+                continue;
+            unset( self::$LogRepeat[$file] );
+            if ( $repeat['count'] < 1 )
+                continue;
+            $ip = eZSys::clientIP();
+            if ( !$ip )
+                $ip = eZSys::serverVariable( 'HOSTNAME', true );
+            $line = "[ " . date( "M d Y H:i:s" ) . " ] [" . $ip . "] [" . ( class_exists( "eZLog" ) ? eZLog::siteAccessName() . "] [" . eZLog::requestContext() : "-] [" ) . "] eZDebug:\n" .
+                    sprintf( self::REPEAT_MESSAGE, $repeat['count'], $repeat['count'] === 1 ? 'time' : 'times', $repeat['last'] ) .
+                    ( self::$LogContext !== '' ? "\n    (" . self::$LogContext . ")" : '' ) . "\n";
+            @file_put_contents( $file, $line, FILE_APPEND );
+        }
     }
 
     /*!
@@ -1031,6 +1311,20 @@ class eZDebug
         }
 
         return false;
+    }
+
+    /**
+     * Whether this request's statistics are collected: the accumulators (page time, SQL statements and their time)
+     * and the render statistics (expRenderStats: view cache, cache-blocks, the template tree). True with debug output
+     * on, and also without it for a user one of site.ini [DebugSettings] CollectStatsPolicyList[] matches
+     * (expRenderStats::checkCollectByPolicy()), for a tool of theirs to show; nothing is printed then and no message
+     * is kept.
+     *
+     * @return bool
+     */
+    static function isCollecting()
+    {
+        return !empty( $GLOBALS['eZDebugEnabled'] ) || !empty( $GLOBALS['eZDebugCollect'] );
     }
 
     /*!
@@ -1156,6 +1450,12 @@ class eZDebug
             $GLOBALS['eZDebugLogOnly'] = ( $settings['log-only'] == 'enabled' );
         }
 
+        // site.ini [DebugSettings] DeprecatedLog: deprecations to deprecated.log (enabled), or as warnings (disabled)
+        if ( isset( $settings['deprecated-log'] ) )
+        {
+            $GLOBALS['eZDebugDeprecatedLog'] = is_bool( $settings['deprecated-log'] ) ? $settings['deprecated-log'] : ( $settings['deprecated-log'] !== 'disabled' );
+        }
+
         $GLOBALS['eZDebugAllowedByIP'] = ( isset( $settings['debug-by-ip'] ) && $settings['debug-by-ip'] ) ? self::isAllowedByCurrentIP( $settings['debug-ip-list'] ) : true;
 
         // updateSettings is meant to be called before the user session is started
@@ -1168,6 +1468,14 @@ class eZDebug
 
         $GLOBALS['eZDebugAllowed'] = $GLOBALS['eZDebugAllowedByIP'];
         $GLOBALS['eZDebugEnabled'] = $settings['debug-enabled'] && $GLOBALS['eZDebugAllowedByIP'];
+        // collecting without output is decided per request, after the user is known (expRenderStats::checkCollectByPolicy())
+        $GLOBALS['eZDebugCollect'] = false;
+
+        // A page a static publishing build fetches from this server, with its signed header (expStaticBuildSignature):
+        // no debug output, as a visitor outside DebugIPList[] sees it. It only ever turns debug output off.
+        // class_exists: a Velocity worker started before the class was added keeps the debug settings as they are.
+        if ( class_exists( 'expStaticBuildSignature' ) && expStaticBuildSignature::noDebugRequested() )
+            expStaticBuildSignature::applyNoDebug();
 
         eZDebug::setHandleType( $oldHandleType );
     }
@@ -1218,7 +1526,9 @@ class eZDebug
 
     /*!
       \static
-      Prints the debug report
+      Prints the debug report, or returns it as a string when \a $returnReport is true.
+      With \a $newWindow the report is written to var/cache/debug.html and a script that
+      opens it in a window of its own is printed.
     */
     static function printReport( $newWindow = false, $as_html = true, $returnReport = false,
                            $allowedDebugLevels = false, $useAccumulators = true, $useTiming = true, $useIncludedFiles = false )
@@ -1227,7 +1537,9 @@ class eZDebug
             return null;
 
         $debug = self::instance();
-        $report = $debug->printReportInternal( $as_html, $returnReport & $newWindow, $allowedDebugLevels, $useAccumulators, $useTiming, $useIncludedFiles );
+        // The report is needed as a string both to return it and to write it to the file the new window opens;
+        // printReportInternal() prints it only when it is not asked to return it.
+        $report = $debug->printReportInternal( $as_html, $returnReport || $newWindow, $allowedDebugLevels, $useAccumulators, $useTiming, $useIncludedFiles );
 
         if ( $newWindow == true )
         {
@@ -1267,7 +1579,7 @@ class eZDebug
 // -->
 </script>
 " );
-            $header = "<!DOCTYPE html><html><head><title>eZ debug</title></head><body>";
+            $header = "<!DOCTYPE html><html><head><title>Exp Debug</title></head><body>";
             $footer = "</body></html>";
             $fullPage = ezpEvent::getInstance()->filter( 'response/output', $header . $report . $footer );
             file_put_contents( $debugFilePath, $fullPage );
@@ -1312,7 +1624,7 @@ class eZDebug
     */
     static function createAccumulatorGroup( $key, $name = false )
     {
-        if ( !eZDebug::isDebugEnabled() )
+        if ( !eZDebug::isCollecting() )
             return;
         if ( $name == '' or
              $name === false )
@@ -1331,7 +1643,7 @@ class eZDebug
     */
     static function createAccumulator( $key, $inGroup = false, $name = false )
     {
-        if ( !eZDebug::isDebugEnabled() )
+        if ( !eZDebug::isCollecting() )
             return;
         if ( $name == '' or
              $name === false )
@@ -1359,7 +1671,7 @@ class eZDebug
     */
     static function accumulatorStart( $key, $inGroup = false, $name = false, $recursive = false )
     {
-        if ( !eZDebug::isDebugEnabled() )
+        if ( !eZDebug::isCollecting() )
             return;
         $startTime = microtime( true );
         $debug = eZDebug::instance();
@@ -1387,7 +1699,7 @@ class eZDebug
     */
     static function accumulatorStop( $key, $recursive = false )
     {
-        if ( !eZDebug::isDebugEnabled() )
+        if ( !eZDebug::isCollecting() )
             return;
         $stopTime = microtime( true );
         $debug = eZDebug::instance();
@@ -1423,6 +1735,17 @@ class eZDebug
     function printReportInternal( $as_html = true, $returnReport = true, $allowedDebugLevels = false,
                                   $useAccumulators = true, $useTiming = true, $useIncludedFiles = false )
     {
+        // The HTML report is the "Exp Debug" bar (lib/ezutils/classes/expdebugbarreport.php): a pinned bar
+        // with a summary and a tabbed panel over the same sections. Loaded by path, so a server whose
+        // workers kept an older autoload array still finds it; without the file the classic report below.
+        if ( $as_html && $this->UseDebugBar )
+        {
+            if ( !class_exists( 'expDebugBarReport', false ) && is_file( __DIR__ . '/expdebugbarreport.php' ) )
+                require_once __DIR__ . '/expdebugbarreport.php';
+            if ( class_exists( 'expDebugBarReport', false ) )
+                return expDebugBarReport::render( $this, $returnReport, $allowedDebugLevels, $useAccumulators, $useTiming, $useIncludedFiles );
+        }
+
         $reportStart = microtime( true );
 
         if ( isset( $GLOBALS['eZDebugStyles'] ) )
@@ -1477,20 +1800,31 @@ class eZDebug
         }
 
         if ( $as_html )
-        {
-            echo "<div id=\"debug\"><h2>eZ debug</h2>";
+	{
+	    $ini = eZINI::instance();
+
+	    if( $ini->variable( 'DebugSettings', 'DebugByUser' ) == 'enabled' )
+	    {
+	        $byUser = " (By User)";
+	    } else {
+	        $byUser = false;
+	    }
+	    if( $ini->variable( 'DebugSettings', 'DebugByIP' ) == 'enabled' )
+	    {
+	        $byIP = " (By IP Address)";
+	    } else {
+	        $byIP = false;
+	    }
+
+            echo "<div id=\"debug\"><h2><a href=\"#debug-end\">Exp Debug " . $byUser . $byIP . "</a></h2>";
+            echo "<div id=\"debug-details\">";
 
             if ( !$this->UseCSS )
             {
-                echo "<style type='text/css'>
-                <!--
-                ";
-                readfile( 'design/standard/stylesheets/debug.css' );
-                echo "
--->
-</style>";
+                $wwwDir = eZSys::wwwDir();
+                echo "<link rel=\"stylesheet\" type=\"text/css\" href=\"$wwwDir/design/standard/stylesheets/debug.css\">\n";
             }
-            echo "<table title='Table for actual debug output, shows notices, warnings and errors'>";
+            echo "<table id='main-debug-table' title='Table for actual debug output, shows notices, warnings and errors'>";
         }
 
         $this->printTopReportsList();
@@ -1524,16 +1858,16 @@ class eZDebug
                 $pre = ($bgclass != '' ? " class='$bgclass'" : '');
                 if ( $as_html )
                 {
-                    $label = htmlspecialchars( $label );
+                    $label = htmlspecialchars( (string)$label, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
 
                     $contents = '';
                     if ( extension_loaded( 'xdebug' ) && ( strncmp( self::XDEBUG_SIGNATURE, $debug['String'], strlen( self::XDEBUG_SIGNATURE ) ) === 0 ) )
                         $contents = substr( $debug['String'], strlen( self::XDEBUG_SIGNATURE ) );
                     else
-                        $contents = htmlspecialchars( $debug['String'] );
+                        $contents = htmlspecialchars( (string)$debug['String'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
 
-                    echo "<tr class='$style'><td class='debugheader'$identifierText><b><span>$name:</span> $label</b></td>
-                                    <td class='debugheader' style=\"text-align:right;\">$time</td></tr>
+                    echo "<tr class='$style'><td class='debugheader debuglabel'$identifierText><span>$name:</span> $label</td>
+                                    <td class='debugheader debugtime'>$time</td></tr>
                                     <tr><td colspan='2'><pre$pre>" .  $contents . "</pre></td></tr>";
                 }
                 else
@@ -1549,7 +1883,7 @@ class eZDebug
 
             // Resources we always print out, just like log messages
 
-            echo "<h3>Main resources:</h3>";
+            echo "<div id='main-resources'><h3>Main resources:</h3>";
             echo "<table id='debug_resources' title='Most important resource consumption indicators'>";
         }
         if ( $as_html )
@@ -1594,14 +1928,14 @@ class eZDebug
         }
         if ( $as_html )
         {
-            echo "</table>";
+            echo "</table></div>";
         }
 
         if ( $useTiming )
         {
             if ( $as_html )
             {
-                echo "<h3>Timing points:</h3>";
+                echo "<div id='timing-points'><h3>Timing points:</h3>";
                 echo "<table id='timingpoints' title='Timing point stats'><tr><th>Checkpoint</th><th>Start (sec)</th><th>Duration (sec)</th><th>Memory at start (KB)</th><th>Memory used (KB)</th></tr>";
             }
 
@@ -1641,8 +1975,8 @@ class eZDebug
                 if ( $as_html )
                 {
                     echo "<tr class='data'><td>" . $point["Description"] . "</td>
-                          <td style=\"text-align:right;\">$elapsed</td><td style=\"text-align:right;\">$relElapsed</td>
-                          <td style=\"text-align:right;\">$memory</td><td style=\"text-align:right;\">$relMemory</td></tr>";
+                          <td class='num'>$elapsed</td><td class='num'>$relElapsed</td>
+                          <td class='num'>$memory</td><td class='num'>$relMemory</td></tr>";
                 }
                 else
                 {
@@ -1652,7 +1986,7 @@ class eZDebug
 
             if ( $as_html )
             {
-                echo "</table>";
+                echo "</table></div>";
             }
         }
 
@@ -1693,7 +2027,7 @@ class eZDebug
 
             if ( $as_html )
             {
-                echo "<h3>Time accumulators:</h3>";
+                echo "<div id='time-accumulators'><h3>Time accumulators:</h3>";
                 echo "<table id='timeaccumulators' title='Detailed list of time accumulators'><tr><th>&nbsp;Accumulator</th><th>&nbsp;Duration (sec)</th><th>&nbsp;Duration (%)</th><th>&nbsp;Count</th><th>&nbsp;Average (sec)</th></tr>";
             }
 
@@ -1705,7 +2039,7 @@ class eZDebug
                      !array_key_exists( 'time_data', $group ) )
                     continue;
                 if ( $as_html )
-                    echo "<tr class='group'><td><b>$groupName</b></td>";
+                    echo "<tr class='group'><td class='groupname'>$groupName</td>";
                 else
                     echo "Group " . $styles['mark'] . "$groupName:" . $styles['mark-end'] . " ";
                 if ( array_key_exists( 'time_data', $group ) )
@@ -1717,10 +2051,10 @@ class eZDebug
                     $groupAverage = number_format( ( $groupData['time'] / $groupData['count'] ), $this->TimingAccuracy );
                     if ( $as_html )
                     {
-                        echo ( "<td style=\"text-align:right;\"><i>$groupElapsed</i></td>".
-                               "<td style=\"text-align:right;\"><i>$groupPercent</i></td>".
-                               "<td style=\"text-align:right;\"><i>$groupCount</i></td>".
-                               "<td style=\"text-align:right;\"><i>$groupAverage</i></td>" );
+                        echo ( "<td class='num'>$groupElapsed</td>".
+                               "<td class='num'>$groupPercent</td>".
+                               "<td class='num'>$groupCount</td>".
+                               "<td class='num'>$groupAverage</td>" );
                     }
                     else
                     {
@@ -1756,10 +2090,10 @@ class eZDebug
                     {
                         echo ( "<tr class='data'>" .
                                          "<td>$childName</td>" .
-                                         "<td style=\"text-align:right;\">$childElapsed</td>" .
-                                         "<td style=\"text-align:right;\">$childPercent</td>" .
-                                         "<td style=\"text-align:right;\">$childCount</td>" .
-                                         "<td style=\"text-align:right;\">$childAverage</td>" .
+                                         "<td class='num'>$childElapsed</td>" .
+                                         "<td class='num'>$childPercent</td>" .
+                                         "<td class='num'>$childCount</td>" .
+                                         "<td class='num'>$childAverage</td>" .
                                          "</tr>" );
                     }
                     else
@@ -1772,7 +2106,7 @@ class eZDebug
             if ( $as_html )
             {
                 echo "<tr><td colspan=\"5\">Note: percentages do not add up to 100% because some accumulators overlap</td></tr>";
-                echo "</table>";
+                echo "</table></div>";
             }
         }
 
@@ -1780,7 +2114,7 @@ class eZDebug
         {
             if ( $as_html )
             {
-                echo "<h3>Included files:</h3><table id=\"debug_includes\" title='List of included php files used in the processing of this page'><tr><th>File</th></tr>";
+                echo "<div id='included-files'><h3>Included files:</h3><table id=\"debug_includes\" title='List of included php files used in the processing of this page'><tr><th>File</th></tr>";
             }
             else
             {
@@ -1803,8 +2137,8 @@ class eZDebug
             }
             if ( $as_html )
             {
-                echo "<tr><td><b>&nbsp;Number of files included: " . count( $phpFiles ) . "</b></td></tr>";
-                echo "</table>";
+                echo "<tr class='summary'><td>Number of files included: " . count( $phpFiles ) . "</td></tr>";
+                echo "</table></div>";
             }
         }
 
@@ -1814,9 +2148,60 @@ class eZDebug
         {
             $reportStop = microtime( true );
             $reportTime = number_format( $reportStop - $reportStart, 4 );
-            echo "<p><b>Time used to render debug report: $reportTime secs</b></p>";
+            echo "<p class='debugreporttime'>Time used to render debug report: $reportTime secs</p>";
 
             echo "</div>";
+            echo "</div>";
+            echo "<a id=\"debug-end\"></a>";
+
+            // The debug details open and close with a click on the header. "Keep open on reload" remembers
+            // the state in the browser's localStorage (exp-debug-keep, exp-debug-open); unticked, the details
+            // start closed on every page. Storage that throws (private windows, blocked site data) is ignored.
+            // The bar stays at the bottom of the window wherever the page is scrolled, and the details open
+            // as a panel above it that scrolls on its own. The rules are in design/standard/stylesheets/debug.css
+            // (linked above, or loaded by the design); the report carries no inline CSS.
+            echo "<script>
+(function () {
+  const header = document.querySelector('#debug h2 a');
+  const content = document.querySelector('#debug-details');
+  const anchor = null;
+  if (!header || !content) return;
+  document.body.classList.add('exp-debug-bar');
+  // The link's #debug-end jump would scroll the page away; the panel opens in place instead.
+  header.addEventListener('click', (e) => e.preventDefault());
+  const read = (key) => { try { return window.localStorage.getItem(key); } catch (e) { return null; } };
+  const write = (key, value) => { try { window.localStorage.setItem(key, value); } catch (e) {} };
+  const setOpen = (open) => {
+    header.classList.toggle('active', open);
+    content.classList.toggle('active', open);
+  };
+
+  const keepLabel = document.createElement('label');
+  keepLabel.className = 'debug-keep-open';
+  const keep = document.createElement('input');
+  keep.type = 'checkbox';
+  keep.checked = read('exp-debug-keep') === '1';
+  keepLabel.appendChild(keep);
+  keepLabel.appendChild(document.createTextNode(' Keep open on reload'));
+  header.parentNode.appendChild(keepLabel);
+
+  if (keep.checked && read('exp-debug-open') === '1') setOpen(true);
+
+  keep.addEventListener('change', () => {
+    write('exp-debug-keep', keep.checked ? '1' : '0');
+    write('exp-debug-open', keep.checked && content.classList.contains('active') ? '1' : '0');
+  });
+  header.addEventListener('click', () => {
+    setOpen(!content.classList.contains('active'));
+    const open = content.classList.contains('active');
+    if (keep.checked) write('exp-debug-open', open ? '1' : '0');
+    if (open && anchor) {
+        anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+})();
+</script>";
+
         }
 
         if ( $returnReport )
@@ -1904,7 +2289,34 @@ class eZDebug
         $ipAddresIPV4Pattern = "/^(([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+))(\/([0-9]+)$|$)/";
         $ipAddressIPV6Pattern = "/^((([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}:){6}:[0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}:){5}:([0-9A-Fa-f]{1,4}:)?[0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}:){4}:([0-9A-Fa-f]{1,4}:){0,2}[0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}:){3}:([0-9A-Fa-f]{1,4}:){0,3}[0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}:){2}:([0-9A-Fa-f]{1,4}:){0,4}[0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}:){6}((\b((25[0-5])|(1\d{2})|(2[0-4]\d)|(\d{1,2}))\b)\.){3}(\b((25[0-5])|(1\d{2})|(2[0-4]\d)|(\d{1,2}))\b))|(([0-9A-Fa-f]{1,4}:){0,5}:((\b((25[0-5])|(1\d{2})|(2[0-4]\d)|(\d{1,2}))\b)\.){3}(\b((25[0-5])|(1\d{2})|(2[0-4]\d)|(\d{1,2}))\b))|(::([0-9A-Fa-f]{1,4}:){0,5}((\b((25[0-5])|(1\d{2})|(2[0-4]\d)|(\d{1,2}))\b)\.){3}(\b((25[0-5])|(1\d{2})|(2[0-4]\d)|(\d{1,2}))\b))|([0-9A-Fa-f]{1,4}::([0-9A-Fa-f]{1,4}:){0,5}[0-9A-Fa-f]{1,4})|(::([0-9A-Fa-f]{1,4}:){0,6}[0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}:){1,7}:))(\/([0-9]+)$|$)$/";
 
+        // A request that asks for no debug report (X-Exp-Debug: off, sent by exp:benchmark) gets none, so it is
+        // measured as a visitor sees the page, cacheable. It can only switch the report off, never on.
+        if ( isset( $_SERVER['HTTP_X_EXP_DEBUG'] ) && strtolower( trim( (string)$_SERVER['HTTP_X_EXP_DEBUG'] ) ) === 'off' )
+            return false;
+
         $ipAddress = eZSys::clientIP();
+        $allowedIpList = is_array( $allowedIpList ) ? $allowedIpList : array();
+
+        // The list engine of the debug bar (kernel/classes/debugbar/expdebugbariplist.php): IPv4 and IPv6 CIDR,
+        // entries with a label and an expiry ("203.0.113.7/32 ; Laptop ; expires=2026-10-02T15:00"). The entry
+        // that matched is kept for the debug bar.
+        if ( class_exists( 'expDebugBarIPList' ) )
+        {
+            $match = expDebugBarIPList::match( $ipAddress ? $ipAddress : null, $allowedIpList, null, eZSys::isShellExecution() );
+            $GLOBALS['eZDebugIPMatch'] = $match;
+            return $match !== null;
+        }
+
+        // Without it: the address part of each line, an expired entry left out
+        $plainList = array();
+        foreach ( $allowedIpList as $itemToMatch )
+        {
+            $itemToMatch = self::ipListEntryAddress( $itemToMatch );
+            if ( $itemToMatch !== '' )
+                $plainList[] = $itemToMatch;
+        }
+        $allowedIpList = $plainList;
+
         if ( $ipAddress )
         {
             foreach( $allowedIpList as $itemToMatch )
@@ -1963,6 +2375,33 @@ class eZDebug
     }
 
     /**
+     * The address part of a DebugIPList[] line ("203.0.113.7/32 ; label ; expires=2026-10-02T15:00" gives
+     * "203.0.113.7/32"); '' when the entry has expired or its expiry cannot be read. A plain line is returned as it is.
+     *
+     * @param string $line
+     * @return string
+     */
+    private static function ipListEntryAddress( $line )
+    {
+        if ( !is_scalar( $line ) )
+            return '';
+        $line = trim( (string)$line );
+        if ( strpos( $line, ';' ) === false )
+            return $line;
+        $parts = array_map( 'trim', explode( ';', $line ) );
+        foreach ( array_slice( $parts, 1 ) as $part )
+        {
+            if ( preg_match( '/^expires\s*=\s*(.*)$/i', $part, $m ) )
+            {
+                $expires = strtotime( $m[1] );
+                if ( $expires === false || $expires <= time() )
+                    return '';
+            }
+        }
+        return $parts[0];
+    }
+
+    /**
      * Exception based error handler, very basic
      * @since 4.5
      * @throws ErrorException
@@ -2003,8 +2442,11 @@ class eZDebug
     /// How many places behind . should be displayed when showing percentages
     public $PercentAccuracy = 4;
 
-    /// Whether to use external CSS or output own CSS. True if external is to be used.
+    /// Whether the design loads debug.css itself (true) or the HTML report links it (false).
     public $UseCSS;
+
+    /// Whether the HTML report is the Exp Debug bar (expDebugBarReport); false prints the classic report.
+    public $UseDebugBar = true;
 
     /// Determines how messages are output (screen/log)
     public $MessageOutput;

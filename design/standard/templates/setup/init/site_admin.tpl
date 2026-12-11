@@ -49,9 +49,22 @@
                 {"The password is too short."|i18n("design/standard/setup/init")}
             </p>
         {/if}
+        {if eq( first_set( $password_too_common, 0 ), 1 )}
+            <p>
+                {"This password is well-known or too common, so anyone could guess it. Choose another one."|i18n("design/standard/setup/init")}
+            </p>
+        {/if}
     </blockquote>
 {/if}
 
+{if first_set( $demo_mode, false() )}
+    <blockquote class="note">
+        <h2>{"Demo mode"|i18n("design/standard/setup/init")}</h2>
+        <p>
+            {"The environment variable EXP_DEMO_MODE=1 marks this installation as a public demo: a well-known administrator password is accepted, and administrator passwords cannot be changed or reset later. Never use demo mode for a production site."|i18n("design/standard/setup/init")}
+        </p>
+    </blockquote>
+{/if}
 
 <fieldset>
 <legend>{"Administrator settings"|i18n("design/standard/setup/init")}:</legend>

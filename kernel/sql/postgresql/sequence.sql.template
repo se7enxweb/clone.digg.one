@@ -19,6 +19,12 @@ SELECT setval('ezcollab_profile_id_seq', max(id)) , 'ezcollab_profile' as tablen
 SELECT setval('ezcollab_simple_message_id_seq', max(id)) , 'ezcollab_simple_message' as tablename FROM ezcollab_simple_message;
 SELECT setval('ezcontent_translation_id_seq', max(id)) , 'ezcontent_translation' as tablename FROM ezcontent_translation;
 SELECT setval('ezcontentbrowsebookmark_id_seq', max(id)) , 'ezcontentbrowsebookmark' as tablename FROM ezcontentbrowsebookmark;
+SELECT setval('expbookmark_folder_id_seq', max(id)) , 'expbookmark_folder' as tablename FROM expbookmark_folder;
+SELECT setval('expapikey_id_seq', max(id)) , 'expapikey' as tablename FROM expapikey;
+SELECT setval('exppasskey_id_seq', max(id)) , 'exppasskey' as tablename FROM exppasskey;
+SELECT setval('expuser_session_id_seq', max(id)) , 'expuser_session' as tablename FROM expuser_session;
+SELECT setval('expuser_audit_id_seq', max(id)) , 'expuser_audit' as tablename FROM expuser_audit;
+SELECT setval('exphelp_feedback_id_seq', max(id)) , 'exphelp_feedback' as tablename FROM exphelp_feedback;
 SELECT setval('ezcontentbrowserecent_id_seq', max(id)) , 'ezcontentbrowserecent' as tablename FROM ezcontentbrowserecent;
 SELECT setval('ezcontentclass_id_seq', max(id)) , 'ezcontentclass' as tablename FROM ezcontentclass;
 SELECT setval('ezcontentclass_attribute_id_seq', max(id)) , 'ezcontentclass_attribute' as tablename FROM ezcontentclass_attribute;
@@ -79,3 +85,8 @@ SELECT setval('ezurlwildcard_id_seq', max(id)) , 'ezurlwildcard' as tablename FR
 -- Sequence preparation end
 -- command to generate sequence queries
 --  echo "select 'select setval(\'' || relname || '_s\',max(id)) from ' || relname || ';' as query from pg_class where relname in (  select trim(  trailing '_id_seq' from relname) from pg_class where relname like 'ez%\_id_seq' and  relname != 'ezcontentobject_tree_node_id_seq'  and relkind='S' );" | psql -q -t  sp
+SELECT setval('expmail_category_id_seq', max(id)) , 'expmail_category' as tablename FROM expmail_category;
+SELECT setval('expmail_consent_log_id_seq', max(id)) , 'expmail_consent_log' as tablename FROM expmail_consent_log;
+SELECT setval('expmail_pending_id_seq', max(id)) , 'expmail_pending' as tablename FROM expmail_pending;
+SELECT setval('expmail_preference_id_seq', max(id)) , 'expmail_preference' as tablename FROM expmail_preference;
+SELECT setval('expmail_suppression_id_seq', max(id)) , 'expmail_suppression' as tablename FROM expmail_suppression;

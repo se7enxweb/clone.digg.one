@@ -1,4 +1,9 @@
 <?php
+#[\PHPUnit\Framework\Attributes\Group('database')]
+/**
+ * @group database
+ */
+#[\PHPUnit\Framework\Attributes\Group('database')]
 class eZTemplateRegression extends ezpDatabaseTestCase
 {
     /**
@@ -6,13 +11,13 @@ class eZTemplateRegression extends ezpDatabaseTestCase
      */
     private $tpl;
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
         $this->tpl = eZTemplate::factory();
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         unset( $this->tpl );
         parent::tearDown();
@@ -29,6 +34,7 @@ class eZTemplateRegression extends ezpDatabaseTestCase
      * @link http://issues.ez.no/12285
      * @group issue12285
      */
+    #[\PHPUnit\Framework\Attributes\Group('issue12285')]
     public function testSetScopeSafeVariable()
     {
         $namespace = "myNamespace";

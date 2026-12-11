@@ -2,6 +2,7 @@
 /**
  * File containing the eZPolicyLimitation class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -23,6 +24,20 @@ class eZPolicyLimitation extends eZPersistentObject
     public $LimitationID;
     public $Value;
     public $Values;
+
+    /**
+     * Rows of ezpolicy_limitation_value by limitation id, loaded ahead by eZRole::accessArrayByUserID() (site.ini
+     * [RoleSettings] AccessArrayPrefetch) while it builds an access array; null when valueList() asks the database.
+     *
+     * @var array|null
+     */
+    public static $prefetchedValueRows = null;
+
+    /** @var bool true when valueList() could not read the values: the policy of this limitation grants nothing */
+    public $ReadFailed = false;
+
+    /** @var array|null|false The definition of the limitation in its module (definitionInModule()); false: not looked up */
+    public $DefinitionInModule = false;
 
     /*!
      Constructor
@@ -56,7 +71,9 @@ class eZPolicyLimitation extends eZPersistentObject
                                                       'values_as_array' => 'allValues',
                                                       'values_as_string' => 'allValuesAsString',
                                                       'values_as_array_with_names' => 'allValuesAsArrayWithNames',
-                                                      'limit_value' => 'limitValue' ),
+                                                      'limit_value' => 'limitValue',
+                                                      'label' => 'label',
+                                                      'denies_without_handler' => 'deniesWithoutHandler' ),
                       "increment_key" => "id",
                       "sort" => array( "id" => "asc" ),
                       "class_name" => "eZPolicyLimitation",
@@ -171,12 +188,30 @@ class eZPolicyLimitation extends eZPersistentObject
 
         $idString = $db->escapeString( $id );
         $db->begin();
+        try
+        {
 
-        $db->query( "DELETE FROM ezpolicy_limitation_value
-                     WHERE ezpolicy_limitation_value.limitation_id = '$idString'" );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $db->deleteWhere( 'ezpolicy_limitation_value', [ 'limitation_id' => (int)$id ] );
+                $db->deleteWhere( 'ezpolicy_limitation', [ 'id' => (int)$id ] );
+            }
+            else
+            {
+                $db->query( "DELETE FROM ezpolicy_limitation_value
+                         WHERE ezpolicy_limitation_value.limitation_id = '$idString'" );
 
-        $db->query( "DELETE FROM ezpolicy_limitation
-                     WHERE ezpolicy_limitation.id = '$idString' " );
+                $db->query( "DELETE FROM ezpolicy_limitation
+                         WHERE ezpolicy_limitation.id = '$idString' " );
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -205,6 +240,187 @@ class eZPolicyLimitation extends eZPersistentObject
         return $str;
     }
 
+    /**
+     * Returns the definition of this limitation in the function list of its policy's module (the entry of
+     * module.php, or of an extension through the filter module/functionlist), or null when the module, the function
+     * or the limitation is not there (an extension that added it is no longer active).
+     *
+     * @return array|null
+     */
+    function definitionInModule()
+    {
+        if ( $this->DefinitionInModule !== false )
+        {
+            return $this->DefinitionInModule;
+        }
+        $this->DefinitionInModule = null;
+        $policy = $this->attribute( 'policy' );
+        if ( !$policy )
+        {
+            return null;
+        }
+        $mod = eZModule::exists( $policy->attribute( 'module_name' ) );
+        if ( !is_object( $mod ) )
+        {
+            return null;
+        }
+        $this->DefinitionInModule = self::findDefinition( $mod->attribute( 'available_functions' ),
+                                                          $policy->attribute( 'function_name' ),
+                                                          $this->attribute( 'identifier' ) );
+        return $this->DefinitionInModule;
+    }
+
+    /**
+     * Returns the definition of the limitation $identifier of $function in the function list $functions: the entry
+     * under that key, or else the one whose 'name' it is; null when there is none.
+     *
+     * @param array $functions
+     * @param string $function
+     * @param string $identifier
+     * @return array|null
+     */
+    static function findDefinition( $functions, $function, $identifier )
+    {
+        if ( !is_array( $functions ) || !isset( $functions[$function] ) || !is_array( $functions[$function] ) )
+        {
+            return null;
+        }
+        if ( isset( $functions[$function][$identifier] ) && is_array( $functions[$function][$identifier] ) )
+        {
+            return $functions[$function][$identifier];
+        }
+        foreach ( $functions[$function] as $definition )
+        {
+            if ( is_array( $definition ) && isset( $definition['name'] ) && $definition['name'] === $identifier )
+            {
+                return $definition;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the name of the limitation $definition as the role screens show it: its 'label' when the module or
+     * extension gives one (translated by whoever wrote it), otherwise its name.
+     *
+     * @param array $definition
+     * @return string
+     */
+    static function definitionLabel( $definition )
+    {
+        if ( is_array( $definition ) && isset( $definition['label'] ) && is_string( $definition['label'] ) && trim( $definition['label'] ) !== '' )
+        {
+            return $definition['label'];
+        }
+        return is_array( $definition ) && isset( $definition['name'] ) ? (string)$definition['name'] : '';
+    }
+
+    /**
+     * Returns the values the role editor offers for the limitation $definition: the 'value' of each of its
+     * 'values', or the 'id' of each entry its 'class' and 'function' list. Null when it offers none to choose from
+     * (Node and Subtree are picked in the content browser).
+     *
+     * @param array $definition
+     * @return string[]|null
+     */
+    static function offeredValues( $definition )
+    {
+        if ( !is_array( $definition ) )
+        {
+            return null;
+        }
+        $offered = array();
+        if ( isset( $definition['values'] ) && is_array( $definition['values'] ) && count( $definition['values'] ) > 0 )
+        {
+            foreach ( $definition['values'] as $value )
+            {
+                if ( is_array( $value ) && isset( $value['value'] ) && is_scalar( $value['value'] ) )
+                {
+                    $offered[] = (string)$value['value'];
+                }
+            }
+            return $offered;
+        }
+        if ( isset( $definition['class'], $definition['function'] ) && is_string( $definition['class'] ) && class_exists( $definition['class'] ) )
+        {
+            $obj = new $definition['class']( array() );
+            $list = call_user_func_array( array( $obj, $definition['function'] ),
+                                          isset( $definition['parameter'] ) && is_array( $definition['parameter'] ) ? $definition['parameter'] : array() );
+            foreach ( is_array( $list ) ? $list : array() as $value )
+            {
+                if ( is_array( $value ) && isset( $value['id'] ) && is_scalar( $value['id'] ) )
+                {
+                    $offered[] = (string)$value['id'];
+                }
+            }
+            return $offered;
+        }
+        return null;
+    }
+
+    /**
+     * Returns the values of $posted that the role editor offers for the limitation $definition, for storing a
+     * policy: a value that was not offered (a hand-made request, a value of an extension that changed) is left out
+     * and logged. '-1' ("Any") is kept as the editor treats it. Values of a limitation that offers none to choose
+     * from (Node, Subtree) are returned as they are.
+     *
+     * @param array $definition
+     * @param array $posted
+     * @return array
+     */
+    static function validValues( $definition, $posted )
+    {
+        $posted = is_array( $posted ) ? array_values( array_filter( $posted, 'is_scalar' ) ) : array();
+        $offered = self::offeredValues( $definition );
+        if ( $offered === null )
+        {
+            return array_values( array_unique( $posted ) );
+        }
+        $valid = array();
+        foreach ( $posted as $value )
+        {
+            if ( (string)$value === '-1' || in_array( (string)$value, $offered, true ) )
+            {
+                $valid[] = $value;
+            }
+            else
+            {
+                eZDebug::writeWarning( 'The value ' . substr( (string)$value, 0, 100 ) . ' is not one of the values of the limitation ' .
+                                       ( isset( $definition['name'] ) ? $definition['name'] : '?' ) . '; not stored', __METHOD__ );
+            }
+        }
+        return array_values( array_unique( $valid ) );
+    }
+
+    /**
+     * The name of this limitation as the role screens show it (see definitionLabel()); the identifier when its
+     * module does not define it any more.
+     *
+     * @return string
+     */
+    function label()
+    {
+        $definition = $this->definitionInModule();
+        return $definition ? self::definitionLabel( $definition ) : (string)$this->attribute( 'identifier' );
+    }
+
+    /**
+     * Whether this is a limitation of a content policy that the kernel does not know and that no handler evaluates
+     * (site.ini [RoleSettings] LimitationHandlers[]): its policy gives no access, which the role screens say.
+     *
+     * @return bool
+     */
+    function deniesWithoutHandler()
+    {
+        $policy = $this->attribute( 'policy' );
+        if ( !$policy || !in_array( $policy->attribute( 'module_name' ), array( 'content', '*' ), true ) )
+        {
+            return false;
+        }
+        $identifier = (string)$this->attribute( 'identifier' );
+        return !ezpContentLimitation::isKernelLimitation( $identifier ) && ezpContentLimitation::handler( $identifier ) === null;
+    }
+
     function allValuesAsArrayWithNames()
     {
         $returnValue = null;
@@ -229,7 +445,18 @@ class eZPolicyLimitation extends eZPersistentObject
         $currentFunction = $policy->attribute( 'function_name' );
         $limitationValueArray = array();
 
-        $limitation = $functions[$currentFunction ][$this->attribute( 'identifier' )];
+        $limitation = self::findDefinition( $functions, $currentFunction, $this->attribute( 'identifier' ) );
+        if ( !$limitation )
+        {
+            // A limitation its module does not define (any more): an extension that added it is not active. Its
+            // values are shown as they are stored instead of not at all.
+            $limitationValuesWithNames = array();
+            foreach ( $valueList as $value )
+            {
+                $limitationValuesWithNames[] = array( 'Name' => $value, 'value' => $value );
+            }
+            return $limitationValuesWithNames;
+        }
 
         if ( $limitation &&
              isset( $limitation['class'] ) &&
@@ -332,9 +559,28 @@ class eZPolicyLimitation extends eZPersistentObject
     {
         if ( !isset( $this->Values ) )
         {
-            $values = eZPersistentObject::fetchObjectList( eZPolicyLimitationValue::definition(),
-                                                           null, array( 'limitation_id' => $this->attribute( 'id') ), null, null,
-                                                           true);
+            if ( isset( self::$prefetchedValueRows[(int)$this->attribute( 'id' )] ) )
+            {
+                // Rows eZRole::accessArrayByUserID() loaded for all limitations at once, by value as below
+                $values = array();
+                foreach ( self::$prefetchedValueRows[(int)$this->attribute( 'id' )] as $row )
+                {
+                    $values[] = new eZPolicyLimitationValue( $row );
+                }
+            }
+            else
+            {
+                $values = eZPersistentObject::fetchObjectList( eZPolicyLimitationValue::definition(),
+                                                               null, array( 'limitation_id' => $this->attribute( 'id') ), null, null,
+                                                               true);
+                if ( !is_array( $values ) )
+                {
+                    // eZPolicy::accessArray() leaves out a policy with a limitation whose values could not be read
+                    eZRole::noteAccessReadFailure( 'values of limitation', $this->attribute( 'id' ) );
+                    $this->ReadFailed = true;
+                    $values = array();
+                }
+            }
 
             if ( $this->LimitValue )
             {
@@ -352,8 +598,8 @@ class eZPolicyLimitation extends eZPersistentObject
     {
         $cond = '';
         $db = eZDB::instance();
-        $value = $db->escapeString( $value );
-        $type = $db->escapeString( $type );
+        $value = $db->databaseName() === 'mongo' ? $value : $db->escapeString( $value );
+        $type = $db->databaseName() === 'mongo' ? $type : $db->escapeString( $type );
         if ( $useLike === true )
         {
             $cond = "ezpolicy_limitation_value.value like '$value%' ";
@@ -371,7 +617,29 @@ class eZPolicyLimitation extends eZPersistentObject
                        $cond AND
                        ezpolicy_limitation_value.limitation_id =  ezpolicy_limitation.id";
 
-        $dbResult = $db->arrayQuery( $query );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $valueFilter = $useLike
+                ? [ '$regex' => '^' . preg_quote( $value, '/' ), '$options' => 'i' ]
+                : $value;
+            // Find matching limitation_ids from values collection
+            $valRows = $db->aggregate( 'ezpolicy_limitation_value', [
+                [ '$match' => [ 'value' => $valueFilter ] ],
+                [ '$project' => [ '_id' => 0, 'limitation_id' => 1 ] ],
+            ] );
+            $limitationIDs = array_values( array_unique( array_map(
+                fn( $r ) => (int)$r['limitation_id'], $valRows
+            ) ) );
+            if ( empty( $limitationIDs ) )
+                return [];
+            $dbResult = $db->aggregate( 'ezpolicy_limitation', [
+                [ '$match' => [ 'identifier' => $type, 'id' => [ '$in' => $limitationIDs ] ] ],
+            ] );
+        }
+        else
+        {
+            $dbResult = $db->arrayQuery( $query );
+        }
         $resultArray = array();
         $resultCount = count( $dbResult );
         for( $i = 0; $i < $resultCount; $i++ )

@@ -26,11 +26,13 @@ jQuery(function( $ )
             {
                 if ( leftMenuDrag.elements  )
                 {
-                    var els = leftMenuDrag.elements, offset = els[0].offset().left, pos = e.pageX, size = pos - offset;
+                    var els = leftMenuDrag.elements, offset = els[0].offset().left, pos = e.pageX,
+                        // right to left the menu stands at the right and grows to the left
+                        size = rtl ? offset + els[0].outerWidth() - pos : pos - offset;
                     if ( size < 20 ) size = 20;
                     els[0].css( 'width', ( size )  + 'px' );
-                    els[1].css( 'marginLeft', ( size + 10 ) + 'px' );
-                    $( '#left-panels-separator' ).css( 'left', (parseInt($('#leftmenu').css( 'width'),10) - 20) + 'px' );
+                    els[1].css( 'marginInlineStart', ( size + 10 ) + 'px' );
+                    $( '#left-panels-separator' ).css( 'insetInlineStart', (parseInt($('#leftmenu').css( 'width'),10) - 20) + 'px' );
                 }
             },
             save: function()
@@ -38,7 +40,7 @@ jQuery(function( $ )
                 var px  = $( '#leftmenu' ).width();
                 var url = $.ez.url.replace( 'ezjscore/', 'user/preferences/' ) + 'set_and_exit/admin_left_menu_size/' + leftMenuDrag.em( px ) + 'em';
                 var _token = '', _tokenNode = document.getElementById('ezxform_token_js');
-                if ( _tokenNode ) _token = 'ezxform_token=' + _tokenNode.getAttribute('title');
+                if ( _tokenNode ) _token = 'ezxform_token=' + encodeURIComponent( _tokenNode.getAttribute('title') );
                 $.post( url, _token, function(){} );
             },
             em: function( px )
@@ -52,25 +54,29 @@ jQuery(function( $ )
     var $leftmenu = $('#leftmenu'),
         outerWidth = $leftmenu.outerWidth(),
         innerWidth = $leftmenu.innerWidth(),
-        margin = parseInt($leftmenu.css('marginLeft'), 10),
-        leftmenuDesignMargin = parseInt($('#leftmenu-design').css('marginRight'), 10);
+        margin = parseInt($leftmenu.css('marginInlineStart'), 10),
+        leftmenuDesignMargin = parseInt($('#leftmenu-design').css('marginInlineEnd'), 10),
+        // the side the menu starts from follows the page's direction (dir="rtl" on <html>): logical margins and insets
+        rtl = getComputedStyle( document.documentElement ).direction === 'rtl';
 
     if ( wl.length && wh.length )
     {
         wl.addClass( 'hide' );
         wh.removeClass( 'hide' ) ;
-        wh.bind( 'mousedown', leftMenuDrag.down );
-        $( document ).bind('mouseup click', leftMenuDrag.up );
-        $( document ).bind('mousemove', leftMenuDrag.on );
+        wh.on( 'mousedown', leftMenuDrag.down );
+        $( document ).on('mouseup click', leftMenuDrag.up );
+        $( document ).on('mousemove', leftMenuDrag.on );
         $leftmenu.addClass( 'widthcontroled' );
     }
 
-    if ( $leftmenu.length )
+    // Only while the menu stands beside the content: on a narrow window the columns stack (pagelayout.css), the
+    // menu is not floated, and a start margin would push the content aside
+    if ( $leftmenu.length && getComputedStyle( $leftmenu[0] ).cssFloat !== 'none' )
     {
         if ( !margin )
             margin = 0;
-        $( '#maincontent' ).css( 'marginLeft', (outerWidth + margin + spaceBetweenColumns) + 'px' );
-        $( '#left-panels-separator' ).css( 'left', (innerWidth + margin - leftmenuDesignMargin) + 'px' );
+        $( '#maincontent' ).css( 'marginInlineStart', (outerWidth + margin + spaceBetweenColumns) + 'px' );
+        $( '#left-panels-separator' ).css( 'insetInlineStart', (innerWidth + margin - leftmenuDesignMargin) + 'px' );
     }
 
 });

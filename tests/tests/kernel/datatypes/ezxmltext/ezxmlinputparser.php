@@ -2,6 +2,7 @@
 /**
  * File containing the eZXMLInputParserTest class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -17,7 +18,7 @@ class eZXMLInputParserTest extends ezpTestCase
      */
     protected $parser;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->parser = new eZXMLInputParser;
     }
@@ -71,6 +72,7 @@ class eZXMLInputParserTest extends ezpTestCase
      *
      * @dataProvider providerForTestEmptyAttributeParsing
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerForTestEmptyAttributeParsing')]
     public function testEmptyAttributeParsing( $string )
     {
         $this->assertEquals(
@@ -96,6 +98,7 @@ class eZXMLInputParserTest extends ezpTestCase
      *
      * @dataProvider providerForTestAdditionalSpacesAttributeParsing
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerForTestAdditionalSpacesAttributeParsing')]
     public function testAdditionalSpacesAttributeParsing( $string )
     {
         $this->assertEquals(
@@ -142,6 +145,7 @@ class eZXMLInputParserTest extends ezpTestCase
      *
      * @dataProvider providerForTestSpecialCharactersAttributeParsing
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerForTestSpecialCharactersAttributeParsing')]
     public function testSpecialCharactersAttributeParsing( $string, $expected )
     {
         $this->assertEquals(
@@ -193,6 +197,7 @@ class eZXMLInputParserTest extends ezpTestCase
      *
      * @dataProvider providerForTestManyAttributesParsing
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerForTestManyAttributesParsing')]
     public function testManyAttributesParsing( $string, $expected )
     {
         $this->assertEquals(
@@ -243,6 +248,7 @@ class eZXMLInputParserTest extends ezpTestCase
      *
      * @dataProvider providerForTestConvertNumericEntities
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerForTestConvertNumericEntities')]
     public function testConvertNumericEntities( $string, $expected )
     {
         $this->assertEquals(

@@ -7,7 +7,7 @@
                                            )}
 
 <script type="text/javascript">
-var ezTagName = '{$tag_name|wash}', customTagName = '{$custom_tag_name}', imageIcon = {"tango/image-x-generic22.png"|ezimage};
+var ezTagName = '{$tag_name|wash}', customTagName = '{$custom_tag_name|wash('javascript')}', imageIcon = {"tango/image-x-generic22.png"|ezimage};
 eZOEPopupUtils.settings.customAttributeStyleMap = {$custom_attribute_style_map};
 eZOEPopupUtils.settings.tagEditTitleText = "{'Edit %tag_name tag'|i18n('design/standard/ezoe', '', hash( '%tag_name', concat('&lt;', $tag_name_alias, '.', $custom_tag_name, '&gt;') ))|wash('javascript')}";
 {literal}
@@ -137,14 +137,14 @@ tinyMCEPopup.onInit.add( eZOEPopupUtils.BIND( eZOEPopupUtils.init, window, {
         {
             // remove p tag if inline tag
             var childs = jQuery('> *', el);
-            if ( childs.size() === 1 && childs[0].nodeName === 'P' )
+            if ( childs.length === 1 && childs[0].nodeName === 'P' )
                 el.innerHTML = childs[0].innerHTML;
         }
         else if ( el.nodeName === 'DIV' && origin !== 'DIV' )
         {
             // add p tag if block tag and no child tags
             var childs = jQuery('> *', el);
-            if ( childs.size() === 0 || childs[0].nodeName !== 'P' )
+            if ( childs.length === 0 || childs[0].nodeName !== 'P' )
                 el.innerHTML = '<p>' + el.innerHTML + '<\/p>';
         }
         ed.dom.setAttrib( el, 'type', 'custom' );
@@ -178,7 +178,7 @@ function filterOutCustomBlockTags( n )
 </script>
 
 
-<div class="tag-view tag-type-{$tag_name} custom-tag-type-{$custom_tag_name}">
+<div class="tag-view tag-type-{$tag_name|wash} custom-tag-type-{$custom_tag_name|wash}">
 
     <form action="JavaScript:void(0)" method="post" name="EditForm" id="EditForm" enctype="multipart/form-data">
 
@@ -206,6 +206,13 @@ function filterOutCustomBlockTags( n )
 {foreach $class_list as $custom_tag => $text}
         {set $tag_is_inline = cond( is_set($custom_inline_tags[$custom_tag]), $custom_inline_tags[$custom_tag], 'false' )}
         {include uri="design:ezoe/customattributes.tpl" tag_name=$custom_tag hide=$custom_tag_name|ne( $custom_tag ) extra_attribute=array('inline', $tag_is_inline, array('image', 'true')|contains( $tag_is_inline ))}
+        {* the example image of the tag, images/editor/custom_tags_thumbs/<name>.png in a design (LoveStack 63334f1681) *}
+        {if and( is_set( $custom_tag_previews[$custom_tag] ), $custom_tag_previews[$custom_tag] )}
+        <div class="ezoe-custom-tag-preview" id="{$custom_tag|wash}_preview"{if $custom_tag_name|ne( $custom_tag )} style="display: none;"{/if}>
+            <h3>{'Example'|i18n('design/standard/ezoe')}</h3>
+            <img src="{$custom_tag_previews[$custom_tag]}" alt="{'Example of the tag %tag_name'|i18n('design/standard/ezoe', '', hash( '%tag_name', $text ))|wash}" />
+        </div>
+        {/if}
 {/foreach}
 
         <div class="block">

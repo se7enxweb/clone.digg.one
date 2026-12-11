@@ -2,6 +2,7 @@
 /**
  * File containing the eZPaymentCallbackChecker class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -60,7 +61,8 @@ class eZPaymentCallbackChecker
 
             foreach( $key_value_pairs as $key_value )
             {
-                $data = explode( '=', $key_value );
+                // A field without "=" has an empty value
+                $data = explode( '=', $key_value ) + array( 1 => '' );
                 $this->callbackData[$data[0]] = $data[1];
                 $this->logger->writeTimedString( "$data[0] = $data[1]" );
             }
@@ -224,6 +226,14 @@ class eZPaymentCallbackChecker
     {
         $orderAmount = $this->order->attribute( 'total_inc_vat' );
 
+        // What the payment server sent is not trusted to be a number: anything else does not match
+        if ( !is_numeric( $amount ) || !is_numeric( $orderAmount ) )
+        {
+            $amountText = is_scalar( $amount ) ? (string)$amount : gettype( $amount );
+            $this->logger->writeTimedString( "Order amount ($orderAmount) and received amount ($amountText) do not match.", 'checkAmount failed' );
+            return false;
+        }
+
         // To avoid floating errors, round the value down before checking.
         $shopINI = eZINI::instance( 'shop.ini' );
         $precisionValue = (int)$shopINI->variable( 'MathSettings', 'RoundingPrecision' );
@@ -270,7 +280,7 @@ class eZPaymentCallbackChecker
                 $this->logger->writeTimedString('check Field ----');
                 $this->logger->writeTimedString("ERROR - receiving value doesn't match!!!");
                 $this->logger->writeTimedString("Field          :".$field);
-                $this->logger->writeTimedString("Value          :".$this->callbackData[$field]);
+                $this->logger->writeTimedString("Value          :".( isset( $this->callbackData[$field] ) ? $this->callbackData[$field] : '' ));
                 $this->logger->writeTimedString("Expected value :".$value);
                 $this->logger->writeTimedString('----');
             }

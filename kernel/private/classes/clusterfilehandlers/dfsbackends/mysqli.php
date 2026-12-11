@@ -2,6 +2,7 @@
 /**
  * File containing the eZDFSFileHandlerMySQLiBackend class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -46,7 +47,7 @@ CREATE TABLE ezdfsfile_cache (
 ) ENGINE=InnoDB;
  */
 
-class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
+class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier, expDFSFileHandlerDBBackendInterface
 {
     /**
      * Wait for n microseconds until retry if copy fails, to avoid DFS overload.
@@ -537,8 +538,10 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         // Convert wildcard to regexp.
         $regex = '^' . mysqli_real_escape_string( $this->db, $wildcard ) . '$';
 
+        // A literal dot is \. in the regular expression, so \\. inside the SQL string literal: a single backslash
+        // was taken by the string literal itself and the dot matched any character (wild/a.txt also matched aXtxt).
         $regex = str_replace( array( '.'  ),
-                              array( '\.' ),
+                              array( '\\\\.' ),
                               $regex );
 
         $regex = str_replace( array( '?', '*',  '{', '}', ',' ),
@@ -709,68 +712,69 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         $metaData = $this->_fetchMetadata( $filePath );
         if ( !$metaData )
         {
-            // @todo Throw an exception
             eZDebug::writeError( "File '$filePath' does not exist while trying to fetch.", __METHOD__ );
             return false;
         }
 
         $dfsFileSize = $this->dfsbackend->getDfsFileSize( $filePath );
+        $maxTries = max( 1, (int)$this->maxCopyTries );
         $loopCount = 0;
         $localFileSize = 0;
 
-        do
+        // The copy is checked under its temporary name, and only a complete copy takes the file's own name: a short
+        // or failed copy never replaces (or freshens the mtime of) the local file that other requests read.
+        while ( $dfsFileSize !== false && $loopCount < $maxTries )
         {
-            // create temporary file
-            $tmpid = getmypid() . '-' . mt_rand() .'tmp';
+            $tmpid = getmypid() . '-' . mt_rand() . 'tmp';
             if ( strrpos( $filePath, '.' ) > 0 )
-                $tmpFilePath = substr_replace( $filePath, $tmpid, strrpos( $filePath, '.' ), 0  );
+                $tmpFilePath = substr_replace( $filePath, $tmpid, strrpos( $filePath, '.' ), 0 );
             else
                 $tmpFilePath = $filePath . '.' . $tmpid;
             $this->mkdir_p( dirname( $tmpFilePath ) );
             eZDebugSetting::writeDebug( 'kernel-clustering', "copying DFS://$filePath to FS://$tmpFilePath on try: $loopCount " );
 
-            // copy DFS file to temporary FS path
-            // @todo Throw an exception
             if ( !$this->dfsbackend->copyFromDFS( $filePath, $tmpFilePath ) )
             {
-                eZDebug::writeError("Failed copying DFS://$filePath to FS://$tmpFilePath ");
+                eZDebug::writeError( "Failed copying DFS://$filePath to FS://$tmpFilePath " );
+                if ( file_exists( $tmpFilePath ) )
+                    unlink( $tmpFilePath );
                 usleep( self::TIME_UNTIL_RETRY );
                 ++$loopCount;
                 continue;
             }
 
-            if ( $uniqueName !== true )
+            clearstatcache( true, $tmpFilePath );
+            $localFileSize = @filesize( $tmpFilePath );
+            if ( $localFileSize === false || (int)$localFileSize !== (int)$dfsFileSize )
             {
-                if( !eZFile::rename( $tmpFilePath, $filePath, false, eZFile::CLEAN_ON_FAILURE | eZFile::APPEND_DEBUG_ON_FAILURE ) )
-                {
-                    usleep( self::TIME_UNTIL_RETRY );
-                    ++$loopCount;
-                    continue;
-                }
+                if ( file_exists( $tmpFilePath ) )
+                    unlink( $tmpFilePath );
+                usleep( self::TIME_UNTIL_RETRY );
+                ++$loopCount;
+                continue;
             }
-            $filePath = ($uniqueName) ? $tmpFilePath : $filePath ;
 
-            // If all data has been written correctly, return the filepath.
-            // Otherwise let the loop continue
+            if ( $uniqueName === true )
+                return $tmpFilePath;
+
+            if ( !eZFile::rename( $tmpFilePath, $filePath, false, eZFile::CLEAN_ON_FAILURE | eZFile::APPEND_DEBUG_ON_FAILURE ) )
+            {
+                usleep( self::TIME_UNTIL_RETRY );
+                ++$loopCount;
+                continue;
+            }
             clearstatcache( true, $filePath );
-            $localFileSize = filesize( $filePath );
-            if ( $dfsFileSize == $localFileSize )
-            {
-                return $filePath;
-            }
-            // Sizes might have been corrupted by FS problems. Enforcing temp file removal.
-            else if ( file_exists( $tmpFilePath ) )
-            {
-                unlink( $tmpFilePath );
-            }
-
-            usleep( self::TIME_UNTIL_RETRY );
-            ++$loopCount;
+            return $filePath;
         }
-        while ( $dfsFileSize > $localFileSize && $loopCount < $this->maxCopyTries );
 
-        // Copy from DFS has failed :-(
-        eZDebug::writeError( "Size ({$localFileSize}) of written data for file '{$filePath}' does not match expected size {$metaData['size']}", __METHOD__ );
+        // No complete copy could be made: the local copy under the file's own name is removed, so it is never served
+        // afterwards as if it were current (stale-cache mode serves an existing local file whatever its age).
+        if ( $uniqueName !== true && file_exists( $filePath ) )
+        {
+            @unlink( $filePath );
+            clearstatcache( true, $filePath );
+        }
+        eZDebug::writeError( "Size ({$localFileSize}) of written data for file '{$filePath}' does not match expected size " . ( $dfsFileSize === false ? 'unknown (no DFS file)' : $dfsFileSize ), __METHOD__ );
         return false;
     }
 
@@ -1169,8 +1173,9 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         }
         else
         {
-            /// @todo to be fixed: will this generate a warning?
-            eZDebug::writeError( $sql, "$msg: " . mysqli_error() );
+            // No connection: mysqli_error() needs one (a call without it threw ArgumentCountError on PHP 8); the
+            // connect error is the one that applies
+            eZDebug::writeError( $sql, "$msg: " . mysqli_connect_error() );
         }
     }
 
@@ -1296,7 +1301,7 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
      *
      * @return bool|array
      */
-    protected function _selectOne( $query, $fname, $error = false, $debug = false, $fetchCall )
+    protected function _selectOne( $query, $fname, $error, $debug, $fetchCall )
     {
         eZDebug::accumulatorStart( 'mysql_cluster_query', 'MySQL Cluster', 'DB queries' );
         $time = microtime( true );
@@ -1519,7 +1524,21 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
         eZDebug::accumulatorStart( 'mysql_cluster_query', 'MySQL Cluster', 'DB queries' );
         $time = microtime( true );
 
-        $res = mysqli_query( $this->db, $query );
+        // a caller passing $reportError = false handles the failure itself through mysqli_errno() (for
+        // _startCacheGeneration() the duplicate key means "being generated"). With mysqli reporting errors as
+        // exceptions, PHP 8.1's default, the failed INSERT threw instead, and startCacheGeneration() caught it and
+        // returned false: never the remaining generation time, and a timed-out generation was never taken over.
+        // Measured: eZDFSFileHandlerTest::testStartCacheGeneration, "Failed asserting that false is of type int".
+        try
+        {
+            $res = mysqli_query( $this->db, $query );
+        }
+        catch ( mysqli_sql_exception $e )
+        {
+            if ( $reportError )
+                throw $e;
+            $res = false;
+        }
         if ( !$res && $reportError )
         {
             $this->_error( $query, $fname );
@@ -1764,6 +1783,14 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
 
             // the original file does not exist: we move the generating file
             $res = $this->_query( "SELECT * FROM " . $this->dbTable( $filePath ) . " WHERE name_hash = " . $this->_md5( $filePath ) . " FOR UPDATE", $fname, false );
+            // since _query() reports a failure with $reportError = false as false instead of throwing, a lock
+            // wait timeout, deadlock or lost connection here ends like the other failures of this method, instead of
+            // a TypeError from mysqli_num_rows( false ) with the transaction left open.
+            if ( !$res )
+            {
+                $this->_rollback( $fname );
+                return false;
+            }
             if ( mysqli_num_rows( $res ) == 0 )
             {
                 $metaData = $generatingMetaData;
@@ -2046,7 +2073,7 @@ class eZDFSFileHandlerMySQLiBackend implements eZClusterEventNotifier
             throw new InvalidArgumentException( "The split table features is disabled: cache and storage table are identical" );
         }
 
-        $like = addcslashes( eZSys::cacheDirectory(), '_' ) . DIRECTORY_SEPARATOR . '%';
+        $like = addcslashes( eZSys::cacheDirectory(), '_' ) . '/%';
 
         $query = "DELETE FROM {$this->metaDataTable} WHERE name LIKE '$like' LIMIT $limit";
         if ( !mysqli_query( $this->db, $query ) )

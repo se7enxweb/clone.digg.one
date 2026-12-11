@@ -2,6 +2,7 @@
 /**
  * File containing the ezpTopologicalSortNode class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -39,8 +40,8 @@ class ezpTopologicalSortNode
      */
     public function registerChild( ezpTopologicalSortNode $childNode )
     {
-        if (! $this->children->contains( $childNode ) )
-            $this->children->attach( $childNode );
+        if (! $this->children->offsetExists( $childNode ) )
+            $this->children->offsetSet( $childNode );
     }
 
     /**
@@ -50,8 +51,8 @@ class ezpTopologicalSortNode
      */
     public function registerParent( ezpTopologicalSortNode $parentNode )
     {
-        if (! $this->parents->contains( $parentNode ) )
-            $this->parents->attach( $parentNode );
+        if (! $this->parents->offsetExists( $parentNode ) )
+            $this->parents->offsetSet( $parentNode );
     }
 
     /**
@@ -61,7 +62,7 @@ class ezpTopologicalSortNode
      */
     public function unregisterParent( ezpTopologicalSortNode $parentNode )
     {
-        $this->parents->detach( $parentNode );
+        $this->parents->offsetUnset( $parentNode );
     }
 
     /**
@@ -90,7 +91,7 @@ class ezpTopologicalSortNode
             return false;
 
         $child = $this->children->current();
-        $this->children->detach( $child );
+        $this->children->offsetUnset( $child );
         return $child;
     }
 }

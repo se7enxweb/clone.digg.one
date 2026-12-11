@@ -9,7 +9,7 @@
     <form method="post" action={concat( 'package/view/full/', $package.name )|ezurl}>
 
     <div class="objectheader">
-        <h2>{$package.name|wash}-{$package.version-number}-{$package.release-number}{if $package.release-timestamp}({$package.release-timestamp|l10n( shortdatetime )}){/if}{if $package.type|wash} [{$package.type}]{/if}
+        <h2>{$package.name|wash}-{$package.version-number|wash}-{$package.release-number|wash}{if $package.release-timestamp}({$package.release-timestamp|l10n( shortdatetime )}){/if}{if $package.type|wash} [{$package.type|wash}]{/if}
         - {if $package.install_type|eq( 'install' )}
             {if $package.is_installed}
                 {'Installed'|i18n('design/standard/package')}
@@ -40,14 +40,16 @@
 
         <div class="licence">
             <label>{'License'|i18n('design/standard/package')}</label>
-            <p>{$package.licence|wash}</p>
+            {def $licenceInfo=$package.licence-info}
+            <p>{if $licenceInfo}{if $licenceInfo.url}<a href="{$licenceInfo.url|wash}" target="_blank" rel="noopener noreferrer">{$licenceInfo.name|wash}</a>{else}{$licenceInfo.name|wash}{/if}{if $licenceInfo.known} ({$licenceInfo.identifier|wash}){/if}{/if}</p>
+            {undef $licenceInfo}
         </div>
 
         <div class="maintainers">
             <label>{'Maintainers'|i18n('design/standard/package')}</label>
             <p>
                 {section var=maintainer loop=$package.maintainers}
-                    <a href="mailto:{$maintainer.item.email}" subject="{"Regarding eZ Publish package '%packagename'"|i18n('design/standard/package',,hash( '%packagename', $package.name ) )}" title="{'Send email to the maintainer'|i18n('design/standard/package')}">{$maintainer.item.name|wash}</a> ({$maintainer.item.role|wash})
+                    <a href="mailto:{$maintainer.item.email|wash}" subject="{"Regarding Exponential package '%packagename'"|i18n('design/standard/package',,hash( '%packagename', $package.name|wash ) )}" title="{'Send email to the maintainer'|i18n('design/standard/package')}">{$maintainer.item.name|wash}</a> ({$maintainer.item.role|wash})
                 {delimiter}, {/delimiter}
                 {/section}
             </p>
@@ -55,7 +57,7 @@
 
         <div class="description">
             <label>{'Description'|i18n('design/standard/package')}</label>
-            <p>{$package.description}</p>
+            <p>{$package.description|wash|nl2br}</p>
         </div>
 
         <div class="documents">
@@ -74,7 +76,7 @@
             <label>{'Changelog'|i18n('design/standard/package')}</label>
             <p>
                 {section var=log loop=$package.changelog}
-                    <h3><p class="byline"><em class="date">({$log.item.timestamp|l10n( shortdatetime )})</em> <a href="mailto:{$log.item.email}" subject="{"Regarding eZ Publish package '%packagename'"|i18n('design/standard/package',,hash( '%packagename', $package.name ) )}" title="{'Send email to the maintainer'|i18n('design/standard/package')}">{$log.item.person|wash}</a></p></h3>
+                    <h3><p class="byline"><em class="date">({$log.item.timestamp|l10n( shortdatetime )})</em> <a href="mailto:{$log.item.email|wash}" subject="{"Regarding Exponential package '%packagename'"|i18n('design/standard/package',,hash( '%packagename', $package.name|wash ) )}" title="{'Send email to the maintainer'|i18n('design/standard/package')}">{$log.item.person|wash}</a></p></h3>
                     <ul>
                     {section var=change loop=$log.item.changes}
                     <li>

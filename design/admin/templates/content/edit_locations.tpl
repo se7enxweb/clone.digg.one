@@ -34,10 +34,12 @@
 
 {* DESIGN: Content START *}<div class="box-ml"><div class="box-mr"><div class="box-content">
 
-<table class="list" cellspacing="0" >
+{* the table scrolls inside its column instead of overflowing it, and its headings wrap (modules/content.css, as in admin4) *}
+<div class="a4-content-locations-scroll">
+<table class="list a4-content-locations" cellspacing="0" >
 <tr>
 {* JB TODO: The alt/title fields should get different text descriptions when they are disabled *}
-    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/content/edit' )}" title="{'Invert selection.'|i18n( 'design/admin/content/edit' )}" onclick="ezjs_toggleCheckboxes( document.editform, 'AssignmentIDSelection[]' ); return false;" /></th>
+    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/content/edit' )}" title="{'Invert selection.'|i18n( 'design/admin/content/edit' )}" data-a4-toggle-checkboxes="AssignmentIDSelection[]" data-a4-form="editform" /></th>
     <th>{'Location'|i18n( 'design/admin/content/edit' )}</th>
     <th>{'Sub items'|i18n( 'design/admin/content/edit' )}</th>
     <th>{'Sorting of sub items'|i18n( 'design/admin/content/edit' )}</th>
@@ -135,9 +137,12 @@
     {* Visibility status after publishing. *}
     <td>
     <select {if $location_ui_enabled|not}disabled="disabled" {/if}name="FutureNodeHiddenState_{$Node:parent_node.node_id}">
-    <option value="unchanged">{'Unchanged'|i18n( 'design/admin/content/edit' )}</option>
-    <option value="visible"{if $Node:item.is_hidden|not} selected="selected"{/if}>{'Visible'|i18n( 'design/admin/content/edit' )}</option>
-    <option value="hidden"{if $Node:item.is_hidden} selected="selected"{/if}>{'Hidden'|i18n( 'design/admin/content/edit' )}</option>
+    {* An existing location keeps its visibility (Unchanged) unless the editor picks another; a new one starts
+       as its assignment says. Visible is never forced (EZP-26501; portions derived from LoveStack,
+       mugoweb/ezpublish-legacy, commit f1b7f056b4, Copyright (C) Mugo Web, GPL v2). *}
+    <option value="unchanged"{if or( $Node:item.node, $Node:item.is_hidden|not )} selected="selected"{/if}>{'Unchanged'|i18n( 'design/admin/content/edit' )}</option>
+    <option value="visible">{'Visible'|i18n( 'design/admin/content/edit' )}</option>
+    <option value="hidden"{if and( $Node:item.node|not, $Node:item.is_hidden )} selected="selected"{/if}>{'Hidden'|i18n( 'design/admin/content/edit' )}</option>
     </select>
     </td>
 
@@ -168,6 +173,7 @@
     {/let}
     {/section}
  </table>
+</div>
 
 
 {* DESIGN: Content END *}</div></div></div>

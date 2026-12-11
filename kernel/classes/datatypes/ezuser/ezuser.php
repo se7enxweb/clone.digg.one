@@ -2,10 +2,13 @@
 /**
  * File containing the eZUser class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
+ *
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 13ace6c9c8), Copyright (C) Mugo Web, GPL v2
  */
 
 /*!
@@ -18,6 +21,15 @@
 class eZUser extends eZPersistentObject
 {
     public $GroupsAsObjects;
+
+    /**
+     * The choice "change password at next sign-in" of the account edit form while it is a draft (eZUserType): true,
+     * false, or null when the form did not show it. Applied on publish (expPasswordChangeRequired::applyFromEdit()).
+     *
+     * @var bool|null
+     */
+    public $PasswordChangeRequiredDraft = null;
+
     /// No hash, used by external handlers such as LDAP and TextFile
     const PASSWORD_HASH_EMPTY = 0;
     /// MD5 of password
@@ -63,6 +75,16 @@ class eZUser extends eZPersistentObject
     const NO_SESSION_REGENERATE = 1;
 
     protected static $anonymousId = null;
+
+    /**
+     * The users accessUser() fetched in the request $accessUsersRequest (ID => eZUser, or null for none).
+     *
+     * @var array
+     */
+    protected static $accessUsers = array();
+
+    /** @var string|null REQUEST_TIME_FLOAT of the request $accessUsers belongs to */
+    protected static $accessUsersRequest = null;
 
     public function __construct( $row = array() )
     {
@@ -111,6 +133,8 @@ class eZUser extends eZPersistentObject
                                                       'account_key' => 'accountKey',
                                                       'groups' => 'groups',
                                                       'has_stored_login' => 'hasStoredLogin',
+                                                      'password_change_required' => 'passwordChangeRequired',
+                                                      'password_change_checked' => 'passwordChangeChecked',
                                                       'original_password' => 'originalPassword',
                                                       'original_password_confirm' => 'originalPasswordConfirm',
                                                       'roles' => 'roles',
@@ -125,7 +149,7 @@ class eZUser extends eZPersistentObject
                       'relations' => array( 'contentobject_id' => array( 'class' => 'ezcontentobject',
                                                                          'field' => 'id' ) ),
                       'class_name' => 'eZUser',
-                      'name' => 'ezuser' );
+                      "name" => "ezuser" );
         return $definition;
     }
 
@@ -253,17 +277,119 @@ class eZUser extends eZPersistentObject
      */
     public function store( $fieldFilters = null )
     {
-        $this->Email = trim( $this->Email );
-        $userID = $this->attribute( 'contentobject_id' );
-        // Clear memory cache
-        unset( $GLOBALS['eZUserObject_' . $userID] );
-        $GLOBALS['eZUserObject_' . $userID] = $this;
-        self::purgeUserCacheByUserId( $userID );
+        if( !is_null( $this->Email ) )
+        {
+            $this->Email = trim( $this->Email );
+            $userID = $this->attribute( 'contentobject_id' );
+            // Clear memory cache
+            unset( $GLOBALS['eZUserObject_' . $userID] );
+            $GLOBALS['eZUserObject_' . $userID] = $this;
+            self::purgeUserCacheByUserId( $userID );
+        }
 
         if ( $this->Login )
         {
+            // Demo mode (EXP_DEMO_MODE=1): the stored password of an administrator stays, whatever path changed it
+            // (doc/eng-us/bc/6.0/demo-mode.md). class_exists: a worker started before the class was added.
+            if ( class_exists( 'expDemoMode' ) && expDemoMode::enabled() )
+                expDemoMode::guardStore( $this );
+            $auditBefore = $this->auditStoredRow();
             parent::store( $fieldFilters );
+            if ( $auditBefore !== null )
+                $this->auditStore( $auditBefore );
+            // The session that stores its own user (a new password) stays signed in; its other sessions end on
+            // their next request (expPasswordPolicy::sessionIsCurrent())
+            if ( class_exists( 'expPasswordPolicy' ) )
+                expPasswordPolicy::restampOwnSession( $this );
         }
+    }
+
+    /**
+     * The stored row of this user before a store, for the audit (false: none yet), or null when no access.user.*
+     * event of store() is recorded.
+     *
+     * @return array|false|null
+     */
+    protected function auditStoredRow()
+    {
+        if ( !class_exists( 'expAuditHook' ) )
+            return null;
+        if ( !expAuditHook::on( 'access.user.create' ) && !expAuditHook::on( 'access.user.email.change' )
+             && !expAuditHook::on( 'access.user.login.change' ) && !expAuditHook::on( 'access.user.password.change' ) )
+            return null;
+        $row = expAuditHook::safe( function () {
+            return eZPersistentObject::fetchObject( eZUser::definition(), null,
+                                                    array( 'contentobject_id' => (int)$this->attribute( 'contentobject_id' ) ), false );
+        } );
+        return is_array( $row ) ? $row : false;
+    }
+
+    /**
+     * Records what a store changed (doc/eng-us/bc/6.0/audit.md): access.user.create for a new account,
+     * access.user.email.change and access.user.login.change, access.user.password.change (never the password, the
+     * hash or its type).
+     *
+     * @param array|false $before
+     */
+    protected function auditStore( $before )
+    {
+        $user = $this;
+        $id = (int)$this->attribute( 'contentobject_id' );
+        if ( $before === false )
+        {
+            expAuditHook::emit( 'access.user.create', function () use ( $user, $id ) {
+                $groups = array();
+                $object = eZContentObject::fetch( $id );
+                if ( $object )
+                {
+                    foreach ( (array)$object->attribute( 'parent_nodes' ) as $parentNodeID )
+                    {
+                        $parent = eZContentObjectTreeNode::fetch( is_object( $parentNodeID ) ? $parentNodeID->attribute( 'node_id' ) : $parentNodeID );
+                        if ( $parent )
+                            $groups[] = (int)$parent->attribute( 'contentobject_id' );
+                    }
+                }
+                return array( 'object' => expAuditHook::user( $user, true ),
+                              'after' => array( 'login' => (string)$user->attribute( 'login' ), 'email' => (string)$user->attribute( 'email' ),
+                                                'groups' => $groups ) );
+            } );
+            return;
+        }
+        if ( (string)$before['email'] !== (string)$this->attribute( 'email' ) )
+            expAuditHook::emit( 'access.user.email.change', array( 'object' => expAuditHook::user( $user ),
+                'before' => array( 'email' => (string)$before['email'] ), 'after' => array( 'email' => (string)$this->attribute( 'email' ) ) ) );
+        if ( (string)$before['login'] !== (string)$this->attribute( 'login' ) )
+            expAuditHook::emit( 'access.user.login.change', array( 'object' => expAuditHook::user( $user ),
+                'before' => array( 'login' => (string)$before['login'] ), 'after' => array( 'login' => (string)$this->attribute( 'login' ) ) ) );
+        if ( (string)$before['password_hash'] !== (string)$this->attribute( 'password_hash' ) )
+            expAuditHook::emit( 'access.user.password.change', function () use ( $user, $id ) {
+                return array( 'object' => expAuditHook::user( $user ),
+                              'after' => array( 'self' => (int)eZUser::currentUserID() === $id ) );
+            } );
+    }
+
+    /**
+     * @return bool the account is marked "change password at next sign-in" (expPasswordChangeRequired)
+     */
+    function passwordChangeRequired()
+    {
+        return class_exists( 'expPasswordChangeRequired' ) && expPasswordChangeRequired::isMarked( $this );
+    }
+
+    /**
+     * Whether the edit form ticks "change password at next sign-in": the draft's choice, else ticked for an account
+     * whose user object was never published (an administrator creating it), else the account's mark.
+     *
+     * @return bool
+     */
+    function passwordChangeChecked()
+    {
+        if ( !class_exists( 'expPasswordChangeRequired' ) )
+            return false;
+        $object = $this->ContentObjectID ? eZContentObject::fetch( (int)$this->ContentObjectID ) : null;
+        $isNew = !$object instanceof eZContentObject || (int)$object->attribute( 'status' ) === eZContentObject::STATUS_DRAFT;
+        $marked = $isNew ? false : expPasswordChangeRequired::isMarked( $this );
+        return expPasswordChangeRequired::checkboxState( $this->PasswordChangeRequiredDraft, $isNew, $marked );
     }
 
     function originalPassword()
@@ -290,8 +416,21 @@ class eZUser extends eZPersistentObject
     {
         $db = eZDB::instance();
         $contentObjectID = $this->attribute( 'contentobject_id' );
-        $sql = "SELECT * FROM ezuser WHERE contentobject_id='$contentObjectID' AND LENGTH( login ) > 0";
-        $rows = $db->arrayQuery( $sql );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezuser', [
+                [ '$match' => [
+                    'contentobject_id' => (int)$contentObjectID,
+                    'login'            => [ '$exists' => true, '$ne' => '', '$type' => 'string' ],
+                ] ],
+                [ '$limit' => 1 ],
+            ] );
+        }
+        else
+        {
+            $sql = "SELECT * FROM ezuser WHERE contentobject_id='$contentObjectID' AND LENGTH( login ) > 0";
+            $rows = $db->arrayQuery( $sql );
+        }
         if ( !empty( $rows ) )
         {
             return true;
@@ -352,9 +491,10 @@ class eZUser extends eZPersistentObject
     {
         if ( !$id )
             return null;
+        
         return eZPersistentObject::fetchObject( eZUser::definition(),
                                                 null,
-                                                array( 'contentobject_id' => $id ),
+                                                array( "contentobject_id" => $id ),
                                                 $asObject );
     }
 
@@ -479,6 +619,69 @@ class eZUser extends eZPersistentObject
             if ( !empty( $sortColumns ) )
                 $sortText = "ORDER BY " . implode( ', ', $sortColumns );
         }
+        if ( $db->databaseName() === 'mongo' )
+        {
+            // Build MongoDB sort stage from $sortBy
+            $mongoSort = array();
+            if ( $sortBy !== false )
+            {
+                $sortByCopy = $sortBy;
+                if ( !is_array( $sortByCopy ) )
+                    $sortByCopy = array( array( $sortByCopy, true ) );
+                else if ( !is_array( $sortByCopy[0] ) )
+                    $sortByCopy = array( $sortByCopy );
+                foreach ( $sortByCopy as $sortElement )
+                {
+                    $sortCol = $sortElement[0];
+                    $sortDir = $sortElement[1] ? 1 : -1;
+                    switch ( $sortCol )
+                    {
+                        case 'user_id':  $mongoSort['user_id'] = $sortDir; break;
+                        case 'login':    $mongoSort['_user.login'] = $sortDir; break;
+                        case 'activity': $mongoSort['current_visit_timestamp'] = $sortDir; break;
+                        case 'email':    $mongoSort['_user.email'] = $sortDir; break;
+                    }
+                }
+            }
+            $anonId = (int)self::anonymousId();
+            $pipeline = array(
+                array( '$match' => array( 'user_id' => array( '$ne' => $anonId ),
+                                          'current_visit_timestamp' => array( '$gt' => (int)$time ) ) ),
+                array( '$lookup' => array( 'from' => 'ezuser', 'localField' => 'user_id',
+                                           'foreignField' => 'contentobject_id', 'as' => '_user' ) ),
+                array( '$unwind' => '$_user' ),
+            );
+            if ( !$asObject )
+            {
+                $pipeline[] = array( '$lookup' => array( 'from' => 'ezcontentobject', 'localField' => 'user_id',
+                                                          'foreignField' => 'id', 'as' => '_obj' ) );
+                $pipeline[] = array( '$unwind' => '$_obj' );
+            }
+            if ( !empty( $mongoSort ) )
+                $pipeline[] = array( '$sort' => $mongoSort );
+            if ( $offset )
+                $pipeline[] = array( '$skip' => (int)$offset );
+            if ( $limit )
+                $pipeline[] = array( '$limit' => (int)$limit );
+            if ( $asObject )
+                $pipeline[] = array( '$replaceRoot' => array( 'newRoot' => '$_user' ) );
+            else
+                $pipeline[] = array( '$project' => array( '_id' => 0, 'user_id' => '$user_id', 'name' => '$_obj.name' ) );
+
+            $rows = $db->aggregate( 'ezuservisit', $pipeline );
+            $list = array();
+            if ( $asObject )
+            {
+                foreach ( $rows as $row )
+                    $list[] = new eZUser( $row );
+            }
+            else
+            {
+                foreach ( $rows as $row )
+                    $list[$row['user_id']] = $row['name'];
+            }
+            return $list;
+        }
         if ( $asObject )
         {
             $selectText = implode( ', ',  $selectArray );
@@ -529,13 +732,29 @@ $sortText";
         $db = eZDB::instance();
         $time = time() - eZINI::instance()->variable( 'Session', 'ActivityTimeout' );
 
-        $sql = "SELECT count( DISTINCT user_id ) as count
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $anonId = (int)self::anonymousId();
+            $rows = $db->aggregate( 'ezuservisit', [
+                [ '$match' => [
+                    'user_id'                   => [ '$ne' => $anonId, '$gt' => 0 ],
+                    'current_visit_timestamp'   => [ '$gt' => (int)$time ],
+                ] ],
+                [ '$group' => [ '_id' => '$user_id' ] ],
+                [ '$count' => 'count' ],
+            ] );
+            $count = !empty( $rows ) ? (int)$rows[0]['count'] : 0;
+        }
+        else
+        {
+            $sql = "SELECT count( DISTINCT user_id ) as count
 FROM ezuservisit
 WHERE user_id != '" . self::anonymousId() . "' AND
       user_id > 0 AND
       current_visit_timestamp > '$time'";
-        $rows = $db->arrayQuery( $sql );
-        $count = isset( $rows[0] ) ? $rows[0]['count'] : 0;
+            $rows = $db->arrayQuery( $sql );
+            $count = isset( $rows[0] ) ? $rows[0]['count'] : 0;
+        }
         $GLOBALS['eZUserLoggedInCount'] = $count;
         return $count;
     }
@@ -585,12 +804,26 @@ WHERE user_id = '" . self::anonymousId() . "' AND
         $db = eZDB::instance();
         $time = time() - eZINI::instance()->variable( 'Session', 'ActivityTimeout' );
 
-        $sql = "SELECT DISTINCT user_id
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezuservisit', [
+                [ '$match' => [
+                    'user_id'                 => (int)$userID,
+                    'current_visit_timestamp' => [ '$gt' => (int)$time ],
+                ] ],
+                [ '$limit' => 1 ],
+            ] );
+            $isLoggedIn = !empty( $rows );
+        }
+        else
+        {
+            $sql = "SELECT DISTINCT user_id
 FROM ezuservisit
 WHERE user_id = '" . $userID . "' AND
       current_visit_timestamp > '$time'";
-        $rows = $db->arrayQuery( $sql, array( 'limit' => 2 ) );
-        $isLoggedIn = isset( $rows[0] );
+            $rows = $db->arrayQuery( $sql, array( 'limit' => 2 ) );
+            $isLoggedIn = isset( $rows[0] );
+        }
         $GLOBALS['eZUserLoggedInMap'][$userID] = $isLoggedIn;
         return $isLoggedIn;
     }
@@ -635,7 +868,46 @@ WHERE user_id = '" . $userID . "' AND
             return false;
         }
 
+        // Audit (doc/eng-us/bc/6.0/audit.md, access.user.remove): the e-mail address under the privacy rule of email
+        if ( class_exists( 'expAuditHook' ) )
+            expAuditHook::emit( 'access.user.remove', array( 'object' => expAuditHook::user( $user ),
+                'before' => array( 'login' => (string)$user->attribute( 'login' ), 'email' => (string)$user->attribute( 'email' ) ) ) );
+
         eZUser::removeSessionData( $userID );
+
+        // E-mail preferences (doc/eng-us/bc/6.0/mail-preferences.md): the preferences and pending confirmations are erased and
+        // the consent log anonymised, keeping the proof of each withdrawal; the suppression list (hashes) stays
+        if ( class_exists( 'expMailPreferences' ) )
+        {
+            try
+            {
+                expMailPreferences::eraseForRemovedAccount( $user );
+            }
+            catch ( Exception $e )
+            {
+                eZDebug::writeError( 'The e-mail preferences of the removed user could not be erased: ' . $e->getMessage(), __METHOD__ );
+            }
+        }
+
+        // Passkeys (doc/eng-us/guides/passkeys.md): a removed account signs in with none of them again; an installation
+        // whose database has no exppasskey table yet (update script not run) still removes the user
+        if ( class_exists( 'expPasskeyService' ) )
+            expPasskeyService::removeForRemovedAccount( $user );
+
+        // Signed-in sessions (doc/eng-us/features/6.0/user-sessions.md): the rows of the account and their details are
+        // erased, so its sessions end at their next request; the security events stay in the user audit log until its
+        // retention, as the audit's own record of the removal
+        if ( class_exists( 'expUserSessionTracker' ) )
+        {
+            try
+            {
+                expUserSessionTracker::eraseForUser( (int)$userID );
+            }
+            catch ( Throwable $e )
+            {
+                eZDebug::writeError( 'The sessions of the removed user could not be erased: ' . $e->getMessage(), __METHOD__ );
+            }
+        }
 
         eZSubtreeNotificationRule::removeByUserID( $userID );
         eZCollaborationNotificationRule::removeByUserID( $userID );
@@ -656,15 +928,41 @@ WHERE user_id = '" . $userID . "' AND
     */
     static function fetchContentList()
     {
-        $contentObjectStatus = eZContentObject::STATUS_PUBLISHED;
-        $query = "SELECT ezcontentobject.*
-                  FROM ezuser, ezcontentobject, ezuser_setting
-                  WHERE ezcontentobject.status = '$contentObjectStatus' AND
-                        ezuser_setting.is_enabled = 1 AND
-                        ezcontentobject.id = ezuser.contentobject_id AND
-                        ezuser_setting.user_id = ezuser.contentobject_id";
         $db = eZDB::instance();
-        $rows = $db->arrayQuery( $query );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $contentObjectStatus = (int)eZContentObject::STATUS_PUBLISHED;
+            $rows = $db->aggregate( 'ezuser', [
+                [ '$lookup' => [
+                    'from'         => 'ezcontentobject',
+                    'localField'   => 'contentobject_id',
+                    'foreignField' => 'id',
+                    'as'           => '_obj',
+                ] ],
+                [ '$unwind' => '$_obj' ],
+                [ '$match'  => [ '_obj.status' => $contentObjectStatus ] ],
+                [ '$lookup' => [
+                    'from'         => 'ezuser_setting',
+                    'localField'   => 'contentobject_id',
+                    'foreignField' => 'user_id',
+                    'as'           => '_setting',
+                ] ],
+                [ '$unwind' => '$_setting' ],
+                [ '$match'  => [ '_setting.is_enabled' => 1 ] ],
+                [ '$replaceRoot' => [ 'newRoot' => '$_obj' ] ],
+            ] );
+        }
+        else
+        {
+            $contentObjectStatus = eZContentObject::STATUS_PUBLISHED;
+            $query = "SELECT ezcontentobject.*
+                      FROM ezuser, ezcontentobject, ezuser_setting
+                      WHERE ezcontentobject.status = '$contentObjectStatus' AND
+                            ezuser_setting.is_enabled = 1 AND
+                            ezcontentobject.id = ezuser.contentobject_id AND
+                            ezuser_setting.user_id = ezuser.contentobject_id";
+            $rows = $db->arrayQuery( $query );
+        }
         return $rows;
     }
 
@@ -780,11 +1078,23 @@ WHERE user_id = '" . $userID . "' AND
     {
         $userID = $user->attribute( 'contentobject_id' );
 
-        // if audit is enabled logins should be logged
-        eZAudit::writeAudit( 'user-login', array( 'User id' => $userID, 'User login' => $user->attribute( 'login' ) ) );
-
         eZUser::updateLastVisit( $userID, true );
         eZUser::setCurrentlyLoggedInUser( $user, $userID );
+
+        // Who logs in (doc/eng-us/bc/6.0/audit.md, access.session.login): the user logging in is the actor, with the new
+        // session (hashed); every login handler reaches this through eZUser::loginUser()
+        if ( class_exists( 'expAuditHook' ) )
+        {
+            $handler = static::class;
+            expAuditHook::emit( 'access.session.login', function () use ( $user, $userID, $handler ) {
+                return array( 'object' => expAuditHook::user( $user ),
+                              'actor' => array( 'user_id' => (int)$userID, 'login' => (string)$user->attribute( 'login' ),
+                                                'roles' => array_values( array_map( 'intval', (array)$user->roleIDList() ) ) ),
+                              'after' => array( 'handler' => $handler === 'eZUser' ? 'standard' : $handler )
+                                         + ( class_exists( 'expUserSessionTracker' ) && expUserSessionTracker::currentRowID()
+                                             ? array( 'session' => (int)expUserSessionTracker::currentRowID() ) : array() ) );
+            } );
+        }
 
         // Reset number of failed login attempts
         eZUser::setFailedLoginAttempts( $userID, 0 );
@@ -798,15 +1108,21 @@ WHERE user_id = '" . $userID . "' AND
      */
      protected static function loginFailed( $userID, $login )
     {
-        $loginEscaped = eZDB::instance()->escapeString( $login );
-
-        // Failed login attempts should be logged
-        eZAudit::writeAudit( 'user-failed-login', array( 'User login' => $loginEscaped,
-                                                         'Comment' => 'Failed login attempt: eZUser::loginUser()' ) );
-
         // Increase number of failed login attempts.
         if ( $userID )
             eZUser::setFailedLoginAttempts( $userID );
+
+        // A failed login (doc/eng-us/bc/6.0/audit.md, access.session.login.failed): never the password; a login typed for
+        // no account is often a password in the wrong field, so it is only ever recorded hashed (attempted_login)
+        if ( class_exists( 'expAuditHook' ) )
+            expAuditHook::emit( 'access.session.login.failed', function () use ( $userID, $login ) {
+                $known = $userID ? eZUser::fetch( (int)$userID ) : null;
+                if ( $known instanceof eZUser )
+                    return array( 'object' => expAuditHook::user( $known ), 'result' => 'failed', 'reason' => 'credentials',
+                                  'after' => array( 'attempts' => (int)$known->failedLoginAttempts() ) );
+                return array( 'object' => array( 'type' => 'user', 'attempted_login' => (string)$login ),
+                              'result' => 'failed', 'reason' => 'not_found' );
+            } );
     }
 
     /**
@@ -838,7 +1154,7 @@ WHERE user_id = '" . $userID . "' AND
         $login = self::trimAuthString( $login );
         $password = self::trimAuthString( $password );
 
-        $loginEscaped = $db->escapeString( $login );
+        $loginEscaped = $db->databaseName() === 'mongo' ? $login : $db->escapeString( $login );
         $passwordEscaped = $db->escapeString( $password );
 
         $loginArray = array();
@@ -865,7 +1181,59 @@ WHERE user_id = '" . $userID . "' AND
             AND    ezcontentobject.status='$contentObjectStatus'
             AND    ezcontentobject.id=contentobject_id";
 
+        // --- MongoDB native path -----------------------------------------
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $loginConditions = [];
+            if ( $authenticationMatch & self::AUTHENTICATE_LOGIN )
+                $loginConditions[] = [ 'login' => $loginEscaped ];
+            if ( ( $authenticationMatch & self::AUTHENTICATE_EMAIL ) && eZMail::validate( $login ) )
+                $loginConditions[] = [ 'email' => $loginEscaped ];
+            if ( empty( $loginConditions ) )
+                $loginConditions[] = [ 'login' => $loginEscaped ];
+
+            $matchUser = count( $loginConditions ) === 1
+                ? $loginConditions[0]
+                : [ '$or' => $loginConditions ];
+            $matchUser['password_hash_type'] = [ '$ne' => 0 ];
+
+            $rawRows = $db->aggregate( 'ezuser', [
+                [ '$match' => $matchUser ],
+                [
+                    '$lookup' => [
+                        'from'         => 'ezcontentobject',
+                        'localField'   => 'contentobject_id',
+                        'foreignField' => 'id',
+                        'as'           => '_obj',
+                    ],
+                ],
+                [ '$unwind' => '$_obj' ],
+                [ '$match'  => [ '_obj.status' => (int) $contentObjectStatus ] ],
+                [
+                    '$project' => [
+                        '_id'                => 0,
+                        'contentobject_id'   => 1,
+                        'password_hash'      => 1,
+                        'password_hash_type' => 1,
+                        'email'              => 1,
+                        'login'              => 1,
+                    ],
+                ],
+            ] );
+            $users = [];
+            foreach ( $rawRows as $doc )
+            {
+                $row = [];
+                foreach ( $doc as $k => $v )
+                    $row[$k] = $v;
+                $users[] = $row;
+            }
+        }
+        else
+        {
+        // --- SQL path (MySQL / PostgreSQL) --------------------------------
         $users = $db->arrayQuery( $query );
+        } // end SQL path
         $exists = false;
         if ( $users !== false && isset( $users[0] ) )
         {
@@ -906,7 +1274,12 @@ WHERE user_id = '" . $userID . "' AND
                     $GLOBALS['eZFailedLoginAttemptUserID'] = $userID;
 
                     $userSetting = eZUserSetting::fetch( $userID );
-                    $isEnabled = $userSetting->attribute( "is_enabled" );
+                    // Security fix (F-06, CWE-636/697): fail closed. A user with no
+                    // ezuser_setting row must not be treated as enabled. Normal
+                    // disabling keeps the row (is_enabled=0), so this only affects
+                    // accounts created without a settings row (SQL/package/migration);
+                    // create the row on import if such accounts must be able to log in.
+                    $isEnabled = $userSetting ? (bool) $userSetting->attribute( "is_enabled" ) : false;
                     if ( $hashType != eZUser::hashType() and
                          strtolower( $ini->variable( 'UserSettings', 'UpdateHash' ) ) == 'true' )
                     {
@@ -914,10 +1287,22 @@ WHERE user_id = '" . $userID . "' AND
                         $hash = eZUser::createHash( $userRow['login'], $password, eZUser::site(),
                                                     $hashType );
                         $db->query( "UPDATE ezuser SET password_hash='$hash', password_hash_type='$hashType' WHERE contentobject_id='$userID'" );
+                        // the user signs in with the hash now stored (the session's password stamp is made from
+                        // it), and the cached user info must not keep the old one
+                        $userRow['password_hash'] = $hash;
+                        $userRow['password_hash_type'] = $hashType;
+                        self::purgeUserCacheByUserId( $userID );
                     }
                     break;
                 }
             }
+        }
+        else
+        {
+            // No such login: spend the time a password check would have, so
+            // the response time does not tell an unknown login from a known
+            // one with the wrong password.
+            eZUser::createHash( (string)$login, (string)$password, eZUser::site(), eZUser::hashType() );
         }
 
         if ( $exists and $isEnabled and $canLogin )
@@ -1038,6 +1423,29 @@ WHERE user_id = '" . $userID . "' AND
     }
 
     /**
+     * Whether an account may be signed in by a login handler that verifies the password elsewhere (a directory,
+     * a text file): the same conditions the standard handler applies. The content object is published, the
+     * settings row exists and is enabled, and the account is not locked by failed sign-ins.
+     *
+     * @param int $userID
+     * @return bool
+     */
+    protected static function accountCanSignIn( $userID )
+    {
+        // Read past the in-process object cache: handlers ask right after a publish
+        $object = eZContentObject::fetch( (int)$userID, false );
+        if ( !is_array( $object ) || (int)$object['status'] !== eZContentObject::STATUS_PUBLISHED )
+            return false;
+
+        // A missing settings row is "not enabled", as in the standard handler
+        $userSetting = eZUserSetting::fetch( $userID );
+        if ( !$userSetting || !$userSetting->attribute( 'is_enabled' ) )
+            return false;
+
+        return (bool)eZUser::isEnabledAfterFailedLogin( $userID );
+    }
+
+    /**
      * Makes sure the $user is set as the currently logged in user by
      * updating the session and setting the necessary global variables.
      *
@@ -1063,7 +1471,18 @@ WHERE user_id = '" . $userID . "' AND
             eZSession::regenerate();
 
         eZSession::set( 'eZUserLoggedInID', $userID );
+        // A sign-in remembers which password it was made with (expPasswordPolicy::stampSession()); a temporary
+        // switch does not touch it
+        if ( !( $flags & self::NO_SESSION_REGENERATE ) && class_exists( 'expPasswordPolicy' ) )
+            expPasswordPolicy::stampSession( $user );
+        // A sign-in is a session of the user's own (expUserSessionTracker: user/sessions, "Your devices"); a temporary
+        // switch is not
+        if ( !( $flags & self::NO_SESSION_REGENERATE ) && class_exists( 'expUserSessionTracker' ) )
+            expUserSessionTracker::signedIn( $user );
         self::cleanup();
+        // A sign-in regenerates the session; a temporary switch (preview caches) does not.
+        if ( !( $flags & self::NO_SESSION_REGENERATE ) && class_exists( 'ezpHttpCacheListener' ) )
+            ezpHttpCacheListener::noteLogin( $user );
     }
 
     /*!
@@ -1106,19 +1525,67 @@ WHERE user_id = '" . $userID . "' AND
     static function logoutCurrent()
     {
         $http = eZHTTPTool::instance();
+        $contentObjectID = $http->sessionVariable( 'eZUserLoggedInID' );
+
+        // Recorded while the user is still the current one, with the session that ends
+        // The audit asks currentUser() who acts; for a disabled user that logged out again and recorded again,
+        // until memory ran out. While it records, currentUser() answers with the user being logged out.
+        if ( class_exists( 'expAudit' ) && $contentObjectID && $contentObjectID != self::anonymousId() && !self::$recordingLogout )
+        {
+            self::$recordingLogout = true;
+            try
+            {
+                $sessionRow = class_exists( 'expUserSessionTracker' ) ? expUserSessionTracker::currentRowID() : null;
+                expAudit::event( 'access.session.logout', array( 'object' => array( 'type' => 'user', 'id' => (int)$contentObjectID ) )
+                                                          + ( $sessionRow ? array( 'after' => array( 'session' => (int)$sessionRow ) ) : array() ) );
+            }
+            finally
+            {
+                self::$recordingLogout = false;
+            }
+        }
+
         $id = false;
         $GLOBALS["eZUserGlobalInstance_$id"] = false;
-        $contentObjectID = $http->sessionVariable( 'eZUserLoggedInID' );
 
         // reset session data
         $newUserID = self::anonymousId();
         eZSession::setUserID( $newUserID );
         $http->setSessionVariable( 'eZUserLoggedInID', $newUserID );
+        // the session's row ends as signed out (expUserSessionTracker), unless it was ended already (revoked)
+        if ( class_exists( 'expUserSessionTracker' ) )
+            expUserSessionTracker::signedOut();
+        // the password stamp of the sign-in that ends (expPasswordPolicy::stampSession())
+        if ( eZSession::hasStarted() )
+            eZSession::unsetkey( 'eZUserPasswordStamp', false );
+        // the interface choices of the sign-in that ends (expUISwitch::SESSION_VARIABLE)
+        if ( eZSession::hasStarted() )
+            eZSession::unsetkey( 'expUISwitch', false );
 
         // Clear current basket if necessary
         $db = eZDB::instance();
         $db->begin();
-        eZBasket::cleanupCurrentBasket();
+        try
+        {
+            try
+            {
+                eZBasket::cleanupCurrentBasket();
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
 
         if ( $contentObjectID )
@@ -1129,8 +1596,9 @@ WHERE user_id = '" . $userID . "' AND
             self::cleanup();
         }
 
-        // give user new session id
-        eZSession::regenerate();
+        // The session ends: its data, its id and its cookie (with the parameters it was set with) are gone, and the
+        // id the browser sent no longer signs anyone in. A new id only would have kept the session's data.
+        eZSession::remove();
 
         // set the property used to prevent SSO from running again
         self::$userHasLoggedOut = true;
@@ -1146,8 +1614,28 @@ WHERE user_id = '" . $userID . "' AND
      */
     static function updateLastVisitByLogout( $userID )
     {
+        $userID = (int)$userID;
         $db = eZDB::instance();
-        $db->query( "UPDATE ezuservisit SET current_visit_timestamp=-ABS(current_visit_timestamp) WHERE user_id=$userID" );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            // Fetch, negate PHP-side, write back
+            $rows = $db->aggregate( 'ezuservisit', [
+                [ '$match' => [ 'user_id' => $userID ] ],
+                [ '$limit' => 1 ],
+                [ '$project' => [ '_id' => 0, 'current_visit_timestamp' => 1 ] ],
+            ] );
+            if ( !empty( $rows ) )
+            {
+                $negated = -(int)abs( (int)$rows[0]['current_visit_timestamp'] );
+                $db->mongoUpdateOne( 'ezuservisit',
+                    [ 'user_id' => $userID ],
+                    [ '$set' => [ 'current_visit_timestamp' => $negated ] ] );
+            }
+        }
+        else
+        {
+            $db->query( "UPDATE ezuservisit SET current_visit_timestamp=-ABS(current_visit_timestamp) WHERE user_id=$userID" );
+        }
     }
 
     /**
@@ -1270,7 +1758,8 @@ WHERE user_id = '" . $userID . "' AND
                 }
             }
         }
-
+        // echo "<hr><Hr>";
+        //var_dump($currentUser );
         if ( !$currentUser )
         {
             $currentUser = eZUser::fetch( self::anonymousId() );
@@ -1344,11 +1833,20 @@ WHERE user_id = '" . $userID . "' AND
      */
     static public function purgeUserCacheByUserId( $userId )
     {
+        unset( self::$accessUsers[(int)$userId] );
         if ( eZINI::instance()->variable( 'RoleSettings', 'EnableCaching' ) === 'true' )
         {
             $cacheFilePath = eZUser::getCacheDir( $userId ). "/user-data-{$userId}.cache.php" ;
+            // The file is read with include: OPcache would keep the compiled old copy for every worker of this
+            // server until it revalidates (opcache.revalidate_freq), with the old roles and password hash.
+            // Invalidated before the delete, while the path still resolves.
+            if ( function_exists( 'opcache_invalidate' ) && is_file( $cacheFilePath ) )
+                @opcache_invalidate( $cacheFilePath, true );
             eZClusterFileHandler::instance()->fileDelete( $cacheFilePath );
         }
+        // The role-aware HTTP cache keeps the user's permission context too.
+        if ( class_exists( 'ezpHttpCacheListener' ) )
+            ezpHttpCacheListener::forgetUser( $userId );
     }
 
     /**
@@ -1461,7 +1959,8 @@ WHERE user_id = '" . $userID . "' AND
         {
             return null;
         }
-
+        //var_dump( $user->attribute( 'contentobject_id' ) ); die('finish-him');
+    // var_dump( $user->attribute( 'contentobject_id' ) ); die('finish-him');
         // user info (session: eZUserInfoCache)
         $data['info'][$userId] = array( 'contentobject_id'   => $user->attribute( 'contentobject_id' ),
                                         'login'              => $user->attribute( 'login' ),
@@ -1483,6 +1982,7 @@ WHERE user_id = '" . $userID . "' AND
         $data['roles'] = eZRole::fetchIDListByUser( $groups );
 
         // role limitation list (session: eZRoleLimitationValueList)
+        $data['role_limitations'] = [];
         $limitList = $user->limitList();
         foreach ( $limitList as $limit )
         {
@@ -1491,6 +1991,7 @@ WHERE user_id = '" . $userID . "' AND
 
         // access array (session: AccessArray)
         $data['access_array'] = $user->generateAccessArray();
+
 
         // discount rules (session: eZUserDiscountRules<userId>)
         $data['discount_rules'] = eZUserDiscountRule::generateIDListByUserID( $userId );
@@ -1509,14 +2010,17 @@ WHERE user_id = '" . $userID . "' AND
      */
     static function generateUserCacheForFile( $filePath, $userId )
     {
+        $failuresBefore = eZRole::$accessReadFailures;
         $cacheData = self::generateUserCacheData( $userId );
 
         if ( $cacheData !== null )
         {
+            // A read of the roles, policies, limitations or values failed: the access array denies what it could not
+            // read, and is used for this request only, never stored, so the next request builds it again
             $cacheData = array( 'content'  => $cacheData,
                                 'scope'    => 'user-info-cache',
                                 'datatype' => 'php',
-                                'store'    => true );
+                                'store'    => eZRole::$accessReadFailures === $failuresBefore );
         }
 
         return $cacheData;
@@ -1532,18 +2036,53 @@ WHERE user_id = '" . $userID . "' AND
             return;
         $db = eZDB::instance();
         $userID = (int) $userID;
-        $userVisitArray = $db->arrayQuery( "SELECT 1 FROM ezuservisit WHERE user_id=$userID" );
         $time = time();
 
-        if ( isset( $userVisitArray[0] ) )
+        if ( $db->databaseName() === 'mongo' )
         {
-            $loginCountSQL = $updateLoginCount ? ', login_count=login_count+1' : '';
-            $db->query( "UPDATE ezuservisit SET last_visit_timestamp=ABS(current_visit_timestamp), current_visit_timestamp=$time$loginCountSQL WHERE user_id=$userID" );
+            $existing = $db->aggregate( 'ezuservisit', [
+                [ '$match' => [ 'user_id' => $userID ] ],
+                [ '$limit' => 1 ],
+                [ '$project' => [ '_id' => 0, 'current_visit_timestamp' => 1 ] ],
+            ] );
+            if ( !empty( $existing ) )
+            {
+                $lastTs = (int)abs( (int)$existing[0]['current_visit_timestamp'] );
+                $update = [ '$set' => [ 'last_visit_timestamp' => $lastTs, 'current_visit_timestamp' => $time ] ];
+                if ( $updateLoginCount )
+                    $update['$inc'] = [ 'login_count' => 1 ];
+                $db->mongoUpdateOne( 'ezuservisit', [ 'user_id' => $userID ], $update );
+            }
+            else
+            {
+                $db->insert( 'ezuservisit', [
+                    'current_visit_timestamp' => $time,
+                    'last_visit_timestamp'    => $time,
+                    'user_id'                 => $userID,
+                    'login_count'             => $updateLoginCount ? 1 : 0,
+                ] );
+            }
         }
         else
         {
-            $intialLoginCount = $updateLoginCount ? 1 : 0;
-            $db->query( "INSERT INTO ezuservisit ( current_visit_timestamp, last_visit_timestamp, user_id, login_count ) VALUES ( $time, $time, $userID, $intialLoginCount )" );
+            // The visit stamp alone is left out while another write holds the database (SQLite: one writer at a
+            // time), so a page view does not wait for a publish; the next request writes it. A sign-in, which
+            // counts the login, waits as every other write does.
+            $userVisitArray = $db->arrayQuery( "SELECT 1 FROM ezuservisit WHERE user_id=$userID" );
+            if ( isset( $userVisitArray[0] ) )
+            {
+                $loginCountSQL = $updateLoginCount ? ', login_count=login_count+1' : '';
+                $sql = "UPDATE ezuservisit SET last_visit_timestamp=ABS(current_visit_timestamp), current_visit_timestamp=$time$loginCountSQL WHERE user_id=$userID";
+            }
+            else
+            {
+                $intialLoginCount = $updateLoginCount ? 1 : 0;
+                $sql = "INSERT INTO ezuservisit ( current_visit_timestamp, last_visit_timestamp, user_id, login_count ) VALUES ( $time, $time, $userID, $intialLoginCount )";
+            }
+            if ( $updateLoginCount )
+                $db->query( $sql );
+            else
+                $db->queryUnlessBusy( $sql );
         }
         $GLOBALS['eZUserUpdatedLastVisit'] = true;
     }
@@ -1554,8 +2093,22 @@ WHERE user_id = '" . $userID . "' AND
     function lastVisit()
     {
         $db = eZDB::instance();
+        $uid = (int)$this->ContentObjectID;
 
-        $userVisitArray = $db->arrayQuery( "SELECT last_visit_timestamp FROM ezuservisit WHERE user_id=$this->ContentObjectID" );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezuservisit', [
+                [ '$match'   => [ 'user_id' => $uid ] ],
+                [ '$limit'   => 1 ],
+                [ '$project' => [ '_id' => 0, 'last_visit_timestamp' => 1 ] ],
+            ] );
+            $userVisitArray = $rows;
+        }
+        else
+        {
+            $userVisitArray = $db->arrayQuery( "SELECT last_visit_timestamp FROM ezuservisit WHERE user_id=$this->ContentObjectID" );
+        }
+
         if ( isset( $userVisitArray[0] ) )
         {
             return $userVisitArray[0]['last_visit_timestamp'];
@@ -1575,7 +2128,22 @@ WHERE user_id = '" . $userID . "' AND
     function loginCount()
     {
         $db = eZDB::instance();
-        $userVisitArray = $db->arrayQuery( "SELECT login_count FROM ezuservisit WHERE user_id=$this->ContentObjectID" );
+        $uid = (int)$this->ContentObjectID;
+
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezuservisit', [
+                [ '$match'   => [ 'user_id' => $uid ] ],
+                [ '$limit'   => 1 ],
+                [ '$project' => [ '_id' => 0, 'login_count' => 1 ] ],
+            ] );
+            $userVisitArray = $rows;
+        }
+        else
+        {
+            $userVisitArray = $db->arrayQuery( "SELECT login_count FROM ezuservisit WHERE user_id=$this->ContentObjectID" );
+        }
+
         if ( isset( $userVisitArray[0] ) )
         {
             return $userVisitArray[0]['login_count'];
@@ -1615,33 +2183,92 @@ WHERE user_id = '" . $userID . "' AND
 
         $db = eZDB::instance();
         $db->begin();
-
-        $userVisitArray = $db->arrayQuery( "SELECT 1 FROM ezuservisit WHERE user_id=$userID" );
-
-        if ( isset( $userVisitArray[0] ) )
+        try
         {
-            if ( $value === false )
+            try
             {
-                $failedLoginAttempts = $userObject->failedLoginAttempts();
-                $failedLoginAttempts += 1;
-            }
-            else
-                $failedLoginAttempts = (int) $value;
 
-            $db->query( "UPDATE ezuservisit SET failed_login_attempts=$failedLoginAttempts WHERE user_id=$userID" );
+                if ( $db->databaseName() === 'mongo' )
+                {
+                    $existing = $db->aggregate( 'ezuservisit', [
+                        [ '$match' => [ 'user_id' => $userID ] ],
+                        [ '$limit' => 1 ],
+                    ] );
+                    if ( !empty( $existing ) )
+                    {
+                        $failedLoginAttempts = $value === false
+                            ? ( (int)( $existing[0]['failed_login_attempts'] ?? 0 ) + 1 )
+                            : (int)$value;
+                        $db->mongoUpdateOne( 'ezuservisit',
+                            [ 'user_id' => $userID ],
+                            [ '$set' => [ 'failed_login_attempts' => $failedLoginAttempts ] ] );
+                    }
+                    else
+                    {
+                        $failedLoginAttempts = $value === false ? 1 : (int)$value;
+                        $db->insert( 'ezuservisit', [
+                            'user_id'               => $userID,
+                            'failed_login_attempts' => $failedLoginAttempts,
+                        ] );
+                    }
+                }
+                else
+                {
+                    $userVisitArray = $db->arrayQuery( "SELECT 1 FROM ezuservisit WHERE user_id=$userID" );
+                    if ( isset( $userVisitArray[0] ) )
+                    {
+                        if ( $value === false )
+                        {
+                            $failedLoginAttempts = $userObject->failedLoginAttempts();
+                            $failedLoginAttempts += 1;
+                        }
+                        else
+                            $failedLoginAttempts = (int) $value;
+
+                        $db->query( "UPDATE ezuservisit SET failed_login_attempts=$failedLoginAttempts WHERE user_id=$userID" );
+                    }
+                    else
+                    {
+                        if ( $value === false )
+                        {
+                            $failedLoginAttempts = 1;
+                        }
+                        else
+                            $failedLoginAttempts = (int) $value;
+
+                        $db->query( "INSERT INTO ezuservisit ( failed_login_attempts, user_id ) VALUES ( $failedLoginAttempts, $userID )" );
+                    }
+                }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
         }
-        else
+        catch ( Throwable $e )
         {
-            if ( $value === false )
-            {
-                $failedLoginAttempts = 1;
-            }
-            else
-                $failedLoginAttempts = (int) $value;
-
-            $db->query( "INSERT INTO ezuservisit ( failed_login_attempts, user_id ) VALUES ( $failedLoginAttempts, $userID )" );
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
+
+        // Audit (doc/eng-us/bc/6.0/audit.md): the account locked by failed logins (access.user.lock, once, when the
+        // count reaches [UserSettings] MaxNumberOfFailedLogin), unlocked by an administrator (access.user.unlock)
+        if ( class_exists( 'expAuditHook' ) )
+        {
+            if ( $value === false && (int)$maxNumberOfFailedLogin > 0 && $failedLoginAttempts == (int)$maxNumberOfFailedLogin )
+                expAuditHook::emit( 'access.user.lock', array( 'object' => expAuditHook::user( $userObject ),
+                    'before' => array( 'attempts' => $failedLoginAttempts - 1 ),
+                    'after' => array( 'attempts' => $failedLoginAttempts, 'max' => (int)$maxNumberOfFailedLogin, 'enabled' => (bool)$isEnabled ) ) );
+            elseif ( $setByForce && $value !== false && (int)$value === 0 )
+                expAuditHook::emit( 'access.user.unlock', array( 'object' => expAuditHook::user( $userObject ),
+                    'after' => array( 'attempts' => 0 ) ) );
+        }
 
         eZContentCacheManager::clearContentCacheIfNeeded( $userID );
         eZContentCacheManager::generateObjectViewCache( $userID );
@@ -1663,9 +2290,21 @@ WHERE user_id = '" . $userID . "' AND
         $db = eZDB::instance();
         $contentObjectID = (int) $userID;
 
-        $userVisitArray = $db->arrayQuery( "SELECT failed_login_attempts FROM ezuservisit WHERE user_id=$contentObjectID" );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezuservisit', [
+                [ '$match'   => [ 'user_id' => $contentObjectID ] ],
+                [ '$limit'   => 1 ],
+                [ '$project' => [ '_id' => 0, 'failed_login_attempts' => 1 ] ],
+            ] );
+            $userVisitArray = $rows;
+        }
+        else
+        {
+            $userVisitArray = $db->arrayQuery( "SELECT failed_login_attempts FROM ezuservisit WHERE user_id=$contentObjectID" );
+        }
 
-        $failedLoginAttempts = isset( $userVisitArray[0] ) ? $userVisitArray[0]['failed_login_attempts'] : 0;
+        $failedLoginAttempts = isset( $userVisitArray[0] ) ? (int)$userVisitArray[0]['failed_login_attempts'] : 0;
         return $failedLoginAttempts;
     }
 
@@ -1684,13 +2323,16 @@ WHERE user_id = '" . $userID . "' AND
     */
     function isEnabled( $useCache = true )
     {
-        if ( isset( $this->UserCache['info'][$this->ContentObjectID]['is_enabled'] ) && $useCache )
+        // a user without an object id (none loaded) has no cache entry: null as an array key is deprecated in PHP 8.5
+        if ( $this->ContentObjectID !== null && isset( $this->UserCache['info'][$this->ContentObjectID]['is_enabled'] ) && $useCache )
         {
             return $this->UserCache['info'][$this->ContentObjectID]['is_enabled'];
         }
 
+        // no ezuser_setting row means not enabled, as loginUser() decides. This answered true for such an
+        // account, so a session, API key or OAuth token of an account that cannot sign in kept working.
         $setting = eZUserSetting::fetch( $this->attribute( 'contentobject_id' ) );
-        if ( $setting and !$setting->attribute( 'is_enabled' ) )
+        if ( !$setting or !$setting->attribute( 'is_enabled' ) )
         {
             return false;
         }
@@ -1716,8 +2358,27 @@ WHERE user_id = '" . $userID . "' AND
     static function currentUser()
     {
         $user = self::instance();
-        if ( $user->isAnonymous() || $user->isEnabled() )
+        if ( $user->isAnonymous() || self::$recordingLogout )
         {
+            // While logoutCurrent() records a logout: the user being logged out, enabled or not
+            return $user;
+        }
+        if ( $user->isEnabled() )
+        {
+            // A session signed in with a password that was changed since ends here
+            // ([PasswordSettings] EndOtherSessions; reads only the session and the user cache)
+            if ( class_exists( 'expPasswordPolicy' ) && !expPasswordPolicy::sessionIsCurrent( $user ) )
+            {
+                expPasswordPolicy::endStaleSession( $user );
+                return self::instance();
+            }
+            // A session signed out from "Your devices" (user/sessions) or by an administrator ends here
+            // (expUserSessionTracker: one query by the session's token, whatever the session handler)
+            if ( class_exists( 'expUserSessionTracker' ) && !expUserSessionTracker::sessionIsCurrent( $user ) )
+            {
+                expUserSessionTracker::endRevokedSession( $user );
+                return self::instance();
+            }
             return $user;
         }
         self::logoutCurrent();
@@ -1733,6 +2394,84 @@ WHERE user_id = '" . $userID . "' AND
         return self::currentUser()->attribute( 'contentobject_id' );
     }
 
+    /**
+     * Returns the user a permission check is made for: the current user when $userID is false, null or 0, otherwise
+     * the user with the content object ID $userID, or null when there is no such user, the user is disabled, or
+     * $userID is not a positive whole number.
+     *
+     * The checkAccess() methods of objects, nodes and versions take the user this way, so code that sends
+     * notifications or builds lists for other people can ask what those people may do. It is a PHP interface only:
+     * nothing a visitor sends reaches it. The other user is a separate eZUser object with roles of its own: nothing
+     * of the current user (its roles, its session, the access answers cached on objects) goes into the check.
+     *
+     * The ID of the current user gives the current user's object. Other users are fetched once per request and kept
+     * for the rest of it (a notification run checks every subscriber for every object); a persistent worker
+     * (Velocity) starts again with the next request.
+     *
+     * @param int|bool|null $userID
+     * @return eZUser|null
+     */
+    static function accessUser( $userID = false )
+    {
+        if ( !$userID )
+        {
+            return self::currentUser();
+        }
+        if ( !is_scalar( $userID ) || is_bool( $userID ) || !preg_match( '/^\s*[1-9][0-9]{0,18}\s*$/', (string)$userID ) )
+        {
+            return null;
+        }
+        $userID = (int)$userID;
+        $current = self::currentUser();
+        if ( $userID === (int)$current->attribute( 'contentobject_id' ) )
+        {
+            return $current;
+        }
+
+        $request = isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? (string)$_SERVER['REQUEST_TIME_FLOAT'] : '';
+        if ( self::$accessUsersRequest !== $request || count( self::$accessUsers ) >= 200 )
+        {
+            self::$accessUsers = array();
+            self::$accessUsersRequest = $request;
+        }
+        if ( !array_key_exists( $userID, self::$accessUsers ) )
+        {
+            $user = self::fetch( $userID );
+            // A disabled account cannot sign in, so it has no rights to check
+            self::$accessUsers[$userID] = $user instanceof eZUser && $user->isEnabled() ? $user : null;
+        }
+        return self::$accessUsers[$userID];
+    }
+
+    /**
+     * Forgets the users accessUser() kept for this request: after their roles changed, and for tests.
+     */
+    static function resetAccessUsers()
+    {
+        self::$accessUsers = array();
+        self::$accessUsersRequest = null;
+    }
+
+    /**
+     * Forgets the user state of the request before (expKernelServiceScope's request reset 'user', at the start of
+     * every web request): the users accessUser() kept, a logout the request before performed (which would stop the
+     * auto-login of the next request in the same persistent worker), and the logout recording flag. The current
+     * user itself lives in $GLOBALS["eZUserGlobalInstance_"], which a persistent worker (Velocity) drops between
+     * requests (it is not among its KeepGlobals); it is cleared here too, so a worker that keeps it by setting never
+     * hands one request's user to the next.
+     */
+    static function resetRequest()
+    {
+        self::resetAccessUsers();
+        self::$userHasLoggedOut = false;
+        self::$recordingLogout = false;
+        foreach ( array_keys( $GLOBALS ) as $name )
+        {
+            if ( strpos( (string)$name, 'eZUserGlobalInstance_' ) === 0 )
+                unset( $GLOBALS[$name] );
+        }
+    }
+
     /*!
      \static
      Creates a hash out of \a $user, \a $password and \a $site according to the type \a $type.
@@ -1740,12 +2479,22 @@ WHERE user_id = '" . $userID . "' AND
     */
     static function authenticateHash( $user, $password, $site, $type, $hash )
     {
+        // Strings only. A form can post an array and a caller can pass true;
+        // cast, true became '1' on both sides and the plaintext "hash" of the
+        // password true matched the stored hash true.
+        if ( !is_string( $user ) || !is_string( $password ) || !is_string( $hash ) )
+        {
+            return false;
+        }
         if ( $user == '' || $password == '' || $type == self::PASSWORD_HASH_EMPTY )
         {
             return false;
         }
 
-        return eZUser::createHash( $user, $password, $site, $type, $hash ) === (string) $hash;
+        // hash_equals(): === stopped at the first byte that differed, so the time of a refusal told how much of
+        // the stored hash a guess had right
+        $computed = eZUser::createHash( $user, $password, $site, $type, $hash );
+        return is_string( $computed ) && hash_equals( $hash, $computed );
     }
 
     /*!
@@ -1808,33 +2557,20 @@ WHERE user_id = '" . $userID . "' AND
     /*!
      \static
      Creates a password with number of characters equal to \a $passwordLength and returns it.
-     If you want pass a value in \a $seed it will be used as basis for the password, if not
-     it will use the current time value as seed.
-     \note If \a $passwordLength exceeds 16 it will need to generate new seed for the remaining
-           characters.
+     Every character is drawn on its own from passwordCharacterTable() with random_int(), the
+     cryptographically secure random source of PHP, so each character of the table is equally likely.
+     \a $seed is accepted for compatibility and no longer used: a password must never be reproducible
+     from a value someone else can know or guess, such as the time of the request. No caller passed one.
     */
     static function createPassword( $passwordLength, $seed = false )
     {
-        $chars = 0;
+        $passwordLength = max( 1, (int)$passwordLength );
+        $characterTable = array_values( eZUser::passwordCharacterTable() );
+        $last = count( $characterTable ) - 1;
         $password = '';
-        if ( $passwordLength < 1 )
-            $passwordLength = 1;
-        $decimal = 0;
-        while ( $chars < $passwordLength )
+        for ( $i = 0; $i < $passwordLength; ++$i )
         {
-            if ( $seed == false )
-                $seed = time() . ":" . mt_rand();
-            $text = md5( $seed );
-            $characterTable = eZUser::passwordCharacterTable();
-            $tableCount = count( $characterTable );
-            for ( $i = 0; ( $chars < $passwordLength ) and $i < 32; ++$chars, $i += 2 )
-            {
-                $decimal += hexdec( substr( $text, $i, 2 ) );
-                $index = ( $decimal % $tableCount );
-                $character = $characterTable[$index];
-                $password .= $character;
-            }
-            $seed = false;
+            $password .= $characterTable[random_int( 0, $last )];
         }
         return $password;
     }
@@ -1921,6 +2657,11 @@ WHERE user_id = '" . $userID . "' AND
      */
     private static function trimAuthString( $string )
     {
+        // A login form can post the name or password as an array
+        if ( !is_string( $string ) )
+        {
+            return is_scalar( $string ) ? (string)$string : '';
+        }
         if ( strlen( $string ) <= self::AUTH_STRING_MAX_LENGTH )
         {
             return $string;
@@ -2479,16 +3220,27 @@ WHERE user_id = '" . $userID . "' AND
             $groups = $this->groups();
         else
             $groups = $this->generateGroupIdList();
-        $groups[] = $this->attribute( 'contentobject_id' );
-        $groups = implode( ', ', $groups );
+        $groups[] = (int)$this->attribute( 'contentobject_id' );
+        $groups   = array_values( array_unique( array_map( 'intval', $groups ) ) );
 
-        $db = eZDB::instance();
+        $db      = eZDB::instance();
+        $idList  = implode( ',', $groups );
+        $rows    = $db->arrayQuery( "SELECT limit_identifier, limit_value FROM ezuser_role WHERE contentobject_id IN ($idList)" );
 
-        $limitationsArray = $db->arrayQuery( "SELECT DISTINCT limit_identifier, limit_value
-                                              FROM ezuser_role
-                                              WHERE contentobject_id IN ( $groups )" );
-
-        return $limitationsArray;
+        // Emulate SELECT DISTINCT limit_identifier, limit_value
+        $seen   = [];
+        $result = [];
+        foreach ( $rows as $row )
+        {
+            $key = $row['limit_identifier'] . '|' . $row['limit_value'];
+            if ( !isset( $seen[$key] ) )
+            {
+                $seen[$key] = true;
+                $result[]   = [ 'limit_identifier' => $row['limit_identifier'],
+                                'limit_value'       => $row['limit_value'] ];
+            }
+        }
+        return $result;
     }
 
     /*!
@@ -2547,7 +3299,8 @@ WHERE user_id = '" . $userID . "' AND
      */
     public function isRegistered()
     {
-        return $this->ContentObjectID != self::anonymousId() && $this->ContentObjectID != -1;
+        // a user object without an object id (none could be loaded) is nobody, not a registered user
+        return $this->ContentObjectID !== null && $this->ContentObjectID != self::anonymousId() && $this->ContentObjectID != -1;
     }
 
     /**
@@ -2604,44 +3357,55 @@ WHERE user_id = '" . $userID . "' AND
      */
     protected function generateGroupIdList()
     {
-        $db         = eZDB::instance();
-        $userID     = $this->ContentObjectID;
-        $userGroups = $db->arrayQuery( "SELECT  c.contentobject_id as id,c.path_string
-                                        FROM ezcontentobject_tree  b,
-                                             ezcontentobject_tree  c
-                                        WHERE b.contentobject_id='$userID' AND
-                                              b.parent_node_id = c.node_id
-                                        ORDER BY c.contentobject_id  ");
-        $pathArray      = array();
-        $userGroupArray = array();
-        foreach ( $userGroups as $group )
+        $db     = eZDB::instance();
+        $userID = (int)$this->ContentObjectID;
+
+        // Step 1: find this user's tree nodes and collect their parent_node_ids
+        $userNodes = $db->arrayQuery( "SELECT parent_node_id FROM ezcontentobject_tree WHERE contentobject_id='$userID'" );
+        if ( empty( $userNodes ) )
+            return [];
+
+        $parentNodeIds = [];
+        foreach ( $userNodes as $node )
         {
-            $pathItems = explode( '/', $group["path_string"] );
+            if ( !empty( $node['parent_node_id'] ) )
+                $parentNodeIds[] = (int)$node['parent_node_id'];
+        }
+        if ( empty( $parentNodeIds ) )
+            return [];
+
+        // Step 2: fetch parent nodes to get direct group contentobject_ids + path_strings
+        $idList      = implode( ',', $parentNodeIds );
+        $parentNodes = $db->arrayQuery( "SELECT contentobject_id, path_string FROM ezcontentobject_tree WHERE node_id IN ($idList)" );
+
+        $pathArray      = [];
+        $userGroupArray = [];
+        foreach ( $parentNodes as $node )
+        {
+            $userGroupArray[] = (int)$node['contentobject_id'];
+            $pathItems = explode( '/', $node['path_string'] );
             array_pop( $pathItems );
             array_pop( $pathItems );
             foreach ( $pathItems as $pathItem )
             {
-                if ( $pathItem != '' && $pathItem > 1 )
-                    $pathArray[] = $pathItem;
+                if ( $pathItem !== '' && (int)$pathItem > 1 )
+                    $pathArray[] = (int)$pathItem;
             }
-            $userGroupArray[] = $group['id'];
         }
 
+        // Step 3: resolve ancestor node IDs to contentobject_ids
         if ( !empty( $pathArray ) )
         {
-            $pathArray = array_unique ($pathArray);
-            $extraGroups = $db->arrayQuery( "SELECT c.contentobject_id as id
-                                            FROM ezcontentobject_tree  c,
-                                                 ezcontentobject d
-                                            WHERE c.node_id in ( " . implode( ', ', $pathArray ) . " ) AND
-                                                  d.id = c.contentobject_id
-                                            ORDER BY c.contentobject_id  ");
-            foreach ( $extraGroups as $group )
+            $pathArray     = array_values( array_unique( $pathArray ) );
+            $ancestorIdList = implode( ',', $pathArray );
+            $ancestorNodes  = $db->arrayQuery( "SELECT contentobject_id FROM ezcontentobject_tree WHERE node_id IN ($ancestorIdList)" );
+            foreach ( $ancestorNodes as $node )
             {
-                $userGroupArray[] = $group['id'];
+                $userGroupArray[] = (int)$node['contentobject_id'];
             }
         }
-        return $userGroupArray;
+
+        return array_values( array_unique( $userGroupArray ) );
     }
 
     /*!
@@ -2665,7 +3429,10 @@ WHERE user_id = '" . $userID . "' AND
                 eZUser::logoutCurrent();
                 $currentUser = eZUser::currentUser();
             }
-            else
+            // currentUser() can end the session itself (a revoked or stale session, expUserSessionTracker,
+            // expPasswordPolicy) and answer the anonymous user: that visitor is signed out, so the
+            // RequireUserLogin check below applies and the sign-in page is shown, never an access denied page
+            else if ( !$currentUser->isAnonymous() )
             {
                 return null;
             }
@@ -2766,9 +3533,20 @@ WHERE user_id = '" . $userID . "' AND
      */
     static function cleanupCache()
     {
+        // the users kept by accessUser() for this request carry the old roles
+        self::resetAccessUsers();
         $handler = eZExpiryHandler::instance();
         $handler->setTimestamp( 'user-info-cache', time() );
         $handler->store();
+        // Every user's permissions may have changed: every cached context goes.
+        if ( class_exists( 'ezpHttpCacheListener' ) )
+            ezpHttpCacheListener::purgeAll();
+        // and the GraphQL answers kept per rights, and the rights the GraphQL early answer knows of credentials
+        if ( class_exists( 'expGraphQLResponseCache' ) )
+        {
+            expGraphQLResponseCache::expireIfAvailable();
+            expGraphQLResponseCache::forgetCredentialsIfAvailable();
+        }
     }
 
     static function fetchUserClassList( $asObject = false, $fields = false )
@@ -2793,12 +3571,49 @@ WHERE user_id = '" . $userID . "' AND
             $fieldsFilter = 'ezcontentclass.*';
         }
         $db = eZDB::instance();
-        $userClasses = $db->arrayQuery( "SELECT $fieldsFilter
-                                         FROM ezcontentclass, ezcontentclass_attribute
-                                         WHERE ezcontentclass.id = ezcontentclass_attribute.contentclass_id AND
-                                               ezcontentclass.version = " . eZContentClass::VERSION_STATUS_DEFINED ." AND
-                                               ezcontentclass_attribute.version = 0 AND
-                                               ezcontentclass_attribute.data_type_string = 'ezuser'" );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            // Find all ezcontentclass_attribute rows for 'ezuser', then join class rows
+            $attrRows = $db->aggregate( 'ezcontentclass_attribute', [
+                [ '$match' => [
+                    'data_type_string' => 'ezuser',
+                    'version'          => 0,
+                ] ],
+                [ '$group' => [ '_id' => '$contentclass_id' ] ],
+            ] );
+            $classIDs = array_column( $attrRows, '_id' );
+            if ( empty( $classIDs ) )
+                return [];
+            $classRows = $db->aggregate( 'ezcontentclass', [
+                [ '$match' => [
+                    'id'      => [ '$in' => array_map( 'intval', $classIDs ) ],
+                    'version' => (int)eZContentClass::VERSION_STATUS_DEFINED,
+                ] ],
+            ] );
+            // If a field subset was requested, project it PHP-side
+            if ( !$asObject && is_array( $fields ) && !empty( $fields ) )
+            {
+                $projected = [];
+                foreach ( $classRows as $row )
+                {
+                    $p = [];
+                    foreach ( $fields as $f )
+                        $p[$f] = $row[$f] ?? null;
+                    $projected[] = $p;
+                }
+                $classRows = $projected;
+            }
+            $userClasses = $classRows;
+        }
+        else
+        {
+            $userClasses = $db->arrayQuery( "SELECT $fieldsFilter
+                                             FROM ezcontentclass, ezcontentclass_attribute
+                                             WHERE ezcontentclass.id = ezcontentclass_attribute.contentclass_id AND
+                                                   ezcontentclass.version = " . eZContentClass::VERSION_STATUS_DEFINED ." AND
+                                                   ezcontentclass_attribute.version = 0 AND
+                                                   ezcontentclass_attribute.data_type_string = 'ezuser'" );
+        }
 
         return eZPersistentObject::handleRows( $userClasses, "eZContentClass", $asObject );
     }
@@ -2851,6 +3666,11 @@ WHERE user_id = '" . $userID . "' AND
     {
         $ini = eZINI::instance();
         $minPasswordLength = $ini->variable( 'UserSettings', 'MinPasswordLength' );
+        // Demo mode (EXP_DEMO_MODE=1): the installation's own administrator password may be short (publish); only
+        // inside expDemoMode::installing() and settingInstallationAdministratorPassword(), never an empty one
+        if ( is_string( $password ) && trim( $password ) !== '' && class_exists( 'expDemoMode' )
+             && expDemoMode::acceptsShortInstallationAdministratorPassword() )
+            return true;
         if ( $password !== false and
              $password !== null and
              strlen( $password ) >= (int) $minPasswordLength )
@@ -2919,7 +3739,10 @@ WHERE user_id = '" . $userID . "' AND
         $userContentClassIDs = array();
         foreach ( $userDatatypes as $datatypeIdentifier )
         {
-            $userContentClassIDs = array_merge( $userContentClassIDs, eZContentClass::fetchIDListContainingDatatype( $datatypeIdentifier ) );
+            // a failed query answers false: no classes from it, not a stopped request
+            $classIDs = eZContentClass::fetchIDListContainingDatatype( $datatypeIdentifier );
+            if ( is_array( $classIDs ) )
+                $userContentClassIDs = array_merge( $userContentClassIDs, $classIDs );
         }
 
         return $userContentClassIDs;
@@ -3014,6 +3837,16 @@ WHERE user_id = '" . $userID . "' AND
      * @since 4.3
      */
     protected static $userHasLoggedOut = false;
+
+    /**
+     * True while logoutCurrent() records the logout: currentUser() then answers with the user being logged out
+     * instead of logging a disabled user out again (which recorded the logout again, without end). A static
+     * property, so a persistent worker (Velocity) starts every request with false; logoutCurrent() resets it in a
+     * finally block as well.
+     *
+     * @var bool
+     */
+    protected static $recordingLogout = false;
 
     private $CachingEnabled = true;
 }

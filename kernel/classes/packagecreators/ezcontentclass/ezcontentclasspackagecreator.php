@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentClassPackageCreator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -109,7 +110,7 @@ class eZContentClassPackageCreator extends eZPackageCreationHandler
             {
                 $packageInformation['name'] = $class->attribute( 'name' );
                 $packageInformation['summary'] = 'Export of content class ' . $class->attribute( 'name' );
-                $packageInformation['description'] = 'This package contains an exported definition of the content class ' . $class->attribute( 'name' ) . ' which can be imported to another eZ Publish site';
+                $packageInformation['description'] = 'This package contains an exported definition of the content class ' . $class->attribute( 'name' ) . ' which can be imported to another Exponential site';
             }
         }
         else if ( count( $classList ) > 1 )

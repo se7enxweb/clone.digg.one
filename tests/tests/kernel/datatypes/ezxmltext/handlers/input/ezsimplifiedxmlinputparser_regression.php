@@ -1,20 +1,19 @@
 <?php
+#[\PHPUnit\Framework\Attributes\Group('database')]
 /**
  * File containing the eZSimplifiedXMLInputParserRegression class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package tests
+ * @group database
  */
 
+#[\PHPUnit\Framework\Attributes\Group('database')]
 class eZSimplifiedXMLInputParserRegression extends ezpDatabaseTestCase
 {
-    public function __construct()
-    {
-        parent::__construct();
-        $this->setName( __CLASS__ . " tests" );
-    }
 
     /**
      * Test for issue #18149: some special characters breaks the HTML to eZXML
@@ -23,6 +22,7 @@ class eZSimplifiedXMLInputParserRegression extends ezpDatabaseTestCase
      * @link http://issues.ez.no/18149
      * @group issue18149
      */
+    #[\PHPUnit\Framework\Attributes\Group('issue18149')]
     public function testIssue18149()
     {
         $parser = new eZSimplifiedXMLInputParser( 0 );

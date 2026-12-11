@@ -2,11 +2,16 @@
 /**
  * File containing the eZPersistentObject class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
  */
+
+ use Exception as Exception;
+ use MongoDB\Client;
+ use MongoDB\Driver\ServerApi;
 
 /**
  * Allows for object persistence in a database
@@ -29,6 +34,7 @@
  *
  * @package eZKernel
  */
+#[AllowDynamicProperties]
 class eZPersistentObject
 {
     /**
@@ -39,6 +45,36 @@ class eZPersistentObject
      * @var bool
      */
     public $PersistentDataDirty;
+
+    /** Backing store for dynamic persistent fields (replaces PHP dynamic properties). */
+    protected array $__persistentData = [];
+
+    public function __get( string $name )
+    {
+        return $this->__persistentData[$name] ?? null;
+    }
+
+    public function __set( string $name, $value ): void
+    {
+        $this->__persistentData[$name] = $value;
+    }
+
+    public function __isset( string $name ): bool
+    {
+        return isset( $this->__persistentData[$name] );
+    }
+
+    public function __unset( string $name ): void
+    {
+        unset( $this->__persistentData[$name] );
+    }
+
+    /**
+     * The connection of the call in progress when it is not the site's database (onConnection()), else null.
+     *
+     * @var eZDBInterface|null
+     */
+    protected static $connectionDB = null;
 
     /**
      * Initializes the object with the $row.
@@ -51,9 +87,11 @@ class eZPersistentObject
      */
     public function __construct( $row = null )
     {
+        //var_dump($row);
         $this->PersistentDataDirty = false;
         if ( is_numeric( $row ) )
             $row = $this->fetch( $row, false );
+           // var_dump($row);
         $this->fill( $row );
     }
 
@@ -85,6 +123,7 @@ class eZPersistentObject
 
         foreach ( $def["fields"] as $key => $item )
         {
+            //var_dump( $row[$key]); echo "<hr>";
             if ( isset( $item['name'] ) )
             {
                 $item = $item['name'];
@@ -118,7 +157,7 @@ class eZPersistentObject
             if( is_numeric( $key ) ) // $fields is not an associative array
             {
                 if ( array_key_exists( $val,  $fieldDefs ) &&
-                     array_key_exists( 'short_name', $fieldDefs[$val] ) )
+                     is_array( $fieldDefs[$val] ) && array_key_exists( 'short_name', $fieldDefs[$val] ) )
                 {
                     $short_fields_names[$key] = $fieldDefs[$val]['short_name'];
                 }
@@ -128,7 +167,7 @@ class eZPersistentObject
             else // $fields is an associative array
             {
                 if ( array_key_exists( $key,  $fieldDefs ) &&
-                     array_key_exists( 'short_name', $fieldDefs[$key] ) )
+                     is_array( $fieldDefs[$key] ) && array_key_exists( 'short_name', $fieldDefs[$key] ) )
                 {
                     $newkey = $fieldDefs[$key]['short_name'];
                 }
@@ -165,7 +204,11 @@ class eZPersistentObject
             $shortName = $fieldDefinition['short_name'];
             if ( !isset( $fields[$shortName] ) )
             {
-                continue;
+                // A column that is NULL is renamed too, unless the row already has a value under the long name
+                if ( !is_array( $fields ) || !array_key_exists( $shortName, $fields ) || array_key_exists( $fieldName, $fields ) )
+                {
+                    continue;
+                }
             }
             $fields[$fieldName] = $fields[$shortName];
             unset( $fields[$shortName] );
@@ -215,6 +258,8 @@ class eZPersistentObject
         $rows = eZPersistentObject::fetchObjectList( $def, $field_filters, $conds,
                                                       array(), null, $asObject,
                                                       $grouping, $custom_fields );
+                                                      
+        ///var_dump($rows[0]); die('silly');
         if ( $rows )
             return $rows[0];
         return null;
@@ -270,7 +315,14 @@ class eZPersistentObject
      */
     public static function removeObject( $def, $conditions = null, $extraConditions = null )
     {
-        $db = eZDB::instance();
+        $db = self::dbFor( $def );
+        if ( self::needsConnectionSwitch( $db ) )
+        {
+            self::onConnection( $db, function () use ( $def, $conditions, $extraConditions ) {
+                self::removeObject( $def, $conditions, $extraConditions );
+            } );
+            return;
+        }
 
         $table = $def["name"];
         if ( is_array( $extraConditions ) )
@@ -287,7 +339,17 @@ class eZPersistentObject
 
         $cond_text = eZPersistentObject::conditionText( $conditions );
 
-        $db->query( "DELETE FROM $table $cond_text" );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $filter = [];
+            foreach ( $conditions as $field => $value )
+                $filter[$field] = is_numeric( $value ) ? (int)$value : $value;
+            $db->deleteWhere( $table, $filter );
+        }
+        else
+        {
+            $db->query( "DELETE FROM $table $cond_text" );
+        }
     }
 
     /**
@@ -335,12 +397,95 @@ class eZPersistentObject
      * @param array|null $fieldFilters If specified only certain fields will be stored.
      * @return void
      */
+    /**
+     * A value of a condition for the MongoDB branch of fetchObjectList(), cast as the field's datatype says.
+     *
+     * @param mixed $value
+     * @param string|null $dtype
+     * @return mixed
+     */
+    protected static function mongoValue( $value, $dtype )
+    {
+        if ( $value !== null && !is_array( $value ) && ( $dtype === 'integer' || $dtype === 'int' ) )
+            return (int)$value;
+        if ( $value !== null && !is_array( $value ) && ( $dtype === 'float' || $dtype === 'double' ) )
+            return (float)$value;
+        return $value;
+    }
+
+    /**
+     * An array condition of fetchObjectList() as a MongoDB filter of one field, as conditionText() writes it for SQL:
+     * array( array( 1, 3 ) ) is IN ( 1, 3 ), array( false, array( 1, 9 ) ) is BETWEEN 1 AND 9, array( '>', 5 ) the
+     * operator (>=, <=, <, >, =, <>, !=, like). Anything else (a filter written for MongoDB) is kept as it is.
+     *
+     * @param array $value
+     * @param string|null $dtype
+     * @return mixed
+     */
+    protected static function mongoCondition( array $value, $dtype )
+    {
+        if ( !array_key_exists( 0, $value ) )
+            return $value;
+        if ( is_array( $value[0] ) )
+        {
+            $list = array();
+            foreach ( $value[0] as $item )
+                $list[] = self::mongoValue( $item, $dtype );
+            return array( '$in' => $list );
+        }
+        if ( array_key_exists( 1, $value ) && is_array( $value[1] ) && count( $value[1] ) >= 2 )
+        {
+            $range = array_values( $value[1] );
+            return array( '$gte' => self::mongoValue( $range[0], $dtype ), '$lte' => self::mongoValue( $range[1], $dtype ) );
+        }
+        if ( is_string( $value[0] ) && array_key_exists( 1, $value ) && !is_array( $value[1] ) )
+        {
+            $compared = self::mongoValue( $value[1], $dtype );
+            switch ( strtolower( $value[0] ) )
+            {
+                case '=':  return $compared;
+                case '<>':
+                case '!=': return array( '$ne' => $compared );
+                case '<':  return array( '$lt' => $compared );
+                case '<=': return array( '$lte' => $compared );
+                case '>':  return array( '$gt' => $compared );
+                case '>=': return array( '$gte' => $compared );
+                case 'like':
+                    $pattern = '';
+                    foreach ( preg_split( '/(%|_)/', (string)$value[1], -1, PREG_SPLIT_DELIM_CAPTURE ) as $part )
+                        $pattern .= $part === '%' ? '.*' : ( $part === '_' ? '.' : preg_quote( $part, '/' ) );
+                    return array( '$regex' => '^' . $pattern . '$', '$options' => 'i' );
+            }
+        }
+        return $value;
+    }
+
+    /**
+     * A short call trace for the MongoDB write guards, so a refused write
+     * names whoever asked for it rather than just the store method.
+     */
+    protected static function mongoCallerTrace()
+    {
+        $frames = array();
+        foreach ( array_slice( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS ), 1, 6 ) as $frame )
+        {
+            if ( !isset( $frame['function'] ) )
+                continue;
+            $frames[] = ( isset( $frame['class'] ) ? $frame['class'] . '::' : '' ) . $frame['function'];
+        }
+        return implode( ' <- ', $frames );
+    }
+
     public static function storeObject( $obj, $fieldFilters = null )
     {
-        $db = eZDB::instance();
+        $def = $obj->definition();
+        $db = self::dbFor( $def );
+        if ( self::needsConnectionSwitch( $db ) )
+            return self::onConnection( $db, function () use ( $obj, $fieldFilters ) {
+                return self::storeObject( $obj, $fieldFilters );
+            } );
         $useFieldFilters = ( isset( $fieldFilters ) && is_array( $fieldFilters ) && $fieldFilters );
 
-        $def = $obj->definition();
         $fields = $def["fields"];
         $keys = $def["keys"];
         $table = $def["name"];
@@ -466,9 +611,118 @@ class eZPersistentObject
             }
         }
 
+        // MongoDB: bypass SQL path — use native insert / upsert
+        if ( $db->databaseName() === 'mongo' )
+        {
+            // Build a typed PHP document from the object's current attributes.
+            // $fieldFilters names the only columns the caller wants written;
+            // ignoring it wrote every field of the object, so a stale value
+            // held in memory overwrote a column somebody else had just
+            // changed. The keys stay in regardless, because the filter for the
+            // upsert is built from them.
+            $doc = array();
+            $allFields = array_diff( array_keys( $fields ), $exclude_fields );
+            if ( $useFieldFilters )
+                $allFields = array_intersect( $allFields, array_merge( $fieldFilters, $keys ) );
+            foreach ( $allFields as $fname )
+            {
+                $fdef = $fields[$fname];
+                $val  = $obj->attribute( $fname );
+                $dtype = is_array( $fdef ) ? $fdef['datatype'] : $fdef;
+                if ( $dtype === 'integer' || $dtype === 'int' )
+                    $doc[$fname] = $val === null ? null : (int) $val;
+                elseif ( $dtype === 'float' || $dtype === 'double' )
+                    $doc[$fname] = $val === null ? null : (float) $val;
+                else
+                    $doc[$fname] = $val === null ? null : (string) $val;
+            }
+
+            if ( $insert_object )
+            {
+                // Assign a new sequential ID if the increment_key is missing / zero
+                if ( isset( $def['increment_key'] ) && is_string( $def['increment_key'] ) )
+                {
+                    $inc = $def['increment_key'];
+                    if ( !( $obj->attribute( $inc ) > 0 ) )
+                    {
+                        $newID = $db->nextSeqID( $table, $inc );
+                        $doc[$inc] = $newID;
+                        $obj->setAttribute( $inc, $newID );
+                    }
+                }
+                // A document missing its primary key cannot be found again,
+                // and joins multiply a row for every copy of it. Refusing the
+                // write names the caller instead of leaving the wreckage for a
+                // later read to trip over.
+                $autoField = method_exists( $db, 'autoIncrementField' )
+                    ? $db->autoIncrementField( $table ) : false;
+                foreach ( $keys as $key )
+                {
+                    if ( $key === $autoField )
+                        continue;
+                    if ( !array_key_exists( $key, $doc ) || $doc[$key] === null )
+                    {
+                        eZDebug::writeError(
+                            "Refusing to insert into '$table' with no value for its key '$key': "
+                            . self::mongoCallerTrace(), __METHOD__ );
+                        return;
+                    }
+                }
+
+                $db->insert( $table, $doc );
+            }
+            else
+            {
+                // Build filter from primary keys with proper types
+                $filter = array();
+                foreach ( $keys as $k )
+                {
+                    $kval  = $obj->attribute( $k );
+                    $kdtype = is_array( $fields[$k] ) ? $fields[$k]['datatype'] : $fields[$k];
+                    if ( $kdtype === 'integer' || $kdtype === 'int' )
+                        $filter[$k] = (int) $kval;
+                    elseif ( $kdtype === 'float' || $kdtype === 'double' )
+                        $filter[$k] = (float) $kval;
+                    else
+                        $filter[$k] = (string) $kval;
+
+                    if ( $kval === null )
+                    {
+                        eZDebug::writeError(
+                            "Refusing to upsert into '$table' with a null key '$k', which would "
+                            . 'invent a row rather than update one: ' . self::mongoCallerTrace(),
+                            __METHOD__ );
+                        return;
+                    }
+                }
+                $db->upsert( $table, $filter, $doc );
+            }
+            return;
+        }
+
         if ( $insert_object )
         {
             // Note: When inserting we cannot hone the $fieldFilters parameters
+
+            // SQLite numbers a serial column only when it is the table's single INTEGER PRIMARY KEY;
+            // in a Platform schema the id is part of a two column key and NOT NULL, and the insert
+            // must give it a value (see eZSQLite3DB::serialIDNeedsValue()). The maximum + 1 is taken
+            // and used inside one transaction, which holds the write lock from its start. ClickHouse
+            // makes no ids at all: its driver takes the maximum + 1 the same way (expClickHouseDB), and so do
+            // the databases of the PostgreSQL wire protocol without sequences (QuestDB, Materialize, RisingWave,
+            // CrateDB; expPostgreSQLWireDB).
+            $serialTransaction = false;
+            if ( ( $db->DatabaseName() == 'sqlite' || $db->DatabaseName() == 'clickhouse' || $db instanceof expPostgreSQLWireDB ) &&
+                 isset( $def["increment_key"] ) && is_string( $def["increment_key"] ) &&
+                 in_array( $def["increment_key"], $exclude_fields ) &&
+                 method_exists( $db, 'serialIDNeedsValue' ) &&
+                 $db->serialIDNeedsValue( $table, $def["increment_key"] ) )
+            {
+                $db->begin();
+                $serialTransaction = true;
+                $obj->setAttribute( $def["increment_key"], $db->nextSerialID( $table, $def["increment_key"] ) );
+                $exclude_fields = array_values( array_diff( $exclude_fields, array( $def["increment_key"] ) ) );
+            }
 
             $use_fields = array_diff( array_keys( $fields ), $exclude_fields );
             $use_field_names = $use_fields;
@@ -530,7 +784,11 @@ class eZPersistentObject
             unset( $use_values_hash );
             $value_text = implode( ", ", $use_values );
 
-            if( $db->DatabaseName() == 'sqlite' )
+            // On SQLite REPLACE only where it can replace nothing but the row of these keys: a table
+            // keyed by a part of them (ezcontentobject_attribute by id alone in a Platform schema)
+            // lost the row of the published version to the copy for a new one.
+            if ( $db->DatabaseName() == 'sqlite' &&
+                 ( !method_exists( $db, 'insertOrReplaceIsSafe' ) || $db->insertOrReplaceIsSafe( $table, $keys ) ) )
             {
                 $sql = "INSERT OR REPLACE INTO $table ($field_text) VALUES($value_text)";
             }
@@ -539,6 +797,8 @@ class eZPersistentObject
                 $sql = "INSERT INTO $table ($field_text) VALUES($value_text)";
             }
             $db->query( $sql );
+            if ( $serialTransaction )
+                $db->commit();
 
             if ( isset( $def["increment_key"] ) &&
                  is_string( $def["increment_key"] ) &&
@@ -590,7 +850,7 @@ class eZPersistentObject
                         else
                             $field_text_entry = $use_field_names[$key] . "=" . sprintf( '%d', $value );
                     }
-                    else if ( in_array( $use_field_names[$key], $doNotEscapeFields ) )
+                    else if ( in_array( $key, $doNotEscapeFields ) )
                     {
                         $field_text_entry = $use_field_names[$key] . "=" .  $changedValueFields[$key];
                     }
@@ -611,7 +871,11 @@ class eZPersistentObject
                     $field_text .= $field_text_entry;
                     ++$i;
                 }
-                $cond_text = eZPersistentObject::conditionText( $key_conds );
+                // The condition names the keys as the table does: by their short names where the database uses them
+                // (Oracle), as the field list above and the lookup of the row do
+                $update_conds = $key_conds;
+                eZPersistentObject::replaceFieldsWithShortNames( $db, $fields, $update_conds );
+                $cond_text = eZPersistentObject::conditionText( $update_conds );
                 $sql = "UPDATE $table SET $field_text$cond_text";
                 $db->query( $sql );
             }
@@ -642,7 +906,8 @@ class eZPersistentObject
      */
     public static function conditionTextByRow( $conditions, $row )
     {
-        $db = eZDB::instance();
+        // escaped for the connection of the class being read or written (onConnection()), else the site's database
+        $db = self::$connectionDB ?: eZDB::instance();
 
         $where_text = "";
         if ( is_array( $conditions ) and
@@ -805,7 +1070,7 @@ class eZPersistentObject
      */
     public static function fetchObjectList( $def,
                               $field_filters = null,
-                              $conds = null,
+                              $conds = [],
                               $sorts = null,
                               $limit = null,
                               $asObject = true,
@@ -814,138 +1079,283 @@ class eZPersistentObject
                               $custom_tables = null,
                               $custom_conds = null )
     {
-        $db = eZDB::instance();
+        $db = self::dbFor( $def );
+        if ( self::needsConnectionSwitch( $db ) )
+            return self::onConnection( $db, function () use ( $def, $field_filters, $conds, $sorts, $limit, $asObject, $grouping, $custom_fields, $custom_tables, $custom_conds ) {
+                return self::fetchObjectList( $def, $field_filters, $conds, $sorts, $limit, $asObject, $grouping, $custom_fields, $custom_tables, $custom_conds );
+            } );
         $fields = $def["fields"];
         $tables = $def["name"];
         $class_name = $def["class_name"];
-        if ( is_array( $custom_tables ) )
+
+        // if ( is_null( $conds ) )
+        // {
+        //     $conds = array();
+        //     debug_print_backtrace();
+        //     die('final');
+        // }
+        //var_dump($conds); die();
+    //     echo "<pre>";
+    //     debug_print_backtrace();
+    //   echo "</pre>";
+    //   die('final');
+
+        // On MongoDB a fetch with tables or conditions of its own (SQL text) takes the SQL path, which the adapter
+        // answers with its SQL fallback: the pipeline below knows neither, and used to return every row of the
+        // class's table instead (Setup > Unactivated users listed enabled accounts).
+        $mongoNeedsSQL = $db->databaseName() === 'mongo'
+            && ( ( is_array( $custom_tables ) && count( $custom_tables ) > 0 ) || ( is_string( $custom_conds ) && trim( $custom_conds ) !== '' ) );
+        if ( $db->databaseName() !== 'mongo' || $mongoNeedsSQL )
         {
-            foreach( $custom_tables as $custom_table )
-                $tables .= ', ' . $db->escapeString( $custom_table );
-        }
-        eZPersistentObject::replaceFieldsWithShortNames( $db, $fields, $conds );
-        if ( is_array( $field_filters ) )
-            $field_array = array_unique( array_intersect(
-                                             $field_filters, array_keys( $fields ) ) );
-        else
-            $field_array = array_keys( $fields );
-        if ( $custom_fields !== null and is_array( $custom_fields ) )
-        {
-            foreach( $custom_fields as $custom_field )
+            if ( is_array( $custom_tables ) )
             {
-                if ( is_array( $custom_field ) )
+                foreach( $custom_tables as $custom_table )
+                    $tables .= ', ' . $db->escapeString( $custom_table );
+            }
+            eZPersistentObject::replaceFieldsWithShortNames( $db, $fields, $conds );
+            if ( is_array( $field_filters ) )
+                $field_array = array_unique( array_intersect(
+                                                $field_filters, array_keys( $fields ) ) );
+            else
+                $field_array = array_keys( $fields );
+            if ( $custom_fields !== null and is_array( $custom_fields ) )
+            {
+                foreach( $custom_fields as $custom_field )
                 {
-                    $custom_text = $custom_field["operation"];
-                    if ( isset( $custom_field["name"] ) )
+                    if ( is_array( $custom_field ) )
                     {
-                        $field_name = $custom_field["name"];
-                        $custom_text .= " AS $field_name";
+                        $custom_text = $custom_field["operation"];
+                        if ( isset( $custom_field["name"] ) )
+                        {
+                            $field_name = $custom_field["name"];
+                            $custom_text .= " AS $field_name";
+                        }
+                    }
+                    else
+                    {
+                        $custom_text = $custom_field;
+                    }
+                    $field_array[] = $custom_text;
+                }
+            }
+            eZPersistentObject::replaceFieldsWithShortNames( $db, $fields, $field_array );
+            $field_text = '';
+            $i = 0;
+            foreach ( $field_array as $field_item )
+            {
+                if ( ( $i % 7 ) == 0 and
+                    $i > 0 )
+                    $field_text .= ",       ";
+                else if ( $i > 0 )
+                    $field_text .= ', ';
+                $field_text .= $field_item;
+                ++$i;
+            }
+
+            $where_text = eZPersistentObject::conditionText( $conds );
+            if ( $custom_conds )
+                $where_text .= $custom_conds;
+
+            $sort_text = "";
+            if ( $sorts !== false and ( isset( $def["sort"] ) or is_array( $sorts ) ) )
+            {
+                $sort_list = array();
+                if ( is_array( $sorts ) )
+                {
+                    $sort_list = $sorts;
+                }
+                else if ( isset( $def['sort'] ) )
+                {
+                    $sort_list = $def["sort"];
+                }
+                eZPersistentObject::replaceFieldsWithShortNames( $db, $fields, $sort_list );
+                if ( count( $sort_list ) > 0 )
+                {
+                    $sort_text = " ORDER BY ";
+                    $i = 0;
+                    foreach ( $sort_list as $sort_id => $sort_type )
+                    {
+                        if ( $i > 0 )
+                            $sort_text .= ", ";
+                        if ( $sort_type == "desc" )
+                            $sort_text .= "$sort_id DESC";
+                        else
+                            $sort_text .= "$sort_id ASC";
+                        ++$i;
                     }
                 }
-                else
+            }
+
+            $grouping_text = "";
+            if ( isset( $def["grouping"] ) or ( is_array( $grouping ) and count( $grouping ) > 0 ) )
+            {
+                $grouping_list = isset( $def["grouping"] ) ? $def["grouping"] : array();
+                if ( is_array( $grouping ) )
+                    $grouping_list = $grouping;
+                eZPersistentObject::replaceFieldsWithShortNames( $db, $fields, $grouping_list );
+                if ( count( $grouping_list ) > 0 )
                 {
-                    $custom_text = $custom_field;
+                    $grouping_text = " GROUP BY ";
+                    $i = 0;
+                    foreach ( $grouping_list as $grouping_id )
+                    {
+                        if ( $i > 0 )
+                            $grouping_text .= ", ";
+                        $grouping_text .= "$grouping_id";
+                        ++$i;
+                    }
                 }
-                $field_array[] = $custom_text;
             }
-        }
-        eZPersistentObject::replaceFieldsWithShortNames( $db, $fields, $field_array );
-        $field_text = '';
-        $i = 0;
-        foreach ( $field_array as $field_item )
-        {
-            if ( ( $i % 7 ) == 0 and
-                 $i > 0 )
-                $field_text .= ",       ";
-            else if ( $i > 0 )
-                $field_text .= ', ';
-            $field_text .= $field_item;
-            ++$i;
-        }
 
-        $where_text = eZPersistentObject::conditionText( $conds );
-        if ( $custom_conds )
-            $where_text .= $custom_conds;
-
-        $sort_text = "";
-        if ( $sorts !== false and ( isset( $def["sort"] ) or is_array( $sorts ) ) )
-        {
-            $sort_list = array();
-            if ( is_array( $sorts ) )
+            $db_params = array();
+            if ( is_array( $limit ) )
             {
-                $sort_list = $sorts;
-            }
-            else if ( isset( $def['sort'] ) )
-            {
-                $sort_list = $def["sort"];
-            }
-            if ( count( $sort_list ) > 0 )
-            {
-                $sort_text = " ORDER BY ";
-                $i = 0;
-                foreach ( $sort_list as $sort_id => $sort_type )
+                if ( isset( $limit["offset"] ) )
                 {
-                    if ( $i > 0 )
-                        $sort_text .= ", ";
-                    if ( $sort_type == "desc" )
-                        $sort_text .= "$sort_id DESC";
+                    $db_params["offset"] = $limit["offset"];
+                }
+                if ( isset( $limit['limit'] ) )
+                {
+                    $db_params["limit"] = $limit["limit"];
+                }
+                else if ( isset( $limit['length'] ) )
+                {
+                    $db_params["limit"] = $limit["length"];
+                }
+            }
+
+            $sqlText = "SELECT $field_text
+                        FROM   $tables" .
+                        $where_text .
+                        $grouping_text .
+                        $sort_text;
+            $rows = $db->arrayQuery( $sqlText,
+                                    $db_params );
+        }
+        // begin 7x mongodb prototype here!
+        elseif ( $db->databaseName() == 'mongo' )
+        {
+            $pipeline = [];
+
+            // Match stage
+            $mongoFilter = [];
+            $mongoExpressions = [];
+            if ( !empty( $conds ) && is_array( $conds ) )
+            {
+                foreach ( $conds as $field => $value )
+                {
+                    // 'LOWER( login )' => 'admin' (eZUser::fetchByName(), fetchByEmail()): the field name would
+                    // be taken literally and match nothing; the text function runs in the server instead
+                    if ( !is_array( $value ) && is_string( $field )
+                         && preg_match( '/^\s*(LOWER|UPPER)\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*$/i', $field, $function ) )
+                    {
+                        $mongoExpressions[] = [ '$eq' => [ [ strtoupper( $function[1] ) === 'LOWER' ? '$toLower' : '$toUpper' => '$' . $function[2] ],
+                                                           (string)$value ] ];
+                        continue;
+                    }
+                    // Cast values to the correct type based on the field definition
+                    $dtype = isset( $fields[$field] )
+                        ? ( is_array( $fields[$field] ) ? ( isset( $fields[$field]['datatype'] ) ? $fields[$field]['datatype'] : null ) : $fields[$field] )
+                        : null;
+                    if ( is_array( $value ) )
+                        $mongoFilter[$field] = self::mongoCondition( $value, $dtype );
                     else
-                        $sort_text .= "$sort_id ASC";
-                    ++$i;
+                        $mongoFilter[$field] = self::mongoValue( $value, $dtype );
                 }
             }
-        }
+            if ( $mongoExpressions )
+                $mongoFilter['$expr'] = count( $mongoExpressions ) === 1 ? $mongoExpressions[0] : [ '$and' => $mongoExpressions ];
+            if ( !empty( $mongoFilter ) )
+                $pipeline[] = [ '$match' => $mongoFilter ];
 
-        $grouping_text = "";
-        if ( isset( $def["grouping"] ) or ( is_array( $grouping ) and count( $grouping ) > 0 ) )
-        {
-            $grouping_list = isset( $def["grouping"] ) ? $def["grouping"] : array();
-            if ( is_array( $grouping ) )
-                $grouping_list = $grouping;
-            if ( count( $grouping_list ) > 0 )
+            // Sort stage
+            if ( $sorts !== false && ( isset( $def['sort'] ) || is_array( $sorts ) ) )
             {
-                $grouping_text = " GROUP BY ";
-                $i = 0;
-                foreach ( $grouping_list as $grouping_id )
+                $sortList = is_array( $sorts ) ? $sorts : ( isset( $def['sort'] ) ? $def['sort'] : [] );
+                if ( !empty( $sortList ) )
                 {
-                    if ( $i > 0 )
-                        $grouping_text .= ", ";
-                    $grouping_text .= "$grouping_id";
-                    ++$i;
+                    $sortStage = [];
+                    foreach ( $sortList as $sField => $sDir )
+                    {
+                        // As the SQL path above, with its loose comparison: "desc" (and true, which equals any
+                        // string) sorts descending, false and "asc" ascending. Reading false as descending listed
+                        // the order statuses backwards.
+                        $sortStage[$sField] = ( is_string( $sDir ) ? strtolower( $sDir ) : $sDir ) == "desc" ? -1 : 1;
+                    }
+                    if ( !empty( $sortStage ) )
+                        $pipeline[] = [ '$sort' => $sortStage ];
                 }
             }
-        }
 
-        $db_params = array();
-        if ( is_array( $limit ) )
-        {
-            if ( isset( $limit["offset"] ) )
+            // Offset / limit stage
+            if ( is_array( $limit ) )
             {
-                $db_params["offset"] = $limit["offset"];
+                $mongoOffset = isset( $limit['offset'] ) ? (int)$limit['offset'] : 0;
+                $mongoLimit  = isset( $limit['limit'] )  ? (int)$limit['limit']
+                             : ( isset( $limit['length'] ) ? (int)$limit['length'] : 0 );
+                if ( $mongoOffset > 0 )
+                    $pipeline[] = [ '$skip' => $mongoOffset ];
+                if ( $mongoLimit > 0 )
+                    $pipeline[] = [ '$limit' => $mongoLimit ];
             }
-            if ( isset( $limit['limit'] ) )
+
+            // Handle $custom_fields — detect count(*) / COUNT(*) aggregations
+            $isCountQuery   = false;
+            $countFieldName = 'count';
+            if ( is_array( $custom_fields ) )
             {
-                $db_params["limit"] = $limit["limit"];
+                foreach ( $custom_fields as $cf )
+                {
+                    if ( is_array( $cf ) && isset( $cf['operation'] ) &&
+                         preg_match( '/^\s*count\s*\(\s*[\*\w]+\s*\)\s*$/i', $cf['operation'] ) )
+                    {
+                        $isCountQuery   = true;
+                        $countFieldName = $cf['name'] ?? 'count';
+                        break;
+                    }
+                }
+            }
+
+            // Field projection / count stage
+            if ( $isCountQuery )
+            {
+                // $count returns a single document { fieldName: N }
+                $pipeline[] = [ '$count' => $countFieldName ];
+            }
+            elseif ( is_array( $field_filters ) && count( $field_filters ) > 0 )
+            {
+                $proj = [ '_id' => 0 ];
+                foreach ( $field_filters as $f )
+                    $proj[$f] = 1;
+                $pipeline[] = [ '$project' => $proj ];
             }
             else
             {
-                $db_params["limit"] = $limit["length"];
+                $pipeline[] = [ '$project' => [ '_id' => 0 ] ];
             }
-        }
 
-        $sqlText = "SELECT $field_text
-                    FROM   $tables" .
-                    $where_text .
-                    $grouping_text .
-                    $sort_text;
-        $rows = $db->arrayQuery( $sqlText,
-                                 $db_params );
+            if ( empty( $pipeline ) )
+                $rows = $db->find( $tables, [] );
+            else
+                $rows = $db->aggregate( $tables, $pipeline );
+
+            // MongoDB $count returns [] when count is 0; normalize to [{fieldName => 0}]
+            if ( $isCountQuery && is_array( $rows ) && empty( $rows ) )
+                $rows = [ [ $countFieldName => 0 ] ];
+
+            if ( $rows === false )
+                $rows = [];
+        }
+        else
+        {
+            $rows = [];
+        }
 
         // Indicate that a DB error occured.
         if ( $rows === false )
             return null;
 
-        $objectList = eZPersistentObject::handleRows( $rows, $class_name, $asObject );
+            $objectList = eZPersistentObject::handleRows( $rows, $class_name, $asObject );
         return $objectList;
     }
 
@@ -966,23 +1376,26 @@ class eZPersistentObject
 
         if ( is_array( $rows ) )
         {
-            $db = eZDB::instance();
+            $db = self::$connectionDB ?: self::dbFor( $objectDefinition );
             foreach( $rows as &$row )
             {
                 self::replaceFieldsWithLongNames( $db, $objectDefinition['fields'], $row );
             }
+            unset( $row );
         }
 
         if ( $asObject )
         {
+            // var_dump($rows);
             $objects = array();
             if ( is_array( $rows ) )
             {
-                foreach ( $rows as &$row )
+                foreach ( $rows as $row )
                 {
-                    $objects[] = new $class_name( $row );
+                    $objects[] = new $class_name( is_array( $row ) ? $row : $row->getArrayCopy() );
                 }
             }
+
             return $objects;
         }
         else
@@ -1006,7 +1419,7 @@ class eZPersistentObject
      */
     public static function swapRow( $table, $keys, $order_id, $rows, $id1, $id2 )
     {
-        $db = eZDB::instance();
+        $db = self::$connectionDB ?: eZDB::instance();
         $text = $order_id . "='" . $db->escapeString( $rows[$id1][$order_id] ) . "' WHERE ";
         $i = 0;
         foreach ( $keys as $key )
@@ -1033,14 +1446,35 @@ class eZPersistentObject
      */
     public static function newObjectOrder( $def, $orderField, $conditions )
     {
-        $db = eZDB::instance();
+        $db = self::dbFor( $def );
+        if ( self::needsConnectionSwitch( $db ) )
+            return self::onConnection( $db, function () use ( $def, $orderField, $conditions ) {
+                return self::newObjectOrder( $def, $orderField, $conditions );
+            } );
         $table = $def["name"];
         $keys = $def["keys"];
 
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $mongoFilter = [];
+            foreach ( $conditions as $field => $value )
+                $mongoFilter[$field] = is_numeric( $value ) ? (int)$value : $value;
+            $rows = $db->aggregate( $table, [
+                [ '$match'  => $mongoFilter ],
+                [ '$group'  => [ '_id' => null, 'maxVal' => [ '$max' => '$' . $orderField ] ] ],
+            ] );
+            if ( !empty( $rows ) && isset( $rows[0]['maxVal'] ) )
+                return (int)$rows[0]['maxVal'] + 1;
+            return 1;
+        }
+
+        // Columns by their short names where the database uses them (Oracle), as in fetchObjectList()
+        eZPersistentObject::replaceFieldsWithShortNames( $db, $def['fields'], $conditions );
+        $orderColumn = eZPersistentObject::getShortAttributeName( $db, $def, $orderField );
         $cond_text = eZPersistentObject::conditionText( $conditions );
-        $rows = $db->arrayQuery( "SELECT MAX($orderField) AS $orderField FROM $table $cond_text" );
-        if ( count( $rows ) > 0 and isset( $rows[0][$orderField] ) )
-            return $rows[0][$orderField] + 1;
+        $rows = $db->arrayQuery( "SELECT MAX($orderColumn) AS $orderColumn FROM $table $cond_text" );
+        if ( count( $rows ) > 0 and isset( $rows[0][$orderColumn] ) )
+            return (int)$rows[0][$orderColumn] + 1;
         else
             return 1;
     }
@@ -1068,7 +1502,14 @@ class eZPersistentObject
      */
     public static function reorderObject( $def, $orderField, $conditions, $down = true )
     {
-        $db = eZDB::instance();
+        $db = self::dbFor( $def );
+        if ( self::needsConnectionSwitch( $db ) )
+        {
+            self::onConnection( $db, function () use ( $def, $orderField, $conditions, $down ) {
+                self::reorderObject( $def, $orderField, $conditions, $down );
+            } );
+            return;
+        }
         $table = $def["name"];
         $keys = $def["keys"];
 
@@ -1096,13 +1537,47 @@ class eZPersistentObject
                                                       array( $order_id => $order_type ),
                                                       array( "length" => 2 ),
                                                       false );
+        // The rows come back with the long names; the UPDATEs below name the columns as the table does, by their
+        // short names where the database uses them (Oracle)
+        $columnKeys = $keys;
+        $columnRows = $rows;
+        if ( $db->useShortNames() && is_array( $columnRows ) )
+        {
+            eZPersistentObject::replaceFieldsWithShortNames( $db, $def['fields'], $columnKeys );
+            foreach ( $columnRows as &$columnRow )
+            {
+                eZPersistentObject::replaceFieldsWithShortNames( $db, $def['fields'], $columnRow );
+            }
+            unset( $columnRow );
+        }
+        $orderColumn = eZPersistentObject::getShortAttributeName( $db, $def, $order_id );
         if ( count( $rows ) == 2 )
         {
-            $swapSQL1 = eZPersistentObject::swapRow( $table, $keys, $order_id, $rows, 1, 0 );
-            $swapSQL2 = eZPersistentObject::swapRow( $table, $keys, $order_id, $rows, 0, 1 );
+            $swapSQL1 = eZPersistentObject::swapRow( $table, $columnKeys, $orderColumn, $columnRows, 1, 0 );
+            $swapSQL2 = eZPersistentObject::swapRow( $table, $columnKeys, $orderColumn, $columnRows, 0, 1 );
             $db->begin();
-            $db->query( $swapSQL1 );
-            $db->query( $swapSQL2 );
+            try
+            {
+                try
+                {
+                    $db->query( $swapSQL1 );
+                    $db->query( $swapSQL2 );
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
         }
         else
@@ -1113,8 +1588,8 @@ class eZPersistentObject
                                                          array( $order_id => $order_type ),
                                                          array( "length" => 1 ),
                                                          false );
-            $where_text = eZPersistentObject::conditionTextByRow( $keys, $rows[0] );
-            $db->query( "UPDATE $table SET $order_id='" . ( $tmp[0][$order_id] + $order_add ) .
+            $where_text = eZPersistentObject::conditionTextByRow( $columnKeys, $columnRows[0] );
+            $db->query( "UPDATE $table SET $orderColumn='" . ( $tmp[0][$order_id] + $order_add ) .
                         "'$where_text"  );
         }
     }
@@ -1169,6 +1644,56 @@ class eZPersistentObject
     }
 
     /**
+     * The database a definition reads and writes: the named connection it declares ('connection' => '<identifier>',
+     * or datatable.ini [ClassSettings] Connection[<class>]), else the site's database (doc/eng-us/features/6.0/data-tables.md,
+     * "Persistent classes on a connection"). The site's path costs two isset() calls and one lookup.
+     *
+     * @param array $def
+     * @return eZDBInterface
+     */
+    public static function dbFor( $def )
+    {
+        if ( is_array( $def ) && class_exists( 'expDataConnections' )
+             && ( !empty( $def['connection'] ) || ( isset( $def['class_name'] ) && expDataConnections::classHasConnection( (string)$def['class_name'] ) ) ) )
+            return expDataConnections::dbFor( $def );
+        return eZDB::instance();
+    }
+
+    /**
+     * Whether a call must run on another connection than the one in use: a class on its own connection, or a class of
+     * the site's database read while another connection's class is being read (a function attribute, a relation).
+     *
+     * @param eZDBInterface $db
+     * @return bool
+     */
+    protected static function needsConnectionSwitch( $db )
+    {
+        return $db !== self::$connectionDB && ( self::$connectionDB !== null || $db !== eZDB::instance() );
+    }
+
+    /**
+     * Runs a call with $db as the connection in use: conditionText(), escapeArray(), swapRow() and handleRows() escape
+     * and map for it, not for the site's database (MySQL and SQLite escape a quote differently).
+     *
+     * @param eZDBInterface $db
+     * @param callable $call
+     * @return mixed what the call returns
+     */
+    protected static function onConnection( $db, $call )
+    {
+        $previous = self::$connectionDB;
+        self::$connectionDB = $db;
+        try
+        {
+            return $call();
+        }
+        finally
+        {
+            self::$connectionDB = $previous;
+        }
+    }
+
+    /**
      * Escapes strings in an array with the help of {@link eZDBInterface::escapeString()}
      *
      * @param array $array
@@ -1176,7 +1701,7 @@ class eZPersistentObject
      */
     public static function escapeArray( $array )
     {
-        $db = eZDB::instance();
+        $db = self::$connectionDB ?: eZDB::instance();
         $out = array();
         foreach( $array as $key => $value )
         {
@@ -1208,8 +1733,15 @@ class eZPersistentObject
      */
     public static function updateObjectList( $parameters )
     {
-        $db = eZDB::instance();
         $def = $parameters['definition'];
+        $db = self::dbFor( $def );
+        if ( self::needsConnectionSwitch( $db ) )
+        {
+            self::onConnection( $db, function () use ( $parameters ) {
+                self::updateObjectList( $parameters );
+            } );
+            return;
+        }
         $table = $def['name'];
         $fields = $def['fields'];
         $keys = $def['keys'];
@@ -1224,6 +1756,8 @@ class eZPersistentObject
         foreach( $updateFields as $field => $value )
         {
             $fieldDef = $fields[ $field ];
+            // The column by its short name where the database uses them (Oracle), as in fetchObjectList()
+            $column = eZPersistentObject::getShortAttributeName( $db, $def, $field );
             $numericDataTypes = array( 'integer', 'float', 'double' );
             if ( strlen( $value ) == 0 &&
                  is_array( $fieldDef ) &&
@@ -1250,20 +1784,21 @@ class eZPersistentObject
             if ( $i > 0 )
                 $query .= ', ';
             if ( $valueBound )
-                $query .= $field . "=" . $value;
+                $query .= $column . "=" . $value;
             else
-                $query .= $field . "='" . $db->escapeString( $value ) . "'";
+                $query .= $column . "='" . $db->escapeString( $value ) . "'";
             ++$i;
         }
         $query .= ' WHERE ';
         $i = 0;
         foreach( $conditions as $conditionKey => $condition )
         {
+            $conditionColumn = eZPersistentObject::getShortAttributeName( $db, $def, $conditionKey );
             if ( $i > 0 )
                 $query .= ' AND ';
             if ( is_array( $condition ) )
             {
-                $query .= $conditionKey . ' IN (';
+                $query .= $conditionColumn . ' IN (';
                 $j = 0;
                 foreach( $condition as $conditionValue )
                 {
@@ -1275,7 +1810,7 @@ class eZPersistentObject
                 $query .= ')';
             }
             else
-                $query .= $conditionKey . "='" . $db->escapeString( $condition ) . "'";
+                $query .= $conditionColumn . "='" . $db->escapeString( $condition ) . "'";
             ++$i;
         }
         $db->query( $query );
@@ -1439,7 +1974,7 @@ class eZPersistentObject
     {
         $fields = $def['fields'];
 
-        if ( $db->useShortNames() && isset( $fields[$attrName] ) && array_key_exists( 'short_name', $fields[$attrName] ) && $fields[$attrName]['short_name'] )
+        if ( $db->useShortNames() && isset( $fields[$attrName] ) && is_array( $fields[$attrName] ) && array_key_exists( 'short_name', $fields[$attrName] ) && $fields[$attrName]['short_name'] )
             return $fields[$attrName]['short_name'];
 
         return $attrName;

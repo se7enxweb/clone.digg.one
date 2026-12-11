@@ -2,6 +2,7 @@
 /**
  * File containing the eZCollaborationNotificationHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -101,18 +102,30 @@ class eZCollaborationNotificationHandler extends eZNotificationEventHandler
         foreach ( $collections as $collection )
         {
             $items = $collection->attribute( 'items_to_send' );
+            // every item waits for a digest (the frequency of the e-mail preferences): nothing to send now
+            if ( !$items )
+                continue;
             $addressList = array();
             foreach ( $items as $item )
             {
                 $addressList[] = $item->attribute( 'address' );
-                $item->remove();
             }
             $transport = eZNotificationTransport::instance( 'ezmail' );
-            $transport->send( $addressList,
-                              $collection->attribute( 'data_subject' ),
-                              $collection->attribute( 'data_text' ),
-                              null,
-                              $parameters );
+            $parameters['mail_category'] = 'collaboration';
+            if ( !$transport->send( $addressList,
+                                    $collection->attribute( 'data_subject' ),
+                                    $collection->attribute( 'data_text' ),
+                                    null,
+                                    $parameters ) )
+            {
+                // the items stay; the next run sends them again (eZNotificationEventFilter::retryUnsent())
+                eZNotificationEventFilter::noteDeliveryFailure( 'collaboration message to ' . count( $addressList ) . ' address(es)' );
+                continue;
+            }
+            foreach ( $items as $item )
+            {
+                $item->remove();
+            }
             if ( $collection->attribute( 'item_count' ) == 0 )
             {
                 $collection->remove();
@@ -126,9 +139,7 @@ class eZCollaborationNotificationHandler extends eZNotificationEventHandler
         {
             $user = eZUser::currentUser();
         }
-        $email = $user->attribute( 'email' );
-
-        return eZCollaborationNotificationRule::fetchList( $email );
+        return eZCollaborationNotificationRule::fetchList( $user->attribute( 'contentobject_id' ) );
     }
 
     function fetchHttpInput( $http, $module )
@@ -138,7 +149,7 @@ class eZCollaborationNotificationHandler extends eZNotificationEventHandler
             $oldSelection = $this->collaborationSelections();
             $selection = array();
             if ( $http->hasPostVariable( 'CollaborationHandlerSelection_' . self::NOTIFICATION_HANDLER_ID  ) )
-                $selection = $http->postVariable( 'CollaborationHandlerSelection_' . self::NOTIFICATION_HANDLER_ID );
+                $selection = (array)$http->postVariable( 'CollaborationHandlerSelection_' . self::NOTIFICATION_HANDLER_ID );
             $createRules = array_diff( $selection, $oldSelection );
             $removeRules = array_diff( $oldSelection, $selection );
             if ( count( $removeRules ) > 0 )

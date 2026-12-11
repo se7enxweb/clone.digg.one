@@ -2,6 +2,7 @@
 /**
  * File containing the eZEnum class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -111,16 +112,52 @@ class eZEnum
 
     function setValue( $array_enumid, $array_enumelement, $array_enumvalue, $version )
     {
+        // The three lists come from the class edit form. Anything but arrays
+        // made count() throw a TypeError, shorter lists gave undefined offsets,
+        // and an id was fetched by id and version alone, so a posted id of an
+        // element of another class attribute renamed that element. Only the
+        // elements of this attribute are updated now, from the list it already
+        // has (no query per posted id, which a huge form turned into thousands)
+        if ( !is_array( $array_enumid ) or !is_array( $array_enumelement ) or !is_array( $array_enumvalue ) )
+            return;
+        $own = array();
+        foreach ( (array)$this->Enumerations as $enum )
+        {
+            if ( $enum instanceof eZEnumValue and $enum->attribute( 'contentclass_attribute_version' ) == $version )
+                $own[(int)$enum->attribute( 'id' )] = $enum;
+        }
+        $elements = array_values( $array_enumelement );
+        $values = array_values( $array_enumvalue );
         $db = eZDB::instance();
         $db->begin();
-
-        for ($i=0;$i<count( $array_enumid );$i++ )
+        try
         {
-            $enumvalue = eZEnumValue::fetch( $array_enumid[$i], $version );
-            $enumvalue->setAttribute( "enumelement", $array_enumelement[$i] );
-            $enumvalue->setAttribute( "enumvalue", $array_enumvalue[$i] );
-            $enumvalue->store();
-            $this->Enumerations = eZEnumValue::fetchAllElements( $this->ClassAttributeID, $this->ClassAttributeVersion );
+
+            $changed = false;
+            foreach ( array_values( $array_enumid ) as $i => $enumID )
+            {
+                if ( !is_scalar( $enumID ) or !isset( $own[(int)$enumID] ) )
+                    continue;
+                $element = $elements[$i] ?? null;
+                $value = $values[$i] ?? null;
+                if ( !is_scalar( $element ) or !is_scalar( $value ) )
+                    continue;
+                $enumvalue = $own[(int)$enumID];
+                // The form limits both to 255 characters, as wide as the columns
+                $enumvalue->setAttribute( "enumelement", mb_substr( (string)$element, 0, 255 ) );
+                $enumvalue->setAttribute( "enumvalue", mb_substr( (string)$value, 0, 255 ) );
+                $enumvalue->store();
+                $changed = true;
+            }
+            if ( $changed )
+                $this->Enumerations = eZEnumValue::fetchAllElements( $this->ClassAttributeID, $this->ClassAttributeVersion );
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
     }
@@ -132,32 +169,42 @@ class eZEnum
 
         $db = eZDB::instance();
         $db->begin();
-
-        eZEnumValue::removeAllElements( $this->ClassAttributeID, 0 );
-        foreach( $this->Enumerations as $enum )
+        try
         {
-            $oldversion = $enum->attribute ( "contentclass_attribute_version" );
-            $id = $enum->attribute( "id" );
-            $contentClassAttributeID = $enum->attribute( "contentclass_attribute_id" );
-            $element = $enum->attribute( "enumelement" );
-            $value = $enum->attribute( "enumvalue" );
-            $placement = $enum->attribute( "placement" );
-            $enumCopy = eZEnumValue::createCopy( $id,
-                                                 $contentClassAttributeID,
-                                                 0,
-                                                 $element,
-                                                 $value,
-                                                 $placement );
-            $enumCopy->store();
-            if ( $oldversion != $version )
+
+            eZEnumValue::removeAllElements( $this->ClassAttributeID, 0 );
+            foreach( $this->Enumerations as $enum )
             {
-                $enum->setAttribute("contentclass_attribute_version", $version );
-                $enum->store();
+                $oldversion = $enum->attribute ( "contentclass_attribute_version" );
+                $id = $enum->attribute( "id" );
+                $contentClassAttributeID = $enum->attribute( "contentclass_attribute_id" );
+                $element = $enum->attribute( "enumelement" );
+                $value = $enum->attribute( "enumvalue" );
+                $placement = $enum->attribute( "placement" );
+                $enumCopy = eZEnumValue::createCopy( $id,
+                                                     $contentClassAttributeID,
+                                                     0,
+                                                     $element,
+                                                     $value,
+                                                     $placement );
+                $enumCopy->store();
+                if ( $oldversion != $version )
+                {
+                    $enum->setAttribute("contentclass_attribute_version", $version );
+                    $enum->store();
+                }
             }
+
+            $this->Enumerations = eZEnumValue::fetchAllElements( $this->ClassAttributeID, $this->ClassAttributeVersion );
+
         }
-
-        $this->Enumerations = eZEnumValue::fetchAllElements( $this->ClassAttributeID, $this->ClassAttributeVersion );
-
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 

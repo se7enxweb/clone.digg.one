@@ -2,6 +2,7 @@
 /**
  * File containing the eZImageFile class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -35,6 +36,10 @@ class eZImageFile extends eZPersistentObject
                                                               'default' => '',
                                                               'required' => true ) ),
                       'keys' => array( 'id' ),
+                      // ezimagefile.id is auto_increment in the schema. Without
+                      // this the object never learns the id the database gave
+                      // it, and on MongoDB nothing assigned one at all.
+                      'increment_key' => 'id',
                       'class_name' => 'eZImageFile',
                       'name' => 'ezimagefile' );
         return $definition;
@@ -114,7 +119,10 @@ class eZImageFile extends eZPersistentObject
                   WHERE  contentobject_id = $contentObjectID AND
                          contentclassattribute_id = $contentClassAttributeID AND
                          data_text LIKE '%url=\"$filepath\"%'";
-        if ( $db->databaseName() == 'oracle' )
+        // MySQL takes the backslash as its LIKE escape by default; Oracle and
+        // SQLite only with ESCAPE (without it SQLite read "\_" literally and
+        // never found a path with an underscore)
+        if ( $db->databaseName() == 'oracle' || $db->databaseName() == 'sqlite' )
         {
             $query .= " ESCAPE '\'";
         }
@@ -169,16 +177,75 @@ class eZImageFile extends eZPersistentObject
         );
     }
 
-    static function moveFilepath( $contentObjectAttributeID, $oldFilepath, $newFilepath )
+    /**
+     * Moves the ezimagefile row of $contentObjectAttributeID from $oldFilepath to $newFilepath.
+     *
+     * $followSharedRows: the file itself was moved (the caller owns it), so the rows of the
+     * translations of the same content object that share it move too. A caller that only
+     * linked or copied the file passes false: the old file still exists, and whoever names it
+     * keeps its row.
+     */
+    static function moveFilepath( $contentObjectAttributeID, $oldFilepath, $newFilepath, $followSharedRows = true )
     {
         $db = eZDB::instance();
         $db->begin();
+        try
+        {
 
-        eZImageFile::removeFilepath( $contentObjectAttributeID, $oldFilepath );
-        $result = eZImageFile::appendFilepath( $contentObjectAttributeID, $newFilepath );
+            eZImageFile::removeFilepath( $contentObjectAttributeID, $oldFilepath );
+            $result = eZImageFile::appendFilepath( $contentObjectAttributeID, $newFilepath );
 
+            // Translations share one image: the owning attribute holds the file
+            // and the others reference the same path. Only the owner's row was
+            // followed when the file moved, so every sibling was left naming a
+            // path that no longer exists - four dangling rows after an install.
+            // The file really has moved, so the references have to move with it.
+            //
+            // Only rows of the same content object are siblings. A row of another
+            // object naming the path is that object's own (an object copied before
+            // copies owned their files): re-pointing it at this object's new path
+            // took the source's row away from the source's file, so removing the
+            // copy later left the row behind and could delete the source's file.
+            $objectID = $followSharedRows ? eZImageFile::contentObjectIDOfAttribute( $contentObjectAttributeID ) : false;
+            foreach ( $objectID ? eZImageFile::fetchListByFilePath( $oldFilepath ) : array() as $sharedRow )
+            {
+                $sharedAttributeID = (int) $sharedRow['contentobject_attribute_id'];
+                if ( $sharedAttributeID === (int) $contentObjectAttributeID )
+                    continue;
+                if ( eZImageFile::contentObjectIDOfAttribute( $sharedAttributeID ) !== $objectID )
+                    continue;
+
+                eZImageFile::removeFilepath( $sharedAttributeID, $oldFilepath );
+                eZImageFile::appendFilepath( $sharedAttributeID, $newFilepath, true );
+            }
+
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
         return $result;
+    }
+
+    /**
+     * The content object id of the attribute $contentObjectAttributeID (any version), or false.
+     *
+     * @param int $contentObjectAttributeID
+     * @return int|false
+     */
+    static function contentObjectIDOfAttribute( $contentObjectAttributeID )
+    {
+        $rows = eZPersistentObject::fetchObjectList( eZContentObjectAttribute::definition(),
+                                                     array( 'contentobject_id' ),
+                                                     array( 'id' => (int) $contentObjectAttributeID ),
+                                                     null,
+                                                     array( 'offset' => 0, 'length' => 1 ),
+                                                     false );
+        return $rows ? (int) $rows[0]['contentobject_id'] : false;
     }
 
     static function appendFilepath( $contentObjectAttributeID, $filepath, $ignoreUnique = false )
@@ -219,6 +286,72 @@ class eZImageFile extends eZPersistentObject
     }
 
     /**
+     * How many attributes other than the caller's own still point at $filepath.
+     *
+     * The join the SQL path uses is between ezimagefile and
+     * ezcontentobject_attribute; here the image rows are read first and the
+     * attributes they name are then filtered, which gives the same answer
+     * without a join.
+     *
+     * $conditions takes either 'id' with 'exclude_version' and
+     * 'exclude_language' - other versions or translations of one attribute -
+     * or 'other_than_id', for any attribute but that one.
+     */
+    protected static function mongoReferenceCount( $filepath, array $conditions )
+    {
+        $db = eZDB::instance();
+
+        // aggregate() passes the pipeline through untouched; count() and find()
+        // route conditions through translateConditions(), which rewrites a
+        // top-level $or into something else entirely.
+        $attributeIDs = array();
+        foreach ( (array) $db->aggregate( 'ezimagefile', array(
+            array( '$match' => array( 'filepath' => (string) $filepath ) ) ) ) as $imageRow )
+        {
+            $imageRow = (array) $imageRow;
+            if ( isset( $imageRow['contentobject_attribute_id'] ) )
+                $attributeIDs[] = (int) $imageRow['contentobject_attribute_id'];
+        }
+        if ( !$attributeIDs )
+            return 0;
+
+        $filter = array( 'id' => array( '$in' => array_values( array_unique( $attributeIDs ) ) ) );
+
+        if ( isset( $conditions['other_than_id'] ) )
+        {
+            $filter['id'] = array(
+                '$in' => array_values( array_unique( $attributeIDs ) ),
+                '$ne' => (int) $conditions['other_than_id'],
+            );
+        }
+        elseif ( isset( $conditions['id'] ) )
+        {
+            // The SQL also requires the attribute to name the file in its own
+            // data_text, so a stale ezimagefile row does not keep a file alive.
+            $quoted = htmlspecialchars( $filepath, ENT_XML1 | ENT_COMPAT );
+            $filter['id'] = (int) $conditions['id'];
+            $filter['data_text'] = new MongoDB\BSON\Regex(
+                preg_quote( 'url="' . $quoted . '"', '' ), '' );
+            $filter['$or'] = array(
+                array( 'version' => array( '$ne' => (int) $conditions['exclude_version'] ) ),
+                array( 'language_code' => array( '$ne' => (string) $conditions['exclude_language'] ) ),
+            );
+        }
+
+        $counted = (array) $db->aggregate( 'ezcontentobject_attribute', array(
+            array( '$match' => $filter ),
+            array( '$count' => 'n' ),
+        ) );
+
+        if ( !$counted )
+            return 0;
+
+        $first = (array) $counted[0];
+
+        return isset( $first['n'] ) ? (int) $first['n'] : 0;
+    }
+
+    /**
      * Tests if $filepath is referenced by content attributes of the same $attributeId in different $attributeVersion or $languageCode
      *
      * @param string $filepath
@@ -230,6 +363,21 @@ class eZImageFile extends eZPersistentObject
     public static function isReferencedByOtherAttributes( $filepath, $attributeId, $attributeVersion, $languageCode )
     {
         $db = eZDB::instance();
+
+        // MongoDB has no join, and the driver refuses SQL it cannot translate,
+        // so arrayQuery() below hands back an empty array and the count reads
+        // as zero. The caller takes that to mean nothing else references the
+        // file and deletes it - which is why an install left 59 image files
+        // missing while their rows still pointed at them.
+        if ( $db->databaseName() === 'mongo' )
+        {
+            return self::mongoReferenceCount( $filepath, array(
+                'id' => (int) $attributeId,
+                'exclude_version' => (int) $attributeVersion,
+                'exclude_language' => (string) $languageCode,
+            ) ) > 0;
+        }
+
         $filepath = $db->escapeString( $filepath );
 
         // Check eZImageFile and eZContentobjectAttribute for references to the alias file, in another version/language
@@ -244,9 +392,9 @@ class eZImageFile extends eZPersistentObject
                 AND ( ezcontentobject_attribute.version != %d OR ezcontentobject_attribute.language_code != '%s' )
                 ",
                 $filepath, htmlspecialchars($filepath, ENT_XML1 | ENT_COMPAT),
-                $attributeId,
-                $attributeVersion,
-                $languageCode
+                (int)$attributeId,
+                (int)$attributeVersion,
+                $db->escapeString( (string)$languageCode )
             )
         );
 
@@ -263,6 +411,14 @@ class eZImageFile extends eZPersistentObject
     public static function isReferencedByOtherImageFiles( $filepath, $attributeId )
     {
         $db = eZDB::instance();
+
+        if ( $db->databaseName() === 'mongo' )
+        {
+            return self::mongoReferenceCount( $filepath, array(
+                'other_than_id' => (int) $attributeId,
+            ) ) > 0;
+        }
+
         $filepath = $db->escapeString( $filepath );
 
         $rows = $db->arrayQuery(
@@ -285,6 +441,7 @@ class eZImageFile extends eZPersistentObject
     /// \privatesection
     public $ContentObjectAttributeID;
     public $Filepath;
+    public $id;
 }
 
 ?>

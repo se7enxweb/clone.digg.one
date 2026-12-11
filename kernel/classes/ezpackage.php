@@ -2,6 +2,7 @@
 /**
  * File containing the eZPackage class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -22,6 +23,14 @@ class eZPackage
     public $RepositoryInformation;
     public $PolicyCache;
     public $InstallData;
+    /**
+     * The serialization the package is stored in: 'xml' (package.xml, the default) or 'json' (package.json, see
+     * expPackageJson and doc/eng-us/bc/6.0/package-json-format.md).
+     * @var string
+     */
+    public $Format = 'xml';
+    const FORMAT_XML = 'xml';
+    const FORMAT_JSON = 'json';
     const VERSION = '3.5.2';
     const DEVELOPMENT = false;
     const USE_CACHE = true;
@@ -75,8 +84,8 @@ class eZPackage
         $packaging = array( 'timestamp' => $timestamp,
                             'host' => $host,
                             'packager' => false );
-        $ezpublishVersion = eZPublishSDK::version( true );
-        $ezpublishNamedVersion = eZPublishSDK::version( false, false, true );
+        $ezpublishVersion = ExponentialSDK::version( true );
+        $ezpublishNamedVersion = ExponentialSDK::version( false, false, true );
         $ezpublish = array( 'version' => $ezpublishVersion,
                             'named-version' => $ezpublishNamedVersion );
         $defaults = array( 'name' => false,
@@ -108,7 +117,10 @@ class eZPackage
                                                     'obsoletes' => array(),
                                                     'conflicts' => array() ),
                            'install' => array(),
-                           'uninstall' => array() );
+                           'uninstall' => array(),
+                           // free key => value strings of the package (<metadata><entry key="...">value</entry></metadata>),
+                           // for tools that need to keep something with a package (keys are namespaced: "expai.provenance")
+                           'metadata' => array() );
         $this->PolicyCache = array();
         $this->InstallData = array();
         $this->Parameters = array_merge( $defaults, $parameters );
@@ -196,9 +208,10 @@ class eZPackage
                       'install_type',
                       'thumbnail-list',
                       'install', 'uninstall',
-                      'licence', 'state',
+                      'licence', 'licence-info', 'state',
                       'ezpublish-version', 'ezpublish-named-version', 'packaging-timestamp',
-                      'packaging-host', 'packaging-packager' );
+                      'packaging-host', 'packaging-packager',
+                      'format', 'metadata' );
     }
 
     /*!
@@ -249,8 +262,14 @@ class eZPackage
                               'install_type',
                               'licence', 'state', 'settings-files' ) ) )
             return $this->Parameters[$attributeName];
+        else if ( $attributeName == 'format' )
+            return $this->Format;
+        else if ( $attributeName == 'metadata' )
+            return isset( $this->Parameters['metadata'] ) && is_array( $this->Parameters['metadata'] ) ? $this->Parameters['metadata'] : array();
         else if ( $attributeName == 'is_installed' )
             return $this->isInstalled;
+        else if ( $attributeName == 'licence-info' )
+            return eZPackageLicense::describe( $this->Parameters['licence'] );
         else if ( $attributeName == 'ezpublish-version' )
             return $this->Parameters['ezpublish']['version'];
         else if ( $attributeName == 'ezpublish-named-version' )
@@ -334,6 +353,8 @@ class eZPackage
             $accessResult = $currentUser->hasAccessTo( 'package', $functionName );
             $limitationList = array();
             $canUse = false;
+            // No access at all ("no") is a plain false, not a missing cache entry
+            $this->PolicyCache[$functionName] = false;
             if ( $accessResult['accessWord'] == 'yes' )
             {
                 $this->PolicyCache[$functionName] = true;
@@ -392,18 +413,20 @@ class eZPackage
                         }
                         else if ( $key == 'Type' )
                         {
-                            $typeList = $limitation;
-                            if ( $packageType === false )
+                            // A policy limited to other package types gives no roles for this one; without a
+                            // package type (not chosen yet) every policy counts
+                            if ( $packageType !== false )
                             {
-                                $allowedType = in_array( $packageType, $typeList );
+                                $allowedType = in_array( $packageType, (array)$limitation );
                             }
                         }
                     }
-                    if ( $allowedType and
-                         count( $allowedRoles ) > 0 )
-                    {
-                        $allRoles = array_merge( $allRoles, $allowedRoles );
-                    }
+                    if ( !$allowedType )
+                        continue;
+                    // A policy without a Role limitation allows every role
+                    if ( $allowedRoles === false )
+                        $allowedRoles = eZINI::instance( 'package.ini' )->variable( 'MaintainerSettings', 'RoleList' );
+                    $allRoles = array_merge( $allRoles, (array)$allowedRoles );
                 }
             }
         }
@@ -504,6 +527,37 @@ class eZPackage
                                                   'email' => $email,
                                                   'changes' => $changes,
                                                   'release' => $release );
+    }
+
+    /**
+     * Sets a metadata entry of the package (stored in the definition as <metadata><entry key="...">). A value of
+     * null removes the entry. Keys are 1-100 characters of A-Z a-z 0-9 . _ : -, namespaced by the tool that
+     * writes them ("expai.ai-generated").
+     *
+     * @param string $key
+     * @param string|null $value
+     * @return bool false for a key that is not valid
+     */
+    function setMetadata( $key, $value )
+    {
+        if ( !is_string( $key ) || !preg_match( '/^[A-Za-z0-9._:-]{1,100}$/', $key ) )
+            return false;
+        if ( !isset( $this->Parameters['metadata'] ) || !is_array( $this->Parameters['metadata'] ) )
+            $this->Parameters['metadata'] = array();
+        if ( $value === null )
+            unset( $this->Parameters['metadata'][$key] );
+        else
+            $this->Parameters['metadata'][$key] = (string)$value;
+        return true;
+    }
+
+    /**
+     * @param string $key
+     * @return string|null a metadata entry of the package
+     */
+    function metadata( $key )
+    {
+        return isset( $this->Parameters['metadata'][$key] ) ? $this->Parameters['metadata'][$key] : null;
     }
 
     static function md5sum( $file )
@@ -884,7 +938,8 @@ class eZPackage
                             $filename = false, $subdirectory = false,
                             $parameters = false )
     {
-        $installEntry = $parameters;
+        // parseInstallTree() passes false for an item without parameters
+        $installEntry = is_array( $parameters ) ? $parameters : array();
         $installEntry['type'] = $type;
         $installEntry['name'] = $name;
         $installEntry['os'] = $os;
@@ -939,7 +994,7 @@ class eZPackage
      \param $version The version number, eg. 1.0, 2.3.5
      \param $release The release number, usually starts at 1 and increments for updates on the same version
      \param $timestamp The timestamp of the release
-     \param $licence The licence of the package, eg. GPL, LGPL etc.
+     \param $licence The licence of the package, the identifier of a package.ini [LicenseSettings] license, eg. GPL-2.0-or-later, CC-BY-SA-4.0
      \param $state The sate of the release, e.g alpha, beta, stable etc.
     */
     function setRelease( $version = false, $release = false, $timestamp = false,
@@ -1019,9 +1074,18 @@ class eZPackage
         {
             eZDir::mkdir( $path, false, true );
         }
-        $filePath = $path . '/' . eZPackage::definitionFilename();
-
-        $packageFileString = $this->toString();
+        // a package kept in the JSON format is stored as package.json (without checksums: its item files may
+        // still change; an export writes them)
+        if ( $this->Format === self::FORMAT_JSON )
+        {
+            $filePath = $path . '/' . eZPackage::definitionFilenameJSON();
+            $packageFileString = expPackageJson::encode( expPackageJson::envelope( $this->domStructure(), eZPackage::definitionFilename() ) );
+        }
+        else
+        {
+            $filePath = $path . '/' . eZPackage::definitionFilename();
+            $packageFileString = $this->toString();
+        }
         $result = $this->storeString( $filePath, $packageFileString );
 
         if ( $storeCache )
@@ -1040,16 +1104,29 @@ class eZPackage
         }
     }
 
-    /*!
-     Exports the package as a gzip compressed tarball to the directory \a $archivePath
-    */
-    function exportToArchive( $archivePath )
+    /**
+     * Exports the package as an archive (a gzip compressed tarball by default) to the file $archivePath.
+     *
+     * @param string $archivePath
+     * @param string $format the archive: tar.gz (= ezpkg), tar.bz2 or zip
+     * @param string|false $serialization 'xml' (package.xml and XML documents), 'json' (package.json and JSON
+     *        documents, with checksums, see expPackageJson) or false: as the package is stored
+     * @return string|false the archive path
+     */
+    function exportToArchive( $archivePath, $format = 'tar.gz', $serialization = false )
     {
+        $format = strtolower( $format );
+        $validFormats = array( 'tar.gz', 'tar.bz2', 'zip', 'ezpkg' );
+        if ( !in_array( $format, $validFormats ) )
+            $format = 'tar.gz';
+        if ( !in_array( $serialization, array( self::FORMAT_XML, self::FORMAT_JSON ), true ) )
+            $serialization = $this->Format;
+
         $temporaryExportPath = eZPackage::temporaryExportPath();
         $tempPath = $temporaryExportPath . '/' . $this->attribute( 'name' );
         $this->removeFiles( $tempPath );
 
-        // Create package temp dir and copy package's XML file there
+        // Create package temp dir and copy package's definition file there (in the format it is stored in)
         $this->storePackageFile( $tempPath, false );
 
         // Copy package's directories
@@ -1073,9 +1150,96 @@ class eZPackage
                 eZDir::copy( $dir, $destDir );
         }
 
-        $tarArchivePath = $temporaryExportPath . '/archive.tmp';
-        $tarArchive = ezcArchive::open( $tarArchivePath, ezcArchive::TAR_USTAR );
-        $tarArchive->truncate();
+        // Everything else at the top of the package goes along too: side files an installer script reads (the
+        // cjw-*.json and cjw-*.xml of cjw_multisite_democontent) and directories no install item names. Before
+        // 6.0.15 an exported package lost them.
+        foreach ( self::extraTopLevelEntries( $path, $directoryList ) as $entry )
+        {
+            if ( is_dir( $path . '/' . $entry ) )
+                eZDir::copy( $path . '/' . $entry, $tempPath );
+            else
+                copy( $path . '/' . $entry, $tempPath . '/' . $entry );
+        }
+
+        // Another serialization than the stored one: the documents are converted into a second directory
+        $archiveSource = $tempPath;
+        $convertedPath = false;
+        $storedFormat = expPackageJson::directoryFormat( $tempPath );
+        if ( $storedFormat !== $serialization || $serialization === self::FORMAT_JSON )
+        {
+            $convertedPath = $temporaryExportPath . '/' . $this->attribute( 'name' ) . '-' . $serialization . '-' . bin2hex( random_bytes( 4 ) );
+            $report = expPackageJson::convertDirectory( $tempPath, $convertedPath, $serialization );
+            if ( !$report['ok'] )
+            {
+                eZDebug::writeError( 'Converting package ' . $this->attribute( 'name' ) . ' to ' . $serialization . ' failed: ' . implode( '; ', $report['errors'] ), __METHOD__ );
+                $this->removeFiles( $convertedPath );
+                $this->removeFiles( $tempPath );
+                return false;
+            }
+            $archiveSource = $convertedPath;
+        }
+
+        $result = self::archiveDirectory( $archiveSource, $archivePath, $format );
+        if ( $convertedPath )
+            $this->removeFiles( $convertedPath );
+        $this->removeFiles( $tempPath );
+        return $result;
+    }
+
+    /**
+     * The entries at the top of a package directory that exportToArchive() does not copy otherwise: not the
+     * definition file (package.xml, package.json), not a directory of \a $copiedDirectories, not a hidden entry
+     * (a name starting with a dot) and no symbolic link.
+     *
+     * @param string $packagePath
+     * @param array $copiedDirectories
+     * @return string[] names, sorted
+     */
+    static function extraTopLevelEntries( $packagePath, array $copiedDirectories )
+    {
+        if ( !is_dir( $packagePath ) )
+            return array();
+        $skip = array_flip( array_merge( array( self::definitionFilename(), self::definitionFilenameJSON() ), $copiedDirectories ) );
+        $entries = array();
+        foreach ( scandir( $packagePath ) as $entry )
+        {
+            if ( $entry === '' || $entry[0] === '.' || isset( $skip[$entry] ) || is_link( $packagePath . '/' . $entry ) )
+                continue;
+            $entries[] = $entry;
+        }
+        sort( $entries );
+        return $entries;
+    }
+
+    /**
+     * Writes the files of a directory into an archive.
+     *
+     * @param string $tempPath the directory; its content is the top of the archive
+     * @param string $archivePath
+     * @param string $format tar.gz (= ezpkg), tar.bz2 or zip
+     * @return string|false the archive path
+     */
+    static function archiveDirectory( $tempPath, $archivePath, $format = 'tar.gz' )
+    {
+        $format = strtolower( $format );
+        $temporaryExportPath = eZPackage::temporaryExportPath();
+        if ( !is_dir( $temporaryExportPath ) )
+            eZDir::mkdir( $temporaryExportPath, false, true );
+
+        // A file of its own for every export: ezcArchive::open() reads an existing file before truncate() empties
+        // it, so a stale archive.tmp left by an export that ended early ("the checksum of the file ... is
+        // invalid") made every later export of this user fail, and two exports at once wrote into one file.
+        $archiveTmpPath = $temporaryExportPath . '/archive-' . bin2hex( random_bytes( 6 ) ) . '.tmp';
+
+        if ( $format === 'zip' )
+        {
+            $archive = ezcArchive::open( $archiveTmpPath, ezcArchive::ZIP );
+        }
+        else
+        {
+            $archive = ezcArchive::open( $archiveTmpPath, ezcArchive::TAR_USTAR );
+        }
+        $archive->truncate();
 
         $prefix = $tempPath . '/';
         $fileList = array();
@@ -1086,16 +1250,26 @@ class eZPackage
             $path = $fileInfo['type'] === 'dir' ?
                 $fileInfo['path'] . '/' . $fileInfo['name'] . '/' :
                 $fileInfo['path'] . '/' . $fileInfo['name'];
-            $tarArchive->append( array( $path ), $prefix );
+            $archive->append( array( $path ), $prefix );
         }
 
-        $tarArchive->close();
+        $archive->close();
 
-        copy( $tarArchivePath, "compress.zlib://$archivePath" );
+        if ( $format === 'tar.gz' || $format === 'ezpkg' )
+        {
+            copy( $archiveTmpPath, "compress.zlib://$archivePath" );
+        }
+        else if ( $format === 'tar.bz2' )
+        {
+            copy( $archiveTmpPath, "compress.bzip2://$archivePath" );
+        }
+        else if ( $format === 'zip' )
+        {
+            copy( $archiveTmpPath, $archivePath );
+        }
 
-        unlink( $tarArchivePath );
+        unlink( $archiveTmpPath );
 
-        $this->removeFiles( $tempPath );
         return $archivePath;
     }
 
@@ -1110,7 +1284,28 @@ class eZPackage
      * @return eZPackage The eZPackage object if successfull, or one of the
      *         STATUS_* class constants if an error occurs
      */
-    static function import( $archiveName, &$packageName, $dbAvailable = true, $repositoryID = false )
+    static function import( $archiveName, &$packageName, $dbAvailable = true, $repositoryID = false, $skipExisting = false )
+    {
+        $result = eZPackage::importUnaudited( $archiveName, $packageName, $dbAvailable, $repositoryID, $skipExisting );
+        // Audit (doc/eng-us/bc/6.0/audit.md, system.package.import): the archive's sha256, never its content
+        if ( class_exists( 'expAuditHook' ) )
+            expAuditHook::emit( 'system.package.import', function () use ( $result, $archiveName, $packageName ) {
+                $ok = $result instanceof eZPackage;
+                $data = array( 'object' => $ok ? $result->auditObject() : array( 'type' => 'package', 'id' => (string)$packageName ),
+                               'result' => $ok ? 'success' : 'failed',
+                               'after' => array( 'name' => (string)$packageName, 'archive' => basename( (string)$archiveName ),
+                                                 'sha256' => is_file( $archiveName ) ? hash_file( 'sha256', $archiveName ) : null ) );
+                if ( !$ok )
+                    $data['reason'] = $result === eZPackage::STATUS_ALREADY_EXISTS ? 'exists' : ( $result === eZPackage::STATUS_INVALID_NAME ? 'validation' : 'error' );
+                return $data;
+            } );
+        return $result;
+    }
+
+    /**
+     * import() without its audit record.
+     */
+    static function importUnaudited( $archiveName, &$packageName, $dbAvailable = true, $repositoryID = false, $skipExisting = false )
     {
         if ( is_dir( $archiveName ) )
         {
@@ -1129,22 +1324,42 @@ class eZPackage
 
             eZDir::mkdir( $archivePath, false, true );
 
-            $archiveOptions = new ezcArchiveOptions( array( 'readOnly' => true ) );
-
             // Fix for issue #15891: ezjscore - file names are cutted
             // Force the type of the archive as ezcArchive::TAR_GNU so that long file names are supported on Windows
             // The previous value for the second parameter was null which meant the type was guessed from the
             // archive, but on Windows it was detected as TAR_USTAR and this lead to filenames being limited
             // to 100 characters
-            $archive = ezcArchive::open( "compress.zlib://$archiveName", ezcArchive::TAR_GNU, $archiveOptions );
+            // An archive in the old V7 tar format (no "ustar" magic, regular files typed "\0", as the
+            // packages of the 3.x releases were written) is read as V7: the GNU
+            // reader never gets past the first "\0" typed file of such an archive and reads the same
+            // block for ever.
+            // expPackageArchive::open() scans the tar headers first, and hands ezcArchive an archive it cannot read
+            // as it is (V7 as 3.x wrote, PAX as bsdtar and GNU tar --format=posix write, links) rewritten. Measured
+            // with PHP 8.5.4: a PAX archive (type "x", Python's tarfile since 3.8) kept the GNU reader of ezcArchive
+            // in an endless loop until max_execution_time, and a long name header of any declared size was read into
+            // memory before a single entry was checked. It also extracts with modes 0644/0755 instead of the
+            // archive's (a file packed as 04755 came out set-uid).
+            $archive = expPackageArchive::open( $archiveName, $tarProblem, array(), $archiveNotices );
+            if ( !$archive )
+            {
+                eZDebug::writeError( "The archive $archiveName was refused (" . expPackageArchive::problemText( $tarProblem ) . "), not imported", __METHOD__ );
+                eZPackage::removeFiles( $archivePath );
+                return false;
+            }
+            // what the package cannot hold (links out of it, devices, fifos) is passed over; the rest is imported
+            foreach ( (array)$archiveNotices as $notice )
+                eZDebug::writeWarning( "The archive $archiveName: " . expPackageArchive::noticeText( $notice ), __METHOD__ );
 
+            // the definition in either format: package.xml (classic) or package.json (JSON format)
             $fileList = array();
             $fileList[] = eZPackage::definitionFilename();
+            $fileList[] = eZPackage::definitionFilenameJSON();
 
             // Search for the files we want to extract
             foreach( $archive as $entry )
             {
-                if ( in_array( $entry->getPath(), $fileList ) )
+                // a plain file only: a package.xml that is a link would be followed when it is read
+                if ( in_array( $entry->getPath(), $fileList ) && $entry->getType() === ezcArchiveEntry::IS_FILE )
                 {
                     if ( !$archive->extractCurrent( $archivePath ) )
                     {
@@ -1154,7 +1369,7 @@ class eZPackage
                 }
             }
 
-            $definitionFileName = eZDir::path( array( $archivePath, self::definitionFilename() ) );
+            $definitionFileName = self::definitionFilePath( $archivePath );
 
             $package = eZPackage::fetchFromFile( $definitionFileName );
 
@@ -1174,13 +1389,33 @@ class eZPackage
                     $repositoryID = $package->attribute( 'vendor-dir' );
                 }
 
-                $existingPackage = eZPackage::fetch( $packageName, false, false, $dbAvailable );
-                if ( $existingPackage )
+                if ( !$skipExisting )
                 {
-                    return eZPackage::STATUS_ALREADY_EXISTS;
+                    $existingPackage = eZPackage::fetch( $packageName, false, false, $dbAvailable );
+                    if ( $existingPackage )
+                    {
+                        return eZPackage::STATUS_ALREADY_EXISTS;
+                    }
                 }
 
                 unset( $package );
+
+                // An entry outside the package directory ("..", an absolute path) would be written where it says:
+                // such an archive is refused before anything of it is extracted (links and devices never reach
+                // ezcArchive, expPackageArchive passes them over or makes copies of them). So is a
+                // vendor that gives no directory name of its own ("..", "." give an empty one, which put the
+                // package at the top of the package storage, where it showed as a repository).
+                if ( !eZPackageRequestGuard::isSafeName( (string)$repositoryID ) )
+                {
+                    eZDebug::writeError( "The package $packageName names no usable repository, not imported", __METHOD__ );
+                    return false;
+                }
+                $problem = eZPackageUploadInspector::entriesProblem( $archive );
+                if ( $problem !== null )
+                {
+                    eZDebug::writeError( "The archive of package $packageName was refused ({$problem['code']}: {$problem['path']}), not imported", __METHOD__ );
+                    return false;
+                }
 
                 $fullRepositoryPath = eZPackage::repositoryPath() . '/' . $repositoryID;
                 $packagePath = $fullRepositoryPath . '/' . $packageName;
@@ -1205,6 +1440,26 @@ class eZPackage
         }
     }
 
+    /**
+     * The tar format the package archive \a $archiveName is read with: ezcArchive::TAR_GNU for
+     * every archive with the "ustar" magic (POSIX ustar and GNU, see issue #15891 above), and
+     * ezcArchive::TAR_V7 for an archive without it, the format old packages were written in.
+     *
+     * @param string $archiveName path of a gzip compressed (or plain) tar archive
+     * @return int ezcArchive::TAR_GNU or ezcArchive::TAR_V7
+     */
+    static function archiveTarType( $archiveName )
+    {
+        $handle = @fopen( "compress.zlib://$archiveName", 'rb' );
+        if ( !$handle )
+            return ezcArchive::TAR_GNU;
+        $header = fread( $handle, 512 );
+        fclose( $handle );
+        if ( !is_string( $header ) || strlen( $header ) < 512 || substr( $header, 257, 5 ) === 'ustar' )
+            return ezcArchive::TAR_GNU;
+        return ezcArchive::TAR_V7;
+    }
+
     /*!
      \static
      \return the suffix for all package files.
@@ -1217,9 +1472,13 @@ class eZPackage
     /*!
      \return the file name for an exported archive of the current package
     */
-    function exportName()
+    function exportName( $serialization = false )
     {
-        return $this->attribute( 'name' ) . '-' . $this->attribute( 'version-number' ) . '-' . $this->attribute( 'release-number' ) . '.' . eZPackage::suffix();
+        if ( $serialization === false )
+            $serialization = $this->Format;
+        // the JSON format is an .ezpkg archive too (the content says which format it is); the name tells them apart
+        return $this->attribute( 'name' ) . '-' . $this->attribute( 'version-number' ) . '-' . $this->attribute( 'release-number' ) .
+               ( $serialization === self::FORMAT_JSON ? '.json' : '' ) . '.' . eZPackage::suffix();
     }
 
     /*!
@@ -1238,7 +1497,7 @@ class eZPackage
     {
         $siteConfig = eZINI::instance( 'site.ini' );
         $filePermissions = $siteConfig->variable( 'FileSettings', 'StorageFilePermissions');
-        chmod( $filename, octdec( $filePermissions ) );
+        chmod( $filename, eZFile::fileMode( octdec( $filePermissions ) ) );
     }
 
     /*!
@@ -1301,11 +1560,29 @@ class eZPackage
     */
     static function fetchDOMFromFile( $filename )
     {
+        // The JSON format (expPackageJson): a document named by its XML name is read from the JSON file of the
+        // same name when there is no XML file, and a file whose content is JSON is read as JSON. The handlers get
+        // the same DOM either way.
+        if ( !file_exists( $filename ) && preg_match( '/\.xml$/i', (string)$filename ) )
+        {
+            $jsonFilename = expPackageJson::jsonName( $filename );
+            if ( file_exists( $jsonFilename ) )
+                $filename = $jsonFilename;
+        }
+        if ( file_exists( $filename ) && ( preg_match( '/\.json$/i', (string)$filename ) || expPackageJson::isJSONFile( $filename ) ) )
+        {
+            $dom = expPackageJson::fetchDOMFromFile( $filename, $error );
+            if ( !$dom )
+                eZDebug::writeError( "The JSON package document $filename was not read: $error", __METHOD__ );
+            return $dom;
+        }
         if ( file_exists( $filename ) )
         {
             $dom = new DOMDocument( '1.0', 'utf-8' );
             $dom->preserveWhiteSpace = false;
-            $success = $dom->load( $filename );
+            // a package's XML is an uploaded file; it may name a DTD or entities on any host, and
+            // load() would fetch them (LIBXML_NONET as in expPackageJson and the upload inspector)
+            $success = $dom->load( $filename, LIBXML_NONET );
 
             if ( !$success )
             {
@@ -1340,6 +1617,7 @@ class eZPackage
         {
             return false;
         }
+        $package->Format = ( preg_match( '/\.json$/i', (string)$filename ) || expPackageJson::isJSONFile( $filename ) ) ? self::FORMAT_JSON : self::FORMAT_XML;
 
         return $package;
     }
@@ -1370,9 +1648,9 @@ class eZPackage
             $path = $packageRepository['path'];
 
             $path .= '/' . $packageName;
-            $filePath = $path . '/' . eZPackage::definitionFilename();
+            $filePath = eZPackage::definitionFilePath( $path );
 
-            if ( file_exists( $filePath ) )
+            if ( $filePath )
             {
                 $fileModification = filemtime( $filePath );
                 $package = false;
@@ -1386,6 +1664,8 @@ class eZPackage
                 if ( $package )
                 {
                     $package->setCurrentRepositoryInformation( $packageRepository );
+                    // the cache keeps the parameters only: the format is the definition file's
+                    $package->Format = basename( $filePath ) === eZPackage::definitionFilenameJSON() ? self::FORMAT_JSON : self::FORMAT_XML;
                 }
                 else
                 {
@@ -1529,6 +1809,31 @@ class eZPackage
         return 'package.xml';
     }
 
+    /**
+     * @return string the name of the package definition file in the JSON format
+     */
+    static function definitionFilenameJSON()
+    {
+        return 'package.json';
+    }
+
+    /**
+     * The definition file of the package directory $directory: package.xml, else package.json.
+     *
+     * @param string $directory
+     * @return string|false
+     */
+    static function definitionFilePath( $directory )
+    {
+        foreach ( array( self::definitionFilename(), self::definitionFilenameJSON() ) as $name )
+        {
+            $path = $directory . '/' . $name;
+            if ( file_exists( $path ) )
+                return $path;
+        }
+        return false;
+    }
+
     /*!
      \static
      \return the name of the documents directory for cached package data.
@@ -1620,7 +1925,9 @@ class eZPackage
                                                  'name' => ezpI18n::tr( 'kernel/package', 'Local' ),
                                                  'type' => 'local' ) );
 
-            $subdirs = eZDir::findSubitems( $repositoryPath, 'd' );
+            // A repository directory that does not exist yet (a new installation, before the first
+            // import) has no further repositories; opendir() on it would raise a warning
+            $subdirs = is_dir( $repositoryPath ) ? eZDir::findSubitems( $repositoryPath, 'd' ) : array();
             foreach( $subdirs as $dir )
             {
                 if ( $dir == 'local' )
@@ -1736,8 +2043,8 @@ class eZPackage
                         $dirPath = $path . '/' . $file;
                         if ( !is_dir( $dirPath ) )
                             continue;
-                        $filePath = $dirPath . '/' . eZPackage::definitionFilename();
-                        if ( file_exists( $filePath ) )
+                        $filePath = eZPackage::definitionFilePath( $dirPath );
+                        if ( $filePath )
                         {
                             $fileModification = filemtime( $filePath );
                             $name = $file;
@@ -1748,6 +2055,8 @@ class eZPackage
                             if ( eZPackage::useCache() )
                             {
                                 $package = eZPackage::fetchFromCache( $dirPath, $fileModification, $cacheExpired );
+                                if ( $package )
+                                    $package->Format = basename( $filePath ) === eZPackage::definitionFilenameJSON() ? self::FORMAT_JSON : self::FORMAT_XML;
                             }
                             if ( !$package )
                             {
@@ -1812,49 +2121,88 @@ class eZPackage
     */
     function installItem( $item, &$installParameters )
     {
+        if ( !isset( $item['type'] ) )
+        {
+            eZDebug::writeError( 'Missing package install item type', __METHOD__ );
+            return false;
+        }
+
         $type = $item['type'];
-        $name = $item['name'];
-        $os = $item['os'];
-        $filename = $item['filename'];
-        $subdirectory = $item['sub-directory'];
+        $name = isset( $item['name'] ) ? $item['name'] : '';
+        $os = isset( $item['os'] ) ? $item['os'] : false;
+        $filename = isset( $item['filename'] ) ? $item['filename'] : false;
+        $subdirectory = isset( $item['sub-directory'] ) ? $item['sub-directory'] : false;
         $content = false;
         if ( isset( $item['content'] ) )
             $content = $item['content'];
         $handler = $this->packageHandler( $type );
-        $installResult = false;
-        if ( $handler )
+        if ( !$handler )
         {
-            if ( $handler->extractInstallContent() )
+            eZDebug::writeError( "No package handler found for install item type '$type'", __METHOD__ );
+            return false;
+        }
+
+        $installResult = false;
+        if ( $handler->extractInstallContent() )
+        {
+            if ( !$content and
+                 $filename )
             {
-                if ( !$content and
-                     $filename )
+                if ( $subdirectory )
+                    $filepath = $subdirectory . '/' . $filename . '.xml';
+                else
+                    $filepath = $filename . '.xml';
+
+                $filepath = $this->path() . '/' . $filepath;
+
+                $dom = eZPackage::fetchDOMFromFile( $filepath );
+                if ( $dom )
                 {
-                    if ( $subdirectory )
-                        $filepath = $subdirectory . '/' . $filename . '.xml';
-                    else
-                        $filepath = $filename . '.xml';
-
-                    $filepath = $this->path() . '/' . $filepath;
-
-                    $dom = eZPackage::fetchDOMFromFile( $filepath );
-                    if ( $dom )
-                    {
-                        $content = $dom->documentElement;
-                    }
-                    else
-                    {
-                        eZDebug::writeError( "Failed fetching dom from file $filepath", __METHOD__ );
-                    }
+                    $content = $dom->documentElement;
+                }
+                else
+                {
+                    eZDebug::writeError( "Failed fetching dom from file $filepath", __METHOD__ );
+                    return false;
                 }
             }
-            $installData =& $this->InstallData[$type];
-            if ( !isset( $installData ) )
-                $installData = array();
+
+            if ( !$content and
+                 $filename )
+            {
+                eZDebug::writeError( "Missing install content for item type '$type'", __METHOD__ );
+                return false;
+            }
+        }
+
+        $installData =& $this->InstallData[$type];
+        if ( !isset( $installData ) )
+            $installData = array();
+
+        $db = eZDB::instance();
+        $db->begin();
+        try
+        {
             $installResult = $handler->install( $this, $type, $item,
                                                 $name, $os, $filename, $subdirectory,
                                                 $content, $installParameters,
                                                 $installData );
+
+            if ( !$installResult || !$db->isTransactionValid() )
+            {
+                $db->rollback();
+                return false;
+            }
+
+            $db->commit();
         }
+        catch ( Exception $e )
+        {
+            $db->rollback();
+            eZDebug::writeError( "Exception during package item install: " . $e->getMessage(), __METHOD__ );
+            return false;
+        }
+
         return $installResult;
     }
 
@@ -1867,22 +2215,179 @@ class eZPackage
      */
     function install( &$installParameters )
     {
+        // Audit (doc/eng-us/bc/6.0/audit.md, system.package.install): the parent of what the install records
+        if ( !class_exists( 'expAuditHook' ) || !expAuditHook::on( 'system.package.install' ) )
+            return $this->installUnaudited( $installParameters );
+        $parent = expAuditHook::begin( 'system.package.install', array( 'object' => $this->auditObject() ) );
+        try
+        {
+            $package = $this;
+            $result = expAuditHook::withParent( $parent, function () use ( $package, &$installParameters ) {
+                return $package->installUnaudited( $installParameters );
+            } );
+        }
+        catch ( Throwable $e )
+        {
+            expAuditHook::end( $parent, array( 'result' => 'failed', 'reason' => 'error', 'error' => array( 'message' => get_class( $e ) ) ) );
+            throw $e;
+        }
+        expAuditHook::end( $parent, array( 'result' => $result ? 'success' : 'failed', 'reason' => $result ? null : 'error',
+                                           'after' => array( 'name' => (string)$this->attribute( 'name' ),
+                                                             'version' => (string)$this->attribute( 'version-number' ) . '-' . (string)$this->attribute( 'release-number' ),
+                                                             'items' => is_array( $this->Parameters['install'] ) ? count( $this->Parameters['install'] ) : 0,
+                                                             'install_type' => (string)$this->Parameters['install_type'] ) ) );
+        return $result;
+    }
+
+    /**
+     * The package as an audit object: name, version, type.
+     *
+     * @return array
+     */
+    function auditObject()
+    {
+        return array( 'type' => 'package', 'id' => (string)$this->attribute( 'name' ),
+                      'version' => (string)$this->attribute( 'version-number' ) . '-' . (string)$this->attribute( 'release-number' ),
+                      'package_type' => (string)$this->attribute( 'type' ) );
+    }
+
+    /**
+     * install() without its audit record.
+     */
+    function installUnaudited( &$installParameters )
+    {
+        $pkgName = $this->attribute( 'name' );
+        static $installing = array();
+        if ( isset( $installing[$pkgName] ) )
+            return true;
+        $installing[$pkgName] = true;
+
+        // apt-like: pre-install all required packages before this one so that
+        // a site package with install_type=import still pulls in its declared
+        // dependencies (e.g. sevenx_site_simple -> sevenx_democontent images).
+        $dependencies = $this->attribute( 'dependencies' );
+        if ( isset( $dependencies['requires'] ) && is_array( $dependencies['requires'] ) )
+        {
+            foreach ( $dependencies['requires'] as $req )
+            {
+                $reqName = isset( $req['name'] ) ? $req['name'] : false;
+                if ( !$reqName )
+                    continue;
+                $reqPackage = eZPackage::fetch( $reqName );
+                if ( !$reqPackage )
+                {
+                    eZDebug::writeWarning( "Required package '$reqName' not found for '$pkgName'", __METHOD__ );
+                    continue;
+                }
+                if ( !$reqPackage->install( $installParameters ) )
+                {
+                    eZDebug::writeError( "Failed to install required package '$reqName' for '$pkgName'", __METHOD__ );
+                    unset( $installing[$pkgName] );
+                    return false;
+                }
+            }
+        }
+        unset( $installing[$pkgName] );
+
         if ( $this->Parameters['install_type'] != 'install' )
-            return;
+            return true;
         $installItems = $this->Parameters['install'];
         if ( !isset( $installParameters['path'] ) )
             $installParameters['path'] = false;
-        $installResult = true;
+        $continueOnError = isset( $installParameters['continue-on-error'] ) && $installParameters['continue-on-error'];
+
+        // Deduplicate install items while preserving order. Some packages may
+        // contain duplicate install entries (e.g. repeated ezpm add operations);
+        // processing them again only wastes time and can cause version bloat.
+        $seenItems = array();
+        $deduplicatedItems = array();
         foreach ( $installItems as $item )
         {
+            $filename = isset( $item['filename'] ) ? $item['filename'] : '';
+            $subdirectory = isset( $item['sub-directory'] ) ? $item['sub-directory'] : '';
+            $key = $item['type'] . '|' . $filename . '|' . $subdirectory;
+            if ( isset( $seenItems[$key] ) )
+                continue;
+            $seenItems[$key] = true;
+            $deduplicatedItems[] = $item;
+        }
+        $installItems = $deduplicatedItems;
+
+        $installResult = true;
+        $asDrafts = !empty( $installParameters['as_drafts'] );
+        foreach ( $installItems as $item )
+        {
+            // As drafts (doc/eng-us/bc/6.0/package-json-format.md): only content objects are installed, as drafts; classes,
+            // extensions, settings, design files and scripts would change the site at once and are listed instead
+            if ( $asDrafts && $item['type'] !== 'ezcontentobject' )
+            {
+                $installParameters['skipped-items'][] = array( 'type' => $item['type'],
+                                                               'name' => isset( $item['filename'] ) && $item['filename'] ? $item['filename'] : ( isset( $item['name'] ) ? $item['name'] : '' ) );
+                continue;
+            }
             if ( !$this->installItem( $item, $installParameters ) )
             {
                 eZDebug::writeDebug( $item, 'item which failed installing' );
+                eZDebug::writeError( "Package installation failed for item type '" . $item['type'] . "' name '" . $item['name'] . "'", __METHOD__ );
                 $installResult = false;
+                if ( !$continueOnError )
+                {
+                    break;
+                }
             }
         }
-        $this->setInstalled();
+        // The package's own migrations (a directory migrations/ in it), once its items are in: one that fails leaves
+        // the package not installed, so installing it again runs what is still pending (migration.ini [InstallSettings])
+        if ( $installResult && !$asDrafts && class_exists( 'expMigrationInstall' ) )
+        {
+            $installResult = expMigrationInstall::afterPackageInstall( $this->path(), (string)$pkgName, $installParameters );
+        }
+        // drafts are not an installation: the package can be installed (or installed as drafts) again
+        if ( $installResult && !$asDrafts )
+        {
+            $this->setInstalled();
+        }
+        if ( $asDrafts )
+        {
+            self::notifyDraftsInstalled( $this, array( 'drafts' => isset( $installParameters['drafts'] ) ? $installParameters['drafts'] : array(),
+                                                       'waiting' => isset( $installParameters['drafts-waiting'] ) ? $installParameters['drafts-waiting'] : array(),
+                                                       'skipped' => isset( $installParameters['skipped-items'] ) ? $installParameters['skipped-items'] : array(),
+                                                       'ok' => (bool)$installResult ),
+                                         array( 'user_id' => isset( $installParameters['user_id'] ) ? (int)$installParameters['user_id'] : (int)eZUser::currentUserID(),
+                                                'via' => eZSys::isShellExecution() ? 'cli' : 'web' ) );
+        }
         return $installResult;
+    }
+
+    /**
+     * The event package/install/drafts, after a package was installed as drafts (eZPackage::install() with as_drafts,
+     * the admin's install as drafts, a background install): ezpEvent::notify( 'package/install/drafts',
+     * array( $package, $result, $context ) ). $result: drafts (rows: action, remote_id, object_id, version, name),
+     * waiting, skipped, ok; $context: user_id, via (web, cli, background) and, for a background install, job.
+     * A listener is configured as any other, site.ini [Event] Listeners[]=package/install/drafts@<Class::method>.
+     * [Event] Listeners[] is attached for web requests only; for the command line and background installs the
+     * listeners of this one event are attached here, so a listener hears every install as drafts.
+     *
+     * @param eZPackage $package
+     * @param array $result
+     * @param array $context
+     */
+    static function notifyDraftsInstalled( eZPackage $package, array $result, array $context = array() )
+    {
+        $event = ezpEvent::getInstance();
+        $name = 'package/install/drafts';
+        if ( !$event->hasListeners( $name ) && !self::$DraftsListenersAttached )
+        {
+            self::$DraftsListenersAttached = true;
+            $listeners = eZINI::instance()->hasVariable( 'Event', 'Listeners' ) ? eZINI::instance()->variable( 'Event', 'Listeners' ) : array();
+            foreach ( is_array( $listeners ) ? array_unique( $listeners ) : array() as $listener )
+            {
+                $parts = explode( '@', trim( (string)$listener ), 2 );
+                if ( count( $parts ) === 2 && trim( $parts[0] ) === $name && trim( $parts[1] ) !== '' )
+                    $event->attach( $name, trim( $parts[1] ) );
+            }
+        }
+        $event->notify( $name, array( $package, $result, $context ) );
     }
 
     function uninstallItem( $item, &$uninstallParameters )
@@ -1945,6 +2450,22 @@ class eZPackage
     */
     function uninstall( $uninstallParameters = array() )
     {
+        $installed = $this->Parameters['install_type'] == 'install' && $this->isInstalled();
+        $result = $this->uninstallUnaudited( $uninstallParameters );
+        // Audit (doc/eng-us/bc/6.0/audit.md, system.package.uninstall)
+        if ( $installed && class_exists( 'expAuditHook' ) )
+            expAuditHook::emit( 'system.package.uninstall', array( 'object' => $this->auditObject(),
+                'result' => $result ? 'success' : 'failed', 'reason' => $result ? null : 'error',
+                'before' => array( 'name' => (string)$this->attribute( 'name' ),
+                                   'version' => (string)$this->attribute( 'version-number' ) . '-' . (string)$this->attribute( 'release-number' ) ) ) );
+        return $result;
+    }
+
+    /**
+     * uninstall() without its audit record.
+     */
+    function uninstallUnaudited( $uninstallParameters = array() )
+    {
         if ( $this->Parameters['install_type'] != 'install' )
             return;
         if ( !$this->isInstalled() )
@@ -1974,12 +2495,23 @@ class eZPackage
     {
         $root = $dom->documentElement;
 
+        // A definition without a root element or a name is no package. Each element read below without a check
+        // ended the request with a fatal error ("call to a member function on null") when it was missing, which
+        // took every page that lists packages down with one broken package.xml; they now read as empty.
+        $nameNode = $root ? $root->getElementsByTagName( 'name' )->item( 0 ) : null;
+        if ( !$nameNode || trim( $nameNode->textContent ) === '' )
+        {
+            eZDebug::writeError( 'A package definition without a name was not read', __METHOD__ );
+            return false;
+        }
+
         // Read basic info
         $parameters = array();
-        $parameters['name'] = $root->getElementsByTagName( 'name' )->item( 0 )->textContent;
+        $parameters['name'] = $nameNode->textContent;
         $vendorNode = $root->getElementsByTagName( 'vendor' )->item( 0 );
         $parameters['vendor'] = is_object( $vendorNode ) ? $vendorNode->textContent : false;
-        $parameters['summary'] = $root->getElementsByTagName( 'summary' )->item( 0 )->textContent;
+        $summaryNode = $root->getElementsByTagName( 'summary' )->item( 0 );
+        $parameters['summary'] = $summaryNode ? $summaryNode->textContent : '';
         $description = $root->getElementsByTagName( 'description' );
         if ( $description->length > 0 )
         {
@@ -1993,7 +2525,8 @@ class eZPackage
         $type = $root->getElementsByTagName( 'type' );
         if ( $type->length > 0 )
         {
-            $parameters['type'] = $type->item( 0 )->getAttribute( 'value' );
+            // trimmed like the version below: white space around the value is no part of the type
+            $parameters['type'] = trim( $type->item( 0 )->getAttribute( 'value' ) );
         }
 
         if ( $parameters['vendor'] )
@@ -2021,8 +2554,10 @@ class eZPackage
         if ( $extensionNode )
             $parameters['extension'] = $extensionNode->getAttribute( 'name' );
         $ezpublishNode = $root->getElementsByTagName( 'ezpublish' )->item( 0 );
-        $parameters['ezpublish']['version'] = $ezpublishNode->getElementsByTagName( 'version' )->item( 0 )->textContent;
-        $parameters['ezpublish']['named-version'] = $ezpublishNode->getElementsByTagName( 'named-version' )->item( 0 )->textContent;
+        $ezpublishVersionNode = $ezpublishNode ? $ezpublishNode->getElementsByTagName( 'version' )->item( 0 ) : null;
+        $ezpublishNamedNode = $ezpublishNode ? $ezpublishNode->getElementsByTagName( 'named-version' )->item( 0 ) : null;
+        $parameters['ezpublish']['version'] = $ezpublishVersionNode ? $ezpublishVersionNode->textContent : '';
+        $parameters['ezpublish']['named-version'] = $ezpublishNamedNode ? $ezpublishNamedNode->textContent : '';
         $this->setParameters( $parameters );
 
         // Read maintainers
@@ -2032,31 +2567,45 @@ class eZPackage
             $maintainerNodes = $maintainersNode->getElementsByTagName( 'maintainer' );
             foreach ( $maintainerNodes as $maintainerNode )
             {
-                $maintainerName = $maintainerNode->getElementsByTagName( 'name' )->item( 0 )->textContent;
-                $maintainerEmail = $maintainerNode->getElementsByTagName( 'email' )->item( 0 )->textContent;
-                $maintainerRole = $maintainerNode->getElementsByTagName( 'role' )->item( 0 )->textContent;
-                $this->appendMaintainer( $maintainerName, $maintainerEmail, $maintainerRole );
+                // the writer leaves out a maintainer's role when there is none
+                $maintainerNameNode = $maintainerNode->getElementsByTagName( 'name' )->item( 0 );
+                $maintainerName = $maintainerNameNode ? $maintainerNameNode->textContent : '';
+                $maintainerEmailNode = $maintainerNode->getElementsByTagName( 'email' )->item( 0 );
+                $maintainerRoleNode = $maintainerNode->getElementsByTagName( 'role' )->item( 0 );
+                $this->appendMaintainer( $maintainerName,
+                                         $maintainerEmailNode ? $maintainerEmailNode->textContent : false,
+                                         $maintainerRoleNode ? $maintainerRoleNode->textContent : false );
             }
         }
 
         // Read packaging info
         $packagingNode = $root->getElementsByTagName( 'packaging' )->item( 0 );
-        $packagingTimestamp = $packagingNode->getElementsByTagName( 'timestamp' )->item( 0 )->textContent;
-        $packagingHost = $packagingNode->getElementsByTagName( 'host' )->item( 0 )->textContent;
-        $packagerNodes = $packagingNode->getElementsByTagName( 'packager' );
-        if ( $packagerNodes->length > 0 )
+        if ( $packagingNode )
         {
-            $packagingPackager = $packagerNodes->item( 0 )->textContent;
+            $packagingTimestampNode = $packagingNode->getElementsByTagName( 'timestamp' )->item( 0 );
+            $packagingHostNode = $packagingNode->getElementsByTagName( 'host' )->item( 0 );
+            $packagingTimestamp = $packagingTimestampNode ? $packagingTimestampNode->textContent : '';
+            $packagingHost = $packagingHostNode ? $packagingHostNode->textContent : '';
+            $packagerNodes = $packagingNode->getElementsByTagName( 'packager' );
+            if ( $packagerNodes->length > 0 )
+            {
+                $packagingPackager = $packagerNodes->item( 0 )->textContent;
+            }
+            else
+            {
+                $packagingPackager = false;
+            }
+            $this->setPackager( $packagingTimestamp, $packagingHost, $packagingPackager );
         }
         else
         {
-            $packagingPackager = false;
+            // not packaged: no time and no host, rather than the time and host of this request
+            $this->Parameters['packaging'] = array( 'timestamp' => false, 'host' => false, 'packager' => false );
         }
-        $this->setPackager( $packagingTimestamp, $packagingHost, $packagingPackager );
 
-        // Read documents
+        // Read documents (the writer leaves the element out when there are none)
         $documentsNode = $root->getElementsByTagName( 'documents' )->item( 0 );
-        $documentNodes = $documentsNode->getElementsByTagName( 'document' );
+        $documentNodes = $documentsNode ? $documentsNode->getElementsByTagName( 'document' ) : array();
 
         foreach ( $documentNodes as $documentNode )
         {
@@ -2067,6 +2616,16 @@ class eZPackage
             $this->appendDocument( $documentName, $documentMimeType,
                                    $documentOS, $documentAudience,
                                    false, false );
+        }
+
+        // Read groups
+        $groupsNode = $root->getElementsByTagName( 'groups' )->item( 0 );
+        if ( $groupsNode )
+        {
+            foreach ( $groupsNode->getElementsByTagName( 'group' ) as $groupNode )
+            {
+                $this->appendGroup( $groupNode->getAttribute( 'name' ) );
+            }
         }
 
         // Read changelog
@@ -2080,7 +2639,12 @@ class eZPackage
                 $changelogPerson = $changelogEntryNode->getAttribute( 'person' );
                 $changelogEmail = $changelogEntryNode->getAttribute( 'email' );
                 $changelogRelease = $changelogEntryNode->getAttribute( 'release' );
-                $changelogChangeList = $changelogEntryNode->getElementsByTagName( 'change' )->item( 0 )->textContent;
+                // an entry has one <change> per change
+                $changelogChangeList = array();
+                foreach ( $changelogEntryNode->getElementsByTagName( 'change' ) as $changeNode )
+                {
+                    $changelogChangeList[] = $changeNode->textContent;
+                }
                 $this->appendChange( $changelogPerson, $changelogEmail, $changelogChangeList,
                                      $changelogRelease, $changelogTimestamp );
             }
@@ -2106,7 +2670,23 @@ class eZPackage
         $filesList = $root->getElementsByTagName( 'files' );
         if ( $filesList )
         {
-            foreach ( $filesList as $fileCollectionNode )
+            // The writer puts one <collection name="..."> per file collection into <files>; a <files> without
+            // collection elements is read as one collection named by its own name attribute
+            $fileCollectionNodes = array();
+            foreach ( $filesList as $filesNode )
+            {
+                $collectionNodes = $filesNode->getElementsByTagName( 'collection' );
+                if ( $collectionNodes->length > 0 )
+                {
+                    foreach ( $collectionNodes as $collectionNode )
+                        $fileCollectionNodes[] = $collectionNode;
+                }
+                else
+                {
+                    $fileCollectionNodes[] = $filesNode;
+                }
+            }
+            foreach ( $fileCollectionNodes as $fileCollectionNode )
             {
                 $fileCollectionName = $fileCollectionNode->getAttribute( 'name' );
                 $fileLists = $fileCollectionNode->getElementsByTagName( 'file-list' );
@@ -2153,29 +2733,48 @@ class eZPackage
         $versionRelease = false;
         if ( $versionNode )
         {
-            $versionNumber = $versionNode->getElementsByTagName( 'number' )->item( 0 )->textContent;
-            $versionRelease = $versionNode->getElementsByTagName( 'release' )->item( 0 )->textContent;
+            $versionNumber = $versionNode->getElementsByTagName( 'number' )->item( 0 );
+            $versionNumber = $versionNumber ? $versionNumber->textContent : false;
+            $versionRelease = $versionNode->getElementsByTagName( 'release' )->item( 0 );
+            $versionRelease = $versionRelease ? $versionRelease->textContent : false;
+            // A hand-written package.xml may wrap the values in white space (<number>\n  1.0\n</number>). It is
+            // no part of the number, and the check below must not refuse such a package for it.
+            $versionNumber = $versionNumber === false ? false : trim( $versionNumber );
+            $versionRelease = $versionRelease === false ? false : trim( $versionRelease );
         }
-        $licence = $root->getElementsByTagName( 'licence' )->item( 0 )->textContent;
-        $state = $root->getElementsByTagName( 'state' )->item( 0 )->textContent;
-        $this->setRelease( $versionNumber, $versionRelease, false,
+        // admin4 review 15.10.2026: version, release and type went from package.xml into the package views
+        // unchecked (only the name passed isValidName()); a <number> carrying markup ran as script in
+        // package/view/files for every administrator who opened the imported package. Like a package without a
+        // name, a definition whose version, release or type is not a plain token is not read.
+        foreach ( array( 'version' => $versionNumber, 'release' => $versionRelease,
+                         'type' => $parameters['type'] ?? false ) as $field => $value )
+        {
+            if ( !self::isValidDefinitionToken( $value ) )
+            {
+                eZDebug::writeError( "A package definition with an invalid $field was not read", __METHOD__ );
+                return false;
+            }
+        }
+        // the release timestamp is a <timestamp> directly under the root (the packaging one is inside <packaging>)
+        $releaseTimestampNode = $xpath->query( 'timestamp', $root )->item( 0 );
+        $releaseTimestamp = $releaseTimestampNode ? $releaseTimestampNode->textContent : false;
+        $licenceNode = $root->getElementsByTagName( 'licence' )->item( 0 );
+        $stateNode = $root->getElementsByTagName( 'state' )->item( 0 );
+        $licence = $licenceNode ? $licenceNode->textContent : false;
+        $state = $stateNode ? $stateNode->textContent : false;
+        $this->setRelease( $versionNumber, $versionRelease, $releaseTimestamp,
                            $licence, $state );
 
         $dependenciesNode = $root->getElementsByTagName( 'dependencies' )->item( 0 );
         if ( $dependenciesNode )
         {
-            $providesNode = $dependenciesNode->getElementsByTagName( 'provides' )->item( 0 );
-            $providesList = $providesNode->getElementsByTagName( 'provide' );
-            $requiresNode = $dependenciesNode->getElementsByTagName( 'requires' )->item( 0 );
-            $requiresList = $requiresNode->getElementsByTagName( 'require' );
-            $obsoletesNode = $dependenciesNode->getElementsByTagName( 'obsoletes' )->item( 0 );
-            $obsoletesList = $obsoletesNode->getElementsByTagName( 'obsolete' );
-            $conflictsNode = $dependenciesNode->getElementsByTagName( 'conflicts' )->item( 0 );
-            $conflictsList = $conflictsNode->getElementsByTagName( 'conflict' );
-            $this->parseDependencyTree( $providesList, 'provides' );
-            $this->parseDependencyTree( $requiresList, 'requires' );
-            $this->parseDependencyTree( $obsoletesList, 'obsoletes' );
-            $this->parseDependencyTree( $conflictsList, 'conflicts' );
+            foreach ( array( 'provides' => 'provide', 'requires' => 'require',
+                             'obsoletes' => 'obsolete', 'conflicts' => 'conflict' ) as $sectionName => $itemName )
+            {
+                $sectionNode = $dependenciesNode->getElementsByTagName( $sectionName )->item( 0 );
+                if ( $sectionNode )
+                    $this->parseDependencyTree( $sectionNode->getElementsByTagName( $itemName ), $sectionName );
+            }
         }
 
         $settingsNode = $root->getElementsByTagName( 'settings' )->item( 0 );
@@ -2192,49 +2791,51 @@ class eZPackage
         }
 
         $installNode = $root->getElementsByTagName( 'install' )->item( 0 );
-        $installList = $installNode->getElementsByTagName( 'item' );
         $uninstallNode = $root->getElementsByTagName( 'uninstall' )->item( 0 );
-        $uninstallList = $uninstallNode->getElementsByTagName( 'item' );
-        $this->parseInstallTree( $installList, true );
-        $this->parseInstallTree( $uninstallList, false );
+        if ( $installNode )
+            $this->parseInstallTree( $installNode->getElementsByTagName( 'item' ), true );
+        if ( $uninstallNode )
+            $this->parseInstallTree( $uninstallNode->getElementsByTagName( 'item' ), false );
 
-        $installDataList = $root->getElementsByTagName( 'install-data' );
-        if ( $installDataList )
+        // Metadata: <metadata><entry key="...">value</entry></metadata>, a child of the root
+        $this->Parameters['metadata'] = array();
+        foreach ( ( new DOMXPath( $dom ) )->query( 'metadata/entry', $root ) as $entryNode )
         {
-            $this->InstallData = array();
-            foreach( $installDataList as $installDataNode )
+            $key = $entryNode->getAttribute( 'key' );
+            if ( $key !== '' )
+                $this->Parameters['metadata'][$key] = $entryNode->textContent;
+        }
+
+        // Install data, as domStructure() writes it:
+        // <install-data><data type="..."><element name="" value=""/><array name=""><element .../></array></data></install-data>
+        $this->InstallData = array();
+        foreach ( $root->getElementsByTagName( 'install-data' ) as $installDataNode )
+        {
+            foreach ( $installDataNode->childNodes as $dataNode )
             {
-                if ( is_object( $installDataNode ) &&
-                     $installDataNode->getAttribute( 'name' ) == 'data' )
+                if ( !$dataNode instanceof DOMElement || $dataNode->tagName != 'data' )
+                    continue;
+                $installData = array();
+                foreach ( $dataNode->childNodes as $dataElement )
                 {
-                    $installDataType = $installDataNode->getAttribute( 'type' );
-                    $installDataElements = $installDataNode->getElementsByTagName( 'data' );
-                    $installData = array();
-                    foreach ( $installDataElements as $installDataElement )
+                    if ( !$dataElement instanceof DOMElement )
+                        continue;
+                    if ( $dataElement->tagName == 'element' )
                     {
-                        if ( $installDataElement->attribute( 'name' ) == 'element' )
-                        {
-                            $name = $installDataElement->getAttribute( 'name' );
-                            $value = $installDataElement->getAttribute( 'value' );
-                            $installData[$name] = $value;
-                        }
-                        else if ( $installDataElement->attribute( 'name' ) == 'array' )
-                        {
-                            $arrayName = $installDataElement->getAttribute( 'name' );
-                            $installDataElementArray = $installDataElement->childNodes;
-                            $array = array();
-                            foreach ( $installDataElementArray as $installDataElementArrayElement )
-                            {
-                                $name = $installDataElementArrayElement->getAttribute( 'name' );
-                                $value = $installDataElementArrayElement->getAttribute( 'value' );
-                                $array[$name] = $value;
-                            }
-                            $installData[$arrayName] = $array;
-                        }
+                        $installData[$dataElement->getAttribute( 'name' )] = $dataElement->getAttribute( 'value' );
                     }
-                    if ( count( $installData ) > 0 )
-                        $this->InstallData[$installDataType] = $installData;
+                    else if ( $dataElement->tagName == 'array' )
+                    {
+                        $array = array();
+                        foreach ( $dataElement->getElementsByTagName( 'element' ) as $arrayElement )
+                        {
+                            $array[$arrayElement->getAttribute( 'name' )] = $arrayElement->getAttribute( 'value' );
+                        }
+                        $installData[$dataElement->getAttribute( 'name' )] = $array;
+                    }
                 }
+                if ( count( $installData ) > 0 )
+                    $this->InstallData[$dataNode->getAttribute( 'type' )] = $installData;
             }
         }
 
@@ -2619,6 +3220,10 @@ class eZPackage
                         if ( $fileItem['subdirectory'] )
                             $fileListFile->setAttribute( 'sub-directory', $fileItem['subdirectory'] );
 
+                        // read back as the file type: a directory must stay a directory
+                        if ( !empty( $fileItem['file-type'] ) )
+                            $fileListFile->setAttribute( 'type', $fileItem['file-type'] );
+
                         $fileListNode->appendChild( $fileListFile );
                     }
                 }
@@ -2676,6 +3281,20 @@ class eZPackage
 
         $root->appendChild( $dependencyNode );
 
+        // The install scripts of a site package (<settings><settings-file filename=""/></settings>), which
+        // CreateSites runs; written back as read (before 6.0.15 a stored or exported package lost them)
+        if ( !empty( $this->Parameters['settings-files'] ) && is_array( $this->Parameters['settings-files'] ) )
+        {
+            $settingsNode = $dom->createElement( 'settings' );
+            foreach ( $this->Parameters['settings-files'] as $settingsFileName )
+            {
+                $settingsFileNode = $dom->createElement( 'settings-file' );
+                $settingsFileNode->setAttribute( 'filename', (string)$settingsFileName );
+                $settingsNode->appendChild( $settingsFileNode );
+            }
+            $root->appendChild( $settingsNode );
+        }
+
         $installNode = $dom->createElement( 'install' );
 
         $uninstallNode = $dom->createElement( 'uninstall' );
@@ -2726,6 +3345,20 @@ class eZPackage
                 }
             }
             $root->appendChild( $installDataNode );
+        }
+
+        // metadata (setMetadata()), only when there is any: a package without it is written as before
+        if ( !empty( $this->Parameters['metadata'] ) && is_array( $this->Parameters['metadata'] ) )
+        {
+            $metadataNode = $dom->createElement( 'metadata' );
+            foreach ( $this->Parameters['metadata'] as $key => $value )
+            {
+                $entryNode = $dom->createElement( 'entry' );
+                $entryNode->setAttribute( 'key', (string)$key );
+                $entryNode->appendChild( $dom->createTextNode( (string)$value ) );
+                $metadataNode->appendChild( $entryNode );
+            }
+            $root->appendChild( $metadataNode );
         }
 
         return $dom;
@@ -2787,12 +3420,25 @@ class eZPackage
         {
             unset( $dependencyNode );
             $dependencyNode = $dom->createElement( $dependencyType );
-            $dependencyNode->setAttribute( 'type', $dependencyItem['type'] );
-            $dependencyNode->setAttribute( 'name', $dependencyItem['name'] );
-            if ( $dependencyItem['value'] )
+            // A dependency read from an older package may lack any of these (a <require> of a site
+            // package often has no value): it is written back as it was read
+            $dependencyNode->setAttribute( 'type', isset( $dependencyItem['type'] ) ? (string)$dependencyItem['type'] : '' );
+            $dependencyNode->setAttribute( 'name', isset( $dependencyItem['name'] ) ? (string)$dependencyItem['name'] : '' );
+            if ( !empty( $dependencyItem['value'] ) )
                 $dependencyNode->setAttribute( 'value', $dependencyItem['value'] );
+            // Every other attribute the dependency was read with (min-version, max-version ...), so a stored or
+            // exported package keeps its version requirements (before 6.0.15 they were lost)
+            foreach ( $dependencyItem as $attributeName => $attributeValue )
+            {
+                if ( in_array( $attributeName, array( 'type', 'name', 'value' ), true ) || !is_string( $attributeName ) ||
+                     !preg_match( '/^[A-Za-z_][A-Za-z0-9_.-]*$/', $attributeName ) ||
+                     !( is_string( $attributeValue ) || is_int( $attributeValue ) || is_float( $attributeValue ) ) ||
+                     (string)$attributeValue === '' )
+                    continue;
+                $dependencyNode->setAttribute( $attributeName, (string)$attributeValue );
+            }
             $dependenciesNode->appendChild( $dependencyNode );
-            $handler = $this->packageHandler( $dependencyItem['name'] );
+            $handler = isset( $dependencyItem['name'] ) ? $this->packageHandler( $dependencyItem['name'] ) : false;
             if ( $handler )
             {
                 $handler->createDependencyNode( $this, $dependencyNode, $dependencyItem, $dependencyType );
@@ -2917,13 +3563,31 @@ class eZPackage
             if ( !$this->getInstallState() )
             {
                 $timestamp = time();
-                $db->query( "INSERT INTO ezpackage ( name, version, install_date ) VALUES ( '$name', '$version', '$timestamp' )" );
+                if ( $db->databaseName() === 'mongo' )
+                {
+                    $db->insert( 'ezpackage', [
+                        'name'         => $name,
+                        'version'      => $version,
+                        'install_date' => (int)$timestamp,
+                    ] );
+                }
+                else
+                {
+                    $db->query( "INSERT INTO ezpackage ( name, version, install_date ) VALUES ( '$name', '$version', '$timestamp' )" );
+                }
                 $this->isInstalled = true;
             }
         }
         else
         {
-            $db->query( "DELETE FROM ezpackage WHERE name='$name' AND version='$version'" );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $db->deleteWhere( 'ezpackage', [ 'name' => $name, 'version' => $version ] );
+            }
+            else
+            {
+                $db->query( "DELETE FROM ezpackage WHERE name='$name' AND version='$version'" );
+            }
             $this->isInstalled = false;
         }
     }
@@ -2944,7 +3608,19 @@ class eZPackage
         $version = $this->getVersion();
 
         $db = eZDB::instance();
-        $result = $db->arrayQuery( "SELECT count(*) AS count FROM ezpackage WHERE name='$name' AND version='$version'" );
+        $result = [];
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezpackage', [
+                [ '$match'   => [ 'name' => $name, 'version' => $version ] ],
+                [ '$count'   => 'count' ],
+            ] );
+            $result = [ [ 'count' => empty( $rows ) ? 0 : $rows[0]['count'] ] ];
+        }
+        else
+        {
+            $result = $db->arrayQuery( "SELECT count(*) AS count FROM ezpackage WHERE name='$name' AND version='$version'" );
+        }
 
         if ( !count( $result ) )
             return false;
@@ -3076,23 +3752,49 @@ class eZPackage
     }
 
     /**
-     * Checks if a package name is valid
+     * Whether a version number, release number or type read from a package definition is a plain token:
+     * absent, empty, or up to 64 letters, digits and "._+-" (Semantic Versioning with build metadata, the
+     * older "1.0-1"/"3.4.0beta1"/"10-stable" forms, the type names). Anything else would reach the package
+     * views as markup.
+     *
+     * @param string|false|null $value
+     * @return bool
+     */
+    static function isValidDefinitionToken( $value )
+    {
+        if ( $value === false || $value === null || $value === '' )
+            return true;
+        return is_string( $value ) and preg_match( '/^[0-9A-Za-z._+-]{1,64}$/', $value ) === 1;
+    }
+
+    /**
+     * Checks if a package name is valid: letters of either case, digits, "_" and "-", not starting with "-", at most
+     * eZPackageRequestGuard::MAX_NAME_LENGTH long. Nothing that could form a path ("/", "\", ".", spaces, control
+     * characters) is valid.
+     *
+     * The rule used to be the "identifier" transformation (lower case letters, digits and "_" only), which refused
+     * packages the 3.x to 5.x releases exported with the case of their content class ("RSSFeed_content_class",
+     * "infoProf"); the name is the directory of the package, kept as it is on a case-sensitive file system.
      *
      * @param string $packageName the package name
-     * @param string $transformedPackageName the package name, transformed to be valid
+     * @param string $transformedPackageName the package name, transformed to a name of the identifier form (lower
+     *        case), for the wizards that offer a name
      * @return boolean true if the package name is valid, false if not
      */
-
     static function isValidName( $packageName, &$transformedPackageName = null )
     {
         $trans = eZCharTransform::instance();
-        $transformedPackageName = $trans->transformByGroup( $packageName, 'identifier' );
+        $transformedPackageName = $trans->transformByGroup( (string)$packageName, 'identifier' );
 
-        return $transformedPackageName === $packageName;
+        return is_string( $packageName ) &&
+               strlen( $packageName ) <= eZPackageRequestGuard::MAX_NAME_LENGTH &&
+               preg_match( '/^[A-Za-z0-9_][A-Za-z0-9_-]*$/D', $packageName ) === 1;
     }
 
 
     public $isInstalled = false;
+    /** @var bool the listeners of package/install/drafts were attached for the command line (notifyDraftsInstalled()) */
+    private static $DraftsListenersAttached = null;
     /// \privatesection
     /// All interal data
     public $Parameters;

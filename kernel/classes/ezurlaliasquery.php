@@ -2,6 +2,7 @@
 /**
  * File containing the eZURLAliasFilter class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -55,6 +56,16 @@ class eZURLAliasQuery
      If non-null it forces only elements with this text to be considered.
      */
     public $text;
+    /*!
+     If non-null only elements whose text (the last part of their path) or action contains this text, without
+     regard to case, are considered. % and _ match themselves. Since 6.0.15.
+     */
+    public $search = null;
+    /*!
+     If non-null only elements that redirect (true) or do not redirect (false) to their destination are
+     considered (the alias_redirects column). Since 6.0.15.
+     */
+    public $redirects = null;
     /*!
      Type of elements to count, use 'name' for only real names for actions, 'alias' for only aliases to the actions or 'all' for real and aliases.
      */
@@ -144,10 +155,92 @@ class eZURLAliasQuery
      filters as specified with the properties.
      \note Can also be fetched from templates by using the 'count' property.
      */
+
+    /**
+     * @private
+     * Builds a MongoDB $match array from current filter properties.
+     * Returns false if conditions would match no rows.
+     */
+    protected function buildMongoMatch()
+    {
+        $match = [ 'is_original' => 1 ];
+
+        if ( $this->type === 'name' )
+            $match['is_alias'] = 0;
+        elseif ( $this->type === 'alias' )
+            $match['is_alias'] = 1;
+
+        if ( $this->paren !== null )
+            $match['parent'] = (int) $this->paren;
+
+        if ( $this->text !== null )
+            $match['text_md5'] = md5( $this->text );
+
+        $match = array_merge( $match, self::filterMongoMatch( $this->search, $this->redirects ) );
+
+        if ( $this->languages === true )
+        {
+            $languages = eZContentLanguage::fetchList();
+            $langMask  = 0;
+            foreach ( $languages as $lang )
+                $langMask |= (int) $lang->attribute( 'id' );
+            if ( $langMask )
+                $match['lang_mask'] = [ '$bitsAnySet' => $langMask ];
+        }
+
+        if ( $this->actions !== null )
+        {
+            if ( count( $this->actions ) == 0 )
+                return false;
+            $match['action'] = count( $this->actions ) == 1
+                ? $this->actions[0]
+                : [ '$in' => $this->actions ];
+        }
+
+        $actionTypes = $this->actionTypes;
+        if ( $this->actionTypesEx !== null )
+        {
+            $db = eZDB::instance();
+            if ( $actionTypes === null )
+            {
+                $rows = $db->aggregate( 'ezurlalias_ml', [ [ '$group' => [ '_id' => '$action_type' ] ] ] );
+                $actionTypes = array_column( $rows, '_id' );
+            }
+            $actionTypes = array_values( array_diff( $actionTypes, $this->actionTypesEx ) );
+        }
+        if ( $actionTypes !== null )
+        {
+            if ( count( $actionTypes ) == 0 )
+                return false;
+            $match['action_type'] = count( $actionTypes ) == 1
+                ? $actionTypes[0]
+                : [ '$in' => $actionTypes ];
+        }
+
+        return $match;
+    }
+
     function count()
     {
         if ( $this->count !== null )
             return $this->count;
+
+        $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $match = $this->buildMongoMatch();
+            if ( $match === false )
+            {
+                $this->count = 0;
+                return 0;
+            }
+            $rows = $db->aggregate( 'ezurlalias_ml', [
+                [ '$match' => $match ],
+                [ '$count' => 'count' ],
+            ] );
+            $this->count = !empty( $rows ) ? (int) $rows[0]['count'] : 0;
+            return $this->count;
+        }
 
         if ( $this->query === null )
         {
@@ -156,7 +249,6 @@ class eZURLAliasQuery
         if ( $this->query === false )
             return 0;
         $query = "SELECT count(*) AS count {$this->query}";
-        $db = eZDB::instance();
         $rows = $db->arrayQuery( $query );
         if ( count( $rows ) == 0 )
             $this->count = 0;
@@ -175,6 +267,37 @@ class eZURLAliasQuery
         if ( $this->items !== null )
             return $this->items;
 
+        $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $match = $this->buildMongoMatch();
+            if ( $match === false )
+            {
+                $this->items = [];
+                return [];
+            }
+            // Parse SQL ORDER BY fragment (e.g. "text ASC") into MongoDB sort spec
+            $sortField = 'id';
+            $sortDir   = 1;
+            if ( $this->order )
+            {
+                $parts = preg_split( '/\s+/', trim( $this->order ) );
+                $sortField = $parts[0];
+                $sortDir   = ( isset( $parts[1] ) && strtoupper( $parts[1] ) === 'DESC' ) ? -1 : 1;
+            }
+            $pipeline = [
+                [ '$match' => $match ],
+                [ '$sort'  => [ $sortField => $sortDir ] ],
+                [ '$skip'  => (int) $this->offset ],
+            ];
+            // limit false (or 0): every item, as the SQL branch reads it; $limit takes no 0
+            if ( (int) $this->limit > 0 )
+                $pipeline[] = [ '$limit' => (int) $this->limit ];
+            $rows = $db->aggregate( 'ezurlalias_ml', $pipeline );
+            $this->items = count( $rows ) > 0 ? eZURLAliasQuery::makeList( $rows ) : [];
+            return $this->items;
+        }
+
         if ( $this->query === null )
         {
             $this->query = $this->generateSQL();
@@ -184,7 +307,6 @@ class eZURLAliasQuery
         $query = "SELECT * {$this->query} ORDER BY {$this->order}";
         $params = array( 'offset' => $this->offset,
                          'limit'  => $this->limit );
-        $db = eZDB::instance();
         $rows = $db->arrayQuery( $query, $params );
         if ( count( $rows ) == 0 )
             $this->items = array();
@@ -222,6 +344,11 @@ class eZURLAliasQuery
             $conds[] = "text_md5 = " . $db->md5( "'" . $db->escapeString( $this->text ) . "'" );
         }
 
+        foreach ( self::filterConditionsSQL( $db, $this->search, $this->redirects ) as $condition )
+        {
+            $conds[] = $condition;
+        }
+
         if ( $this->actions !== null )
         {
             // Check for conditions which will return no rows.
@@ -253,11 +380,25 @@ class eZURLAliasQuery
         {
             if ( $actionTypes == null )
             {
-                $rows = $db->arrayQuery( "SELECT DISTINCT action_type FROM ezurlalias_ml" );
-                $actionTypes = array();
-                foreach ( $rows as $row )
+                if ( $db->databaseName() === 'mongo' )
                 {
-                    $actionTypes[] = $row['action_type'];
+                    $rows = $db->aggregate( 'ezurlalias_ml', [
+                        [ '$group' => [ '_id' => '$action_type' ] ],
+                    ] );
+                    $actionTypes = array();
+                    foreach ( $rows as $row )
+                    {
+                        $actionTypes[] = $row['_id'];
+                    }
+                }
+                else
+                {
+                    $rows = $db->arrayQuery( "SELECT DISTINCT action_type FROM ezurlalias_ml" );
+                    $actionTypes = array();
+                    foreach ( $rows as $row )
+                    {
+                        $actionTypes[] = $row['action_type'];
+                    }
                 }
             }
             $actionTypes = array_values( array_diff( $actionTypes, $this->actionTypesEx ) );
@@ -299,6 +440,63 @@ class eZURLAliasQuery
         }
 
         return "FROM ezurlalias_ml WHERE " . join( " AND ", $conds );
+    }
+
+    /**
+     * The LIKE pattern of a search: the text between two %, its own %, _ and the escape character ! escaped with
+     * !, so they match only themselves. Used with ESCAPE '!', which every SQL engine takes.
+     *
+     * @param string $search
+     * @return string
+     */
+    static public function searchLikePattern( $search )
+    {
+        return '%' . strtr( (string)$search, array( '!' => '!!', '%' => '!%', '_' => '!_' ) ) . '%';
+    }
+
+    /**
+     * The SQL conditions of the search and redirects filters (see the properties of the same names).
+     *
+     * @param eZDBInterface $db
+     * @param string|null $search
+     * @param bool|null $redirects
+     * @return string[]
+     */
+    static public function filterConditionsSQL( $db, $search, $redirects )
+    {
+        $conditions = array();
+        if ( is_string( $search ) && $search !== '' )
+        {
+            $pattern = $db->escapeString( self::searchLikePattern( $search ) );
+            $conditions[] = "( LOWER( text ) LIKE LOWER( '$pattern' ) ESCAPE '!' OR LOWER( action ) LIKE LOWER( '$pattern' ) ESCAPE '!' )";
+        }
+        if ( $redirects !== null )
+        {
+            $conditions[] = 'alias_redirects = ' . ( $redirects ? 1 : 0 );
+        }
+        return $conditions;
+    }
+
+    /**
+     * The MongoDB $match fields of the search and redirects filters.
+     *
+     * @param string|null $search
+     * @param bool|null $redirects
+     * @return array
+     */
+    static public function filterMongoMatch( $search, $redirects )
+    {
+        $match = array();
+        if ( is_string( $search ) && $search !== '' )
+        {
+            $regex = array( '$regex' => preg_quote( $search ), '$options' => 'i' );
+            $match['$or'] = array( array( 'text' => $regex ), array( 'action' => $regex ) );
+        }
+        if ( $redirects !== null )
+        {
+            $match['alias_redirects'] = $redirects ? 1 : 0;
+        }
+        return $match;
     }
 
     /*!

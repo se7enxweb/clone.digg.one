@@ -4,8 +4,29 @@
  {def $load_javascript_list = true()}
 {/if}
 
+{include uri='design:page_head_exp.tpl'}
+
+{* a4SafeURL() (javascript/a4_url.js), the check before a script follows an address from data, loads right after jQuery
+   in the same list: a separate ezscript_load before jQuery wrote out the page's queued scripts ahead of jQuery *}
+
 {if $load_javascript_list}
- {ezscript_load( ezini( 'JavaScriptSettings', 'BackendJavaScriptList', 'design.ini' )|prepend( 'ezjsc::jquery', 'ezjsc::jqueryio' ) )}
+ {* BackendJavaScriptList names ezadmin_menubar.js, the sidebar toggle of the admin3 and admin4 designs; this
+    design (and admin2, which uses it) has no such file and no sidebar, so it is left out instead of being looked for.
+    ClassicBackendJavaScriptList follows it: the scripts this design still expects on every page (jQuery plugins,
+    Exponential UI's exp:: modules), which admin4 leaves to the templates that use them *}
+ {def $admin_backend_script_list = array( 'ezjsc::jquery', 'ezjsc::jqueryio', 'a4_url.js' )}
+ {foreach ezini( 'JavaScriptSettings', 'BackendJavaScriptList', 'design.ini' )|merge( ezini( 'JavaScriptSettings', 'ClassicBackendJavaScriptList', 'design.ini' ) ) as $admin_backend_script}
+  {if $admin_backend_script|ne( 'ezadmin_menubar.js' )}
+   {set $admin_backend_script_list = $admin_backend_script_list|append( $admin_backend_script )}
+  {/if}
+ {/foreach}
+ {ezscript_load( $admin_backend_script_list )}
+ {undef $admin_backend_script_list}
 {else}
- {ezscript_load( array( 'ezjsc::jquery', 'ezjsc::jqueryio' ) )}
+ {ezscript_load( array( 'ezjsc::jquery', 'ezjsc::jqueryio', 'a4_url.js' ) )}
 {/if}
+
+{* The small actions of the pages (submit on change, confirmations, select all, ...), declared in data-a4-* attributes
+   instead of on...= attributes (doc/eng-us/features/6.0/content-security-policy.md); javascript/a4_actions.js is the
+   same file as admin4's *}
+{ezscript_load( array( 'a4_actions.js' ) )}

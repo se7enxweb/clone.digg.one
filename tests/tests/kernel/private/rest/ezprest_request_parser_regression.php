@@ -2,6 +2,7 @@
 /**
  * File containing regression tests for ezpRestHttpRequestParser
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -21,14 +22,8 @@
  */
 class ezpRestHttpRequestParserRegression extends ezpRegressionTest
 {
-    public function __construct()
-    {
-        $this->readDirRecursively( dirname( __FILE__ ) . '/request_parser_data', $this->files, 'data' );
 
-        parent::__construct();
-    }
-
-    public function setUp()
+    public function setUp(): void
     {
         $this->serverArray = $_SERVER;
         $this->getArray = $_GET;
@@ -38,7 +33,7 @@ class ezpRestHttpRequestParserRegression extends ezpRegressionTest
         $this->cookieArray  = $_COOKIE;
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         $_SERVER = $this->serverArray;
         $_GET = $this->getArray;

@@ -2,6 +2,7 @@
 /**
  * File containing the eZTemplateToolbarFunction class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -80,7 +81,9 @@ class eZTemplateToolbarFunction
 
             $toolbarPosition = $nameValue;
             $toolbarName = "Toolbar_" . $toolbarPosition;
-            $toolArray = $toolbarIni->variable( $toolbarName, 'Tool' );
+            // A toolbar the siteaccess does not configure (no [Toolbar_<name>] in toolbar.ini, as admin_right and
+            // admin_developer in a siteaccess that only falls back to the admin design) has no tools, without an error
+            $toolArray = $toolbarIni->hasVariable( $toolbarName, 'Tool' ) ? $toolbarIni->variable( $toolbarName, 'Tool' ) : array();
             if ( !is_array( $toolArray ) )
                 $toolArray = array();
 
@@ -126,7 +129,8 @@ class eZTemplateToolbarFunction
                     return false;
 
                 $uniqID = md5( uniqid('inc') );
-                $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "\$oldRestoreIncludeArray" . "_$uniqID = isset( \$restoreIncludeArray ) ? \$restoreIncludeArray : array();\n".
+                // a stack, not one value: a template that includes itself runs this code again in the same scope before the restore
+                $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "\$oldRestoreIncludeArray" . "_{$uniqID}[] = isset( \$restoreIncludeArray ) ? \$restoreIncludeArray : array();\n".
                                                                        "\$restoreIncludeArray = array();\n");
                 $variableList = array();
                 foreach ( array_keys( $parameters ) as $parameterName )
@@ -135,9 +139,9 @@ class eZTemplateToolbarFunction
                          $parameterName == 'view' )
                         continue;
                     $parameterData =& $parameters[$parameterName];
-                    $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "if ( isset( \$vars['']['$parameterName'] ) )\n".
+                    $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "if ( isset( \$vars[''] ) and array_key_exists( '$parameterName', \$vars[''] ) )\n".
                                                                            "    \$restoreIncludeArray[] = array( '', '$parameterName', \$vars['']['$parameterName'] );\n".
-                                                                           "elseif ( !isset( \$vars['']['$parameterName'] ) ) \n".
+                                                                           "else\n".
                                                                            "    \$restoreIncludeArray[] = array( '', '$parameterName', 'unset' );\n" );
 
                     $newNodes[] = eZTemplateNodeTool::createVariableNode( false, $parameterData, false, array(),
@@ -198,7 +202,7 @@ class eZTemplateToolbarFunction
                                                                        "    }\n".
                                                                        "    \$vars[\$element[0]][\$element[1]] = \$element[2];\n".
                                                                        "}\n".
-                                                                       "\$restoreIncludeArray = \$oldRestoreIncludeArray" . "_$uniqID;\n" );
+                                                                       "\$restoreIncludeArray = array_pop( \$oldRestoreIncludeArray" . "_$uniqID );\n" );
             }
         }
         return $newNodes;
@@ -258,7 +262,9 @@ class eZTemplateToolbarFunction
                     $toolbarPosition = $tpl->elementValue( $functionParameters["name"], $rootNamespace, $currentNamespace, $functionPlacement );
                     $definedVariables = array();
                     $toolbarName = "Toolbar_" . $toolbarPosition;
-                    $toolArray = $toolbarIni->variable( $toolbarName, 'Tool' );
+                    // A toolbar the siteaccess does not configure (no [Toolbar_<name>] in toolbar.ini, as admin_right and
+                    // admin_developer in a siteaccess that only falls back to the admin design) has no tools, without an error
+                    $toolArray = $toolbarIni->hasVariable( $toolbarName, 'Tool' ) ? $toolbarIni->variable( $toolbarName, 'Tool' ) : array();
 
                     if ( !is_array( $toolArray ) )
                         $toolArray = array();

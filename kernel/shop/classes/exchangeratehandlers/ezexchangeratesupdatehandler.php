@@ -2,6 +2,7 @@
 /**
  * File containing the eZExchangeRatesUpdateHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -51,11 +52,14 @@ class eZExchangeRatesUpdateHandler
         $repositoryDirectories = $shopINI->variable( 'ExchangeRatesSettings', 'RepositoryDirectories' );
         $extensionDirectories = $shopINI->variable( 'ExchangeRatesSettings', 'ExtensionDirectories' );
 
-        $baseDirectory = eZExtension::baseDirectory();
         foreach ( $extensionDirectories as $extensionDirectory )
         {
             if ( !empty( $extensionDirectory ) )
-                $dirList[] = $baseDirectory . '/' . $extensionDirectory . '/exchangeratehandlers';
+            {
+                $extensionBase = eZExtension::extensionPath( $extensionDirectory );
+                if ( $extensionBase !== false )
+                    $dirList[] = $extensionBase . '/exchangeratehandlers';
+            }
         }
 
         foreach ( $repositoryDirectories as $repositoryDirectory )

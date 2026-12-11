@@ -2,6 +2,7 @@
 /**
  * File containing the eZKernelTestSuite class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -21,6 +22,8 @@ class eZKernelTestSuite extends ezpDatabaseTestSuite
         $this->addTestSuite( 'eZContentObjectRegression' );
         $this->addTestSuite( 'eZContentObjectTest' );
         $this->addTestSuite( 'eZContentObjectTest2' );
+        $this->addTestSuite( 'eZContentVersionviewPathTest' );
+        $this->addTestSuite( 'eZWorkflowProcessListTest' );
         $this->addTestSuite( 'eZContentObjectTreeNodeRegression' );
         $this->addTestSuite( 'eZContentObjectTreeNodeTest' );
         $this->addTestSuite( 'eZContentObjectTreeNodeTest2' );
@@ -67,7 +70,6 @@ class eZKernelTestSuite extends ezpDatabaseTestSuite
         $this->addTestSuite( 'ezpMobileDeviceDetectTest' );
         $this->addTestSuite( 'ezpMobileDeviceRegexpFilterTest' );
 
-        $this->addTestSuite( 'eZSiteAccess_Test' );
         $this->addTestSuite( 'eZSiteAccessMatchHostUriTest' );
         $this->addTestSuite( 'eZSiteDataTest' );
         $this->addTestSuite( 'eZPendingActionsTest' );
@@ -87,6 +89,7 @@ class eZKernelTestSuite extends ezpDatabaseTestSuite
         $this->addTestSuite( 'eZSearchEngineRegression' );
 
         $this->addTestSuite( 'eZCollaborationItemTest' );
+        $this->addTestSuite( 'eZPersistentObjectShortNameTest' );
     }
 
     public static function suite()

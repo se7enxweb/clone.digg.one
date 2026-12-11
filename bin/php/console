@@ -1,0 +1,1086 @@
+#!/usr/bin/env php
+<?php
+/**
+ * File containing the console script.
+ *
+ * Exponential CMS command console — modeled after Symfony's bin/console,
+ * built for Exponential CMS 6.x.
+ *
+ * Discovers and dispatches all scripts at runtime — zero configuration.
+ *
+ *   bin/php/<name>.php                → exp:<name>
+ *   bin/shell/<name>.sh               → shell:<name>
+ *   bin/<name>.sh | bin/<name>.php    → bin:<name>
+ *   extension/<ext>/bin/php/<name>    → ext:<ext>:<name>
+ *   extension/<ext>/bin/shell/<name>  → ext:<ext>:sh:<name>
+ *   extension/<ext>/bin/<name>.sh     → ext:<ext>:<name>
+ *
+ * A bin/php script may declare shorthand names with an "@alias <name>" tag in
+ * its docblock (e.g. velocity.php declares "@alias vc", so exp:vc runs it).
+ *
+ * Usage:
+ *   ./bin/php/console                            Show help
+ *   ./bin/php/console --help | -h                Show help
+ *   ./bin/php/console --version | -v | --about  Version, build, copyright and license
+ *   ./bin/php/console list [namespace]           List all commands
+ *   ./bin/php/console help <command>             Show command help
+ *   ./bin/php/console <command> [args...]        Run a command
+ *
+ * Examples:
+ *   ./bin/php/console exp:preload --siteaccess=sevenx_site_user
+ *   ./bin/php/console ext:hcaptcha:install --siteaccess=sevenx_site_user
+ *   ./bin/php/console shell:clearcache
+ *   ./bin/php/console bin:modfix
+ *   ./bin/php/console list
+ *   ./bin/php/console list ext
+ *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+ * @license   For full copyright and license information view LICENSE file.
+ * @package   kernel
+ */
+
+define( 'EXP_CONSOLE_VERSION', '1.0.0' );
+define( 'EXP_CONSOLE_NAME',    'Exponential Console' );
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Bootstrap — resolve project root, change into it, load Exponential
+// ══════════════════════════════════════════════════════════════════════════════
+
+$rootDir = dirname( dirname( __DIR__ ) );
+chdir( $rootDir );
+// The console only dispatches: it runs with a config.php that does not compile (autoload.php leaves it unread), so
+// exp:setup:config and exp:config:* can show and repair it; every command it starts reads config.php itself.
+define( 'EXP_CONFIG_PHP_TOLERATE', true );
+require_once 'autoload.php';
+if ( defined( 'EXP_CONFIG_PHP_SKIP' ) )
+    fwrite( STDERR, 'Warning: ' . EXP_CONFIG_PHP_SKIP . ". Commands other than exp:setup:* and exp:config:* stop on it;\n"
+                  . "./console exp:setup:status shows it, ./console exp:setup:config --force --apply replaces it (backup first).\n" );
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  eZCLI / eZScript — declare the Exponential legacy CLI environment.
+//
+//  $cli    is our primary output channel (stdout/stderr via eZCLI API).
+//  $script is declared for API compliance and help-text description, but
+//          startup() / initialize() are intentionally NOT called here:
+//          the console is a pure dispatcher — each sub-script owns its own
+//          eZScript lifecycle, including root-user checks and DB init.
+// ══════════════════════════════════════════════════════════════════════════════
+
+$cli    = eZCLI::instance();
+$script = eZScript::instance(
+    array(
+        'description'    =>
+            EXP_CONSOLE_NAME . ' ' . EXP_CONSOLE_VERSION . "\n\n" .
+            "Auto-discovers and dispatches all bin/php, bin/shell, bin/*\n" .
+            "and extension/*/bin scripts — zero configuration required.\n\n" .
+            "Usage:\n" .
+            "  ./bin/php/console list\n" .
+            "  ./bin/php/console exp:preload --siteaccess=<siteaccess> --apply\n" .
+            "  ./bin/php/console ext:<extension>:<command>\n" .
+            "  ./bin/php/console help <command>",
+        'use-session'    => false,
+        'use-modules'    => false,
+        'use-extensions' => false,
+    )
+);
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  ANSI color helpers — orange / amber theme, respects eZCLI color detection.
+//  Uses 256-color ANSI orange where the terminal supports it, falls back to
+//  16-color yellow/orange on simpler terminals.
+// ══════════════════════════════════════════════════════════════════════════════
+
+$useColor = $cli->useStyles();
+// Enable styles if stdout is a real TTY and colors were not disabled externally
+if ( !$useColor && function_exists( 'posix_isatty' ) && posix_isatty( STDOUT ) )
+{
+    $cli->setUseStyles( true );
+    $useColor = true;
+}
+$use256   = $useColor && (
+    strpos( (string) getenv( 'TERM' ),      '256color'  ) !== false
+    || strpos( (string) getenv( 'COLORTERM' ), 'truecolor' ) !== false
+    || strpos( (string) getenv( 'COLORTERM' ), '256'       ) !== false
+);
+
+$esc = function( $code, $text ) use ( $useColor )
+{
+    return $useColor ? "\033[{$code}m{$text}\033[0m" : $text;
+};
+
+// Orange / amber palette (eZ / Exponential brand colors)
+$orange     = function( $t ) use ( $esc, $use256 ) { return $esc( $use256 ? '38;5;208'   : '0;33', $t ); };
+$boldOrange = function( $t ) use ( $esc, $use256 ) { return $esc( $use256 ? '1;38;5;208' : '1;33', $t ); };
+$amber      = function( $t ) use ( $esc, $use256 ) { return $esc( $use256 ? '38;5;214'   : '0;33', $t ); };
+
+// Standard palette
+$bold  = function( $t ) use ( $esc ) { return $esc( '1',    $t ); };
+$dim   = function( $t ) use ( $esc ) { return $esc( '2',    $t ); };
+$red   = function( $t ) use ( $esc ) { return $esc( '1;31', $t ); };
+$green = function( $t ) use ( $esc ) { return $esc( '1;32', $t ); };
+$gray  = function( $t ) use ( $esc ) { return $esc( '0;90', $t ); };
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Output helpers — stdout via eZCLI::output(); stderr via fwrite()
+// ══════════════════════════════════════════════════════════════════════════════
+
+// Single output line via eZCLI (automatically respects the --quiet flag)
+$out = function( $text = '' ) use ( $cli ) { $cli->output( $text ); };
+
+// Separator lines
+$hr      = function( $w = 68 ) use ( $cli, $orange )     { $cli->output( $orange(     str_repeat( '─', $w ) ) ); };
+$hrThick = function( $w = 68 ) use ( $cli, $boldOrange )  { $cli->output( $boldOrange( str_repeat( '═', $w ) ) ); };
+
+// Section heading: bold amber title + orange underline
+$section = function( $title ) use ( $cli, $bold, $amber, $orange )
+{
+    $cli->output( '' );
+    $cli->output( $bold( $amber( $title ) ) );
+    $cli->output( $orange( str_repeat( '─', strlen( $title ) ) ) );
+};
+
+// Fatal error to stderr + non-zero exit
+$abort = function( $message, $code = 1 ) use ( $bold, $red )
+{
+    fwrite( STDERR, "\n  " . $bold( $red( ' ERROR ' ) ) . "  {$message}\n\n" );
+    exit( $code );
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Welcome banner
+// ══════════════════════════════════════════════════════════════════════════════
+
+$showBanner = function() use ( $out, $hrThick, $boldOrange, $amber, $dim, $bold )
+{
+    $hrThick();
+    $out(
+        '  ' . $bold( $boldOrange( EXP_CONSOLE_NAME ) )
+      . '  ' . $amber( EXP_CONSOLE_VERSION )
+      . '  ' . $dim( '(Exponential CMS 6.x)' )
+    );
+    $out( '  ' . $dim( 'With great power comes great responsibility.' ) );
+    $hrThick();
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Description extractor — reads up to 100 lines of a script to find its
+//  one-line summary.
+//
+//  Detection order (PHP):
+//    0. @description tag in docblock  ·  * @description Short desc
+//       OR standalone comment         ·  // @description Short desc
+//    1. eZScript/array 'description' key (handles paren form, variable form,
+//       strips \n escape sequences from multi-line description strings)
+//    2. First meaningful non-boilerplate docblock line (fallback)
+//
+//  Detection order (shell):
+//    0. # @description Short desc  (anywhere in first 100 lines)
+//    1. First # comment that looks like prose (skips shebang, code lines)
+// ══════════════════════════════════════════════════════════════════════════════
+
+$extractDescription = function( $filePath, $type, $followed = false ) use ( &$extractDescription )
+{
+    $handle = @fopen( $filePath, 'r' );
+    if ( $handle === false ) return '';
+
+    $lines = array(); $n = 0;
+    while ( !feof( $handle ) && $n < ( $followed ? 400 : 100 ) )
+    {
+        $raw = fgets( $handle );
+        if ( $raw !== false ) { $lines[] = rtrim( $raw ); $n++; }
+    }
+    fclose( $handle );
+
+    if ( $type === 'php' )
+    {
+        // ── Strategy 0a: @description tag inside a docblock ──────────────────
+        $inBlock = false;
+        foreach ( $lines as $ln )
+        {
+            if ( strpos( $ln, '/**' ) !== false ) { $inBlock = true; continue; }
+            if ( $inBlock )
+            {
+                if ( strpos( $ln, ' */' ) !== false ) { $inBlock = false; break; }
+                if ( preg_match( '/\*\s*@description\s+(.+)$/', $ln, $m ) )
+                    return trim( $m[1] );
+            }
+        }
+
+        // ── Strategy 0d: command class, @description tag anywhere in its header ──
+        if ( $followed )
+        {
+            foreach ( $lines as $ln )
+            {
+                if ( preg_match( '/^\s*\*\s*@description\s+(.+)$/', $ln, $m ) )
+                    return trim( $m[1] );
+                if ( strpos( $ln, 'namespace' ) === 0 ) break;
+            }
+        }
+        // ── Strategy 0b: standalone // @description comment ──────────────────
+        foreach ( $lines as $ln )
+        {
+            if ( preg_match( '/^\/\/\s*@description\s+(.+)$/', $ln, $m ) )
+                return trim( $m[1] );
+        }
+
+        // ── Strategy 0c2: entry point whose comment names the file holding the code ──
+        //   "// The code is in extension/<ext>/classes/runnable/commands/php_<name>.php (#207); ..."
+        if ( !$followed
+             && preg_match( '/The code is in (\S+\.php) \(#207\)/', implode( "\n", $lines ), $m )
+             && is_file( dirname( dirname( __DIR__ ) ) . '/' . $m[1] ) )
+        {
+            $d = $extractDescription( dirname( dirname( __DIR__ ) ) . '/' . $m[1], 'php', true );
+            if ( $d !== '' ) return $d;
+        }
+        // ── Strategy 0c: entry point of a command class (#207) ───────────────
+        //   bin/php/<name>.php is only \Exponential\Command\Kernel\<Name>::main( __FILE__ );
+        //   the eZScript description lives in kernel/private/classes/commands/<name>.php.
+        if ( !$followed
+             && preg_match( '/\\\\Exponential\\\\Command\\\\Kernel\\\\(\w+)::main\(\s*__FILE__/', implode( "\n", $lines ), $m ) )
+        {
+            $classFile = dirname( dirname( __DIR__ ) ) . '/kernel/private/classes/commands/' . basename( $filePath );
+            if ( is_file( $classFile ) )
+            {
+                $d = $extractDescription( $classFile, 'php', true );
+                if ( $d !== '' ) return $d;
+            }
+        }
+
+        // ── Strategy 1: eZScript/array 'description' key ─────────────────────
+        //   Handles: 'description' => "text"  /  'description' => ( "text"
+        //            $var['description'] = 'text'
+        //   Strips trailing \n escape sequences from multi-line strings.
+        $fullText = implode( "\n", $lines );
+
+        $patA = "/'description'\\s*=>\\s*\\(?\\s*[\"']([^\"'\\r\\n]+)/";  // array key =>
+        $patB = "/\\['description'\\]\\s*=\\s*[\"']([^\"'\\r\\n]+)/";     // $var['description'] =
+
+        foreach ( array( $patA, $patB ) as $pat )
+        {
+            if ( preg_match( $pat, $fullText, $m ) )
+            {
+                // Strip \n escape sequences (literal backslash-n) and everything after
+                $desc = trim( preg_replace( '/\\\\n.*$/s', '', $m[1] ) );
+                if ( $desc !== '' ) return $desc;
+            }
+        }
+
+        // ── Strategy 2: first meaningful docblock line (fallback) ─────────────
+        $inBlock = false;
+        foreach ( $lines as $ln )
+        {
+            if ( strpos( $ln, '/**' ) !== false ) { $inBlock = true; continue; }
+            if ( $inBlock )
+            {
+                if ( strpos( $ln, ' */' ) !== false ) break;
+                $c = trim( ltrim( trim( $ln ), '*' ) );
+                if ( $c === '' || stripos( $c, 'File containing' ) !== false || $c[0] === '@' )
+                    continue;
+                return $c;
+            }
+        }
+    }
+    elseif ( $type === 'shell' )
+    {
+        // ── Strategy 0: # @description tag ───────────────────────────────────
+        foreach ( $lines as $ln )
+        {
+            if ( preg_match( '/^#\s*@description\s+(.+)$/', $ln, $m ) )
+                return trim( $m[1] );
+        }
+
+        // ── Fallback: first # comment that looks like prose ───────────────────
+        foreach ( $lines as $ln )
+        {
+            if ( strpos( $ln, '#!' ) === 0 ) continue;
+            if ( strpos( $ln, '#'  ) === 0 )
+            {
+                $c = trim( ltrim( $ln, '# ' ) );
+                if ( $c === '' ) continue;
+                // Skip lines that are clearly code/noise rather than description prose
+                if ( preg_match( '/^(echo\s|exit[\s;]|if\s|for\s|while\s|source\s|\.\s|function\s|@|=|\*{3,}|#{2,}|Check param)/', $c ) )
+                    continue;
+                return $c;
+            }
+        }
+    }
+
+    return '';
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Alias extractor — a script declares its own shorthand names with an
+//  @alias tag in its docblock, so aliases stay as zero-configuration as the
+//  commands themselves:
+//
+//    * @alias vc            → exp:vc   (bare name takes the script's namespace)
+//    * @alias exp:vc        → exp:vc   (a full name is used as written)
+//
+//  Several names may be given, comma or space separated, or on several lines.
+//  An alias never shadows a real command of the same name; the real one wins.
+// ══════════════════════════════════════════════════════════════════════════════
+
+$extractAliases = function( $filePath, $namespace, $followed = false ) use ( &$extractAliases )
+{
+    $handle = @fopen( $filePath, 'r' );
+    if ( $handle === false ) return array();
+
+    $aliases = array(); $n = 0; $inBlock = false;
+    while ( !feof( $handle ) && $n < 100 )
+    {
+        $ln = fgets( $handle );
+        if ( $ln === false ) break;
+        $n++;
+        if ( strpos( $ln, '/*' ) !== false ) { $inBlock = true; continue; }
+        if ( !$inBlock ) continue;
+        if ( strpos( $ln, '*/' ) !== false )
+        {
+            // a command class keeps its original header in a second /* block
+            if ( $followed ) { $inBlock = false; continue; }
+            break;
+        }
+        if ( !preg_match( '/\*\s*@alias\s+(.+)$/', rtrim( $ln ), $m ) ) continue;
+        foreach ( preg_split( '/[\s,]+/', trim( $m[1] ), -1, PREG_SPLIT_NO_EMPTY ) as $a )
+        {
+            $full = ( strpos( $a, ':' ) === false ) ? $namespace . ':' . $a : $a;
+            if ( !in_array( $full, $aliases, true ) ) $aliases[] = $full;
+        }
+    }
+    fclose( $handle );
+
+    // An entry point that only hands over to a runnable command class (#207)
+    // keeps its @alias tags in the class file: follow it, as the description
+    // extractor does, so the aliases the stub used to declare still resolve.
+    if ( !$followed )
+    {
+        $root = dirname( dirname( __DIR__ ) );
+        $text = (string)@file_get_contents( $filePath, false, null, 0, 8192 );
+        $targets = array();
+        if ( preg_match( '/\\\\Exponential\\\\Command\\\\Kernel\\\\\w+::main\(\s*__FILE__/', $text ) )
+            $targets[] = $root . '/kernel/private/classes/commands/' . basename( $filePath );
+        if ( preg_match( '/The code is in (\S+\.php) \(#207\)/', $text, $m ) )
+            $targets[] = $root . '/' . $m[1];
+        foreach ( $targets as $t )
+            if ( is_file( $t ) )
+                foreach ( $extractAliases( $t, $namespace, true ) as $a )
+                    if ( !in_array( $a, $aliases, true ) ) $aliases[] = $a;
+    }
+    return $aliases;
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Command discovery — scans all supported script locations at runtime.
+//
+//  Namespace → path mapping:
+//    exp:<name>              bin/php/<name>.php
+//    shell:<name>            bin/shell/<name>.sh
+//    bin:<name>              bin/<name>.sh  |  bin/<name>.php
+//    cron:<name>             INI-defined cronjob part (dispatched via runcronjobs.php)
+//                            Sources: settings/cronjob.ini + extension/*/settings/cronjob.ini.append.php
+//    ext:<ext>:<name>        extension/<ext>/bin/php/<name>.php
+//    ext:<ext>:sh:<name>     extension/<ext>/bin/shell/<name>.sh
+//    ext:<ext>:<name>        extension/<ext>/bin/<name>.sh  (root-bin fallback)
+//    crontab:list            Print the current system crontab
+//    crontab:edit            Open the system crontab in $EDITOR
+// ══════════════════════════════════════════════════════════════════════════════
+
+$discoverCommands = function() use ( $rootDir, $extractDescription, $extractAliases )
+{
+    $commands  = array();
+    $shellLibs = array( 'common', 'distcommon', 'packagescommon', 'extensionscommon', 'sqlcommon' );
+
+    // ── exp: — bin/php/*.php ──────────────────────────────────────────────────
+    foreach ( glob( $rootDir . '/bin/php/*.php' ) ?: array() as $fp )
+    {
+        $name = basename( $fp, '.php' );
+        if ( $name === 'console' ) continue;
+        $key = 'exp:' . $name;
+        $commands[ $key ] = array(
+            'name'        => $key,
+            'namespace'   => 'exp',
+            'path'        => 'bin/php/' . $name . '.php',
+            'type'        => 'php',
+            'binary'      => PHP_BINARY,
+            'description' => $extractDescription( $fp, 'php' ),
+            'aliases'     => $extractAliases( $fp, 'exp' ),
+        );
+    }
+
+    // ── bin/php/* subdirectories — namespaced PHP scripts (e.g. kickstarter:ini) ──
+    foreach ( glob( $rootDir . '/bin/php/*', GLOB_ONLYDIR ) ?: array() as $subDir )
+    {
+        $ns = basename( $subDir );
+        foreach ( glob( $subDir . '/*.php' ) ?: array() as $fp )
+        {
+            $name = basename( $fp, '.php' );
+            $key = $ns . ':' . $name;
+            $commands[ $key ] = array(
+                'name'        => $key,
+                'namespace'   => $ns,
+                'path'        => 'bin/php/' . $ns . '/' . $name . '.php',
+                'type'        => 'php',
+                'binary'      => PHP_BINARY,
+                'description' => $extractDescription( $fp, 'php' ),
+            );
+        }
+    }
+
+    // ── shell: — bin/shell/*.sh ───────────────────────────────────────────────
+    foreach ( glob( $rootDir . '/bin/shell/*.sh' ) ?: array() as $fp )
+    {
+        $name = basename( $fp, '.sh' );
+        if ( in_array( $name, $shellLibs, true ) ) continue;
+        $key = 'shell:' . $name;
+        $commands[ $key ] = array(
+            'name'        => $key,
+            'namespace'   => 'shell',
+            'path'        => 'bin/shell/' . $name . '.sh',
+            'type'        => 'shell',
+            'binary'      => '/bin/bash',
+            'description' => $extractDescription( $fp, 'shell' ),
+        );
+    }
+
+    // ── bin: — bin/*.sh and bin/*.php (root-level bin executables) ────────────
+    foreach ( array_merge(
+        glob( $rootDir . '/bin/*.sh'  ) ?: array(),
+        glob( $rootDir . '/bin/*.php' ) ?: array()
+    ) as $fp )
+    {
+        $base  = basename( $fp );
+        $name  = preg_replace( '/\.(sh|php)$/', '', $base );
+        $key   = 'bin:' . $name;
+        if ( isset( $commands[ $key ] ) ) continue;
+        $isSh  = ( substr( $base, -3 ) === '.sh' );
+        $commands[ $key ] = array(
+            'name'        => $key,
+            'namespace'   => 'bin',
+            'path'        => 'bin/' . $base,
+            'type'        => $isSh ? 'shell' : 'php',
+            'binary'      => $isSh ? '/bin/bash' : PHP_BINARY,
+            'description' => $extractDescription( $fp, $isSh ? 'shell' : 'php' ),
+        );
+    }
+
+    // ── ext: — all extension/*/bin sub-directories ────────────────────────────
+    foreach ( glob( $rootDir . '/extension/*', GLOB_ONLYDIR ) ?: array() as $extDir )
+    {
+        $extName = basename( $extDir );
+
+        // extension/*/bin/php/*.php → ext:<ext>:<name>
+        foreach ( glob( $extDir . '/bin/php/*.php' ) ?: array() as $fp )
+        {
+            $name = basename( $fp, '.php' );
+            $key  = 'ext:' . $extName . ':' . $name;
+            $commands[ $key ] = array(
+                'name'        => $key,
+                'namespace'   => 'ext:' . $extName,
+                'path'        => 'extension/' . $extName . '/bin/php/' . $name . '.php',
+                'type'        => 'php',
+                'binary'      => PHP_BINARY,
+                'description' => $extractDescription( $fp, 'php' ),
+                // "@alias exp:layouts" names the command exp:layouts; a bare alias stays in the extension's namespace
+                'aliases'     => $extractAliases( $fp, 'ext:' . $extName ),
+            );
+        }
+
+        // extension/*/bin/shell/*.sh → ext:<ext>:sh:<name>
+        foreach ( glob( $extDir . '/bin/shell/*.sh' ) ?: array() as $fp )
+        {
+            $name = basename( $fp, '.sh' );
+            if ( in_array( $name, $shellLibs, true ) ) continue;
+            $key  = 'ext:' . $extName . ':sh:' . $name;
+            $commands[ $key ] = array(
+                'name'        => $key,
+                'namespace'   => 'ext:' . $extName,
+                'path'        => 'extension/' . $extName . '/bin/shell/' . $name . '.sh',
+                'type'        => 'shell',
+                'binary'      => '/bin/bash',
+                'description' => $extractDescription( $fp, 'shell' ),
+            );
+        }
+
+        // extension/*/bin/*.sh → ext:<ext>:<name>  (root bin fallback)
+        foreach ( glob( $extDir . '/bin/*.sh' ) ?: array() as $fp )
+        {
+            $name = basename( $fp, '.sh' );
+            $key  = 'ext:' . $extName . ':' . $name;
+            if ( isset( $commands[ $key ] ) ) continue;
+            $commands[ $key ] = array(
+                'name'        => $key,
+                'namespace'   => 'ext:' . $extName,
+                'path'        => 'extension/' . $extName . '/bin/' . basename( $fp ),
+                'type'        => 'shell',
+                'binary'      => '/bin/bash',
+                'description' => $extractDescription( $fp, 'shell' ),
+            );
+        }
+    }
+
+    // ── cron: — INI-defined cronjob parts ────────────────────────────────────
+    //   Parts are declared in [CronjobPart-<name>] sections in cronjob.ini and
+    //   extension/*/settings/cronjob.ini.append.php.  The part name (not the
+    //   script filename) is what runcronjobs.php accepts as its argument.
+    //   Description = @description tags from each bound script, joined.
+    //
+    //   INI files to scan (in order):
+    //     settings/cronjob.ini
+    //     extension/*/settings/cronjob.ini.append.php
+
+    // Mini eZ INI parser: returns [ 'PartName' => [ 'script.php', ... ], ... ]
+    // keyed by part name (without the CronjobPart- prefix).
+    $parseCronjobParts = function( $iniFile ) use ( $extractDescription )
+    {
+        if ( !file_exists( $iniFile ) ) return array();
+        $parts   = array();
+        $current = null;
+        foreach ( file( $iniFile ) as $raw )
+        {
+            $line = trim( $raw );
+            if ( $line === '' || $line[0] === '#' ) continue;
+            // Strip PHP open/close tags that wrap .append.php files
+            if ( strpos( $line, '<?php' ) !== false
+              || strpos( $line, '?>'    ) !== false
+              || strpos( $line, '/*'    ) !== false
+              || strpos( $line, '*/'    ) !== false ) continue;
+            if ( preg_match( '/^\[CronjobPart-(.+)\]$/', $line, $m ) )
+            {
+                $current = $m[1];
+                if ( !isset( $parts[ $current ] ) )
+                    $parts[ $current ] = array();
+                continue;
+            }
+            // Reset on any other section header
+            if ( $line[0] === '[' ) { $current = null; continue; }
+            // Collect Scripts[]= entries inside a named part
+            if ( $current !== null
+                 && preg_match( '/^Scripts\[\]\s*=\s*(.+\.php)$/', $line, $m ) )
+            {
+                $parts[ $current ][] = trim( $m[1] );
+            }
+        }
+        return $parts;
+    };
+
+    // Build script→description map from all known cronjob directories.
+    // Keys are bare filenames ('script.php'); values are one-line descriptions.
+    $scriptDescs = array();
+    $scriptDirs  = array( $rootDir . '/cronjobs' );
+    foreach ( glob( $rootDir . '/extension/*', GLOB_ONLYDIR ) ?: array() as $d )
+        $scriptDirs[] = $d . '/cronjobs';
+
+    foreach ( $scriptDirs as $dir )
+    {
+        foreach ( glob( $dir . '/*.php' ) ?: array() as $fp )
+        {
+            $base = basename( $fp );
+            if ( !isset( $scriptDescs[ $base ] ) )
+                $scriptDescs[ $base ] = $extractDescription( $fp, 'php' );
+        }
+    }
+
+    // Collect part definitions from all INI files.
+    $iniFiles = array( $rootDir . '/settings/cronjob.ini' );
+    foreach ( glob( $rootDir . '/extension/*/settings/cronjob.ini.append.php' )
+              ?: array() as $f )
+        $iniFiles[] = $f;
+
+    $allParts = array();  // partName => [ scriptFile, ... ]  (deduplicated)
+    foreach ( $iniFiles as $ini )
+    {
+        foreach ( $parseCronjobParts( $ini ) as $partName => $scripts )
+        {
+            if ( !isset( $allParts[ $partName ] ) )
+                $allParts[ $partName ] = array();
+            foreach ( $scripts as $s )
+                if ( !in_array( $s, $allParts[ $partName ], true ) )
+                    $allParts[ $partName ][] = $s;
+        }
+    }
+
+    foreach ( $allParts as $partName => $scripts )
+    {
+        // Build description from the bound scripts' @description tags.
+        $descParts = array();
+        foreach ( $scripts as $s )
+            if ( isset( $scriptDescs[ $s ] ) && $scriptDescs[ $s ] !== '' )
+                $descParts[] = $scriptDescs[ $s ];
+
+        $desc = !empty( $descParts )
+            ? implode( '; ', $descParts )
+            : 'Scripts: ' . implode( ', ', $scripts );
+
+        // One line in the listing; the full text (every bound script) is shown by help.
+        $short = $desc;
+        if ( count( $descParts ) > 1 || strlen( $desc ) > 100 )
+        {
+            $short = $descParts ? $descParts[0] : $desc;
+            if ( strlen( $short ) > 80 ) $short = rtrim( substr( $short, 0, 77 ) ) . '...';
+            if ( count( $descParts ) > 1 ) $short .= ' (+' . ( count( $descParts ) - 1 ) . ' more)';
+        }
+
+        $key = 'cron:' . $partName;
+        $commands[ $key ] = array(
+            'name'             => $key,
+            'namespace'        => 'cron',
+            'path'             => 'runcronjobs.php',
+            'part'             => $partName,
+            'type'             => 'cron',
+            'binary'           => PHP_BINARY,
+            'description'      => $short,
+            'description_full' => str_replace( '; ', "\n    ", $desc ),
+        );
+    }
+
+    // ── ezpm: — ezpm.php ──────────────────────────────────────────────────
+    $fp = $rootDir . '/ezpm.php';
+    if ( file_exists( $fp ) )
+    {
+        $key = 'ezpm';
+        $commands[ $key ] = array(
+            'name'        => $key,
+            'namespace'   => 'ezpm',
+            'path'        => 'ezpm.php',
+            'type'        => 'php',
+            'binary'      => PHP_BINARY,
+            'description' => $extractDescription( $fp, 'php' ),
+        );
+    }
+
+    ksort( $commands );
+    return $commands;
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Command listing — grouped by namespace, with built-in meta-commands shown
+//  when no namespace filter is active.
+// ══════════════════════════════════════════════════════════════════════════════
+
+$listCommands = function( $nsFilter = null )
+    use ( $out, $hr, $section, $showBanner, $discoverCommands,
+          $bold, $dim, $amber, $orange, $green )
+{
+    $showBanner();
+
+    $all  = $discoverCommands();
+    $byNs = array();
+
+    foreach ( $all as $cmd )
+    {
+        $ns = $cmd['namespace'];
+        if ( $nsFilter !== null
+             && $ns !== $nsFilter
+             && strpos( $ns, $nsFilter . ':' ) !== 0
+             && strpos( $ns, $nsFilter       ) !== 0 )
+            continue;
+        $byNs[ $ns ][] = $cmd;
+    }
+
+    // Built-in meta-commands header (only when listing everything)
+    if ( $nsFilter === null )
+    {
+        $out( '' );
+        $out( $bold( $amber( 'Available commands:' ) ) );
+        $hr( 19 );
+        foreach ( array(
+            array( 'list [namespace]', 'List all commands, or filter to a namespace' ),
+            array( 'help <command>',   'Show help / usage for a specific command'    ),
+            array( '--help, -h',       'Show this help screen'                       ),
+            array( '--version, -v',    'Version, build, copyright and license (also -V, --about, --copyright; before the command)' ),
+            array( 'crontab:list',     'Print the current system crontab'            ),
+            array( 'crontab:edit',     'Open the system crontab in $EDITOR'          ),
+        ) as $row )
+        {
+            $out( '  ' . $orange( str_pad( $row[0], 28 ) ) . '  ' . $dim( $row[1] ) );
+        }
+    }
+
+    $nsLabels = array(
+        'exp'        => 'exp        — bin/php/*.php  (Exponential PHP scripts)',
+        'kickstarter' => 'kickstarter — bin/php/kickstarter/*.php  (Interactive kickstart.ini generator)',
+        'shell'      => 'shell      — bin/shell/*.sh  (Bash shell scripts)',
+        'bin'        => 'bin        — bin/*  (Root bin executables)',
+        'cron'       => 'cron       — cronjobs/*.php  (Cronjob parts via runcronjobs.php)',
+        'ezpm'       => 'ezpm       — ezpm.php  (Exponential package manager)',
+    );
+
+    $lastCount = 0;
+    foreach ( $byNs as $ns => $list )
+    {
+        $lastCount = count( $list );
+        if ( isset( $nsLabels[ $ns ] ) )
+        {
+            $label = $nsLabels[ $ns ];
+        }
+        else
+        {
+            $label = $ns . '  — extension/' . str_replace( 'ext:', '', $ns ) . '/bin';
+        }
+
+        $section( $label );
+
+        $maxLen = 0;
+        foreach ( $list as $c ) $maxLen = max( $maxLen, strlen( $c['name'] ) );
+
+        foreach ( $list as $c )
+        {
+            $padded = str_pad( $c['name'], $maxLen + 2 );
+            $desc   = $c['description'] ?: $dim( '(no description)' );
+            if ( !empty( $c['aliases'] ) )
+                $desc .= '  ' . $dim( '(alias: ' . implode( ', ', $c['aliases'] ) . ')' );
+            $out( '  ' . $green( $padded ) . '  ' . $desc );
+        }
+    }
+
+    $total = count( $all );
+    $out( '' );
+    if ( $nsFilter === null )
+    {
+        $out( $dim( "  {$total} commands available." ) );
+        $out( '' );
+        $out( '  ' . $dim( 'Tip: use ' ) . $orange( 'help <command>' ) . $dim( ' for detailed help on a specific command.' ) );
+    }
+    else
+    {
+        $out( $dim( "  {$total} commands total  (namespace filter '{$nsFilter}': {$lastCount} shown)." ) );
+    }
+    $out( '' );
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Fuzzy matching — Levenshtein-based "did you mean?" suggestion
+// ══════════════════════════════════════════════════════════════════════════════
+
+$findNearest = function( $typed, array $all )
+{
+    $best = null; $min = PHP_INT_MAX;
+    foreach ( array_keys( $all ) as $known )
+    {
+        $d = levenshtein( $typed, $known );
+        if ( $d < $min ) { $min = $d; $best = $known; }
+    }
+    return ( $min <= 5 ) ? $best : null;
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Command execution — passthru to the sub-script.
+//  Arguments are forwarded verbatim (shell-escaped) to the child process.
+//  Each sub-script owns its eZScript lifecycle (startup / DB init / shutdown).
+//
+//  Cron commands dispatch through runcronjobs.php:
+//    php runcronjobs.php [-s <siteaccess> ...] <part-name>
+// ══════════════════════════════════════════════════════════════════════════════
+
+$runCommand = function( array $cmd, array $forwardArgs, $invokedAs = null )
+              use ( $rootDir, $dim, $gray, $orange, $abort, &$quietMode )
+{
+    // -q / --quiet is the command's too (eZScript's standard option): a PHP command or cron part gets it
+    if ( $quietMode && $cmd['type'] !== 'shell' && !in_array( '-q', $forwardArgs, true ) && !in_array( '--quiet', $forwardArgs, true ) )
+        $forwardArgs[] = '--quiet';
+
+    // The name the command was called by (an alias too), for a command that shows more under an alias
+    // (exp:info and exp:about are exp:expfetch with more facts).
+    putenv( 'EXP_CONSOLE_COMMAND=' . ( $invokedAs !== null ? $invokedAs : $cmd['name'] ) );
+
+    if ( $cmd['type'] === 'cron' )
+    {
+        // Cron parts run via runcronjobs.php; the part name is appended last so
+        // any -s / --siteaccess flags in $forwardArgs are parsed first.
+        $runner = $rootDir . '/runcronjobs.php';
+        if ( !file_exists( $runner ) )
+            $abort( 'runcronjobs.php not found in project root.' );
+
+        $parts = array( escapeshellarg( $cmd['binary'] ), escapeshellarg( $runner ) );
+        foreach ( $forwardArgs as $arg )
+            $parts[] = escapeshellarg( $arg );
+        $parts[] = escapeshellarg( $cmd['part'] );
+    }
+    else
+    {
+        $scriptPath = $rootDir . '/' . $cmd['path'];
+
+        if ( !file_exists( $scriptPath ) )
+            $abort( 'Script not found: ' . $cmd['path'] );
+
+        if ( $cmd['type'] === 'php' )
+        {
+            $parts = array( escapeshellarg( $cmd['binary'] ), escapeshellarg( $scriptPath ) );
+        }
+        else
+        {
+            if ( !is_executable( $scriptPath ) ) chmod( $scriptPath, eZFile::executableMode( 0755 ) );
+            $parts = array( escapeshellarg( $cmd['binary'] ), escapeshellarg( $scriptPath ) );
+        }
+
+        foreach ( $forwardArgs as $arg )
+            $parts[] = escapeshellarg( $arg );
+    }
+
+    // help <command>: say what the command is before its own help text follows
+    if ( $forwardArgs === array( '--help' ) )
+    {
+        $full = isset( $cmd['description_full'] ) ? $cmd['description_full'] : ( isset( $cmd['description'] ) ? $cmd['description'] : '' );
+        if ( $full !== '' )
+            fwrite( STDERR, "\n  " . $cmd['name'] . ': ' . $full . "\n" );
+    }
+
+    // Dispatch notice to stderr — never corrupts piped stdout; none with -q
+    if ( !$quietMode )
+    fwrite( STDERR,
+        "\n  " . $gray( '▶' )
+      . '  ' . $dim( 'running' ) . ' '
+      . $orange( $cmd['name'] ) . '  '
+      . $dim( '→  ' . $cmd['path'] )
+      . "\n\n"
+    );
+
+    // Use proc_open() with inherited file descriptors instead of passthru().
+    //
+    // passthru() internally connects the child process's stdout to a pipe, so
+    // posix_isatty(STDOUT) inside the sub-script returns false and ANSI colors
+    // are suppressed.  By passing the actual STDIN / STDOUT / STDERR resources
+    // the child inherits the parent's real TTY file descriptors and color
+    // detection works correctly.
+    $proc = proc_open(
+        implode( ' ', $parts ),
+        array( 0 => STDIN, 1 => STDOUT, 2 => STDERR ),
+        $pipes   // will be empty — all I/O goes directly through inherited FDs
+    );
+
+    if ( $proc === false )
+        $abort( 'Failed to launch sub-script: ' . $cmd['path'] );
+
+    $exitCode = proc_close( $proc );
+    exit( (int) $exitCode );
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Argument parsing — inspect $argv before any routing
+// ══════════════════════════════════════════════════════════════════════════════
+
+$rawArgs = array_slice( $argv, 1 );
+
+// ── --version, -v, --about, --copyright ... ─────────────────────────────────
+// GNU style, like every Exponential Velocity program. Only before the command
+// name: after it the options are the command's, and -v is eZScript's verbose.
+$aboutFlags = array( '--version', '-version', '-v', '-V', '--about', '-about', '--copyright', '-copyright' );
+$leading = array();
+foreach ( $rawArgs as $arg )
+{
+    if ( $arg === '' || $arg[0] !== '-' || $arg === '--' )
+        break;
+    $leading[] = $arg;
+}
+if ( array_intersect( $aboutFlags, $leading ) )
+{
+    $row = function ( $label, $value ) { return sprintf( "  %-13s %s\n", $label . ':', $value ); };
+    $git = function ( $args ) use ( $rootDir ) {
+        return is_dir( $rootDir . '/.git' ) && function_exists( 'shell_exec' )
+             ? trim( (string)@shell_exec( 'TZ=UTC git -C ' . escapeshellarg( $rootDir ) . ' ' . $args . ' 2>/dev/null' ) ) : '';
+    };
+    $commit = $git( 'rev-parse --short HEAD' );
+    $commitDate = $commit !== '' ? $git( "log -1 --format=%cd --date=format-local:'%Y-%m-%d %H:%M:%S'" ) : '';
+    // The web server that comes with it, when installed with Composer.
+    // The engine answers for itself (Q_WebServer_About, what its --version says).
+    $velocity = 'not installed';
+    $velocityDir = $rootDir . '/vendor/se7enxweb/exponential-velocity';
+    if ( is_file( $velocityDir . '/src/Q/WebServer/About.php' ) )
+    {
+        require_once $velocityDir . '/src/Q/WebServer/About.php';
+        list( $vcVersion, $vcBuild ) = Q_WebServer_About::version( $velocityDir );
+        $velocity = 'Exponential Velocity ' . $vcVersion . ( $vcBuild !== 'source' ? '+' . $vcBuild : '' ) . ' (exp:velocity)';
+    }
+    elseif ( class_exists( '\Composer\InstalledVersions' ) && \Composer\InstalledVersions::isInstalled( 'se7enxweb/exponential-velocity' ) )
+    {
+        $velocity = 'Exponential Velocity ' . \Composer\InstalledVersions::getPrettyVersion( 'se7enxweb/exponential-velocity' ) . ' (exp:velocity)';
+    }
+    $extensions = is_dir( $rootDir . '/extension' ) ? count( glob( $rootDir . '/extension/*', GLOB_ONLYDIR ) ) : 0;
+
+    echo 'console (Exponential) ' . ExponentialSDK::version() . "\n"
+       . wordwrap( 'Exponential is an open source content management system and application platform in PHP. '
+                 . 'The console finds and runs every command of an installation -- its kernel scripts, '
+                 . 'shell scripts and the scripts of its extensions -- as exp:, shell:, bin: and ext: commands.', 78 ) . "\n\n"
+       . $row( 'Program', 'console -- ' . EXP_CONSOLE_NAME . ' ' . EXP_CONSOLE_VERSION . ', the command console of an installation' )
+       . $row( 'Version', 'Exponential ' . ExponentialSDK::version() . ' (' . ExponentialSDK::alias() . ' line)' )
+       . $row( 'Build', $commit !== '' ? $commit . ( $commitDate !== '' ? ', ' . $commitDate . ' UTC (commit)' : '' ) : 'not a git checkout' )
+       . $row( 'Installation', $rootDir . ', ' . $extensions . ' extensions' )
+       . $row( 'Web server', $velocity )
+       . $row( 'PHP', PHP_VERSION . ' (' . PHP_SAPI . ', ' . ( PHP_ZTS ? 'thread-safe' : 'non-thread-safe' ) . ', ' . ( PHP_INT_SIZE * 8 ) . '-bit)' )
+       . $row( 'System', php_uname( 's' ) . ' ' . php_uname( 'r' ) . ' ' . php_uname( 'm' ) )
+       . $row( 'Home page', 'https://github.com/se7enxweb/exponential' )
+       . "\n"
+       . "Exponential Copyright © 1998-2026 Exponential Foundation and 7x\n"
+       . "Originally developed by eZ Systems AS, 1999-2014 (http://ez.no).\n"
+       . "License GPLv2: GNU GPL version 2 <https://www.gnu.org/licenses/old-licenses/gpl-2.0.html>;\n"
+       . "the full text is in the LICENSE file of the installation.\n"
+       . "This is free software: you are free to change and redistribute it.\n"
+       . "There is NO WARRANTY, to the extent permitted by law.\n\n"
+       . "Written by the Exponential Foundation and 7x (se7enx.com).\n";
+    exit( 0 );
+}
+
+// Strip console-level flags; keep everything else for routing
+$quietMode    = false;
+$filteredArgs = array();
+
+// Only before a "--": the words after it belong to a command the called one
+// runs elsewhere (exp:host:run web -- exp:cache status -q), and are kept as given.
+$afterSeparator = false;
+foreach ( $rawArgs as $arg )
+{
+    if ( $arg === '--' )
+        $afterSeparator = true;
+    if ( !$afterSeparator && ( $arg === '--quiet' || $arg === '-q' ) ) { $quietMode = true; continue; }
+    $filteredArgs[] = $arg;
+}
+
+// ── No arguments → show command listing ───────────────────────────────────────
+if ( empty( $filteredArgs ) )
+{
+    $listCommands();
+    exit( 0 );
+}
+
+$commandInput = $filteredArgs[0];
+$forwardArgs  = array_slice( $filteredArgs, 1 );
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Routing
+// ══════════════════════════════════════════════════════════════════════════════
+
+// ── --help / -h ───────────────────────────────────────────────────────────────
+//  Bare --help/--h → show listing.
+//  With a target (./console --help exp:preload) → forward --help to sub-script.
+if ( $commandInput === '--help' || $commandInput === '-h' )
+{
+    if ( !empty( $forwardArgs ) && isset( $forwardArgs[0][0] ) && $forwardArgs[0][0] !== '-' )
+    {
+        $commandInput = $forwardArgs[0];
+        $forwardArgs  = array( '--help' );
+        // fall through to command lookup
+    }
+    else
+    {
+        $listCommands();
+        exit( 0 );
+    }
+}
+
+// ── crontab:list / crontab:edit ──────────────────────────────────────────────
+if ( $commandInput === 'crontab:list' )
+{
+    $showBanner();
+    $section( 'crontab — System Crontab' );
+    $out( '' );
+    $crontabOutput = shell_exec( 'crontab -l 2>&1' );
+    if ( $crontabOutput === null || trim( $crontabOutput ) === '' )
+        $out( $dim( '  (no crontab entries found for the current user)' ) );
+    else
+        foreach ( explode( "\n", rtrim( $crontabOutput ) ) as $line )
+            $out( '  ' . ( strpos( $line, '#' ) === 0 ? $dim( $line ) : $line ) );
+    $out( '' );
+    exit( 0 );
+}
+
+if ( $commandInput === 'crontab:edit' )
+{
+    $editor = getenv( 'EDITOR' ) ?: getenv( 'VISUAL' ) ?: 'vi';
+    fwrite( STDERR,
+        "\n  " . $gray( '▶' )
+      . '  ' . $dim( 'opening crontab with' ) . ' ' . $orange( $editor )
+      . "\n\n"
+    );
+    // crontab -e respects $EDITOR / $VISUAL automatically and provides a
+    // proper temp-file edit loop — the simplest and most portable approach.
+    $proc = proc_open(
+        'crontab -e',
+        array( 0 => STDIN, 1 => STDOUT, 2 => STDERR ),
+        $pipes
+    );
+    $exitCode = ( $proc !== false ) ? proc_close( $proc ) : 1;
+    exit( (int) $exitCode );
+}
+
+// ── list ──────────────────────────────────────────────────────────────────────
+if ( $commandInput === 'list' )
+{
+    $nsArg = isset( $forwardArgs[0] ) ? ltrim( $forwardArgs[0], '-' ) : null;
+    $listCommands( $nsArg ?: null );
+    exit( 0 );
+}
+
+// ── help ──────────────────────────────────────────────────────────────────────
+if ( $commandInput === 'help' )
+{
+    if ( empty( $forwardArgs ) )
+    {
+        $listCommands();
+        exit( 0 );
+    }
+    $commandInput = $forwardArgs[0];
+    $forwardArgs  = array( '--help' );
+    // fall through to command lookup
+}
+
+// ── Command registry lookup ───────────────────────────────────────────────────
+$allCommands = $discoverCommands();
+
+// Alias map (alias => real command name), from each script's @alias tags.
+// A real command always wins over an alias that happens to share its name.
+$aliasMap = array();
+foreach ( $allCommands as $realName => $cmd )
+    if ( !empty( $cmd['aliases'] ) )
+        foreach ( $cmd['aliases'] as $alias )
+            if ( !isset( $allCommands[ $alias ] ) && !isset( $aliasMap[ $alias ] ) )
+                $aliasMap[ $alias ] = $realName;
+
+if ( isset( $allCommands[ $commandInput ] ) )
+    $runCommand( $allCommands[ $commandInput ], $forwardArgs );
+
+if ( isset( $aliasMap[ $commandInput ] ) )
+    $runCommand( $allCommands[ $aliasMap[ $commandInput ] ], $forwardArgs, $commandInput );
+
+// ── Bare-name shortcut — try exp: → shell: → bin: (no colon in input) ─────────
+if ( strpos( $commandInput, ':' ) === false )
+{
+    foreach ( array( 'exp:', 'shell:', 'bin:' ) as $prefix )
+    {
+        $candidate = $prefix . $commandInput;
+        if ( isset( $allCommands[ $candidate ] ) )
+            $runCommand( $allCommands[ $candidate ], $forwardArgs );
+        if ( isset( $aliasMap[ $candidate ] ) )
+            $runCommand( $allCommands[ $aliasMap[ $candidate ] ], $forwardArgs, $candidate );
+    }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  Unknown command — fuzzy suggestion + error
+// ══════════════════════════════════════════════════════════════════════════════
+
+$suggestion = $findNearest( $commandInput, $allCommands + $aliasMap );
+
+$showBanner();
+
+fwrite( STDERR,
+    "\n  " . $bold( $red( ' UNKNOWN COMMAND ' ) ) . "\n\n"
+  . '  Command ' . $orange( '"' . $commandInput . '"' ) . " was not found.\n"
+);
+
+if ( $suggestion !== null )
+{
+    fwrite( STDERR,
+        "\n  " . $amber( 'Did you mean:' )
+      . '  '   . $green( $suggestion ) . "\n"
+      . "\n  " . $dim( '  ./bin/php/console ' . $suggestion )
+      . "\n"
+    );
+}
+
+fwrite( STDERR,
+    "\n  " . $dim( 'Run ' )
+  . $orange( './bin/php/console list' )
+  . $dim( ' to see all available commands.' )
+  . "\n\n"
+);
+
+exit( 1 );

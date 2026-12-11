@@ -2,6 +2,7 @@
 /**
  * File containing the eZStepSiteDetails class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -62,6 +63,11 @@ class eZStepSiteDetails extends eZStepInstaller
 
         $siteType['title'] = $this->Http->postVariable( 'eZSetup_site_templates_title' );
         $siteType['url'] = $this->Http->postVariable( 'eZSetup_site_templates_url' );
+        // the sender of the optional e-mail (mailpreferences.ini [FooterSettings]); both may stay empty
+        $siteType['organisation_name'] = $this->Http->hasPostVariable( 'eZSetup_site_templates_organisation_name' )
+                                       ? trim( (string)$this->Http->postVariable( 'eZSetup_site_templates_organisation_name' ) ) : '';
+        $siteType['organisation_address'] = $this->Http->hasPostVariable( 'eZSetup_site_templates_organisation_address' )
+                                          ? trim( (string)$this->Http->postVariable( 'eZSetup_site_templates_organisation_address' ) ) : '';
 
         $error = false;
         $userPath = $this->Http->postVariable( 'eZSetup_site_templates_value' );
@@ -115,6 +121,27 @@ class eZStepSiteDetails extends eZStepInstaller
 
         $siteAccessValues[$siteType['admin_access_type_value']] = 1;
 
+        // Editor siteaccess: required, like the admin one
+        $editorPath = $this->Http->hasPostVariable( 'eZSetup_site_templates_editor_value' )
+                    ? trim( (string)$this->Http->postVariable( 'eZSetup_site_templates_editor_value' ) ) : '';
+        if ( isset( $siteAccessValues[$editorPath] ) or !preg_match( $regexp, $editorPath ) ) // check for equal site access values
+        {
+            $this->Error[0] = self::SITE_ACCESS_ILLEGAL;
+            /* Check for valid host name */
+            $editorPath = ( ( $siteType['access_type'] == 'hostname' ) and ( strpos( $editorPath, '_' ) !== false ) ) ? strtr( $editorPath, '_', '-' ) : $editorPath;
+            $error = true;
+        }
+
+        $siteType['editor_access_type_value'] = $editorPath;
+        if ( $siteType['editor_access_type_value'] == '' )
+        {
+            $this->Error[0] = self::SITE_ACCESS_ILLEGAL;
+            $this->storeSiteType( $siteType );
+            return false;
+        }
+
+        $siteAccessValues[$siteType['editor_access_type_value']] = 1;
+
         $siteType['database'] = $this->Http->postVariable( 'eZSetup_site_templates_database' );
 
         if ( isset( $chosenDatabases[$siteType['database']] ) )
@@ -140,6 +167,9 @@ class eZStepSiteDetails extends eZStepInstaller
             $this->storeSiteType( $siteType );
             $this->Error[0] = array( 'type' => 'db',
                                             'error_code' => $result['error_code'] );
+            $dbInfo = $this->PersistenceList['database_info'];
+            $dbLog = "eZStepSiteDetails: database requirement check failed (error code {$result['error_code']}) for site '{$siteType['database']}', server '{$dbInfo['server']}', user '{$dbInfo['user']}', db '{$dbInfo['dbname']}' (type '{$dbInfo['type']}')";
+            eZLog::write( $dbLog, 'setup.log' );
             return false;
         }
         // Store charset if found
@@ -154,10 +184,11 @@ class eZStepSiteDetails extends eZStepInstaller
 
         $dbError = false;
         $demoDataResult = true;
-        if ( $dbStatus['connected'] )
+        if ( $dbStatus['connected'] && $db instanceof eZDBInterface )
         {
 
-            if ( count( $db->eZTableList() ) != 0 )
+            $this->TableCount = count( $db->eZTableList() );
+            if ( $this->TableCount != 0 )
             {
                 if ( $this->Http->hasPostVariable( 'eZSetup_site_templates_existing_database' ) &&
                      $this->Http->postVariable( 'eZSetup_site_templates_existing_database' ) != eZStepInstaller::DB_DATA_CHOOSE )
@@ -196,6 +227,10 @@ class eZStepSiteDetails extends eZStepInstaller
             if ( !$siteType['title'] )
                 $siteType['title'] = $siteType['name'];
 
+            // kickstart.ini [site_details] OrganisationName, OrganisationAddress (the address may use \n)
+            $siteType['organisation_name'] = isset( $data['OrganisationName'] ) ? trim( (string)$data['OrganisationName'] ) : '';
+            $siteType['organisation_address'] = isset( $data['OrganisationAddress'] ) ? str_replace( '\n', "\n", trim( (string)$data['OrganisationAddress'] ) ) : '';
+
             $siteType['url'] = isset( $data['URL'] ) ? $data['URL'] : false;
             if ( strlen( $siteType['url'] ) == 0 )
                 $siteType['url'] = 'http://' . eZSys::hostName() . eZSys::indexDir( false );
@@ -215,6 +250,10 @@ class eZStepSiteDetails extends eZStepInstaller
                         $siteType['admin_access_type_value'] = $data['AdminAccessPort'];
                     else
                         $siteType['admin_access_type_value'] = $portCounter++;
+
+                    // never the public or admin port: with AccessPort given, $portCounter is still 8080 here
+                    $siteType['editor_access_type_value'] = isset( $data['EditorAccessPort'] ) ? $data['EditorAccessPort']
+                        : eZStepSiteAccess::distinctEditorAccessValue( 'port', $siteType['access_type_value'], $siteType['admin_access_type_value'] );
                 }
                 break;
 
@@ -229,6 +268,10 @@ class eZStepSiteDetails extends eZStepInstaller
                         $siteType['admin_access_type_value'] = $data['AdminAccessHostname'];
                     else
                         $siteType['admin_access_type_value'] = $siteType['identifier'] . '-admin.' . eZSys::hostName();
+
+                    // edit.<public host>, not edit.<the host the setup runs on> (localhost on the command line)
+                    $siteType['editor_access_type_value'] = isset( $data['EditorAccessHostname'] ) ? $data['EditorAccessHostname']
+                        : eZStepSiteAccess::distinctEditorAccessValue( 'hostname', $siteType['access_type_value'], $siteType['admin_access_type_value'] );
                 }
                 break;
 
@@ -245,6 +288,9 @@ class eZStepSiteDetails extends eZStepInstaller
                         $siteType['admin_access_type_value'] = $data['AdminAccess'];
                     else
                         $siteType['admin_access_type_value'] = $siteType['identifier'] . '_admin';
+
+                    $siteType['editor_access_type_value'] = isset( $data['EditorAccess'] ) ? $data['EditorAccess']
+                        : eZStepSiteAccess::distinctEditorAccessValue( 'url', $siteType['access_type_value'], $siteType['admin_access_type_value'] );
                 }
                 break;
             }
@@ -295,8 +341,26 @@ class eZStepSiteDetails extends eZStepInstaller
         $dbServer = $databaseInfo['server'];
         $dbPort = $databaseInfo['port'];
 
-        if ( $databaseInfo['info']['type'] == 'mysqli' )
-            $dbName = 'mysql';
+        // SQLite: the database is the file chosen on the Database page, and
+        // nothing has to be opened to know it. The page asks for a file name
+        // (it may be a new one); the files already there are shown beside it.
+        if ( $databaseInfo['info']['type'] == 'sqlite3' || eZStepInstaller::libSQLEmbedded( $databaseInfo ) )
+        {
+            $this->PersistenceList['database_info']['database'] = $databaseInfo['dbname'];
+            $this->PersistenceList['database_info_available'] = array( $databaseInfo['dbname'] );
+            return false; // Always show site details
+        }
+
+        // For MySQL/MariaDB, always prefer the explicitly typed database name.
+        // Falling back to the 'mysql' system database requires root/DBA privileges
+        // and breaks on shared hosting where the application user only has access
+        // to their own database. If no name is provided, we leave the database
+        // parameter empty so we connect to the server without selecting a DB.
+        if ( eZSetupIsMySQLFamily( $databaseInfo['info']['type'] ) )
+        {
+            $explicitName = isset( $databaseInfo['dbname'] ) ? trim( $databaseInfo['dbname'] ) : '';
+            $dbName = $explicitName !== '' ? $explicitName : '';
+        }
         else
             $dbName = isset( $databaseInfo['dbname'] ) ? $databaseInfo['dbname'] : $databaseInfo['database'];
 
@@ -314,21 +378,86 @@ class eZStepSiteDetails extends eZStepInstaller
                                'database' => $dbName,
                                'charset' => $dbCharset );
 
-        // PostgreSQL requires us to specify database name.
-        // We use template1 here since it exists on all PostgreSQL installations.
-        if( $databaseInfo['info']['type'] == 'pgsql' )
-            $dbParameters['database'] = 'template1';
+        // PostgreSQL requires us to specify a database name: the one typed on
+        // the database page, as for MySQL. Only without one is template1 (it
+        // exists on all PostgreSQL installations) opened to list the databases,
+        // and the list is then offered. Listing them otherwise put the server's
+        // first database in the field, not the one that was typed.
+        if( eZSetupDatabaseFamily( $databaseInfo['info']['type'] ) == 'pgsql' )
+        {
+            $explicitName = isset( $databaseInfo['dbname'] ) ? trim( (string)$databaseInfo['dbname'] ) : '';
+            $dbParameters['database'] = $explicitName !== '' ? $explicitName : 'template1';
+        }
 
-        if( $dbParameters['database'] != '' && $databaseInfo['info']['type'] == 'sqlite3' )
+        if( $dbParameters['database'] != '' && ( $databaseInfo['info']['type'] == 'sqlite3' || eZStepInstaller::libSQLEmbedded( $databaseInfo ) ) )
             $dbParameters['database'] = $dbName;
 
         $this->PersistenceList['database_info']['database'] = $dbParameters['database'];
+        if ( !empty( $databaseInfo['mysqlwire'] ) )
+            $dbParameters['mysqlwire'] = $databaseInfo['mysqlwire'];
+        if ( !empty( $databaseInfo['sqlserver'] ) )
+            $dbParameters['sqlserver'] = $databaseInfo['sqlserver'];
+        if ( !empty( $databaseInfo['postgresql_wire'] ) )
+            $dbParameters['postgresql_wire'] = $databaseInfo['postgresql_wire'];
+        // a database over ODBC: its [ODBCSettings], the dialect first (expODBCDB::resolve())
+        if ( eZSetupODBCParameters( $databaseInfo ) )
+            $dbParameters['odbc'] = eZSetupODBCParameters( $databaseInfo );
 
-        $db = eZDB::instance( $dbDriver, $dbParameters, true );
-        $availDatabases = $db->availableDatabases();
-        if ( is_countable( $availDatabases ) && count( $availDatabases ) > 0 ) // login succeeded, and at least one database available
+        try
+        {
+            $db = eZDB::instance( $dbDriver, $dbParameters, true );
+        }
+        catch ( eZDBNoConnectionException $e )
+        {
+            // The server could not be reached at all. Leave the database list empty
+            // so the user can still edit the form and try again.
+            $this->PersistenceList['database_info_available'] = array();
+            eZLog::write( "eZStepSiteDetails: eZDBNoConnectionException for server '{$dbParameters['server']}', user '{$dbParameters['user']}', db '{$dbParameters['database']}': " . $e->getMessage(), 'setup.log' );
+            return false;
+        }
+        catch ( Exception $e )
+        {
+            // Any other connection error (e.g. ErrorException from a MySQLi warning)
+            // should not be fatal; log it and let the user correct the form.
+            $this->PersistenceList['database_info_available'] = array();
+            eZLog::write( "eZStepSiteDetails: unexpected exception for server '{$dbParameters['server']}', user '{$dbParameters['user']}', db '{$dbParameters['database']}': " . get_class( $e ) . ' - ' . $e->getMessage(), 'setup.log' );
+            return false;
+        }
+
+        // For MySQL/MariaDB, use the named database directly and skip the
+        // SHOW DATABASES call (which requires global privileges and may access
+        // the 'mysql' system database). This makes shared-hosting installs work.
+        if ( in_array( eZSetupDatabaseFamily( $databaseInfo['info']['type'] ), array( 'mysql', 'mysqli', 'pgsql' ) ) &&
+             isset( $databaseInfo['dbname'] ) && trim( $databaseInfo['dbname'] ) !== '' )
+        {
+            $this->PersistenceList['database_info_available'] = array( trim( $databaseInfo['dbname'] ) );
+            return false;
+        }
+
+        try
+        {
+            $availDatabases = $db->availableDatabases();
+        }
+        catch ( Exception $e )
+        {
+            $availDatabases = null;
+        }
+
+        if ( is_countable( $availDatabases ) && count( $availDatabases ) > 0 )
         {
             $this->PersistenceList['database_info_available'] = $availDatabases;
+        }
+        else if ( is_countable( $availDatabases ) && count( $availDatabases ) == 0 )
+        {
+            // The server returned an empty list of databases, but the connection
+            // succeeded. Provide an empty list so the template does not fail.
+            $this->PersistenceList['database_info_available'] = array();
+        }
+        else if ( $availDatabases === null && $db->isConnected() === true && !empty( $databaseInfo['dbname'] ) )
+        {
+            // SHOW DATABASES may be denied on shared hosting; fall back to the
+            // database name the user provided earlier.
+            $this->PersistenceList['database_info_available'] = array( $databaseInfo['dbname'] );
         }
 
         return false; // Always show site details
@@ -339,11 +468,18 @@ class eZStepSiteDetails extends eZStepInstaller
         $config = eZINI::instance( 'setup.ini' );
         $siteType = $this->chosenSiteType();
 
-        if( $this->PersistenceList['database_info']['type'] == 'sqlite3' )
-            $siteType['database'] = 'sqlite.db';
+        // SQLite: the file named on the Database page, unless this page was
+        // answered with another one already (shown again after an error)
+        // libSQL's embedded file mode the same: a file in var/storage/sqlite3
+        $isSQLite = $this->PersistenceList['database_info']['type'] == 'sqlite3' || eZStepInstaller::libSQLEmbedded( $this->PersistenceList['database_info'] );
+        $sqliteFileName = $isSQLite && trim( (string)$this->PersistenceList['database_info']['dbname'] ) !== ''
+                        ? $this->PersistenceList['database_info']['dbname']
+                        : eZStepInstaller::SQLITE_DEFAULT_FILE_NAME;
+        if ( $isSQLite && ( !isset( $siteType['database'] ) || trim( (string)$siteType['database'] ) === '' ) )
+            $siteType['database'] = $sqliteFileName;
 
-        $availableDatabaseList = false;
-        if ( isset( $this->PersistenceList['database_info_available'] ) )
+        $availableDatabaseList = array();
+        if ( isset( $this->PersistenceList['database_info_available'] ) && is_array( $this->PersistenceList['database_info_available'] ) )
         {
             $availableDatabaseList = $this->PersistenceList['database_info_available'];
         }
@@ -352,12 +488,16 @@ class eZStepSiteDetails extends eZStepInstaller
 
         if ( !isset( $siteType['title'] ) )
             $siteType['title'] = $siteType['name'];
+        // a wizard started before the editor siteaccess existed has no value yet
+        if ( !isset( $siteType['editor_access_type_value'] ) || trim( (string)$siteType['editor_access_type_value'] ) === '' )
+            $siteType['editor_access_type_value'] = eZStepSiteAccess::editorAccessValueFor( $siteType );
         $siteType['errors'] = array();
 
-        if( $_SERVER['HTTPS'] === 'on' )
-            $siteType['url'] = 'https://' . eZSys::hostName() . eZSys::indexDir( false );
-        else
-            $siteType['url'] = 'http://' . eZSys::hostName() . eZSys::indexDir( false );
+        // The wizard's forms post to index.php by name, so indexDir() named it
+        // too and every site got SiteURL=<host>/index.php (and canonical links
+        // with /index.php/ in them). The site is served with URL rewriting (the
+        // shipped .htaccess, Velocity), as the kickstarter's default assumes.
+        $siteType['url'] = ( eZSys::isSSLNow() ? 'https://' : 'http://' ) . eZSys::hostName() . eZSys::wwwDir();
 
         if ( !isset( $siteType['site_access_illegal'] ) )
             $siteType['site_access_illegal'] = false;
@@ -367,11 +507,15 @@ class eZStepSiteDetails extends eZStepInstaller
             $siteType['db_not_empty'] = 0;
         if ( !isset( $siteType['database'] ) )
         {
-            if ( is_array( $databaseList ) )
+            if ( is_array( $databaseList ) && count( $databaseList ) > 0 )
             {
                 $matchedDBName = false;
-                // First try database name match
-                foreach ( $databaseList as $databaseName )
+                // First the database typed on the database page, when it is offered
+                $typedName = isset( $this->PersistenceList['database_info']['dbname'] ) ? trim( (string)$this->PersistenceList['database_info']['dbname'] ) : '';
+                if ( $typedName !== '' && in_array( $typedName, $databaseList ) )
+                    $matchedDBName = $typedName;
+                // Then a database named like the site
+                foreach ( $matchedDBName ? array() : $databaseList as $databaseName )
                 {
                     $dbName = trim( strtolower( $databaseName ) );
                     $identifier = trim( strtolower( $siteType['identifier'] ) );
@@ -448,14 +592,23 @@ class eZStepSiteDetails extends eZStepInstaller
         }
         $this->storeSiteType( $siteType );
 
-        if ( $this->PersistenceList['database_info']['type'] == 'sqlite3' )
+        $sqliteFiles = array();
+        if ( $isSQLite )
         {
-            $this->Tpl->setVariable( 'database_default', 'sqlite.db' );
+            $this->Tpl->setVariable( 'database_default', $sqliteFileName );
+            // A name to type, which may be a new file: no drop-down of the
+            // files there are, which offered only those
+            $availableDatabaseList = array();
+            $sqliteFiles = eZSQLite3DB::availableDatabasesIn( eZSQLite3DB::STORAGE_DIRECTORY );
         }
         else
         {
             $this->Tpl->setVariable( 'database_default', $config->variable( 'DatabaseSettings', 'DefaultName' ) );
         }
+        $this->Tpl->setVariable( 'database_is_file', $isSQLite );
+        $this->Tpl->setVariable( 'database_directory', eZSQLite3DB::STORAGE_DIRECTORY );
+        $this->Tpl->setVariable( 'database_files', $sqliteFiles );
+        $this->Tpl->setVariable( 'database_table_count', $this->TableCount );
 
         $this->Tpl->setVariable( 'database_available', $availableDatabaseList );
         $this->Tpl->setVariable( 'site_type', $siteType );
@@ -471,6 +624,8 @@ class eZStepSiteDetails extends eZStepInstaller
     }
 
     public $Error = array();
+    // Tables in the chosen database, counted when this page was answered
+    public $TableCount = 0;
 }
 
 ?>

@@ -148,6 +148,15 @@ CREATE SEQUENCE ezcontentbrowsebookmark_id_seq
 
 
 
+CREATE SEQUENCE expbookmark_folder_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
 
 
 
@@ -746,6 +755,132 @@ CREATE SEQUENCE ezprest_clients_id_seq
 
 
 
+CREATE SEQUENCE expapikey_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE exppasskey_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE exp_url_redirect_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE exp_urlmap_batch_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE exp_urlmap_batch_item_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE exp_transfer_run_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE exp_data_connection_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE exp_secret_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE exp_data_sync_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE exp_data_sync_conflict_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE exp_data_sync_link_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE expuser_session_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE expuser_audit_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
+CREATE SEQUENCE exphelp_feedback_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
+
 
 
 
@@ -838,6 +973,15 @@ CREATE SEQUENCE ezrss_export_item_id_seq
 
 
 
+
+
+
+CREATE SEQUENCE ezrss_export_opml_item_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
 
 
 
@@ -1434,7 +1578,36 @@ CREATE TABLE ezcontentbrowsebookmark (
     id integer DEFAULT nextval('ezcontentbrowsebookmark_id_seq'::text) NOT NULL,
     name character varying(255) DEFAULT ''::character varying NOT NULL,
     node_id integer DEFAULT 0 NOT NULL,
+    user_id integer DEFAULT 0 NOT NULL,
+    folder_id integer DEFAULT 0 NOT NULL,
+    priority integer DEFAULT 0 NOT NULL
+);
+
+
+
+CREATE TABLE expbookmark_folder (
+    created integer DEFAULT 0 NOT NULL,
+    id integer DEFAULT nextval('expbookmark_folder_id_seq'::text) NOT NULL,
+    name character varying(255) DEFAULT ''::character varying NOT NULL,
+    parent_id integer DEFAULT 0 NOT NULL,
+    priority integer DEFAULT 0 NOT NULL,
     user_id integer DEFAULT 0 NOT NULL
+);
+
+
+
+
+
+
+
+CREATE TABLE expbookmark_view (
+    bookmark_id integer DEFAULT 0 NOT NULL,
+    created integer DEFAULT 0 NOT NULL,
+    module_name character varying(100) DEFAULT ''::character varying NOT NULL,
+    module_uri text,
+    user_id integer DEFAULT 0 NOT NULL,
+    view_name character varying(100) DEFAULT ''::character varying NOT NULL,
+    view_parameters text
 );
 
 
@@ -1651,7 +1824,9 @@ CREATE TABLE ezcontentobject_trash (
     remote_id character varying(100) DEFAULT ''::character varying NOT NULL,
     sort_field integer DEFAULT 1,
     sort_order integer DEFAULT 1,
-    trashed integer DEFAULT 0 NOT NULL
+    trashed integer DEFAULT 0 NOT NULL,
+    trashed_by integer DEFAULT 0 NOT NULL,
+    trashed_via character varying(100) DEFAULT ''::character varying NOT NULL
 );
 
 
@@ -2092,6 +2267,7 @@ CREATE TABLE ezorder (
     is_temporary integer DEFAULT 1 NOT NULL,
     order_nr integer DEFAULT 0 NOT NULL,
     productcollection_id integer DEFAULT 0 NOT NULL,
+    siteaccess character varying(255) DEFAULT ''::character varying NOT NULL,
     status_id integer DEFAULT 0,
     status_modified integer DEFAULT 0,
     status_modifier_id integer DEFAULT 0,
@@ -2189,11 +2365,13 @@ CREATE TABLE ezpdf_export (
     creator_id integer,
     export_classes character varying(255),
     export_structure character varying(255),
+    footer_text character varying(255) DEFAULT ''::character varying NOT NULL,
     id integer DEFAULT nextval('ezpdf_export_id_seq'::text) NOT NULL,
     intro_text text,
     modified integer,
     modifier_id integer,
     pdf_filename character varying(255),
+    show_footer integer DEFAULT 1 NOT NULL,
     show_frontpage integer,
     site_access character varying(255),
     source_node_id integer,
@@ -2275,6 +2453,8 @@ CREATE TABLE ezpreferences (
 
 CREATE TABLE ezprest_authcode (
     client_id character varying(200) DEFAULT ''::character varying NOT NULL,
+    code_challenge character varying(128),
+    code_challenge_method character varying(10),
     expirytime bigint DEFAULT '0' NOT NULL,
     id character varying(200) DEFAULT ''::character varying NOT NULL,
     scope character varying(200),
@@ -2326,6 +2506,444 @@ CREATE TABLE ezprest_token (
     refresh_token character varying(200) DEFAULT ''::character varying NOT NULL,
     scope character varying(200),
     user_id integer DEFAULT 0 NOT NULL
+);
+
+
+
+CREATE TABLE expapikey (
+    created integer DEFAULT 0 NOT NULL,
+    created_by integer DEFAULT 0 NOT NULL,
+    expires integer DEFAULT 0 NOT NULL,
+    id integer DEFAULT nextval('expapikey_id_seq'::text) NOT NULL,
+    key_prefix character varying(40) DEFAULT ''::character varying NOT NULL,
+    last_ip character varying(64) DEFAULT ''::character varying NOT NULL,
+    last_used integer DEFAULT 0 NOT NULL,
+    name character varying(255) DEFAULT ''::character varying NOT NULL,
+    revoked integer DEFAULT 0 NOT NULL,
+    revoked_by integer DEFAULT 0 NOT NULL,
+    salt character varying(64) DEFAULT ''::character varying NOT NULL,
+    scopes character varying(255) DEFAULT ''::character varying NOT NULL,
+    secret_hash character varying(128) DEFAULT ''::character varying NOT NULL,
+    user_id integer DEFAULT 0 NOT NULL
+);
+
+
+
+
+
+
+CREATE TABLE exppasskey (
+    aaguid character varying(36) DEFAULT ''::character varying NOT NULL,
+    algorithm integer DEFAULT 0 NOT NULL,
+    backup_eligible integer DEFAULT 0 NOT NULL,
+    backup_state integer DEFAULT 0 NOT NULL,
+    created integer DEFAULT 0 NOT NULL,
+    credential_hash character varying(64) DEFAULT ''::character varying NOT NULL,
+    credential_id text,
+    id integer DEFAULT nextval('exppasskey_id_seq'::text) NOT NULL,
+    last_ip character varying(64) DEFAULT ''::character varying NOT NULL,
+    last_used integer DEFAULT 0 NOT NULL,
+    name character varying(255) DEFAULT ''::character varying NOT NULL,
+    public_key text,
+    sign_count bigint DEFAULT 0 NOT NULL,
+    transports character varying(255) DEFAULT ''::character varying NOT NULL,
+    user_handle character varying(128) DEFAULT ''::character varying NOT NULL,
+    user_id integer DEFAULT 0 NOT NULL
+);
+
+
+
+
+
+
+CREATE TABLE exp_transfer_run (
+    bytes bigint DEFAULT 0 NOT NULL,
+    created integer DEFAULT 0 NOT NULL,
+    detail text,
+    detail_url character varying(255) DEFAULT ''::character varying NOT NULL,
+    direction character varying(10) DEFAULT ''::character varying NOT NULL,
+    duration integer DEFAULT 0 NOT NULL,
+    engine character varying(16) DEFAULT ''::character varying NOT NULL,
+    error character varying(255) DEFAULT ''::character varying NOT NULL,
+    file_ref character varying(255) DEFAULT ''::character varying NOT NULL,
+    finished integer DEFAULT 0 NOT NULL,
+    format character varying(32) DEFAULT ''::character varying NOT NULL,
+    id integer DEFAULT nextval('exp_transfer_run_id_seq'::text) NOT NULL,
+    job_ref character varying(64) DEFAULT ''::character varying NOT NULL,
+    kind character varying(20) DEFAULT ''::character varying NOT NULL,
+    modified integer DEFAULT 0 NOT NULL,
+    rows_done integer DEFAULT 0 NOT NULL,
+    rows_failed integer DEFAULT 0 NOT NULL,
+    rows_total integer DEFAULT 0 NOT NULL,
+    scope character varying(20) DEFAULT ''::character varying NOT NULL,
+    scope_ref character varying(255) DEFAULT ''::character varying NOT NULL,
+    siteaccess character varying(64) DEFAULT ''::character varying NOT NULL,
+    started integer DEFAULT 0 NOT NULL,
+    state character varying(16) DEFAULT ''::character varying NOT NULL,
+    title character varying(255) DEFAULT ''::character varying NOT NULL,
+    tool character varying(64) DEFAULT ''::character varying NOT NULL,
+    tool_ref character varying(64) DEFAULT ''::character varying NOT NULL,
+    user_id integer DEFAULT 0 NOT NULL
+);
+
+
+
+
+
+CREATE TABLE exp_data_connection (
+    created integer DEFAULT 0 NOT NULL,
+    creator_id integer DEFAULT 0 NOT NULL,
+    database_name character varying(255) DEFAULT ''::character varying NOT NULL,
+    description character varying(255) DEFAULT ''::character varying NOT NULL,
+    engine character varying(32) DEFAULT ''::character varying NOT NULL,
+    id integer DEFAULT nextval('exp_data_connection_id_seq'::text) NOT NULL,
+    identifier character varying(64) DEFAULT ''::character varying NOT NULL,
+    modified integer DEFAULT 0 NOT NULL,
+    modifier_id integer DEFAULT 0 NOT NULL,
+    name character varying(255) DEFAULT ''::character varying NOT NULL,
+    options text,
+    port integer DEFAULT 0 NOT NULL,
+    read_only integer DEFAULT 0 NOT NULL,
+    secret character varying(128) DEFAULT ''::character varying NOT NULL,
+    server character varying(255) DEFAULT ''::character varying NOT NULL,
+    user_name character varying(255) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+
+
+CREATE TABLE exp_secret (
+    ciphertext text,
+    created integer DEFAULT 0 NOT NULL,
+    creator_id integer DEFAULT 0 NOT NULL,
+    description character varying(255) DEFAULT ''::character varying NOT NULL,
+    id integer DEFAULT nextval('exp_secret_id_seq'::text) NOT NULL,
+    key_id character varying(16) DEFAULT ''::character varying NOT NULL,
+    modified integer DEFAULT 0 NOT NULL,
+    modifier_id integer DEFAULT 0 NOT NULL,
+    name character varying(128) DEFAULT ''::character varying NOT NULL,
+    scope character varying(64) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE exp_data_sync (
+    class_name character varying(128) DEFAULT ''::character varying NOT NULL,
+    conflict_rule character varying(16) DEFAULT ''::character varying NOT NULL,
+    content_class character varying(128) DEFAULT ''::character varying NOT NULL,
+    created integer DEFAULT 0 NOT NULL,
+    creator_id integer DEFAULT 0 NOT NULL,
+    direction character varying(16) DEFAULT ''::character varying NOT NULL,
+    id integer DEFAULT nextval('exp_data_sync_id_seq'::text) NOT NULL,
+    interval_seconds integer DEFAULT 0 NOT NULL,
+    key_columns character varying(255) DEFAULT ''::character varying NOT NULL,
+    last_run integer DEFAULT 0 NOT NULL,
+    last_run_id integer DEFAULT 0 NOT NULL,
+    map text,
+    modified integer DEFAULT 0 NOT NULL,
+    name character varying(255) DEFAULT ''::character varying NOT NULL,
+    next_run integer DEFAULT 0 NOT NULL,
+    options text,
+    run_mode character varying(16) DEFAULT ''::character varying NOT NULL,
+    state character varying(16) DEFAULT ''::character varying NOT NULL,
+    subtree_node_id integer DEFAULT 0 NOT NULL
+);
+
+
+
+CREATE TABLE exp_data_sync_conflict (
+    content_values text,
+    detected integer DEFAULT 0 NOT NULL,
+    id integer DEFAULT nextval('exp_data_sync_conflict_id_seq'::text) NOT NULL,
+    link_id integer DEFAULT 0 NOT NULL,
+    object_id integer DEFAULT 0 NOT NULL,
+    resolution character varying(16) DEFAULT ''::character varying NOT NULL,
+    resolved integer DEFAULT 0 NOT NULL,
+    resolver_id integer DEFAULT 0 NOT NULL,
+    row_key character varying(255) DEFAULT ''::character varying NOT NULL,
+    row_values text,
+    state character varying(16) DEFAULT ''::character varying NOT NULL,
+    sync_id integer DEFAULT 0 NOT NULL
+);
+
+
+
+CREATE TABLE exp_data_sync_link (
+    content_hash character varying(32) DEFAULT ''::character varying NOT NULL,
+    content_modified integer DEFAULT 0 NOT NULL,
+    id integer DEFAULT nextval('exp_data_sync_link_id_seq'::text) NOT NULL,
+    object_id integer DEFAULT 0 NOT NULL,
+    row_hash character varying(32) DEFAULT ''::character varying NOT NULL,
+    row_key character varying(255) DEFAULT ''::character varying NOT NULL,
+    row_modified integer DEFAULT 0 NOT NULL,
+    sync_id integer DEFAULT 0 NOT NULL,
+    synced integer DEFAULT 0 NOT NULL
+);
+
+
+
+CREATE TABLE expuser_session (
+    browser character varying(64) DEFAULT ''::character varying NOT NULL,
+    created integer DEFAULT 0 NOT NULL,
+    device_type character varying(16) DEFAULT ''::character varying NOT NULL,
+    end_reason character varying(32) DEFAULT ''::character varying NOT NULL,
+    ended integer DEFAULT 0 NOT NULL,
+    ended_by integer DEFAULT 0 NOT NULL,
+    first_ip character varying(64) DEFAULT ''::character varying NOT NULL,
+    id integer DEFAULT nextval('expuser_session_id_seq'::text) NOT NULL,
+    last_active integer DEFAULT 0 NOT NULL,
+    last_ip character varying(64) DEFAULT ''::character varying NOT NULL,
+    method character varying(32) DEFAULT ''::character varying NOT NULL,
+    os character varying(64) DEFAULT ''::character varying NOT NULL,
+    remember_until integer DEFAULT 0 NOT NULL,
+    siteaccess character varying(64) DEFAULT ''::character varying NOT NULL,
+    token_hash character varying(64) DEFAULT ''::character varying NOT NULL,
+    user_agent character varying(512) DEFAULT ''::character varying NOT NULL,
+    user_id integer DEFAULT 0 NOT NULL
+);
+
+
+
+CREATE TABLE expuser_session_info (
+    auth_detail character varying(32) DEFAULT ''::character varying NOT NULL,
+    country character varying(2) DEFAULT ''::character varying NOT NULL,
+    host character varying(255) DEFAULT ''::character varying NOT NULL,
+    location character varying(128) DEFAULT ''::character varying NOT NULL,
+    session_id integer DEFAULT 0 NOT NULL,
+    user_id integer DEFAULT 0 NOT NULL
+);
+
+
+
+CREATE TABLE expuser_audit (
+    actor_id integer DEFAULT 0 NOT NULL,
+    actor_login character varying(150) DEFAULT ''::character varying NOT NULL,
+    client_ip character varying(64) DEFAULT ''::character varying NOT NULL,
+    created integer DEFAULT 0 NOT NULL,
+    event_id character varying(26) DEFAULT ''::character varying NOT NULL,
+    event_name character varying(128) DEFAULT ''::character varying NOT NULL,
+    host character varying(255) DEFAULT ''::character varying NOT NULL,
+    id integer DEFAULT nextval('expuser_audit_id_seq'::text) NOT NULL,
+    module_view character varying(128) DEFAULT ''::character varying NOT NULL,
+    reason character varying(64) DEFAULT ''::character varying NOT NULL,
+    request_id character varying(40) DEFAULT ''::character varying NOT NULL,
+    result character varying(16) DEFAULT ''::character varying NOT NULL,
+    siteaccess character varying(64) DEFAULT ''::character varying NOT NULL,
+    target_id integer DEFAULT 0 NOT NULL,
+    target_login character varying(150) DEFAULT ''::character varying NOT NULL,
+    target_type character varying(16) DEFAULT ''::character varying NOT NULL,
+    time_ms bigint DEFAULT 0 NOT NULL,
+    value_after text,
+    value_before text
+);
+
+
+
+CREATE TABLE exp_migration (
+    caption_id character varying(150) DEFAULT ''::character varying NOT NULL,
+    checksum character varying(64) DEFAULT ''::character varying NOT NULL,
+    duration_ms integer DEFAULT 0 NOT NULL,
+    engine character varying(30) DEFAULT ''::character varying NOT NULL,
+    environment character varying(50) DEFAULT ''::character varying NOT NULL,
+    file_path character varying(255) DEFAULT ''::character varying NOT NULL,
+    finished_at integer DEFAULT 0 NOT NULL,
+    message character varying(1000) DEFAULT ''::character varying NOT NULL,
+    migration_id character varying(150) DEFAULT ''::character varying NOT NULL,
+    revision character varying(64) DEFAULT ''::character varying NOT NULL,
+    run_by character varying(150) DEFAULT ''::character varying NOT NULL,
+    run_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    source character varying(100) DEFAULT ''::character varying NOT NULL,
+    stage character varying(20) DEFAULT ''::character varying NOT NULL,
+    started_at integer DEFAULT 0 NOT NULL,
+    state character varying(20) DEFAULT ''::character varying NOT NULL,
+    "version" character varying(30) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE exp_static_page (
+    built_at integer DEFAULT 0 NOT NULL,
+    hash character varying(64) DEFAULT ''::character varying NOT NULL,
+    node_id integer DEFAULT 0 NOT NULL,
+    page_bytes integer DEFAULT 0 NOT NULL,
+    path character varying(255) DEFAULT ''::character varying NOT NULL,
+    stale integer DEFAULT 0 NOT NULL,
+    target character varying(50) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE exp_static_run (
+    added integer DEFAULT 0 NOT NULL,
+    bytes integer DEFAULT 0 NOT NULL,
+    changed integer DEFAULT 0 NOT NULL,
+    commit_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    files integer DEFAULT 0 NOT NULL,
+    finished_at integer DEFAULT 0 NOT NULL,
+    kind character varying(20) DEFAULT ''::character varying NOT NULL,
+    message character varying(1000) DEFAULT ''::character varying NOT NULL,
+    pages integer DEFAULT 0 NOT NULL,
+    push_state character varying(20) DEFAULT ''::character varying NOT NULL,
+    removed integer DEFAULT 0 NOT NULL,
+    run_by character varying(150) DEFAULT ''::character varying NOT NULL,
+    run_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    started_at integer DEFAULT 0 NOT NULL,
+    state character varying(20) DEFAULT ''::character varying NOT NULL,
+    tag_name character varying(150) DEFAULT ''::character varying NOT NULL,
+    target character varying(50) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE exp_migration_deploy (
+    deploy_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    finished_at integer DEFAULT 0 NOT NULL,
+    in_sync integer DEFAULT 0 NOT NULL,
+    message character varying(1000) DEFAULT ''::character varying NOT NULL,
+    mode character varying(20) DEFAULT ''::character varying NOT NULL,
+    next_stage integer DEFAULT 0 NOT NULL,
+    run_by character varying(150) DEFAULT ''::character varying NOT NULL,
+    stages integer DEFAULT 0 NOT NULL,
+    started_at integer DEFAULT 0 NOT NULL,
+    state character varying(20) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE exp_migration_deploy_host (
+    address character varying(255) DEFAULT ''::character varying NOT NULL,
+    applied integer DEFAULT 0 NOT NULL,
+    caption character varying(150) DEFAULT ''::character varying NOT NULL,
+    deploy_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    environment character varying(50) DEFAULT ''::character varying NOT NULL,
+    message character varying(1000) DEFAULT ''::character varying NOT NULL,
+    remote_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    stage integer DEFAULT 0 NOT NULL,
+    state character varying(20) DEFAULT ''::character varying NOT NULL,
+    transport character varying(20) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE exp_url_redirect (
+    batch_id integer DEFAULT 0 NOT NULL,
+    created integer DEFAULT 0 NOT NULL,
+    id integer DEFAULT nextval('exp_url_redirect_id_seq'::text) NOT NULL,
+    "language" character varying(20) DEFAULT ''::character varying NOT NULL,
+    modified integer DEFAULT 0 NOT NULL,
+    siteaccess character varying(100) DEFAULT ''::character varying NOT NULL,
+    source_key character varying(32) DEFAULT ''::character varying NOT NULL,
+    source_path character varying(1000) DEFAULT ''::character varying NOT NULL,
+    source_query character varying(1000) DEFAULT ''::character varying NOT NULL,
+    status integer DEFAULT 301 NOT NULL,
+    target character varying(2000) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE exp_urlmap_batch (
+    created integer DEFAULT 0 NOT NULL,
+    created_count integer DEFAULT 0 NOT NULL,
+    failed_count integer DEFAULT 0 NOT NULL,
+    format character varying(20) DEFAULT ''::character varying NOT NULL,
+    id integer DEFAULT nextval('exp_urlmap_batch_id_seq'::text) NOT NULL,
+    "language" character varying(20) DEFAULT ''::character varying NOT NULL,
+    on_conflict character varying(20) DEFAULT ''::character varying NOT NULL,
+    rows_total integer DEFAULT 0 NOT NULL,
+    siteaccess character varying(100) DEFAULT ''::character varying NOT NULL,
+    skipped_count integer DEFAULT 0 NOT NULL,
+    source_name character varying(255) DEFAULT ''::character varying NOT NULL,
+    state character varying(20) DEFAULT ''::character varying NOT NULL,
+    summary text,
+    undone integer DEFAULT 0 NOT NULL,
+    undone_by integer DEFAULT 0 NOT NULL,
+    updated_count integer DEFAULT 0 NOT NULL,
+    user_id integer DEFAULT 0 NOT NULL
+);
+
+
+
+CREATE TABLE exp_urlmap_batch_item (
+    "action" character varying(20) DEFAULT ''::character varying NOT NULL,
+    after_image text,
+    batch_id integer DEFAULT 0 NOT NULL,
+    before_image text,
+    id integer DEFAULT nextval('exp_urlmap_batch_item_id_seq'::text) NOT NULL,
+    kind character varying(30) DEFAULT ''::character varying NOT NULL,
+    line integer DEFAULT 0 NOT NULL,
+    old_url character varying(1000) DEFAULT ''::character varying NOT NULL,
+    seq integer DEFAULT 0 NOT NULL,
+    state character varying(20) DEFAULT ''::character varying NOT NULL,
+    target_key character varying(255) DEFAULT ''::character varying NOT NULL,
+    target_table character varying(50) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE exp_migration_run (
+    caption_post character varying(150) DEFAULT ''::character varying NOT NULL,
+    caption_pre character varying(150) DEFAULT ''::character varying NOT NULL,
+    commit_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    environment character varying(50) DEFAULT ''::character varying NOT NULL,
+    finished_at integer DEFAULT 0 NOT NULL,
+    log_file character varying(255) DEFAULT ''::character varying NOT NULL,
+    message character varying(1000) DEFAULT ''::character varying NOT NULL,
+    push_state character varying(20) DEFAULT ''::character varying NOT NULL,
+    run_by character varying(150) DEFAULT ''::character varying NOT NULL,
+    run_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    started_at integer DEFAULT 0 NOT NULL,
+    state character varying(20) DEFAULT ''::character varying NOT NULL,
+    tag_name character varying(150) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE exp_migration_recording (
+    environment character varying(50) DEFAULT ''::character varying NOT NULL,
+    event_count integer DEFAULT 0 NOT NULL,
+    kind character varying(20) DEFAULT ''::character varying NOT NULL,
+    label character varying(255) DEFAULT ''::character varying NOT NULL,
+    message character varying(1000) DEFAULT ''::character varying NOT NULL,
+    recording_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    started_at integer DEFAULT 0 NOT NULL,
+    state character varying(20) DEFAULT ''::character varying NOT NULL,
+    stopped_at integer DEFAULT 0 NOT NULL,
+    user_id integer DEFAULT 0 NOT NULL
+);
+
+
+
+CREATE TABLE exp_migration_recording_event (
+    actor_id integer DEFAULT 0 NOT NULL,
+    audit_name character varying(100) DEFAULT ''::character varying NOT NULL,
+    event_id character varying(32) DEFAULT ''::character varying NOT NULL,
+    payload text,
+    recorded_at integer DEFAULT 0 NOT NULL,
+    recording_id character varying(64) DEFAULT ''::character varying NOT NULL,
+    step_mode character varying(20) DEFAULT ''::character varying NOT NULL,
+    step_type character varying(50) DEFAULT ''::character varying NOT NULL,
+    subject character varying(255) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE exphelp_help_id (
+    help_id character varying(80) DEFAULT ''::character varying NOT NULL,
+    object_id integer DEFAULT 0 NOT NULL,
+    released integer DEFAULT 0 NOT NULL
+);
+
+
+
+CREATE TABLE exphelp_feedback (
+    created integer DEFAULT 0 NOT NULL,
+    help_id character varying(80) DEFAULT ''::character varying NOT NULL,
+    helpful integer DEFAULT 0 NOT NULL,
+    id integer DEFAULT nextval('exphelp_feedback_id_seq'::text) NOT NULL,
+    language character varying(20) DEFAULT ''::character varying NOT NULL,
+    object_id integer DEFAULT 0 NOT NULL,
+    reason character varying(32) DEFAULT ''::character varying NOT NULL
 );
 
 
@@ -2422,6 +3040,8 @@ CREATE TABLE ezrole (
 
 CREATE TABLE ezrss_export (
     access_url character varying(255),
+    opml_head text,
+    podcast_head text,
     active integer,
     created integer,
     creator_id integer,
@@ -2462,6 +3082,31 @@ CREATE TABLE ezrss_export_item (
 
 
 
+
+
+
+CREATE TABLE ezrss_export_opml_item (
+    id integer DEFAULT nextval('ezrss_export_opml_item_id_seq'::text) NOT NULL,
+    rssexport_id integer DEFAULT 0 NOT NULL,
+    parent_id integer DEFAULT 0 NOT NULL,
+    priority integer DEFAULT 0 NOT NULL,
+    target_export_id integer DEFAULT 0 NOT NULL,
+    source_node_id integer DEFAULT 0 NOT NULL,
+    subnodes integer DEFAULT 0 NOT NULL,
+    outline_type character varying(50) DEFAULT 'rss'::character varying,
+    outline_text character varying(255),
+    title character varying(255),
+    description character varying(255),
+    category character varying(255),
+    language character varying(50),
+    xml_url character varying(255),
+    html_url character varying(255),
+    url character varying(255),
+    is_comment integer DEFAULT 0 NOT NULL,
+    is_breakpoint integer DEFAULT 0 NOT NULL,
+    created integer DEFAULT 0 NOT NULL,
+    status integer DEFAULT 0 NOT NULL
+);
 
 
 
@@ -3073,6 +3718,27 @@ CREATE INDEX ezcontentbrowsebookmark_user ON ezcontentbrowsebookmark USING btree
 
 
 
+CREATE INDEX ezcontentbrowsebookmark_folder ON ezcontentbrowsebookmark USING btree (user_id, folder_id);
+
+
+
+CREATE INDEX expbookmark_folder_user ON expbookmark_folder USING btree (user_id, parent_id);
+
+
+
+
+CREATE INDEX expbookmark_view_module ON expbookmark_view USING btree (module_name, view_name);
+
+
+
+
+
+
+
+CREATE INDEX expbookmark_view_user ON expbookmark_view USING btree (user_id);
+
+
+
 
 
 
@@ -3134,6 +3800,10 @@ CREATE INDEX ezcontentobject_owner ON ezcontentobject USING btree (owner_id);
 
 
 CREATE INDEX ezcontentobject_pub ON ezcontentobject USING btree (published);
+
+
+
+CREATE INDEX ezcontentobject_modified ON ezcontentobject USING btree (modified);
 
 
 
@@ -3278,6 +3948,14 @@ CREATE INDEX ezcobj_trash_path ON ezcontentobject_trash USING btree (path_string
 
 
 CREATE INDEX ezcobj_trash_path_ident ON ezcontentobject_trash USING btree (path_identification_string);
+
+
+
+
+
+
+
+CREATE INDEX ezcobj_trash_trashed_by ON ezcontentobject_trash USING btree (trashed_by);
 
 
 
@@ -3705,6 +4383,161 @@ CREATE INDEX token_client_id ON ezprest_token USING btree (client_id);
 
 
 
+CREATE UNIQUE INDEX expapikey_prefix ON expapikey USING btree (key_prefix);
+
+
+
+CREATE INDEX expapikey_user ON expapikey USING btree (user_id);
+
+
+
+
+CREATE UNIQUE INDEX exppasskey_credential ON exppasskey USING btree (credential_hash);
+
+
+
+
+
+CREATE INDEX exppasskey_user ON exppasskey USING btree (user_id);
+
+
+
+CREATE INDEX exp_transfer_run_started ON exp_transfer_run USING btree (started);
+
+
+
+CREATE INDEX exp_transfer_run_tool ON exp_transfer_run USING btree (tool, started);
+
+
+
+CREATE INDEX exp_transfer_run_toolref ON exp_transfer_run USING btree (tool, tool_ref);
+
+
+
+CREATE INDEX exp_transfer_run_user ON exp_transfer_run USING btree (user_id);
+
+
+
+CREATE UNIQUE INDEX exp_data_connection_identifier ON exp_data_connection USING btree (identifier);
+
+
+
+CREATE UNIQUE INDEX exp_secret_name ON exp_secret USING btree (name);
+
+
+
+CREATE INDEX exp_secret_scope ON exp_secret USING btree (scope);
+
+
+
+CREATE INDEX exp_data_sync_mode ON exp_data_sync USING btree (run_mode, state);
+
+
+
+CREATE INDEX exp_data_sync_conflict_state ON exp_data_sync_conflict USING btree (sync_id, state);
+
+
+
+CREATE UNIQUE INDEX exp_data_sync_link_key ON exp_data_sync_link USING btree (sync_id, row_key);
+
+
+
+CREATE INDEX exp_data_sync_link_object ON exp_data_sync_link USING btree (sync_id, object_id);
+
+
+
+CREATE UNIQUE INDEX expuser_session_token ON expuser_session USING btree (token_hash);
+
+
+
+CREATE INDEX expuser_session_user ON expuser_session USING btree (user_id, ended);
+
+
+
+CREATE INDEX expuser_session_active ON expuser_session USING btree (ended, last_active);
+
+
+
+CREATE INDEX expuser_session_info_user ON expuser_session_info USING btree (user_id);
+
+
+
+CREATE UNIQUE INDEX expuser_audit_event ON expuser_audit USING btree (event_id);
+
+
+
+CREATE INDEX expuser_audit_target ON expuser_audit USING btree (target_id, created);
+
+
+
+CREATE INDEX expuser_audit_actor ON expuser_audit USING btree (actor_id, created);
+
+
+
+CREATE INDEX expuser_audit_name ON expuser_audit USING btree (event_name, created);
+
+
+
+CREATE INDEX expuser_audit_created ON expuser_audit USING btree (created);
+
+
+
+CREATE INDEX exphelp_help_id_object ON exphelp_help_id USING btree (object_id);
+
+
+
+CREATE INDEX exphelp_feedback_object ON exphelp_feedback USING btree (object_id, created);
+
+
+
+CREATE INDEX exphelp_feedback_created ON exphelp_feedback USING btree (created);
+
+
+
+CREATE INDEX exp_migration_run_id ON exp_migration USING btree (run_id);
+
+
+
+CREATE INDEX exp_static_page_node ON exp_static_page USING btree (node_id);
+
+
+
+CREATE INDEX exp_static_run_target ON exp_static_run USING btree (target, started_at);
+
+
+
+CREATE INDEX exp_url_redirect_batch ON exp_url_redirect USING btree (batch_id);
+
+
+
+CREATE INDEX exp_url_redirect_source ON exp_url_redirect USING btree (source_key);
+
+
+
+CREATE INDEX exp_urlmap_batch_created ON exp_urlmap_batch USING btree (created);
+
+
+
+CREATE INDEX exp_urlmap_batch_item_batch ON exp_urlmap_batch_item USING btree (batch_id, seq);
+
+
+
+CREATE INDEX exp_migration_run_started ON exp_migration_run USING btree (started_at);
+
+
+
+CREATE INDEX exp_migration_deploy_started ON exp_migration_deploy USING btree (started_at);
+
+
+
+CREATE INDEX exp_migration_deploy_host_remote ON exp_migration_deploy_host USING btree (remote_id);
+
+
+
+CREATE INDEX exp_migration_recording_state ON exp_migration_recording USING btree (state);
+
+
+
 
 
 
@@ -3734,6 +4567,8 @@ CREATE INDEX ezproductcollection_item_opt_item_id ON ezproductcollection_item_op
 
 
 CREATE INDEX ezrss_export_rsseid ON ezrss_export_item USING btree (rssexport_id);
+
+CREATE INDEX ezrss_export_opml_rsseid ON ezrss_export_opml_item USING btree (rssexport_id);
 
 
 
@@ -4013,7 +4848,7 @@ CREATE INDEX ezurlalias_ml_text_lang ON ezurlalias_ml USING btree (text, lang_ma
 
 
 
-CREATE INDEX ezuser_login ON ezuser USING btree (login);
+CREATE UNIQUE INDEX ezuser_login ON ezuser USING btree (login);
 
 
 
@@ -4242,6 +5077,17 @@ ALTER TABLE ONLY ezcontent_language
 
 ALTER TABLE ONLY ezcontentbrowsebookmark
     ADD CONSTRAINT ezcontentbrowsebookmark_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY expbookmark_folder
+    ADD CONSTRAINT expbookmark_folder_pkey PRIMARY KEY (id);
+
+
+
+
+ALTER TABLE ONLY expbookmark_view
+    ADD CONSTRAINT expbookmark_view_pkey PRIMARY KEY (bookmark_id);
 
 
 
@@ -4740,6 +5586,127 @@ ALTER TABLE ONLY ezprest_token
 
 
 
+ALTER TABLE ONLY expapikey
+    ADD CONSTRAINT expapikey_pkey PRIMARY KEY (id);
+
+
+
+
+ALTER TABLE ONLY exppasskey
+    ADD CONSTRAINT exppasskey_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY exp_transfer_run
+    ADD CONSTRAINT exp_transfer_run_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY exp_data_connection
+    ADD CONSTRAINT exp_data_connection_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY exp_secret
+    ADD CONSTRAINT exp_secret_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY exp_data_sync
+    ADD CONSTRAINT exp_data_sync_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY exp_data_sync_conflict
+    ADD CONSTRAINT exp_data_sync_conflict_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY exp_data_sync_link
+    ADD CONSTRAINT exp_data_sync_link_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY expuser_session
+    ADD CONSTRAINT expuser_session_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY expuser_session_info
+    ADD CONSTRAINT expuser_session_info_pkey PRIMARY KEY (session_id);
+
+
+
+ALTER TABLE ONLY expuser_audit
+    ADD CONSTRAINT expuser_audit_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY exp_migration
+    ADD CONSTRAINT exp_migration_pkey PRIMARY KEY (source, migration_id);
+
+
+
+ALTER TABLE ONLY exp_static_page
+    ADD CONSTRAINT exp_static_page_pkey PRIMARY KEY (target, path);
+
+
+
+ALTER TABLE ONLY exp_static_run
+    ADD CONSTRAINT exp_static_run_pkey PRIMARY KEY (run_id);
+
+
+
+ALTER TABLE ONLY exp_url_redirect
+    ADD CONSTRAINT exp_url_redirect_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY exp_urlmap_batch
+    ADD CONSTRAINT exp_urlmap_batch_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY exp_urlmap_batch_item
+    ADD CONSTRAINT exp_urlmap_batch_item_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY exp_migration_run
+    ADD CONSTRAINT exp_migration_run_pkey PRIMARY KEY (run_id);
+
+
+
+ALTER TABLE ONLY exp_migration_deploy
+    ADD CONSTRAINT exp_migration_deploy_pkey PRIMARY KEY (deploy_id);
+
+
+
+ALTER TABLE ONLY exp_migration_deploy_host
+    ADD CONSTRAINT exp_migration_deploy_host_pkey PRIMARY KEY (deploy_id, remote_id);
+
+
+
+ALTER TABLE ONLY exp_migration_recording
+    ADD CONSTRAINT exp_migration_recording_pkey PRIMARY KEY (recording_id);
+
+
+
+ALTER TABLE ONLY exp_migration_recording_event
+    ADD CONSTRAINT exp_migration_recording_event_pkey PRIMARY KEY (recording_id, event_id);
+
+
+
+ALTER TABLE ONLY exphelp_help_id
+    ADD CONSTRAINT exphelp_help_id_pkey PRIMARY KEY (help_id);
+
+
+
+ALTER TABLE ONLY exphelp_feedback
+    ADD CONSTRAINT exphelp_feedback_pkey PRIMARY KEY (id);
+
+
+
 
 
 
@@ -4809,6 +5776,10 @@ ALTER TABLE ONLY ezrss_export
 
 ALTER TABLE ONLY ezrss_export_item
     ADD CONSTRAINT ezrss_export_item_pkey PRIMARY KEY (id, status);
+
+
+ALTER TABLE ONLY ezrss_export_opml_item
+    ADD CONSTRAINT ezrss_export_opml_item_pkey PRIMARY KEY (id, status);
 
 
 
@@ -5117,9 +6088,165 @@ ALTER TABLE ONLY ezworkflow_process
     ADD CONSTRAINT ezworkflow_process_pkey PRIMARY KEY (id);
 
 
+--
+-- The audit index (doc/eng-us/bc/6.0/audit.md, "The index"): one row per audit record (expaudit_event), how far
+-- each live channel file has been indexed (expaudit_cursor) and each file's verification state (expaudit_file).
+-- The JSON lines files under var/<site>/log/audit/ are the record; these tables are a copy for the console,
+-- filled by the auditindex cronjob part and rebuilt from the files at any time.
+--
+CREATE TABLE IF NOT EXISTS expaudit_cursor (
+  byte_offset bigint DEFAULT '0' NOT NULL,
+  channel character varying(32) DEFAULT ''::character varying NOT NULL,
+  file_name character varying(64) DEFAULT ''::character varying NOT NULL,
+  last_hash character varying(80) DEFAULT NULL,
+  last_seq integer DEFAULT 0 NOT NULL,
+  updated_ms bigint DEFAULT '0' NOT NULL
+);
+ALTER TABLE ONLY expaudit_cursor ADD CONSTRAINT expaudit_cursor_pkey PRIMARY KEY ( channel, file_name );
+CREATE TABLE IF NOT EXISTS expaudit_event (
+  channel character varying(32) DEFAULT ''::character varying NOT NULL,
+  depth integer DEFAULT 0 NOT NULL,
+  domain_name character varying(16) DEFAULT ''::character varying NOT NULL,
+  engine character varying(16) DEFAULT NULL,
+  file_name character varying(64) DEFAULT ''::character varying NOT NULL,
+  id character(26) DEFAULT ''::bpchar NOT NULL,
+  imported integer DEFAULT 0 NOT NULL,
+  ip character varying(64) DEFAULT NULL,
+  job_id character varying(32) DEFAULT NULL,
+  login character varying(150) DEFAULT NULL,
+  module_view character varying(128) DEFAULT NULL,
+  name character varying(128) DEFAULT ''::character varying NOT NULL,
+  object_id character varying(64) DEFAULT NULL,
+  object_name character varying(255) DEFAULT NULL,
+  object_type character varying(32) DEFAULT NULL,
+  parent_id character(26) DEFAULT NULL,
+  pseudonymised integer DEFAULT 0 NOT NULL,
+  reason character varying(32) DEFAULT NULL,
+  record text DEFAULT NULL,
+  request_id character varying(40) DEFAULT NULL,
+  result character varying(8) DEFAULT NULL,
+  run_id character varying(40) DEFAULT NULL,
+  search_text text DEFAULT NULL,
+  seq integer DEFAULT 0 NOT NULL,
+  session_h character varying(24) DEFAULT NULL,
+  severity integer DEFAULT 0 NOT NULL,
+  siteaccess character varying(64) DEFAULT NULL,
+  target_id character varying(64) DEFAULT NULL,
+  target_type character varying(32) DEFAULT NULL,
+  time_ms bigint DEFAULT '0' NOT NULL,
+  ua character varying(128) DEFAULT NULL,
+  user_id integer DEFAULT NULL,
+  verb character varying(32) DEFAULT NULL
+);
+CREATE INDEX expaudit_event_domain ON expaudit_event USING btree ( domain_name, severity, time_ms );
+CREATE UNIQUE INDEX expaudit_event_file_seq ON expaudit_event USING btree ( channel, file_name, seq );
+CREATE INDEX expaudit_event_ip ON expaudit_event USING btree ( ip, time_ms );
+CREATE INDEX expaudit_event_job ON expaudit_event USING btree ( job_id );
+CREATE INDEX expaudit_event_name ON expaudit_event USING btree ( name, time_ms );
+CREATE INDEX expaudit_event_object ON expaudit_event USING btree ( object_type, object_id, time_ms );
+CREATE INDEX expaudit_event_parent ON expaudit_event USING btree ( parent_id );
+CREATE INDEX expaudit_event_request ON expaudit_event USING btree ( request_id );
+CREATE INDEX expaudit_event_result ON expaudit_event USING btree ( result, time_ms );
+CREATE INDEX expaudit_event_time ON expaudit_event USING btree ( time_ms );
+CREATE INDEX expaudit_event_user ON expaudit_event USING btree ( user_id, time_ms );
+ALTER TABLE ONLY expaudit_event ADD CONSTRAINT expaudit_event_pkey PRIMARY KEY ( id );
+CREATE TABLE IF NOT EXISTS expaudit_file (
+  archive_path character varying(255) DEFAULT NULL,
+  break_line integer DEFAULT 0 NOT NULL,
+  channel character varying(32) DEFAULT ''::character varying NOT NULL,
+  file_name character varying(64) DEFAULT ''::character varying NOT NULL,
+  records integer DEFAULT 0 NOT NULL,
+  state character varying(16) DEFAULT 'live'::character varying NOT NULL,
+  verified character varying(16) DEFAULT 'unchecked'::character varying NOT NULL,
+  verified_ms bigint DEFAULT '0' NOT NULL
+);
+ALTER TABLE ONLY expaudit_file ADD CONSTRAINT expaudit_file_pkey PRIMARY KEY ( channel, file_name );
 
+-- Full-text search: a generated tsvector column with a GIN index (PostgreSQL 12+, the 'simple' configuration:
+-- names and ids are not stemmed). On an older server leave the two statements out: search uses LIKE.
+ALTER TABLE expaudit_event ADD COLUMN search_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(search_text, ''))) STORED;
+CREATE INDEX expaudit_event_tsv ON expaudit_event USING GIN (search_tsv);
 
-
-
-
-
+-- E-mail preferences and consent (kernel/classes/mailpreferences): the categories made in the admin
+-- (expmail_category), each person's choices (expmail_preference; recipient_key is 'u:<user id>' or
+-- 'a:<address hash>'), the consent log (expmail_consent_log), the suppression list, stored as salted
+-- sha256 hashes only (expmail_suppression), and double opt-ins waiting for their confirmation (expmail_pending).
+CREATE SEQUENCE expmail_category_id_seq START 1 INCREMENT 1 MAXVALUE 9223372036854775807 MINVALUE 1 CACHE 1;
+CREATE TABLE expmail_category (
+  created integer DEFAULT 0 NOT NULL,
+  default_on integer DEFAULT 0 NOT NULL,
+  description text,
+  double_opt_in integer DEFAULT 0 NOT NULL,
+  essential integer DEFAULT 0 NOT NULL,
+  frequencies character varying(100) DEFAULT ''::character varying NOT NULL,
+  handler_class character varying(255) DEFAULT ''::character varying NOT NULL,
+  id integer DEFAULT nextval('expmail_category_id_seq'::text) NOT NULL,
+  identifier character varying(100) DEFAULT ''::character varying NOT NULL,
+  modified integer DEFAULT 0 NOT NULL,
+  name character varying(255) DEFAULT ''::character varying NOT NULL,
+  priority integer DEFAULT 0 NOT NULL
+);
+ALTER TABLE ONLY expmail_category ADD CONSTRAINT expmail_category_pkey PRIMARY KEY ( id );
+CREATE UNIQUE INDEX expmail_category_identifier ON expmail_category USING btree ( identifier );
+CREATE SEQUENCE expmail_consent_log_id_seq START 1 INCREMENT 1 MAXVALUE 9223372036854775807 MINVALUE 1 CACHE 1;
+CREATE TABLE expmail_consent_log (
+  action character varying(30) DEFAULT ''::character varying NOT NULL,
+  actor_user_id integer DEFAULT 0 NOT NULL,
+  anonymised integer DEFAULT 0 NOT NULL,
+  category character varying(100) DEFAULT ''::character varying NOT NULL,
+  created integer DEFAULT 0 NOT NULL,
+  email character varying(255) DEFAULT ''::character varying NOT NULL,
+  id integer DEFAULT nextval('expmail_consent_log_id_seq'::text) NOT NULL,
+  ip character varying(64) DEFAULT ''::character varying NOT NULL,
+  new_value character varying(100) DEFAULT ''::character varying NOT NULL,
+  old_value character varying(100) DEFAULT ''::character varying NOT NULL,
+  recipient_key character varying(80) DEFAULT ''::character varying NOT NULL,
+  siteaccess character varying(100) DEFAULT ''::character varying NOT NULL,
+  source character varying(20) DEFAULT ''::character varying NOT NULL,
+  user_id integer DEFAULT 0 NOT NULL,
+  wording text
+);
+ALTER TABLE ONLY expmail_consent_log ADD CONSTRAINT expmail_consent_log_pkey PRIMARY KEY ( id );
+CREATE INDEX expmail_consent_log_created ON expmail_consent_log USING btree ( created );
+CREATE INDEX expmail_consent_log_recipient ON expmail_consent_log USING btree ( recipient_key, created );
+CREATE INDEX expmail_consent_log_user ON expmail_consent_log USING btree ( user_id );
+CREATE SEQUENCE expmail_pending_id_seq START 1 INCREMENT 1 MAXVALUE 9223372036854775807 MINVALUE 1 CACHE 1;
+CREATE TABLE expmail_pending (
+  category character varying(100) DEFAULT ''::character varying NOT NULL,
+  created integer DEFAULT 0 NOT NULL,
+  data text,
+  expires integer DEFAULT 0 NOT NULL,
+  id integer DEFAULT nextval('expmail_pending_id_seq'::text) NOT NULL,
+  kind character varying(20) DEFAULT ''::character varying NOT NULL,
+  recipient_key character varying(80) DEFAULT ''::character varying NOT NULL,
+  user_id integer DEFAULT 0 NOT NULL
+);
+ALTER TABLE ONLY expmail_pending ADD CONSTRAINT expmail_pending_pkey PRIMARY KEY ( id );
+CREATE INDEX expmail_pending_expires ON expmail_pending USING btree ( expires );
+CREATE INDEX expmail_pending_recipient ON expmail_pending USING btree ( recipient_key, kind );
+CREATE SEQUENCE expmail_preference_id_seq START 1 INCREMENT 1 MAXVALUE 9223372036854775807 MINVALUE 1 CACHE 1;
+CREATE TABLE expmail_preference (
+  category character varying(100) DEFAULT ''::character varying NOT NULL,
+  created integer DEFAULT 0 NOT NULL,
+  frequency character varying(20) DEFAULT ''::character varying NOT NULL,
+  id integer DEFAULT nextval('expmail_preference_id_seq'::text) NOT NULL,
+  modified integer DEFAULT 0 NOT NULL,
+  recipient_key character varying(80) DEFAULT ''::character varying NOT NULL,
+  state character varying(20) DEFAULT ''::character varying NOT NULL,
+  user_id integer DEFAULT 0 NOT NULL
+);
+ALTER TABLE ONLY expmail_preference ADD CONSTRAINT expmail_preference_pkey PRIMARY KEY ( id );
+CREATE INDEX expmail_preference_category ON expmail_preference USING btree ( category, state );
+CREATE UNIQUE INDEX expmail_preference_recipient ON expmail_preference USING btree ( recipient_key, category );
+CREATE INDEX expmail_preference_user ON expmail_preference USING btree ( user_id );
+CREATE SEQUENCE expmail_suppression_id_seq START 1 INCREMENT 1 MAXVALUE 9223372036854775807 MINVALUE 1 CACHE 1;
+CREATE TABLE expmail_suppression (
+  created integer DEFAULT 0 NOT NULL,
+  created_by integer DEFAULT 0 NOT NULL,
+  email_hash character varying(64) DEFAULT ''::character varying NOT NULL,
+  id integer DEFAULT nextval('expmail_suppression_id_seq'::text) NOT NULL,
+  note text,
+  reason character varying(30) DEFAULT ''::character varying NOT NULL
+);
+ALTER TABLE ONLY expmail_suppression ADD CONSTRAINT expmail_suppression_pkey PRIMARY KEY ( id );
+CREATE UNIQUE INDEX expmail_suppression_hash ON expmail_suppression USING btree ( email_hash );

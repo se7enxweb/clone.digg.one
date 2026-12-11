@@ -2,6 +2,7 @@
 /**
  * File containing the ezxFormToken class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -129,6 +130,12 @@ class ezxFormToken
             return null;
         }
 
+        if ( self::isContentSecurityPolicyReport( $uri ) )
+        {
+            eZDebugSetting::writeDebug( 'ezformtoken', 'Input not protected (CSP report)', __METHOD__ );
+            return null;
+        }
+
         /* Not a safe assumtion, just kept for reference
         if ( !empty( $_SERVER['HTTP_X_REQUESTED_WITH'] )
           && trim( strtolower( $_SERVER['HTTP_X_REQUESTED_WITH'] ) ) === 'xmlhttprequest' )
@@ -154,13 +161,34 @@ class ezxFormToken
         }
         else
         {
-            throw new Exception( 'Missing form token from Request', 404 );
+            throw self::refusal( 'missing' );
         }
 
-        if ( $token !== self::getToken() )
-            throw new Exception( 'Wrong form token found in Request!', 404 );
+        // !== stops at the first differing byte, so the time of a refusal told how much of a guess was right;
+        // hash_equals() takes the same time, and a token posted as an array (form_token[]=) is refused, not a TypeError
+        if ( !is_string( $token ) || !hash_equals( (string)self::getToken(), $token ) )
+            throw self::refusal( 'wrong' );
 
         eZDebugSetting::writeDebug( 'ezformtoken', 'Input validated, token verified and was correct', __METHOD__ );
+    }
+
+    /**
+     * The exception a refused POST ends with: ezpFormTokenException, which the
+     * kernel answers with a 403 page (or a JSON body for XHR and JSON requests)
+     * and one warning line. A kernel without it gets the plain Exception this
+     * check always threw.
+     *
+     * @param string $reason 'missing' or 'wrong'
+     * @return Exception
+     */
+    static protected function refusal( $reason )
+    {
+        if ( class_exists( 'ezpFormTokenException' ) )
+            return new ezpFormTokenException( $reason );
+
+        return $reason === 'wrong'
+            ? new Exception( 'Wrong form token found in Request!', 403 )
+            : new Exception( 'Missing form token from Request', 403 );
     }
 
     /**
@@ -202,6 +230,27 @@ class ezxFormToken
         $replaceKey = self::REPLACE_KEY;
 
         eZDebugSetting::writeDebug( 'ezformtoken', 'Output protected (all forms will be modified)', __METHOD__ );
+
+        // The page is about to carry this session's token, so it belongs to
+        // this session and must not be kept by anything shared -- a response
+        // cache in the web server, a proxy, a CDN. Whether it would be kept
+        // otherwise depends on that cache being told which cookie marks a
+        // session, and a cache told the wrong one stores a signed-in page with
+        // its token and hands both to every anonymous visitor after it. This
+        // makes the page say so itself.
+        //
+        // It replaces the kernel's Cache-Control, which is sent before the
+        // output filters run, and keeps its no-cache, must-revalidate. A view
+        // that said no-store (a page that shows a secret once, such as a new
+        // API key) is stricter still and keeps its own header.
+        $noStore = false;
+        foreach ( headers_list() as $sentHeader )
+        {
+            if ( stripos( $sentHeader, 'Cache-Control:' ) === 0 && stripos( $sentHeader, 'no-store' ) !== false )
+                $noStore = true;
+        }
+        if ( !headers_sent() && !$noStore )
+            header( 'Cache-Control: private, no-cache, must-revalidate' );
 
         // Inject token for programmatical use (also system default for historical reasons)
         // If document has head tag, insert in a html5 valid and semi standard way
@@ -279,6 +328,32 @@ class ezxFormToken
     static public function isEnabled()
     {
         return (bool)self::$isEnabled;
+    }
+
+    /**
+     * Whether a POST is a report of the Content Security Policy for the
+     * kernel's csp/report view: the browser sends it on its own, with the
+     * session cookie of a signed-in user but without a form token. Only that
+     * view, and only with a report content type (application/csp-report,
+     * application/reports+json, application/json): a form of another site can
+     * send none of them, and the view only writes a log line.
+     *
+     * @param eZURI|mixed $uri the request's URI, siteaccess taken off
+     * @param string|null $contentType null: the request's Content-Type header
+     * @return bool
+     */
+    static public function isContentSecurityPolicyReport( $uri, $contentType = null )
+    {
+        if ( !$uri instanceof eZURI )
+            return false;
+        if ( strtolower( (string)$uri->element( 0 ) ) !== 'csp'
+             || strtolower( (string)$uri->element( 1 ) ) !== 'report' )
+            return false;
+        if ( $contentType === null )
+            $contentType = isset( $_SERVER['CONTENT_TYPE'] ) ? $_SERVER['CONTENT_TYPE']
+                         : ( isset( $_SERVER['HTTP_CONTENT_TYPE'] ) ? $_SERVER['HTTP_CONTENT_TYPE'] : '' );
+        $mediaType = strtolower( trim( explode( ';', (string)$contentType, 2 )[0] ) );
+        return in_array( $mediaType, array( 'application/csp-report', 'application/reports+json', 'application/json' ), true );
     }
 
     /**

@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -27,6 +28,18 @@ $FunctionList['list'] = array( 'name' => 'list',
                                                               'type' => 'string',
                                                               'default' => false,
                                                               'required' => false ) ) );
+$FunctionList['list_count'] = array( 'name' => 'list_count',
+                                     'call_method' => array( 'class' => 'eZPackageFunctionCollection',
+                                                             'method' => 'fetchListCount' ),
+                                     'parameter_type' => 'standard',
+                                     'parameters' => array( array( 'name' => 'filter_array',
+                                                                   'type' => 'array',
+                                                                   'required' => false,
+                                                                   'default' => false ),
+                                                            array( 'name' => 'repository_id',
+                                                                   'type' => 'string',
+                                                                   'default' => false,
+                                                                   'required' => false ) ) );
 $FunctionList['maintainer_role_list'] = array( 'name' => 'maintainer_role_list',
                                                'call_method' => array( 'class' => 'eZPackageFunctionCollection',
                                                                        'method' => 'fetchMaintainerRoleList' ),
@@ -68,6 +81,14 @@ $FunctionList['can_export'] = array( 'name' => 'can_export',
                                                              'method' => 'canExport' ),
                                      'parameter_type' => 'standard',
                                      'parameters' => array() );
+
+// Whether the current user may export content as a package: the content object wizard and the package download
+// (package/create with CreatorType ezcontentobject, package/export), for the content tree's Export menu
+$FunctionList['content_export_access'] = array( 'name' => 'content_export_access',
+                                                'call_method' => array( 'class' => 'eZPackageFunctionCollection',
+                                                                        'method' => 'contentExportAccess' ),
+                                                'parameter_type' => 'standard',
+                                                'parameters' => array() );
 
 $FunctionList['can_read'] = array( 'name' => 'can_read',
                                    'call_method' => array( 'class' => 'eZPackageFunctionCollection',

@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -98,6 +99,36 @@ $FunctionList['item_list'] = array( 'name' => 'item_list',
                                                            array( 'name' => 'parent_group_id',
                                                                   'required' => false,
                                                                   'default' => null ) ) );
+$FunctionList['inbox'] = array( 'name' => 'inbox',
+                                'operation_types' => array( 'read' ),
+                                'call_method' => array( 'class' => 'eZCollaborationFunctionCollection',
+                                                        'method' => 'fetchInbox' ),
+                                'parameter_type' => 'standard',
+                                'parameters' => array( array( 'name' => 'status',
+                                                              'required' => false,
+                                                              'default' => 'all' ),
+                                                       array( 'name' => 'role',
+                                                              'required' => false,
+                                                              'default' => 'all' ),
+                                                       array( 'name' => 'type',
+                                                              'required' => false,
+                                                              'default' => 'all' ),
+                                                       array( 'name' => 'group_id',
+                                                              'required' => false,
+                                                              'default' => 0 ),
+                                                       array( 'name' => 'offset',
+                                                              'required' => false,
+                                                              'default' => 0 ),
+                                                       array( 'name' => 'limit',
+                                                              'required' => false,
+                                                              'default' => 10 ) ) );
+$FunctionList['inbox_row'] = array( 'name' => 'inbox_row',
+                                    'operation_types' => array( 'read' ),
+                                    'call_method' => array( 'class' => 'eZCollaborationFunctionCollection',
+                                                            'method' => 'fetchInboxRow' ),
+                                    'parameter_type' => 'standard',
+                                    'parameters' => array( array( 'name' => 'item_id',
+                                                                  'required' => true ) ) );
 $FunctionList['item_count'] = array( 'name' => 'item_count',
                                      'operation_types' => array( 'read' ),
                                      'call_method' => array( 'class' => 'eZCollaborationFunctionCollection',
@@ -135,9 +166,11 @@ $FunctionList['group_tree'] = array( 'name' => 'group_tree',
                                                              'required' => false,
                                                              'default' => false ) ) );
 
+// this named eZContentFunctionCollection::fetchObjectTreeCount() (13 parameters) with these 4, and every
+// fetch( 'collaboration', 'tree_count' ) ended in an ArgumentCountError; the 4-parameter method is the one below.
 $FunctionList['tree_count'] = array( 'name' => 'tree_count',
                                      'operation_types' => array( 'read' ),
-                                     'call_method' => array( 'class' => 'eZContentFunctionCollection',
+                                     'call_method' => array( 'class' => 'eZCollaborationFunctionCollection',
                                                              'method' => 'fetchObjectTreeCount' ),
                                      'parameter_type' => 'standard',
                                      'parameters' => array( array( 'name' => 'parent_node_id',

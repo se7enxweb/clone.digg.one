@@ -1,12 +1,15 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
  */
 
-function validate( $fields, $type, $spacesAllowed = true )
+
+if ( !function_exists( 'expSettingsValidate' ) ) {
+function expSettingsValidate( $fields, $type, $spacesAllowed = true )
 {
     $validationMessage = '';
     $fieldContainingError = '';
@@ -39,7 +42,9 @@ function validate( $fields, $type, $spacesAllowed = true )
                 case 'array':
                     break;
                 case 'name':
-                    if ( !preg_match( "/^[A-Za-z0-9]*$/", $fieldValue ) )
+                    // what eZINI reads back as a setting name (eZINI::parseFile()): letters, digits and _ * @ -;
+                    // A-Z and 0-9 alone refused the names of hundreds of existing settings (Class_identifier ...)
+                    if ( !preg_match( "/^[\\w*@-]*$/D", $fieldValue ) )
                     {
                         $validationErrorType = 'not_valid_name';
                         $validationMessage = 'Name contains illegal characters';
@@ -78,5 +83,7 @@ function validate( $fields, $type, $spacesAllowed = true )
                   'type' => $validationErrorType,
                   'message' => $validationMessage );
 }
+}
+
 
 ?>

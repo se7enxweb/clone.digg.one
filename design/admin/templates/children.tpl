@@ -34,7 +34,7 @@
 
 {* DESIGN: Header START *}<div class="box-header">
 
-    <h2 class="context-title"><a href={$node.depth|gt(1)|choose('/'|ezurl,$node.parent.url_alias|ezurl )} title="{'Up one level.'|i18n(  'design/admin/node/view/full'  )}"><img src={'up-16x16-grey.png'|ezimage} width="16" height="16" alt="{'Up one level.'|i18n( 'design/admin/node/view/full' )}" title="{'Up one level.'|i18n( 'design/admin/node/view/full' )}" /></a>&nbsp;{'Sub items (%children_count)'|i18n( 'design/admin/node/view/full',, hash( '%children_count', $children_count ) )}</h2>
+    <h2 class="context-title"><a href={$node.depth|gt(1)|choose( concat( 'content/view/full/', $node.parent_node_id )|ezurl, $node.parent.url_alias|ezurl )} title="{'Up one level.'|i18n(  'design/admin/node/view/full'  )}"><img src={'up-16x16-grey.png'|ezimage} width="16" height="16" alt="{'Up one level.'|i18n( 'design/admin/node/view/full' )}" title="{'Up one level.'|i18n( 'design/admin/node/view/full' )}" /></a>&nbsp;{'Sub items (%children_count)'|i18n( 'design/admin/node/view/full',, hash( '%children_count', $children_count ) )}</h2>
 
 {* DESIGN: Header END *}</div>
 
@@ -93,8 +93,8 @@
 
 </div>
 
-{* Load yui code for subitems display even if current node has no children (since cache blocks does not vary by this) *}
-{ezscript_require( array('ezjsc::yui2', 'ezajaxsubitems_datatable.js') )}
+{* Load the sub-items table (Exponential UI's exp::datatable) even if the node has no children (cache blocks do not vary by this) *}
+{ezscript_require( array( 'exp::core::shared', 'exp::io', 'exp::datatable', 'ezajaxsubitems_expdatatable.js' ) )}
 
 <!-- Children END -->
 

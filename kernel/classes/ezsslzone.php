@@ -2,6 +2,7 @@
 /**
  * File containing the eZSSLZone class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -145,7 +146,7 @@ class eZSSLZone
                     fclose( $fh );
 
                     $perm = eZINI::instance()->variable( 'FileSettings', 'StorageFilePermissions' );
-                    chmod( $cacheFileName, octdec( $perm ) );
+                    chmod( $cacheFileName, eZFile::fileMode( octdec( $perm ) ) );
                 }
 
                 return $GLOBALS['eZSSLZonesCachedPathStrings'] = $pathStringsArray;
@@ -153,7 +154,9 @@ class eZSSLZone
             else // if the cache file exists
             {
                 // let's read its contents and return them
-                include_once( $cacheFileName ); // stores array to $pathStringsArray
+                // include, not include_once: a persistent worker would skip it on a later
+                // request and leave $pathStringsArray undefined
+                include( $cacheFileName ); // stores array to $pathStringsArray
                 return $GLOBALS['eZSSLZonesCachedPathStrings'] = $pathStringsArray;
             }
         }

@@ -2,6 +2,7 @@
 /**
  * File containing the eZWebDAVContentBackendAuth class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -51,11 +52,50 @@ class eZWebDAVContentBackendAuth implements ezcWebdavAnonymousAuthenticator, ezc
         }
         eZWebDAVContentBackend::appendLogEntry( "Processed to username: {$data->username}" );
 
+        // An app password of the account (two-step sign-in, expSignInSecondFactor) first: it never counts as a failed
+        // password, and it signs in for this request only
+        if ( class_exists( 'expSignInSecondFactor' ) )
+        {
+            $appUser = expSignInSecondFactor::appPasswordUser( $data->username, $data->password, expSignInSecondFactor::CHANNEL_WEBDAV );
+            if ( $appUser instanceof eZUser )
+            {
+                if ( class_exists( 'expPasswordChangeRequired' ) && expPasswordChangeRequired::refusesSignIn( $appUser, 'webdav' ) )
+                {
+                    eZWebDAVContentBackend::appendLogEntry( "Refused: the account must change its password first" );
+                    return false;
+                }
+                expSignInSecondFactor::signInForRequest( $appUser );
+                eZWebDAVContentBackend::appendLogEntry( "AuthenticatedBasic with an app password" );
+                return true;
+            }
+        }
+
         $userClass = eZUserLoginHandler::instance( $loginHandler );
         $user = $userClass->loginUser( $data->username, $data->password );
 
         if ( !( $user instanceof eZUser ) )
         {
+            return false;
+        }
+        // a password alone is not enough for an account that needs a second sign-in step: 401 with WWW-Authenticate
+        // (the server's own) and the reason in X-Exp-Sign-In-Refused
+        if ( class_exists( 'expSignInSecondFactor' ) )
+        {
+            $refusal = expSignInSecondFactor::check( $user, expSignInSecondFactor::CHANNEL_WEBDAV, expSignInSecondFactor::presentedCode() );
+            if ( $refusal !== null )
+            {
+                eZUser::logoutCurrent();
+                if ( !headers_sent() )
+                    header( expSignInSecondFactor::REFUSAL_HEADER . ': ' . $refusal['reason'] );
+                eZWebDAVContentBackend::appendLogEntry( "Refused: " . $refusal['reason'] );
+                return false;
+            }
+        }
+        // an account marked "change password at next sign-in" sets it in the web interface first
+        if ( class_exists( 'expPasswordChangeRequired' ) && expPasswordChangeRequired::refusesSignIn( $user, 'webdav' ) )
+        {
+            eZUser::logoutCurrent();
+            eZWebDAVContentBackend::appendLogEntry( "Refused: the account must change its password first" );
             return false;
         }
         eZWebDAVContentBackend::appendLogEntry( "AuthenticatedBasic" );
@@ -105,44 +145,37 @@ class eZWebDAVContentBackendAuth implements ezcWebdavAnonymousAuthenticator, ezc
             $fullPath = '/';
         }
 
-        if ( $access === self::ACCESS_READ )
+        // The root (/) is the list of sites and needs no policy for reading. Everything below it, also
+        // reading /site/path, is checked against the policies; writing to the root is refused below.
+        if ( $access === self::ACCESS_READ && trim( $fullPath, '/' ) === '' )
         {
-            // reading the root (/) is allowed
             return true;
         }
 
         $target = $this->splitFirstPathElement( $fullPath, $site );
-        if ( $target === ''
-             && $access === self::ACCESS_READ )
+        if ( $target !== '' )
         {
-            // reading the site list is allowed
-            return true;
-        }
-        else
-        {
-            if ( $target !== '' )
-            {
-                $target = $this->splitFirstPathElement( $target, $element );
-            }
+            $target = $this->splitFirstPathElement( $target, $element );
         }
 
-        if ( $target === '' && $access = self::ACCESS_WRITE )
+        // Writing to the first two levels (/ and /site/) is not allowed; reading the second level lists the
+        // site's folders.
+        if ( $access === self::ACCESS_WRITE && $target === '' )
         {
-            // writing to second-level paths (/plain_site_user/) is not allowed
             return false;
         }
 
-        $user = eZUser::currentUser();
-        $result = $user->hasAccessTo( 'user', 'login' );
-        $accessWord = $result['accessWord'];
+        // The same rule as the web login: user/login with the siteaccess policy. What a user may do with a node
+        // (content/read, edit, create) is checked by eZWebDAVContentBackend on the node itself.
+        $result = $this->loginAccess();
+        $accessWord = $result['accessWord'] ?? 'no';
+        $hasAccess = false;
 
         if ( $accessWord == 'limited' )
         {
-            $hasAccess = false;
             $policyChecked = false;
-            foreach ( array_keys( $result['policies'] ) as $key )
+            foreach ( $result['policies'] as $policy )
             {
-                $policy =& $result['policies'][$key];
                 if ( isset( $policy['SiteAccess'] ) )
                 {
                     $policyChecked = true;
@@ -151,10 +184,6 @@ class eZWebDAVContentBackendAuth implements ezcWebdavAnonymousAuthenticator, ezc
                         $hasAccess = true;
                         break;
                     }
-                }
-                if ( $hasAccess )
-                {
-                    break;
                 }
             }
             if ( !$policyChecked )
@@ -166,11 +195,17 @@ class eZWebDAVContentBackendAuth implements ezcWebdavAnonymousAuthenticator, ezc
         {
             $hasAccess = true;
         }
-        else if ( $accessWord == 'no' )
-        {
-            $hasAccess = false;
-        }
         return $hasAccess;
+    }
+
+    /**
+     * The result of hasAccessTo( 'user', 'login' ) for the current user.
+     *
+     * @return array
+     */
+    protected function loginAccess()
+    {
+        return eZUser::currentUser()->hasAccessTo( 'user', 'login' );
     }
 
     /**
@@ -192,7 +227,12 @@ class eZWebDAVContentBackendAuth implements ezcWebdavAnonymousAuthenticator, ezc
      */
     public function assignLock( $user, $lockToken )
     {
-        // @as @todo implement
+        $tokens = self::lockTokens( $user );
+        if ( !in_array( $lockToken, $tokens, true ) )
+        {
+            $tokens[] = $lockToken;
+        }
+        self::storeLockTokens( $user, $tokens );
     }
 
     /**
@@ -206,7 +246,7 @@ class eZWebDAVContentBackendAuth implements ezcWebdavAnonymousAuthenticator, ezc
      */
     public function ownsLock( $user, $lockToken )
     {
-        // @as @todo implement
+        return in_array( $lockToken, self::lockTokens( $user ), true );
     }
 
     /**
@@ -222,7 +262,75 @@ class eZWebDAVContentBackendAuth implements ezcWebdavAnonymousAuthenticator, ezc
      */
     public function releaseLock( $user, $lockToken )
     {
-        // @as @todo implement
+        $tokens = self::lockTokens( $user );
+        $kept = array_values( array_diff( $tokens, array( $lockToken ) ) );
+        if ( $kept !== $tokens )
+        {
+            self::storeLockTokens( $user, $kept );
+        }
+    }
+
+    /**
+     * The most lock tokens kept per user: a lock that ran out without an UNLOCK leaves its token behind, the
+     * oldest are dropped first.
+     */
+    const MAX_LOCK_TOKENS_PER_USER = 500;
+
+    /**
+     * The file holding the lock tokens of $user: var/<site>/webdav/locks/<sha1 of the user name>.json.
+     *
+     * @param string $user
+     * @return string
+     */
+    protected static function lockTokenFile( $user )
+    {
+        return eZSys::varDirectory() . '/webdav/locks/' . sha1( strtolower( (string)$user ) ) . '.json';
+    }
+
+    /**
+     * The lock tokens assigned to $user.
+     *
+     * @param string $user
+     * @return array(string)
+     */
+    public static function lockTokens( $user )
+    {
+        $file = self::lockTokenFile( $user );
+        if ( !is_file( $file ) )
+        {
+            return array();
+        }
+        $tokens = json_decode( (string)file_get_contents( $file ), true );
+        return is_array( $tokens ) ? array_values( array_filter( $tokens, 'is_string' ) ) : array();
+    }
+
+    /**
+     * Stores the lock tokens of $user (the file is removed when none are left).
+     *
+     * @param string $user
+     * @param array(string) $tokens
+     */
+    protected static function storeLockTokens( $user, array $tokens )
+    {
+        $file = self::lockTokenFile( $user );
+        if ( count( $tokens ) === 0 )
+        {
+            if ( is_file( $file ) )
+            {
+                unlink( $file );
+            }
+            return;
+        }
+        $tokens = array_slice( array_values( $tokens ), -self::MAX_LOCK_TOKENS_PER_USER );
+        if ( !is_dir( dirname( $file ) ) )
+        {
+            eZDir::mkdir( dirname( $file ), eZDir::directoryPermission(), true );
+        }
+        $temp = $file . '.' . getmypid() . '.tmp';
+        if ( file_put_contents( $temp, json_encode( $tokens ) ) === false || !rename( $temp, $file ) )
+        {
+            eZDebug::writeError( "Could not store the WebDAV lock tokens in $file", __METHOD__ );
+        }
     }
 
     /**

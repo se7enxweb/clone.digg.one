@@ -2,6 +2,7 @@
 /**
  * File containing the eZTemplateIncludeFunction class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -98,7 +99,8 @@ class eZTemplateIncludeFunction
 
         $variableList = array();
         $uniqID = md5( uniqid('inc') );
-        $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "\$oldRestoreIncludeArray" . "_$uniqID = isset( \$restoreIncludeArray ) ? \$restoreIncludeArray : array();\n".
+        // a stack, not one value: a template that includes itself runs this code again in the same scope before the restore
+        $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "\$oldRestoreIncludeArray" . "_{$uniqID}[] = isset( \$restoreIncludeArray ) ? \$restoreIncludeArray : array();\n".
                                                                "\$restoreIncludeArray = array();\n");
         foreach ( array_keys( $parameters ) as $parameterName )
         {
@@ -106,9 +108,10 @@ class eZTemplateIncludeFunction
                  $parameterName == 'name' )
                 continue;
             $parameterData =& $parameters[$parameterName];
-            $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "if ( isset( $namespaceName ) and isset( \$vars[$namespaceName]['$parameterName'] ) )\n".
+            // exists as eZTemplate::hasVariable() decides: a variable holding null exists and is restored
+            $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "if ( isset( $namespaceName ) and isset( \$vars[$namespaceName] ) and array_key_exists( '$parameterName', \$vars[$namespaceName] ) )\n".
                                                                    "    \$restoreIncludeArray[] = array( $namespaceName, '$parameterName', \$vars[$namespaceName]['$parameterName'] );\n".
-                                                                   "elseif ( !isset( \$vars[( isset( $namespaceName ) ? $namespaceName : '' )]['$parameterName'] ) ) \n".
+                                                                   "elseif ( !( isset( \$vars[( isset( $namespaceName ) ? $namespaceName : '' )] ) and array_key_exists( '$parameterName', \$vars[( isset( $namespaceName ) ? $namespaceName : '' )] ) ) ) \n".
                                                                    "    \$restoreIncludeArray[] = array( ( isset( $namespaceName ) ? $namespaceName : '' ), '$parameterName', 'unset' );\n" );
 
             $newNodes[] = eZTemplateNodeTool::createVariableNode( false, $parameterData, false, array(),
@@ -127,7 +130,7 @@ class eZTemplateIncludeFunction
                                                                "    }\n".
                                                                "    \$vars[\$element[0]][\$element[1]] = \$element[2];\n".
                                                                "}\n".
-                                                               "\$restoreIncludeArray = \$oldRestoreIncludeArray" . "_$uniqID;\n" );
+                                                               "\$restoreIncludeArray = array_pop( \$oldRestoreIncludeArray" . "_$uniqID );\n" );
 
         return $newNodes;
     }

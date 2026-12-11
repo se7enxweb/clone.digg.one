@@ -2,6 +2,7 @@
 /**
  * File containing the eZDBPackageHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -19,6 +20,20 @@ class eZDBPackageHandler extends eZPackageHandler
     public function __construct()
     {
         parent::__construct( 'ezdb' );
+    }
+
+    /**
+     * An SQL file cannot be undone in general (no reverse statements are known), so nothing is changed and the item
+     * counts as not uninstalled, as before 6.0.15; the reason is written to the debug output. Remove what the SQL
+     * added by hand, or ship an install script that does it.
+     */
+    function uninstall( $package, $installType, $parameters,
+                        $name, $os, $filename, $subdirectory,
+                        $content, &$installParameters,
+                        &$installData )
+    {
+        eZDebug::writeWarning( "The SQL item '$filename' of package '" . $package->attribute( 'name' ) . "' is not undone on uninstall: SQL cannot be reversed automatically.", __METHOD__ );
+        return false;
     }
 
     /*!

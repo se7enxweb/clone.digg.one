@@ -1,19 +1,23 @@
 <?php
+#[\PHPUnit\Framework\Attributes\Group('database')]
 /**
  * File containing the eZContentObjectTest2 class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package tests
+ * @group database
  */
 
+#[\PHPUnit\Framework\Attributes\Group('database')]
 class eZContentObjectTest2 extends ezpDatabaseTestCase
 {
     protected $backupGlobals = false;
     protected $article;
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 
@@ -23,7 +27,7 @@ class eZContentObjectTest2 extends ezpDatabaseTestCase
         $this->article->addTranslation( "nor-NO", array( "title" => "Norsk title of article for " . __CLASS__ ) );
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         $this->article->remove();
         parent::tearDown();

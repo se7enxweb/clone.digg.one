@@ -7,6 +7,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ JSCore extension for eZ Publish
 // SOFTWARE RELEASE: 1.x
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -35,6 +36,15 @@
 class ezjscServerFunctionsJs extends ezjscServerFunctions
 {
     /**
+     * Per-request caches for getIndexDir() / getDesignFile(); null means "not computed".
+     * Static properties rather than function statics, so a persistent worker resets
+     * them between requests and each siteaccess gets its own index dir and design bases.
+     */
+    protected static $cachedIndexDir = null;
+    protected static $cachedDesignBases = null;
+    protected static $cachedWwwDir = null;
+
+    /**
      * Example function for returning time stamp + first function argument if present
      *
      * @param array $args
@@ -43,213 +53,8 @@ class ezjscServerFunctionsJs extends ezjscServerFunctions
     public static function time( $args )
     {
         if ( $args && isset( $args[0] ) )
-            return htmlspecialchars( $args[0] ) . '_' . time();
+            return htmlspecialchars( $args[0], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) . '_' . time();
         return time();
-    }
-
-    /**
-     * Figures out where to load yui2 files from and prepends them to $packerFiles
-     *
-     * @param array $args
-     * @param array $packerFiles ByRef list of files to pack (by ezjscPacker)
-     * @return string Empty string, this function only modifies $packerFiles
-     */
-    public static function yui2( $args, &$packerFiles )
-    {
-        $ezjscoreIni = eZINI::instance( 'ezjscore.ini' );
-        if ( $ezjscoreIni->variable( 'eZJSCore', 'LoadFromCDN' ) === 'enabled' )
-        {
-            $scriptFiles = $ezjscoreIni->variable( 'eZJSCore', 'ExternalScripts' );
-            $packerFiles = array_merge( array( $scriptFiles['yui2'], 'ezjsc::yui2conf' ), $packerFiles );
-        }
-        else
-        {
-            $scriptFiles = $ezjscoreIni->variable( 'eZJSCore', 'LocalScripts' );
-            $scriptBases = $ezjscoreIni->variable( 'eZJSCore', 'LocalScriptBasePath' );
-            $packerFiles = array_merge( array( $scriptFiles['yui2'], 'ezjsc::yui2conf::' . $scriptBases['yui2'] ), $packerFiles );
-        }
-        return '';
-    }
-
-    /**
-     * Yui2 config as requested by {@link ezjscServerFunctionsJs::yui2()}
-     *
-     * @param array $args First value is base bath if set
-     * @return string YUI 2.0 JavaScript config string
-     */
-    public static function yui2conf( $args )
-    {
-        if ( isset( $args[0] ) )
-        {
-            return 'var YUI2_config = {
-                base: \'' . self::getDesignFile( $args[0] ) . '\',
-                loadOptional: true
-            };
-            var YUILoader =  new YAHOO.util.YUILoader(YUI2_config);';
-        }
-
-        return 'var YUI2_config = {
-            loadOptional: true,
-            combine: true
-        };
-        var YUILoader =  new YAHOO.util.YUILoader(YUI2_config);';
-    }
-
-    /**
-     * Figures out where to load yui3 files from and prepends them to $packerFiles
-     *
-     * @param array $args
-     * @param array $packerFiles ByRef list of files to pack (by ezjscPacker)
-     * @return string Empty string, this function only modifies $packerFiles
-     */
-    public static function yui3( $args, &$packerFiles )
-    {
-        $ezjscoreIni = eZINI::instance( 'ezjscore.ini' );
-        if ( $ezjscoreIni->variable( 'eZJSCore', 'LoadFromCDN' ) === 'enabled' )
-        {
-            $scriptFiles = $ezjscoreIni->variable( 'eZJSCore', 'ExternalScripts' );
-            $packerFiles = array_merge( array( $scriptFiles['yui3'], 'ezjsc::yui3conf' ), $packerFiles );
-        }
-        else
-        {
-            $scriptFiles = $ezjscoreIni->variable( 'eZJSCore', 'LocalScripts' );
-            $scriptBases = $ezjscoreIni->variable( 'eZJSCore', 'LocalScriptBasePath' );
-            $packerFiles = array_merge( array( $scriptFiles['yui3'], 'ezjsc::yui3conf::' . $scriptBases['yui3'] ), $packerFiles );
-        }
-        return '';
-    }
-
-    /**
-     * Yui3 config as requested by {@link ezjscServerFunctionsJs::yui3()}
-     *
-     * @param array $args First value is base bath if set
-     * @return string YUI 3.0 JavaScript config string
-     */
-    public static function yui3conf( $args )
-    {
-        $options = eZINI::instance( 'ezjscore.ini' )->variable( 'YUI3', 'LoaderOptions' );
-
-        if ( isset( $args[0] ) )
-        {
-            $options['base'] = self::getDesignFile( $args[0] );
-            if ( !isset( $options['combine'] ) )
-            {
-                $options['combine'] = false;
-            }
-        }
-        if ( !isset( $options['modules'] ) )
-        {
-            $options['modules'] = new stdClass;
-        }
-
-        return 'var YUI3_config = ' . json_encode( $options ) . ';';
-    }
-
-    /**
-     * Generates the JavaScript needed to do server calls directly from JavaScript in yui3.0
-     *
-     * @param array $args
-     * @return string YUI 3.0 JavaScript plugin string
-     */
-    public static function yui3io( $args )
-    {
-        $rootUrl = self::getIndexDir();
-        return "
-YUI( YUI3_config ).add('io-ez', function( Y )
-{
-    var _rootUrl = '$rootUrl', _serverUrl = _rootUrl + 'ezjscore/', _seperator = '@SEPERATOR$', _configBak,
-        _prefUrl = _rootUrl + 'user/preferences';
-
-    // (static) Y.io.ez() uses Y.io()
-    //
-    // @param string callArgs
-    // @param object|undefined c Same format as second parameter of Y.io()
-    function _ez( callArgs, c )
-    {
-        callArgs = callArgs.join !== undefined ? callArgs.join( _seperator ) : callArgs;
-        var url = _serverUrl + 'call/';
-
-        // Merge configuration object
-        if ( c === undefined )
-            c = {on:{}, data: '', headers: {}, method: 'POST'};
-        else
-            c = Y.merge( {on:{}, data: '', headers: {}, method: 'POST'}, c );
-
-        var _token = '', _tokenNode = document.getElementById('ezxform_token_js');
-        if ( _tokenNode ) _token = '&ezxform_token=' + _tokenNode.getAttribute('title');
-
-        // Append function arguments as post param if method is POST
-        if ( c.method === 'POST' )
-            c.data += ( c.data ? '&' : '' ) + 'ezjscServer_function_arguments=' + callArgs + _token;
-        else
-            url += encodeURIComponent( callArgs );
-
-        // force json transport
-        c.headers.Accept = 'application/json,text/javascript,*/*';
-
-        // backup user success call
-        if ( c.on.success !== undefined )
-            c.on.successCallback = c.on.success;
-
-        c.on.success = _ioezSuccess;
-        _configBak = c;
-
-        return Y.io( url, c );
-    }
-
-    function _ioezSuccess( id, o )
-    {
-        if ( o.responseJSON === undefined )
-        {
-            // create new object to avoid error in ie6 (and do not use Y.merge since it fails in ff)
-            var returnObject = {'responseJSON': Y.JSON.parse( o.responseText ),
-                                'readyState': o.readyState,
-                                'responseText': o.responseText,
-                                'responseXML': o.responseXML,
-                                'status': o.status,
-                                'statusText': o.statusText
-            };
-        }
-        else
-        {
-            var returnObject = o;
-        }
-
-        var c = _configBak;
-        if ( c.on.successCallback !== undefined )
-        {
-            if ( c.arguments !== undefined )
-                c.on.successCallback( id, returnObject, c.arguments );
-            else
-                c.on.successCallback( id, returnObject, null );
-        }
-        else if ( window.console !== undefined )
-        {
-            if ( returnObject.responseJSON.error_text )
-                window.console.error( 'Y.ez(): ' + returnObject.responseJSON.error_text );
-            else
-                window.console.log( 'Y.ez(): ' + returnObject.responseJSON.content );
-        }
-        _configBak.on.success = _configBak.on.successCallback;
-        _configBak.on.successCallback = undefined;
-    }
-
-    _ez.url = _serverUrl;
-    _ez.root_url = _rootUrl;
-    _ez.seperator = _seperator;
-    Y.io.ez = _ez;
-    Y.io.ez.setPreference = function( name, value )
-    {
-        var c = {on:{}, data:'', headers: {}, method: 'POST'},
-            _tokenNode = document.getElementById( 'ezxform_token_js' );
-
-        c.data = 'Function=set_and_exit&Key=' + encodeURIComponent( name ) + '&Value=' + encodeURIComponent( value );
-        if ( _tokenNode )
-            c.data += '&ezxform_token=' + _tokenNode.getAttribute( 'title' );
-        return Y.io( _prefUrl, c );
-    }
-}, '3.0.0' ,{requires:['io-base', 'json-parse']});
-        ";
     }
 
     /**
@@ -262,16 +67,14 @@ YUI( YUI3_config ).add('io-ez', function( Y )
     public static function jquery( $args, &$packerFiles )
     {
         $ezjscoreIni = eZINI::instance( 'ezjscore.ini' );
-        if ( $ezjscoreIni->variable( 'eZJSCore', 'LoadFromCDN' ) === 'enabled' )
+        $scriptFiles = $ezjscoreIni->variable( 'eZJSCore', $ezjscoreIni->variable( 'eZJSCore', 'LoadFromCDN' ) === 'enabled' ? 'ExternalScripts' : 'LocalScripts' );
+        $files = array( $scriptFiles['jquery'] );
+        // jQuery Migrate right after jQuery, when one is named (expui names jQuery 4's while code moves to it)
+        if ( !empty( $scriptFiles['jqueryMigrate'] ) )
         {
-            $scriptFiles = $ezjscoreIni->variable( 'eZJSCore', 'ExternalScripts' );
-            $packerFiles = array_merge( array( $scriptFiles['jquery'] ), $packerFiles );
+            $files[] = $scriptFiles['jqueryMigrate'];
         }
-        else
-        {
-            $scriptFiles = $ezjscoreIni->variable( 'eZJSCore', 'LocalScripts' );
-            $packerFiles = array_merge( array( $scriptFiles['jquery'] ), $packerFiles );
-        }
+        $packerFiles = array_merge( $files, $packerFiles );
         return '';
     }
 
@@ -396,10 +199,11 @@ YUI( YUI3_config ).add('io-ez', function( Y )
     {
         $http = eZHTTPTool::instance();
 
+        $searchStr = '';
         if ( $http->hasPostVariable( 'SearchStr' ) )
-            $searchStr = trim( $http->postVariable( 'SearchStr' ) );
+            $searchStr = is_string( $http->postVariable( 'SearchStr' ) ) ? trim( $http->postVariable( 'SearchStr' ) ) : '';
         else if ( isset( $args[0] ) )
-            $searchStr = trim( $args[0] );
+            $searchStr = trim( (string)$args[0] );
 
         if ( $http->hasPostVariable( 'SearchOffset' ))
             $searchOffset = (int) $http->postVariable( 'SearchOffset' );
@@ -407,12 +211,17 @@ YUI( YUI3_config ).add('io-ez', function( Y )
             $searchOffset = (int) $args[1];
         else
             $searchOffset = 0;
+        // a negative offset makes the search engine fail
+        if ( $searchOffset < 0 )
+            $searchOffset = 0;
 
         if ( $http->hasPostVariable( 'SearchLimit' ))
             $searchLimit = (int) $http->postVariable( 'SearchLimit' );
         else if ( isset( $args[2] ) )
             $searchLimit = (int) $args[2];
         else
+            $searchLimit = 10;
+        if ( $searchLimit < 1 )
             $searchLimit = 10;
 
         // Do not allow to search for more then x items at a time
@@ -442,30 +251,30 @@ YUI( YUI3_config ).add('io-ez', function( Y )
         $params = array( 'SearchOffset' => $searchOffset,
                          'SearchLimit' => $searchLimit,
                          'SortArray' => array( 'published', 0 ), // Legacy search engine uses SortArray
-                         'SortBy' => array( 'published' => 'desc' ) // eZ Find search method implementation uses SortBy
+                         'SortBy' => self::searchSortBy() // eZ Find search method implementation uses SortBy
         );
 
         if ( self::hasPostValue( $http, 'SearchContentClassAttributeID' ) )
         {
-             $params['SearchContentClassAttributeID'] = self::makePostArray( $http, 'SearchContentClassAttributeID' );
+             $params['SearchContentClassAttributeID'] = self::makePostIDArray( $http, 'SearchContentClassAttributeID' );
         }
         else if ( self::hasPostValue( $http, 'SearchContentClassID' ) )
         {
-             $params['SearchContentClassID'] = self::makePostArray( $http, 'SearchContentClassID' );
+             $params['SearchContentClassID'] = self::makePostClassIDArray( $http, 'SearchContentClassID' );
         }
         else if ( self::hasPostValue( $http, 'SearchContentClassIdentifier' ) )
         {
-             $params['SearchContentClassID'] = eZContentClass::classIDByIdentifier( self::makePostArray( $http, 'SearchContentClassIdentifier' ) );
+             $params['SearchContentClassID'] = self::makePostClassIDArray( $http, 'SearchContentClassIdentifier' );
         }
 
         if ( self::hasPostValue( $http, 'SearchSubTreeArray' ) )
         {
-             $params['SearchSubTreeArray'] = self::makePostArray( $http, 'SearchSubTreeArray' );
+             $params['SearchSubTreeArray'] = self::makePostIDArray( $http, 'SearchSubTreeArray' );
         }
 
         if ( self::hasPostValue( $http, 'SearchSectionID' ) )
         {
-             $params['SearchSectionID'] = self::makePostArray( $http, 'SearchSectionID' );
+             $params['SearchSectionID'] = self::makePostIDArray( $http, 'SearchSectionID' );
         }
 
         if ( self::hasPostValue( $http, 'SearchDate' ) )
@@ -474,8 +283,10 @@ YUI( YUI3_config ).add('io-ez', function( Y )
         }
         else if ( self::hasPostValue( $http, 'SearchTimestamp' ) )
         {
-            $params['SearchTimestamp'] = self::makePostArray( $http, 'SearchTimestamp' );
-            if ( !isset( $params['SearchTimestamp'][1] ) )
+            $params['SearchTimestamp'] = self::makePostIDArray( $http, 'SearchTimestamp' );
+            if ( !$params['SearchTimestamp'] )
+                unset( $params['SearchTimestamp'] );
+            else if ( !isset( $params['SearchTimestamp'][1] ) )
                 $params['SearchTimestamp'] = $params['SearchTimestamp'][0];
         }
 
@@ -575,6 +386,104 @@ YUI( YUI3_config ).add('io-ez', function( Y )
     }
 
     /**
+     * makePostArray() for ids: every value cast to an integer, and only those above 0 kept. The ids end up in
+     * the search engine's query (eZ Find writes them into its filter queries), so nothing but an integer may get
+     * there.
+     *
+     * @param eZHTTPTool $http
+     * @param string $key
+     * @return int[]
+     */
+    protected static function makePostIDArray( eZHTTPTool $http, $key )
+    {
+        $idList = array();
+        foreach ( self::makePostArray( $http, $key ) as $value )
+        {
+            $id = is_scalar( $value ) ? (int)$value : 0;
+            if ( $id > 0 )
+                $idList[] = $id;
+        }
+        return $idList;
+    }
+
+    /**
+     * makePostArray() for classes: a number is a class id (kept when above 0), a class identifier is looked up to its
+     * id, anything else is left out. SearchContentClassID has always taken identifiers too (eZ Find looked them up),
+     * and the engine gets only integers.
+     *
+     * @param eZHTTPTool $http
+     * @param string $key
+     * @return int[]
+     */
+    protected static function makePostClassIDArray( eZHTTPTool $http, $key )
+    {
+        $idList = array();
+        $identifiers = array();
+        foreach ( self::makePostArray( $http, $key ) as $value )
+        {
+            if ( !is_scalar( $value ) )
+                continue;
+            $value = trim( (string)$value );
+            if ( ctype_digit( $value ) && (int)$value > 0 )
+                $idList[] = (int)$value;
+            else if ( preg_match( '/^[A-Za-z_][A-Za-z0-9_]*$/', $value ) )
+                $identifiers[] = $value;
+        }
+        if ( $identifiers )
+        {
+            foreach ( (array)static::classIDsByIdentifiers( $identifiers ) as $id )
+            {
+                if ( is_scalar( $id ) && ctype_digit( (string)$id ) && (int)$id > 0 )
+                    $idList[] = (int)$id;
+            }
+        }
+        return array_values( array_unique( $idList ) );
+    }
+
+    /**
+     * The ids of the classes named by $identifiers (unknown ones left out).
+     *
+     * @param string[] $identifiers
+     * @return array
+     */
+    protected static function classIDsByIdentifiers( array $identifiers )
+    {
+        return eZContentClass::classIDByIdentifier( $identifiers );
+    }
+
+    /**
+     * The sort order of search() for eZ Find: ezfind.ini [SearchSettings] SortBy[] (field => asc|desc, several
+     * fields in order), as eZ Find's own search reads it. ezjscore ships SortBy[published]=desc, the order
+     * search() always used; without the setting (no ezfind.ini at all, or an empty list) that order stays.
+     * An entry that is not a field name with asc or desc is left out with a warning.
+     *
+     * With thanks to Mugo Web: portions derived from LoveStack (mugoweb/ezpublish-legacy, commits 3d2d337b0d and
+     * 3af1ec3aee), Copyright (C) Mugo Web, GPL v2
+     *
+     * @return array
+     */
+    protected static function searchSortBy()
+    {
+        $default = array( 'published' => 'desc' );
+        $ini = eZINI::instance( 'ezfind.ini' );
+        if ( !$ini->hasVariable( 'SearchSettings', 'SortBy' ) )
+            return $default;
+        $sortBy = array();
+        foreach ( (array)$ini->variable( 'SearchSettings', 'SortBy' ) as $field => $order )
+        {
+            $order = strtolower( trim( (string)$order ) );
+            $field = trim( (string)$field );
+            if ( !preg_match( '#^[A-Za-z0-9_][A-Za-z0-9_./:-]*$#', $field ) || ( $order !== 'asc' && $order !== 'desc' ) )
+            {
+                eZDebug::writeWarning( "ezfind.ini [SearchSettings] SortBy: '$field' is not a field with asc or desc and is left out", __METHOD__ );
+                continue;
+            }
+            $sortBy[$field] = $order;
+        }
+        return $sortBy ? $sortBy : $default;
+    }
+
+    /**
      * Checks if a post variable exitst and has a value
      *
      * @param eZHTTPTool $http
@@ -590,12 +499,12 @@ YUI( YUI3_config ).add('io-ez', function( Y )
      * Reimp
      *
      * @param string $fn FunctionName to get cache time for
-     * @return int -1 if function does not support caching, eg: yui3, yui2, jquery & jqueryUI
+     * @return int -1 if function does not support caching, eg: jquery & jqueryUI
      */
     public static function getCacheTime( $fn )
     {
         // Functions that always needs to be executed, since they append other files dynamically
-        if ( $fn === 'yui3' || $fn === 'yui2' || $fn === 'jquery' || $fn === 'jqueryUI' )
+        if ( $fn === 'jquery' || $fn === 'jqueryUI' )
             return -1;
 
         static $mtime = null;
@@ -613,12 +522,11 @@ YUI( YUI3_config ).add('io-ez', function( Y )
      */
     protected static function getIndexDir()
     {
-        static $cachedIndexDir = null;
-        if ( $cachedIndexDir === null )
+        if ( self::$cachedIndexDir === null )
         {
-            $cachedIndexDir = eZSys::indexDir() . '/';
+            self::$cachedIndexDir = eZSys::indexDir() . '/';
         }
-        return $cachedIndexDir;
+        return self::$cachedIndexDir;
     }
 
     /**
@@ -628,21 +536,20 @@ YUI( YUI3_config ).add('io-ez', function( Y )
      */
     protected static function getDesignFile( $file )
     {
-        static $bases = null;
-        static $wwwDir = null;
-        if ( $bases === null )
-            $bases = eZTemplateDesignResource::allDesignBases();
-        if ( $wwwDir === null )
-            $wwwDir = eZSys::wwwDir() . '/';
+        if ( self::$cachedDesignBases === null )
+            self::$cachedDesignBases = eZTemplateDesignResource::allDesignBases();
+        if ( self::$cachedWwwDir === null )
+            self::$cachedWwwDir = eZSys::wwwDir() . '/';
+        $wwwDir = self::$cachedWwwDir;
 
         $triedFiles = array();
-        $match = eZTemplateDesignResource::fileMatch( $bases, '', $file, $triedFiles );
+        $match = eZTemplateDesignResource::fileMatch( self::$cachedDesignBases, '', $file, $triedFiles );
         if ( $match === false )
         {
             eZDebug::writeWarning( "Could not find: $file", __METHOD__ );
             return false;
         }
-        return $wwwDir . htmlspecialchars( $match['path'] );
+        return $wwwDir . htmlspecialchars( $match['path'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
     }
 }
 

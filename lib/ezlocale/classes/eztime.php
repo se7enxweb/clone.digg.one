@@ -2,6 +2,7 @@
 /**
  * File containing the eZTime class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -237,6 +238,10 @@ class eZTime
         $this->Time = $date[ 'hours' ] * self::SECONDS_AN_HOUR +
                       $date[ 'minutes' ] * self::SECONDS_A_MINUTE +
                       $date[ 'seconds' ];
+        // Every other setter updates IsValid; this one did not, so an eZTime
+        // built from a full timestamp (the constructor does that for any value
+        // above one day) reported is_valid as null.
+        $this->IsValid = $this->Time >= 0;
     }
 
     /*!

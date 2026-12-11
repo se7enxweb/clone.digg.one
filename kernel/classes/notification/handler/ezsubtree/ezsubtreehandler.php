@@ -2,6 +2,7 @@
 /**
  * File containing the eZSubTreeHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -113,6 +114,33 @@ class eZSubTreeHandler extends eZNotificationEventHandler
             return eZNotificationEventHandler::EVENT_SKIPPED;
         }
 
+        // the subscribers first: the people whose e-mail preferences refuse content notifications (the category,
+        // the master switch, a suppressed address) are left out before any mail is rendered; their rules stay
+        $assignedNodes = $contentObject->parentNodes( true );
+        $nodeIDList = array();
+        foreach( $assignedNodes as $node )
+        {
+            if ( $node )
+            {
+                $pathString = $node->attribute( 'path_string' );
+                $pathString = ltrim( rtrim( $pathString, '/' ), '/' );
+                $nodeIDListPart = explode( '/', $pathString );
+                $nodeIDList = array_merge( $nodeIDList, $nodeIDListPart );
+            }
+        }
+        $nodeIDList[] = $contentNode->attribute( 'node_id' );
+        $nodeIDList = array_unique( $nodeIDList );
+
+        $userList = eZSubtreeNotificationRule::fetchUserList( $nodeIDList, $contentObject );
+        if ( class_exists( 'expNotificationMailCategoryHandler' ) )
+        {
+            $userList = array_values( array_filter( $userList, function ( $subscriber ) {
+                return expNotificationMailCategoryHandler::allowsUser( $subscriber['user_id'], expNotificationMailCategoryHandler::CONTENT );
+            } ) );
+            if ( !$userList )
+                return eZNotificationEventHandler::EVENT_SKIPPED;
+        }
+
         $res = eZTemplateDesignResource::instance();
         $res->setKeys( array( array( 'object', $contentObject->attribute( 'id' ) ),
                               array( 'node', $contentNode->attribute( 'node_id' ) ),
@@ -157,23 +185,6 @@ class eZSubTreeHandler extends eZNotificationEventHandler
         $collection->setAttribute( 'data_text', $result );
         $collection->store();
 
-        $assignedNodes = $contentObject->parentNodes( true );
-        $nodeIDList = array();
-        foreach( $assignedNodes as $node )
-        {
-            if ( $node )
-            {
-                $pathString = $node->attribute( 'path_string' );
-                $pathString = ltrim( rtrim( $pathString, '/' ), '/' );
-                $nodeIDListPart = explode( '/', $pathString );
-                $nodeIDList = array_merge( $nodeIDList, $nodeIDListPart );
-            }
-        }
-        $nodeIDList[] = $contentNode->attribute( 'node_id' );
-        $nodeIDList = array_unique( $nodeIDList );
-
-        $userList = eZSubtreeNotificationRule::fetchUserList( $nodeIDList, $contentObject );
-
         $locale = eZLocale::instance();
         $weekDayNames = $locale->attribute( 'weekday_name_list' );
         $weekDaysByName = array_flip( $weekDayNames );
@@ -181,6 +192,12 @@ class eZSubTreeHandler extends eZNotificationEventHandler
         foreach( $userList as $subscriber )
         {
             $item = $collection->addItem( $subscriber['address'] );
+            // a frequency chosen on the e-mail preference page wins over the old digest settings
+            $chosen = class_exists( 'expNotificationMailCategoryHandler' )
+                    ? expNotificationMailCategoryHandler::scheduleItem( $item, $subscriber['user_id'], expNotificationMailCategoryHandler::CONTENT )
+                    : '';
+            if ( $chosen !== '' )
+                continue;
             if ( $subscriber['use_digest'] == 0 )
             {
                 $settings = eZGeneralDigestUserSettings::fetchByUserId( $subscriber['user_id'] );
@@ -197,7 +214,15 @@ class eZSubTreeHandler extends eZNotificationEventHandler
                     }
                     else if ( $settings->attribute( 'digest_type' ) == eZGeneralDigestUserSettings::TYPE_WEEKLY )
                     {
-                        $weekday = $weekDaysByName[ $settings->attribute( 'day' ) ];
+                        // the day is stored by its name in the locale of the user who chose it; the cronjob may
+                        // run in another one, so the English name and a number are accepted too
+                        $dayName = $settings->attribute( 'day' );
+                        if ( isset( $weekDaysByName[$dayName] ) )
+                            $weekday = $weekDaysByName[$dayName];
+                        else if ( ( $english = array_search( strtolower( (string)$dayName ), array( 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday' ), true ) ) !== false )
+                            $weekday = $english;
+                        else
+                            $weekday = is_numeric( $dayName ) ? ( (int)$dayName % 7 ) : 1;
                         eZNotificationSchedule::setDateForItem( $item, array( 'frequency' => 'week',
                                                                               'day' => $weekday,
                                                                               'hour' => $hour ) );
@@ -236,12 +261,22 @@ class eZSubTreeHandler extends eZNotificationEventHandler
         foreach ( $items as $item )
         {
             $addressList[] = $item->attribute( 'address' );
-            $item->remove();
         }
 
         $transport = eZNotificationTransport::instance( 'ezmail' );
-        $transport->send( $addressList, $collection->attribute( 'data_subject' ), $collection->attribute( 'data_text' ), null,
-                          $parameters );
+        $parameters['mail_category'] = 'content';
+        if ( !$transport->send( $addressList, $collection->attribute( 'data_subject' ), $collection->attribute( 'data_text' ), null,
+                                $parameters ) )
+        {
+            // the transport did not take the mail: the items stay, and the next run sends them again
+            // (eZNotificationEventFilter::retryUnsent())
+            eZNotificationEventFilter::noteDeliveryFailure( 'subtree message to ' . count( $addressList ) . ' address(es)' );
+            return;
+        }
+        foreach ( $items as $item )
+        {
+            $item->remove();
+        }
         if ( $collection->attribute( 'item_count' ) == 0 )
         {
             $collection->remove();
@@ -295,11 +330,12 @@ class eZSubTreeHandler extends eZNotificationEventHandler
         {
             $user = eZUser::currentUser();
             $userList = eZSubtreeNotificationRule::fetchList( $user->attribute( 'contentobject_id' ), false );
+            $listID = array();
             foreach ( $userList as $userRow )
             {
                 $listID[] = $userRow['id'];
             }
-            $ruleIDList = $http->postVariable( 'SelectedRuleIDArray_' . self::NOTIFICATION_HANDLER_ID );
+            $ruleIDList = (array)$http->postVariable( 'SelectedRuleIDArray_' . self::NOTIFICATION_HANDLER_ID );
             foreach ( $ruleIDList as $ruleID )
             {
                 if ( in_array( $ruleID, $listID ) )
@@ -311,16 +347,22 @@ class eZSubTreeHandler extends eZNotificationEventHandler
                   !$http->hasPostVariable( 'BrowseCancelButton' ) )
         {
             $selectedNodeIDArray = $http->postVariable( "SelectedNodeIDArray" );
+            if ( !is_array( $selectedNodeIDArray ) )
+                $selectedNodeIDArray = array();
             $user = eZUser::currentUser();
 
             $existingNodes = eZSubtreeNotificationRule::fetchNodesForUserID( $user->attribute( 'contentobject_id' ), false );
 
             foreach ( $selectedNodeIDArray as $nodeID )
             {
-                if ( ! in_array( $nodeID, $existingNodes ) )
+                // only a node the user can read, and only once
+                $node = eZContentObjectTreeNode::fetch( (int)$nodeID );
+                if ( $node instanceof eZContentObjectTreeNode && $node->attribute( 'can_read' ) &&
+                     !in_array( (int)$nodeID, array_map( 'intval', $existingNodes ), true ) )
                 {
-                    $rule = eZSubtreeNotificationRule::create( $nodeID, $user->attribute( 'contentobject_id' ) );
+                    $rule = eZSubtreeNotificationRule::create( (int)$nodeID, $user->attribute( 'contentobject_id' ) );
                     $rule->store();
+                    $existingNodes[] = (int)$nodeID; // the same node twice in one form is one subscription
                 }
             }
 //            $Module->redirectTo( "//list/" );

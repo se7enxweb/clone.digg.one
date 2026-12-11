@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -18,7 +19,6 @@ $ViewList["toolbarlist"] = array(
 
 $ViewList["toolbar"] = array(
     "script" => "toolbar.php",
-    'ui_context' => 'edit',
     "default_navigation_part" => 'ezvisualnavigationpart',
     'post_actions' => array( 'BrowseActionName' ),
     'single_post_actions' => array( 'BackToToolbarsButton' => 'BackToToolbars',
@@ -31,16 +31,18 @@ $ViewList["toolbar"] = array(
 
 $ViewList["menuconfig"] = array(
     "script" => "menuconfig.php",
-    'default_navigation_part' => 'ezsetupnavigationpart',
+    'default_navigation_part' => 'ezvisualnavigationpart',
     'single_post_actions' => array( 'StoreButton' => 'Store',
                                     'SelectCurrentSiteAccessButton' => 'SelectCurrentSiteAccess' ),
-    "params" => array() );
+    "params" => array(),
+    // (siteaccess)/<name> opens the page for one siteaccess without changing the remembered choice
+    "unordered_params" => array( 'siteaccess' => 'SiteAccess' ) );
 
 $ViewList["templatelist"] = array(
     "script" => "templatelist.php",
     "default_navigation_part" => 'ezvisualnavigationpart',
     "params" => array( ),
-    "unordered_params" => array( "offset" => "Offset" ) );
+    "unordered_params" => array( "offset" => "Offset", "filter" => "Filter" ) );
 
 $ViewList["templateview"] = array(
     "script" => "templateview.php",
@@ -53,7 +55,6 @@ $ViewList["templateview"] = array(
 
 $ViewList['templateedit'] = array(
     'script' => 'templateedit.php',
-    'ui_context' => 'edit',
     'default_navigation_part' => 'ezvisualnavigationpart',
     'single_post_actions' => array( 'SaveButton' => 'Save',
                                     'DiscardButton' => 'Discard' ),
@@ -62,13 +63,13 @@ $ViewList['templateedit'] = array(
 
 $ViewList['templatecreate'] = array(
     'script' => 'templatecreate.php',
-    'ui_context' => 'edit',
     'default_navigation_part' => 'ezvisualnavigationpart',
     'single_post_actions' => array( 'CreateOverrideButton' => 'CreateOverride',
                                     'CancelOverrideButton' => 'CancelOverride' ),
     'params' => array( ),
     'unordered_params' => array( 'siteAccess' => 'SiteAccess',
                                  'classID' => 'ClassID',
-                                 'nodeID' => 'NodeID' ) );
+                                 'nodeID' => 'NodeID',
+                                 'objectID' => 'ObjectID' ) );
 
 ?>

@@ -2,6 +2,7 @@
 /**
  * File containing the eZFileDownloadTest class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -20,7 +21,7 @@ class eZFileRenameTest extends ezpTestCase
 
     private $content;
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
         $this->fileDir = dirname( __FILE__ ) . "/data";
@@ -32,7 +33,7 @@ class eZFileRenameTest extends ezpTestCase
         PHPUnit_Framework_Error_Warning::$enabled = false;
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         // If file has been renamed, restore it at original place
         if ( file_exists( $this->destFile ) )
@@ -48,6 +49,8 @@ class eZFileRenameTest extends ezpTestCase
      * @group ezfile
      * @group ezfilerename
      */
+    #[\PHPUnit\Framework\Attributes\Group('ezfile')]
+    #[\PHPUnit\Framework\Attributes\Group('ezfilerename')]
     public function testRename()
     {
         self::assertTrue( eZFile::rename( $this->file, $this->destFile ) );
@@ -59,6 +62,8 @@ class eZFileRenameTest extends ezpTestCase
      * @group ezfile
      * @group ezfilerename
      */
+    #[\PHPUnit\Framework\Attributes\Group('ezfile')]
+    #[\PHPUnit\Framework\Attributes\Group('ezfilerename')]
     public function testRenameWithDirectory()
     {
         $this->destFile = "$this->fileDir/somedir/file.txt";
@@ -71,6 +76,8 @@ class eZFileRenameTest extends ezpTestCase
      * @group ezfile
      * @group ezfilerename
      */
+    #[\PHPUnit\Framework\Attributes\Group('ezfile')]
+    #[\PHPUnit\Framework\Attributes\Group('ezfilerename')]
     public function testRenameFails()
     {
         self::assertFalse( @eZFile::rename( $this->file, "/non/existing/dir/file.txt" ) );
@@ -80,6 +87,8 @@ class eZFileRenameTest extends ezpTestCase
      * @group ezfile
      * @group ezfilerename
      */
+    #[\PHPUnit\Framework\Attributes\Group('ezfile')]
+    #[\PHPUnit\Framework\Attributes\Group('ezfilerename')]
     public function testRenameFailsWithFlags()
     {
         self::assertFalse(

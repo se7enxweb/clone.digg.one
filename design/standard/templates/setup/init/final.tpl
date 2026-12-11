@@ -6,13 +6,13 @@
 </div>
 
 <p>
-  {"eZ Publish has been installed with your select site setup. You will find the username mentioned in the details below."|i18n("design/standard/setup/init")}
+  {"Exponential has been installed with your select site setup. You will find the username mentioned in the details below."|i18n("design/standard/setup/init")}
 </p>
 
 <blockquote class="note">
 <p>
  <b>{"Note"|i18n("design/standard/setup/init")}:</b>
- {"The first time the user or admin site is accessed it will take some time (30 to 60 seconds). This is because eZ Publish prepares the site for your machine."|i18n("design/standard/setup/init")}
+ {"The first time the user or admin site is accessed it will take some time (30 to 60 seconds). This is because Exponential prepares the site for your machine."|i18n("design/standard/setup/init")}
 </p>
 {if $custom_text}
     {foreach $custom_text as $text}
@@ -39,8 +39,16 @@
           <td>{$site_type.title|wash}</td>
         </tr>
         <tr>
-          <td>{"URL"|i18n("design/standard/setup/init")}:&nbsp;</td>
-          <td><a href="{$site_type.url|wash}" target="_blank" class="setup_final">{"User site"|i18n('design/standard/setup/init')}</a>, <a href="{$site_type.admin_url|wash}" target="_blank" class="setup_final">{"Admin site"|i18n('design/standard/setup/init')}</a></td>
+          <td>{"User site"|i18n('design/standard/setup/init')}:&nbsp;</td>
+          <td><a href="{$site_type.url|wash}" target="_blank" class="setup_final">{$site_type.url|wash}</a></td>
+        </tr>
+        <tr>
+          <td>{"Admin site"|i18n('design/standard/setup/init')}:&nbsp;</td>
+          <td><a href="{$site_type.admin_url|wash}" target="_blank" class="setup_final">{$site_type.admin_url|wash}</a></td>
+        </tr>
+        <tr>
+          <td>{"Editor site"|i18n('design/standard/setup/init')}:&nbsp;</td>
+          <td><a href="{$site_type.editor_url|wash}" target="_blank" class="setup_final">{$site_type.editor_url|wash}</a></td>
         </tr>
         <tr>
           <td>{"Username"|i18n("design/standard/setup/init")}:&nbsp;</td>
@@ -54,3 +62,19 @@
 
   </table>*}
 </fieldset>
+
+{* The cron job of the new installation (expCrontabSetup, written by the final step): where it went, or the lines to
+   add when no crontab could be written. *}
+{if is_set( $crontab )}
+<fieldset>
+<legend>{'Cronjobs'|i18n( 'design/standard/setup/init' )}:</legend>
+{if or( eq( $crontab.status, 'written' ), eq( $crontab.status, 'unchanged' ) )}
+<p>{'The cronjobs run from the crontab of the user %user, which owns the installation.'|i18n( 'design/standard/setup/init',, hash( '%user', $crontab.user|wash ) )}</p>
+{elseif eq( $crontab.status, 'empty' )}
+<p>{'The installation has no cronjob part to schedule.'|i18n( 'design/standard/setup/init' )}</p>
+{else}
+<p>{'The crontab was not written (%reason). Add these lines to the crontab of the user the site runs as, or the queue, the imports, the notifications and the search index never run:'|i18n( 'design/standard/setup/init',, hash( '%reason', $crontab.message|wash ) )}</p>
+<pre>{foreach $crontab.block as $line}{$line|wash}<br />{/foreach}</pre>
+{/if}
+</fieldset>
+{/if}

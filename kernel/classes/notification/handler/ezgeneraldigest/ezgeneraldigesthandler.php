@@ -2,6 +2,7 @@
 /**
  * File containing the eZGeneralDigestHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -110,25 +111,58 @@ class eZGeneralDigestHandler extends eZNotificationEventHandler
             $prevTplUsageStats = $tpl->setIsTemplatesUsageStatisticsEnabled( false );
 
             $transport = eZNotificationTransport::instance( 'ezmail' );
+            $failedAddresses = array();
             foreach ( $addressArray as $address )
             {
+                // the digest holds the items of several handlers (content: ezsubtree, collaboration: ezcollaboration);
+                // the items of a category the e-mail preferences refuse for this person are dropped (switched on
+                // again, only new items are mailed), and without any left no digest is rendered
+                $mailCategory = 'content';
+                if ( class_exists( 'expNotificationMailCategoryHandler' ) )
+                {
+                    $categories = array();
+                    foreach ( array_keys( self::fetchHandlersForUser( $timestamp, $address['address'] ) ) as $handlerID )
+                    {
+                        $category = expNotificationMailCategoryHandler::categoryForHandler( $handlerID );
+                        if ( $category === null )
+                            $category = 'content';
+                        if ( expNotificationMailCategoryHandler::allowsAddress( $address['address'], $category ) )
+                            $categories[$category] = true;
+                        else
+                            $this->removeItemsOfAddress( $address['address'], $timestamp, $handlerID );
+                    }
+                    if ( !$categories )
+                        continue;
+                    // a digest of collaboration items alone is collaboration mail; one with content is content mail
+                    $mailCategory = isset( $categories['content'] ) ? 'content' : key( $categories );
+                }
                 $tpl->setVariable( 'date', $date );
                 $tpl->setVariable( 'address', $address['address'] );
                 $result = $tpl->fetch( 'design:notification/handler/ezgeneraldigest/view/plain.tpl' );
                 $subject = $tpl->variable( 'subject' );
 
-                $parameters = array();
+                $parameters = array( 'mail_category' => $mailCategory );
                 if ( $tpl->hasVariable( 'content_type' ) )
                     $parameters['content_type'] = $tpl->variable( 'content_type' );
 
-                $transport->send( $address, $subject, $result, null, $parameters );
+                if ( !$transport->send( $address['address'], $subject, $result, null, $parameters ) )
+                {
+                    // the transport did not take the mail: the items of this address stay for the next run
+                    $failedAddresses[] = $address['address'];
+                    eZNotificationEventFilter::noteDeliveryFailure( 'digest mail' );
+                }
                 eZDebugSetting::writeDebug( 'kernel-notification', $result, "digest result" );
             }
 
-            $collectionItemIDList = $tpl->variable( 'collection_item_id_list' );
+            $collectionItemIDList = $tpl->hasVariable( 'collection_item_id_list' ) ? $tpl->variable( 'collection_item_id_list' ) : array();
             eZDebugSetting::writeDebug( 'kernel-notification', $collectionItemIDList, "handled items" );
 
             $tpl->setIsTemplatesUsageStatisticsEnabled( $prevTplUsageStats );
+
+            if ( is_array( $collectionItemIDList ) && $failedAddresses )
+            {
+                $collectionItemIDList = $this->keepItemsOfFailedAddresses( $collectionItemIDList, $failedAddresses, $timestamp );
+            }
 
             if ( is_array( $collectionItemIDList ) && count( $collectionItemIDList ) > 0 )
             {
@@ -149,6 +183,53 @@ class eZGeneralDigestHandler extends eZNotificationEventHandler
         return true;
     }
 
+
+    /**
+     * Takes the items of the addresses whose mail failed out of the list of items to remove, so the next run
+     * sends them again. An item that has been due for longer than [RuleSettings] RetryHours is given up: it is
+     * removed and counted (eZNotificationEventFilter::noteDropped()).
+     *
+     * @param array $itemIDList ids of the items that went into a digest
+     * @param array $failedAddresses
+     * @param int $timestamp the time of the time event
+     * @return array the ids to remove
+     */
+    function keepItemsOfFailedAddresses( array $itemIDList, array $failedAddresses, $timestamp )
+    {
+        $db = eZDB::instance();
+        $hours = eZNotificationEventFilter::retryHours();
+        $in = 'address IN ( ' . implode( ', ', array_map( function ( $a ) use ( $db ) { return "'" . $db->escapeString( $a ) . "'"; }, $failedAddresses ) ) . ' )';
+        $rows = $db->arrayQuery( "SELECT id, send_date FROM eznotificationcollection_item WHERE $in AND send_date != 0 AND send_date <= " . (int)$timestamp );
+        $keep = array();
+        foreach ( $rows as $row )
+        {
+            if ( (int)$row['send_date'] < (int)$timestamp - $hours * 3600 )
+                eZNotificationEventFilter::noteDropped( 'digest item ' . $row['id'] . ' due since ' . date( 'Y-m-d H:i', (int)$row['send_date'] ) );
+            else
+                $keep[(int)$row['id']] = true;
+        }
+        return array_values( array_filter( $itemIDList, function ( $id ) use ( $keep ) { return !isset( $keep[(int)$id] ); } ) );
+    }
+
+    /**
+     * Removes the digest items of an address that are due by $timestamp (the person's e-mail preferences refuse
+     * them).
+     *
+     * @param string $address
+     * @param int $timestamp
+     * @param string|null $handlerID only the items of this handler (ezsubtree, ezcollaboration); null: all
+     */
+    function removeItemsOfAddress( $address, $timestamp, $handlerID = null )
+    {
+        if ( $handlerID !== null )
+            $items = self::fetchItemsForUser( $timestamp, $address, $handlerID );
+        else
+            $items = eZPersistentObject::fetchObjectList( eZNotificationCollectionItem::definition(), null,
+                                                          array( 'address' => (string)$address, 'send_date' => array( '', array( 1, (int)$timestamp ) ) ),
+                                                          null, null, true );
+        foreach ( (array)$items as $item )
+            eZPersistentObject::removeObject( eZNotificationCollectionItem::definition(), array( 'id' => (int)$item->attribute( 'id' ) ) );
+    }
 
     function fetchUsersForDigest( $timestamp )
     {
@@ -178,7 +259,14 @@ class eZGeneralDigestHandler extends eZNotificationEventHandler
         $availableHandlers = eZNotificationEventFilter::availableHandlers();
         foreach ( $handlerResult as $handlerName )
         {
-            $handlers[$handlerName['handler']] = $availableHandlers[$handlerName['handler']];
+            // the collection's handler names the handler (ezcollaboration), the settings list it by its class
+            // (ezcollaborationnotification); a handler that is no longer available has nothing to show
+            if ( isset( $availableHandlers[$handlerName['handler']] ) )
+                $handlers[$handlerName['handler']] = $availableHandlers[$handlerName['handler']];
+            else
+                foreach ( $availableHandlers as $available )
+                    if ( $available->attribute( 'id_string' ) == $handlerName['handler'] )
+                        $handlers[$handlerName['handler']] = $available;
         }
         return $handlers;
     }
@@ -213,22 +301,42 @@ class eZGeneralDigestHandler extends eZNotificationEventHandler
     {
         $user = eZUser::currentUser();
         $settings = eZGeneralDigestUserSettings::fetchByUserId( $user->attribute( 'contentobject_id' ) );
-
-        if ( $http->hasPostVariable( 'ReceiveDigest_' . self::NOTIFICATION_HANDLER_ID ) &&
-             $http->hasPostVariable( 'ReceiveDigest_' . self::NOTIFICATION_HANDLER_ID ) == '1' )
+        if ( !$settings instanceof eZGeneralDigestUserSettings )
         {
+            // a user who never opened the settings page has no row yet
+            $settings = eZGeneralDigestUserSettings::create( $user->attribute( 'contentobject_id' ) );
+        }
+
+        if ( $http->hasPostVariable( 'ReceiveDigest_' . self::NOTIFICATION_HANDLER_ID ) )
+        {
+            $id = self::NOTIFICATION_HANDLER_ID;
+            // what the form sends is checked: a digest type that is not one of the three, a time that is not
+            // one of the offered hours, a day outside the week or the month would later schedule nothing or
+            // fail in eZNotificationSchedule
+            $digestType = (int)$http->postVariable( 'DigestType_' . $id, eZGeneralDigestUserSettings::TYPE_DAILY );
+            if ( !in_array( $digestType, array( eZGeneralDigestUserSettings::TYPE_WEEKLY, eZGeneralDigestUserSettings::TYPE_MONTHLY,
+                                                eZGeneralDigestUserSettings::TYPE_DAILY ), true ) )
+                $digestType = eZGeneralDigestUserSettings::TYPE_DAILY;
+            $time = (string)$http->postVariable( 'Time_' . $id, '0:00' );
+            if ( !in_array( $time, $this->attribute( 'available_hours' ), true ) )
+                $time = '0:00';
+            $day = $settings->attribute( 'day' );
+            if ( $digestType == eZGeneralDigestUserSettings::TYPE_WEEKLY )
+            {
+                $day = (string)$http->postVariable( 'Weekday_' . $id, '' );
+                $weekDays = $this->attribute( 'all_week_days' );
+                if ( !in_array( $day, $weekDays, true ) )
+                    $day = (string)reset( $weekDays );
+            }
+            else if ( $digestType == eZGeneralDigestUserSettings::TYPE_MONTHLY )
+            {
+                $day = (int)$http->postVariable( 'Monthday_' . $id, 1 );
+                $day = (string)min( 31, max( 1, $day ) );
+            }
             $settings->setAttribute( 'receive_digest', 1 );
-            $digestType = $http->postVariable( 'DigestType_' . self::NOTIFICATION_HANDLER_ID );
             $settings->setAttribute( 'digest_type', $digestType );
-            if ( $digestType == 1 )
-            {
-                $settings->setAttribute( 'day', $http->postVariable( 'Weekday_' . self::NOTIFICATION_HANDLER_ID ) );
-            }
-            else if ( $digestType == 2 )
-            {
-                $settings->setAttribute( 'day', $http->postVariable( 'Monthday_' . self::NOTIFICATION_HANDLER_ID ) );
-            }
-            $settings->setAttribute( 'time', $http->postVariable( 'Time_' . self::NOTIFICATION_HANDLER_ID ) );
+            $settings->setAttribute( 'day', $day );
+            $settings->setAttribute( 'time', $time );
             $settings->store();
         }
         else

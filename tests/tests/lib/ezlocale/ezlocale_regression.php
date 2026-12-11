@@ -2,6 +2,7 @@
 /**
  * File containing the eZLocaleRegression class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -13,14 +14,14 @@ class eZLocaleRegression extends ezpTestCase
 {
     protected $defaultTimezone;
 
-    public function setUp()
+    public function setUp(): void
     {
         $this->defaultTimezone = date_default_timezone_get();
         date_default_timezone_set( 'Europe/Paris' );
         parent::setUp();
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         date_default_timezone_set( $this->defaultTimezone );
         parent::tearDown();

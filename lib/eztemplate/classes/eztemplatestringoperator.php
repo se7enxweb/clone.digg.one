@@ -2,8 +2,10 @@
 /**
  * File containing the eZTemplateStringOperator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 4065ed16b3), Copyright (C) Mugo Web, GPL v2
  * @version //autogentag//
  * @package lib
  */
@@ -51,20 +53,20 @@ class eZTemplateStringOperator
                                                              '$result = $codec->convertString( $staticValues[0] );'
                                                  ),
                                    'pad' => array( 'return' => 'string',
-                                                   'code' => '$result = $paramCount == 2 ? str_pad( $staticValues[0], $staticValues[1] ) : str_pad ( $staticValues[0], $staticValues[1], $staticValues[2] );',
-                                                   'code2' => '$result = str_pad( $staticValues[0], $staticValues[1] );',
-                                                   'code3' => '$result = str_pad( $staticValues[0], $staticValues[1], $staticValues[2] );',
+                                                   'code' => '$result = $paramCount == 2 ? str_pad( (string)$staticValues[0], $staticValues[1] ) : str_pad( (string)$staticValues[0], $staticValues[1], $staticValues[2] );',
+                                                   'code2' => '$result = str_pad( (string)$staticValues[0], $staticValues[1] );',
+                                                   'code3' => '$result = str_pad( (string)$staticValues[0], $staticValues[1], $staticValues[2] );',
                                                  ),
                                    'trim' => array( 'return' => 'string',
-                                                    'code' => '$result = $paramCount == 1 ? trim( $staticValues[0] ) : trim ( $staticValues[0], $staticValues[1] );',
-                                                    'code1' => '$result = trim( $staticValues[0] );',
-                                                    'code2' => '$result = trim( $staticValues[0], $staticValues[1] );',
+                                                    'code' => '$result = $paramCount == 1 ? trim( (string)$staticValues[0] ) : trim( (string)$staticValues[0], $staticValues[1] );',
+                                                    'code1' => '$result = trim( (string)$staticValues[0] );',
+                                                    'code2' => '$result = trim( (string)$staticValues[0], $staticValues[1] );',
                                                  ),
                                    'wrap' => array( 'return' => 'string',
-                                                    'code1' => '$result = wordwrap( $staticValues[0] );',
-                                                    'code2' => '$result = wordwrap( $staticValues[0], $staticValues[1] );',
-                                                    'code3' => '$result = wordwrap( $staticValues[0], $staticValues[1], $staticValues[2] );',
-                                                    'code4' => '$result = wordwrap( $staticValues[0], $staticValues[1], $staticValues[2], $staticValues[3] );',
+                                                    'code1' => '$result = wordwrap( (string)$staticValues[0] );',
+                                                    'code2' => '$result = wordwrap( (string)$staticValues[0], $staticValues[1] );',
+                                                    'code3' => '$result = wordwrap( (string)$staticValues[0], $staticValues[1], $staticValues[2] );',
+                                                    'code4' => '$result = wordwrap( (string)$staticValues[0], $staticValues[1], $staticValues[2], $staticValues[3] );',
                                                  ),
                                    'simplify' => array( 'return' => 'string',
                                                         'code' => 'if ( $paramCount == 1 )
@@ -285,14 +287,14 @@ class eZTemplateStringOperator
         if ( eZTemplateNodeTool::isConstantElement( $parameters[0] ) )
         {
             $text = eZTemplateNodeTool::elementConstantValue( $parameters[0] );
-            $text = $phpFunction( $text );
+            $text = $phpFunction( (string)$text );
             $text = str_replace( array( "'" ), array( "\\'" ), $text );
             $code = "%output% = '" . $text . "' ;\n";
         }
         else
         {
             $values[] = $parameters[0];
-            $code = "%output% = $phpFunction( %1% );\n";
+            $code = "%output% = $phpFunction( (string) %1% );\n";
         }
 
         $newElements[] = eZTemplateNodeTool::createCodePieceElement( $code, $values );
@@ -383,7 +385,7 @@ class eZTemplateStringOperator
         {
             case "xhtml":
             {
-                $operatorValue = htmlspecialchars( (string) $operatorValue );
+                $operatorValue = htmlspecialchars( (string) $operatorValue, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
             } break;
 
             case "email":
@@ -394,12 +396,21 @@ class eZTemplateStringOperator
                 $operatorValue = str_replace(
                     array( '.', '@' ),
                     array( $dotText, $atText ),
-                    htmlspecialchars( $operatorValue )
+                    htmlspecialchars( (string) $operatorValue, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 )
                 );
             } break;
 
             case 'pdf':
             {
+                // Html entities are decoded first, before any directive is put
+                // in. Content stored as xml keeps its entities - &nbsp; between
+                // a quantity and its unit, &amp; in a title - and nothing
+                // downstream decoded them, so they were typeset literally: a
+                // recipe read "85g /&nbsp;3 ounces spinach" on the page. This
+                // has to happen before the callbacks below are inserted, or it
+                // would decode those as well.
+                $operatorValue = html_entity_decode( (string) $operatorValue, ENT_QUOTES, 'UTF-8' );
+
                 $operatorValue = str_replace( array( ' ', // use default callback functions in ezpdf library
                                                      "\r\n",
                                                      "\t" ),
@@ -412,8 +423,7 @@ class eZTemplateStringOperator
 
             case 'javascript':
             {
-                $operatorValue = str_replace( array( "\\", "\"", "'"),
-                                              array( "\\\\", "\\042", "\\047" ) , $operatorValue );
+                $operatorValue = self::javascriptString( $operatorValue );
             } break;
         }
         return $operatorValue;
@@ -462,7 +472,7 @@ class eZTemplateStringOperator
         else if ( ( $paramCount == 1 ) || ( ( $paramCount == 2 ) && isset( $staticValues[1] ) && ( $staticValues[1] == 'xhtml' ) ) )
         {
             $values[] = $parameters[0];
-            $code = "%output% = htmlspecialchars( (string) %1% );\n";
+            $code = "%output% = htmlspecialchars( (string) %1%, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );\n";
         }
         /* PDF: Type is static, input is not static */
         else if ( ( $paramCount == 2 ) && isset( $staticValues[1] ) && ( $staticValues[1] == 'pdf' ) )
@@ -480,14 +490,13 @@ class eZTemplateStringOperator
             $atText = addcslashes( $ini->variable( 'WashSettings', 'EmailAtText' ), "'" );
 
             $values[] = $parameters[0];
-            $code = "%output% = str_replace( array( '.', '@' ), array( '$dotText', '$atText' ), htmlspecialchars( %1% ) );\n";
+            $code = "%output% = str_replace( array( '.', '@' ), array( '$dotText', '$atText' ), htmlspecialchars( (string) %1%, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) );\n";
         }
         /* JAVASCRIPT: Type is static, input is not static */
         else if ( ( $paramCount == 2 ) && isset( $staticValues[1] ) && ( $staticValues[1] == 'javascript' ) )
         {
             $values[] = $parameters[0];
-            $code = '%output% = str_replace( array( "\\\\", "\"", "\'" ),
-                                             array( "\\\\\\\\", "\\\\042", "\\\\047" ) , %1% ); ';
+            $code = '%output% = eZTemplateStringOperator::javascriptString( %1% );' . "\n";
 
 
 
@@ -513,6 +522,10 @@ class eZTemplateStringOperator
                      $namedParameters,
                      $placement )
     {
+        // Every operator here works on a string: null (an unset attribute) is the empty string, as it was before
+        // PHP 8.1 deprecated null for the string functions.
+        if ( $operatorValue === null )
+            $operatorValue = '';
         switch ( $operatorName )
         {
             // Convert all alphabetical chars of operatorvalue to uppercase.
@@ -745,6 +758,22 @@ class eZTemplateStringOperator
     public $OrdName;
     public $phpMap;
     public $customMap;
+
+    /**
+     * The content of a JavaScript string literal (wash( 'javascript' )): backslash and both quotes are escaped as
+     * before, and so are < and > (a value inside a script element cannot close it with </script>), & (inside an HTML
+     * attribute the browser decodes character references before the script runs, so a value cannot spell a quote
+     * as &#39;), line breaks and the line and paragraph separators (they end a string literal).
+     *
+     * @param mixed $value
+     * @return string
+     */
+    public static function javascriptString( $value )
+    {
+        return str_replace( array( "\\", "\"", "'", "<", ">", "&", "\r", "\n", "\u{2028}", "\u{2029}" ),
+                            array( "\\\\", "\\042", "\\047", "\\x3C", "\\x3E", "\\x26", "\\r", "\\n", "\\u2028", "\\u2029" ),
+                            (string) $value );
+    }
 }
 
 ?>

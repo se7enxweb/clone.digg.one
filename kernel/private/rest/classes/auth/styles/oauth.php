@@ -2,6 +2,7 @@
 /**
  * File containing ezpRestOauthAuthenticationStyle
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -17,6 +18,14 @@ class ezpRestOauthAuthenticationStyle extends ezpRestAuthenticationStyle impleme
         // Check for required components (fail if not present)
         // Fail if too many components are required (according to spec, later)
         // Validate components
+
+        // A personal API key ("Authorization: Bearer expk_...") is checked by its own filter (expApiKeyRest).
+        if ( class_exists( 'expApiKeyRest' ) )
+        {
+            $keyAuth = expApiKeyRest::authentication( $request );
+            if ( $keyAuth !== null )
+                return $keyAuth;
+        }
 
         $token = ezpOauthUtility::getToken( $request );
         $cred = new ezcAuthenticationIdCredentials( $token );
@@ -35,7 +44,7 @@ class ezpRestOauthAuthenticationStyle extends ezpRestAuthenticationStyle impleme
             $statusCode = null;
             foreach ( $aStatuses as $status )
             {
-                if ( key( $status ) === 'ezpOauthFilter' )
+                if ( key( $status ) === 'ezpOauthFilter' || key( $status ) === 'expApiKeyAuthFilter' )
                 {
                     $statusCode = current( $status );
                     break;
@@ -49,6 +58,14 @@ class ezpRestOauthAuthenticationStyle extends ezpRestAuthenticationStyle impleme
         }
         else
         {
+            if ( class_exists( 'expApiKeyRest' ) && expApiKeyRest::current() !== null )
+            {
+                $user = expApiKeyRest::current()->owner();
+                if ( !$user instanceof eZUser )
+                    throw new ezpUserNotFoundException( expApiKeyRest::current()->attribute( 'user_id' ) );
+                return $user;
+            }
+
             $user = eZUser::fetch( ezpOauthFilter::$tokenInfo->user_id );
             if ( !$user instanceof eZUser )
             {

@@ -5,6 +5,12 @@
   <h1>{"User profile"|i18n("design/standard/user")}</h1>
 </div>
 
+{include uri='design:mailpreferences/parts/account_link.tpl' context='profile'}
+{include uri='design:apikey/parts/account_link.tpl'}
+{if ezmodule( 'user/passkeys' )}<p class="box"><a href={'user/passkeys'|ezurl}>{'Passkeys'|i18n( 'design/standard/user/passkeys' )}</a>: {'sign in with your fingerprint, face, screen lock or security key instead of your password.'|i18n( 'design/standard/user/passkeys' )}</p>{/if}
+{include uri='design:user/parts/sessions_account_link.tpl'}
+{if ezmodule( 'user2fa/setup' )}{include uri='design:user2fa/parts/account_link.tpl' style='box'}{/if}
+
 <div class="block">
   <label>{"Username"|i18n("design/standard/user")}</label><div class="labelbreak"></div>
   <p class="box">{$userAccount.login|wash}</p>
@@ -25,6 +31,8 @@
 <input class="button" type="submit" name="EditButton" value="{'Edit profile'|i18n('design/standard/user')}" />
 <input class="button" type="submit" name="ChangePasswordButton" value="{'Change password'|i18n('design/standard/user')}" />
 <input class="button" type="submit" name="ChangeSettingButton" value="{'Change setting'|i18n('design/standard/user')}" />
+<input class="button" type="submit" name="CancelButton" value="{'Cancel'|i18n('design/standard/user')}" />
 </div>
 
+{if and( is_set( $redirect_if_discarded ), $redirect_if_discarded )}<input type="hidden" name="RedirectIfDiscarded" value="{$redirect_if_discarded|wash}" />{/if}
 </form>

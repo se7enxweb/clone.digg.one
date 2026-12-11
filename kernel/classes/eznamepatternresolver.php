@@ -2,11 +2,13 @@
 /**
  * File containing the eZNamePatternResolver class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
  *
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 95d86f5990), Copyright (C) Mugo Web, GPL v2
  */
 
 /**
@@ -132,20 +134,107 @@ class eZNamePatternResolver
         // Replace tokens with real values
         $objectName = $this->translatePattern();
 
+        return self::limitName( $objectName, $limit, $sequence );
+    }
+
+    /**
+     * $name shortened to $limit characters as the database counts them (0: FIELD_NAME_MAX_SIZE), ending in
+     * $sequence when it was shortened.
+     *
+     * @param string $name
+     * @param int|false $limit
+     * @param string $sequence
+     * @return string
+     */
+    public static function limitName( $name, $limit = 0, $sequence = '' )
+    {
         $db = eZDB::instance();
 
         $limit = $limit ?: self::FIELD_NAME_MAX_SIZE;
 
-        if ( $db->countStringSize( $objectName ) <= $limit )
+        if ( $db->countStringSize( $name ) <= $limit )
         {
-            return $objectName;
+            return $name;
         }
 
         return preg_replace(
             "/[\pZ\pC]+$/u",
             '',
-            $db->truncateString( $objectName, $limit, 'name', $sequence )
+            $db->truncateString( $name, $limit, 'name', $sequence )
         ). $sequence;
+    }
+
+    /**
+     * The name $namePattern gives $object: made by the resolver class the pattern names ("{ClassName}" at its
+     * start, see customResolver()) or, without one, from the attribute tokens as before. Either way no longer
+     * than $limit (see limitName()).
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 95d86f5990), Copyright (C) Mugo Web, GPL v2
+     *
+     * @param string $namePattern
+     * @param eZContentObject $object
+     * @param int|false $version
+     * @param string|false $translation
+     * @param int $limit
+     * @param string $sequence
+     * @return string
+     */
+    public static function resolve( $namePattern, eZContentObject $object, $version = false, $translation = false, $limit = 0, $sequence = '' )
+    {
+        $resolver = self::customResolver( $namePattern );
+        if ( $resolver !== null )
+        {
+            try
+            {
+                $name = $resolver->resolveNamePattern( $object, $version, $translation, $limit ?: false, $sequence );
+                if ( is_scalar( $name ) )
+                    return self::limitName( (string)$name, $limit, $sequence );
+                eZDebug::writeError( 'The name pattern resolver ' . get_class( $resolver ) . ' returned no text; the pattern is resolved without it', __METHOD__ );
+            }
+            catch ( Throwable $e )
+            {
+                eZDebug::writeError( 'The name pattern resolver ' . get_class( $resolver ) . ' failed: ' . $e->getMessage() . '; the pattern is resolved without it', __METHOD__ );
+            }
+        }
+        $nameResolver = new self( $namePattern, $object, $version, $translation );
+        return $nameResolver->resolveNamePattern( $limit, $sequence );
+    }
+
+    /**
+     * The resolver class $namePattern names, or null. A pattern names one when it starts with a PHP class name in
+     * braces ("{myNameResolver}", optionally followed by more pattern text, which the class gets in its
+     * constructor). The class is used only when it is listed in content.ini [NamePatternSettings]
+     * ResolverClasses[], exists and implements expNamePatternResolverInterface; any other name is logged and
+     * null returned. No class is loaded or made from a name that is not listed.
+     *
+     * @param string $namePattern
+     * @return expNamePatternResolverInterface|null
+     */
+    public static function customResolver( $namePattern )
+    {
+        if ( !is_string( $namePattern ) || !preg_match( '/^\{([A-Za-z_][A-Za-z0-9_]*)\}/', $namePattern, $matches ) )
+            return null;
+        $className = $matches[1];
+
+        $ini = eZINI::instance( 'content.ini' );
+        $allowed = $ini->hasVariable( 'NamePatternSettings', 'ResolverClasses' ) ? $ini->variable( 'NamePatternSettings', 'ResolverClasses' ) : array();
+        if ( !is_array( $allowed ) || !in_array( $className, $allowed, true ) )
+        {
+            eZDebug::writeWarning( "The name pattern names the resolver class '$className', which is not listed in content.ini [NamePatternSettings] ResolverClasses[]; it is not used", __METHOD__ );
+            return null;
+        }
+        if ( !class_exists( $className ) )
+        {
+            eZDebug::writeError( "The name pattern resolver class '$className' does not exist; it is not used", __METHOD__ );
+            return null;
+        }
+        $reflection = new ReflectionClass( $className );
+        if ( !$reflection->implementsInterface( 'expNamePatternResolverInterface' ) || !$reflection->isInstantiable() )
+        {
+            eZDebug::writeError( "The name pattern resolver class '$className' does not implement expNamePatternResolverInterface; it is not used", __METHOD__ );
+            return null;
+        }
+        return new $className( (string)substr( $namePattern, strlen( $matches[0] ) ) );
     }
 
     /**
@@ -214,6 +303,9 @@ class eZNamePatternResolver
         $foundTokens = preg_match_all( "|<([^>]+)>|U", $namePattern,
                                                        $tokenArray );
 
+        if ( $foundTokens === false || empty( $tokenArray[0] ) )
+            return [];
+
         return $tokenArray[0];
     }
 
@@ -236,15 +328,22 @@ class eZNamePatternResolver
             {
                 $groupTokenArray = $this->extractTokens( $this->groupLookupTable[$tokenPart] );
                 $replaceString = $this->groupLookupTable[$tokenPart];
+                $groupHasValue = count( $groupTokenArray ) == 0;
 
                 foreach ( $groupTokenArray as $groupToken )
                 {
-                    $replaceString = str_replace( $groupToken, $this->resolveToken( $groupToken ), $replaceString );
+                    $value = $this->resolveToken( $groupToken );
+                    if ( $value !== '' )
+                        $groupHasValue = true;
+                    $replaceString = str_replace( $groupToken, $value, $replaceString );
                 }
                 // We want to stop after the first matching token part / identifier is found
                 // <id1|id2> if id1 has a value, id2 will not be used.
-                // In this case id1 or id1 is a token group.
-                break;
+                // In this case id1 or id1 is a token group; a group none of whose tokens has a value
+                // (only its separators would be left) does not count, so <(<first> <last>)|login> gives the login.
+                if ( $groupHasValue )
+                    break;
+                $replaceString = '';
             }
             else
             {
@@ -314,13 +413,16 @@ class eZNamePatternResolver
         if ( $foundGroups )
         {
             $i = 0;
+            // Each group is replaced in the pattern the previous groups were already replaced in: starting from the
+            // original pattern every time kept only the last group's replacement
+            $retNamePattern = $namePattern;
             foreach ( $groupArray[1] as $group )
             {
                 // Create meta-token for group
                 $metaToken = $this->metaString . $i;
 
                 // Insert the group with its placeholder token
-                $retNamePattern = str_replace( $group, $metaToken, $namePattern );
+                $retNamePattern = str_replace( $group, $metaToken, $retNamePattern );
 
                 // Remove the pattern "(" ")" from the tokens
                 $group = str_replace( array( '(', ')' ), '', $group );
@@ -342,33 +444,32 @@ class eZNamePatternResolver
      */
     private function getIdentifiers( $patternString )
     {
-        $allTokens = '#<(.*)>#U';
-        $identifiers = '#\W#';
-
-        $tmpArray = array();
-        preg_match_all( $allTokens, $patternString, $matches );
-
-        foreach ( $matches[1] as $match )
+        // Everything between the outermost < and > at any depth: a group such as <(<first> <last>)|login> nests
+        // tokens, and matching the shortest <...> stopped at the first inner > and never saw "login"
+        $insideTokens = '';
+        $depth = 0;
+        $length = strlen( (string)$patternString );
+        for ( $i = 0; $i < $length; $i++ )
         {
-            $tmpArray[] = preg_split( $identifiers, $match, -1, PREG_SPLIT_NO_EMPTY );
-        }
-
-        $retArray = array();
-        foreach ( $tmpArray as $matchGroup )
-        {
-            if ( is_array( $matchGroup ) )
+            $char = $patternString[$i];
+            if ( $char === '<' )
             {
-                foreach ( $matchGroup as $item )
-                {
-                    $retArray[] = $item;
-                }
+                $depth++;
+                $insideTokens .= ' ';
             }
-            else
+            else if ( $char === '>' )
             {
-                $retArray[] = $matchGroup;
+                $depth = max( 0, $depth - 1 );
+                $insideTokens .= ' ';
+            }
+            else if ( $depth > 0 )
+            {
+                $insideTokens .= $char;
             }
         }
-        return $retArray;
+
+        $retArray = preg_split( '#\W#', $insideTokens, -1, PREG_SPLIT_NO_EMPTY );
+        return is_array( $retArray ) ? array_values( array_unique( $retArray ) ) : array();
     }
 }
 ?>

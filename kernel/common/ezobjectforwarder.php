@@ -2,6 +2,7 @@
 /**
  * File containing the eZObjectforwarder class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -79,8 +80,10 @@ class eZObjectForwarder
             }
             $renderMode = eZTemplateNodeTool::elementConstantValue( $renderData );
         }
+        // (this appended to $view_dir, a variable of process(), not of this
+        // method: compiled templates ignored the render mode with a warning)
         if ( $renderMode )
-            $view_dir .= "/render-$renderMode";
+            $viewDir .= "/render-$renderMode";
 
         $viewValue = false;
         $viewName = false;
@@ -132,6 +135,22 @@ class eZObjectForwarder
 
         $templateRoot = $rule["template_root"];
         $matchFileArray = eZTemplateDesignResource::overrideArray();
+
+        // The markers of a rendered attribute (expContentFieldMarker): empty unless a handler wants them for this
+        // request. A stack, as an attribute's template can render attributes itself (inlined into this code).
+        $fieldMarkers = $functionName === 'attribute_view_gui';
+        if ( $fieldMarkers )
+        {
+            $newNodes[] = eZTemplateNodeTool::createVariableNode( false,
+                                                                  array( eZTemplateNodeTool::createVariableElement( $outputName, $namespaceValue, eZTemplate::NAMESPACE_SCOPE_RELATIVE ) ),
+                                                                  false, array( 'spacing' => 0 ), 'expFieldMarkerAttribute' );
+            $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "\$expFieldMarkerPair = expContentFieldMarker::pair( \$expFieldMarkerAttribute );\n" .
+                                                                   "\$expFieldMarkerOpen = \$expFieldMarkerPair[0];\n" .
+                                                                   "if ( !isset( \$expFieldMarkerStack ) ) \$expFieldMarkerStack = array();\n" .
+                                                                   "\$expFieldMarkerStack[] = \$expFieldMarkerPair[1];\n" .
+                                                                   "unset( \$expFieldMarkerAttribute, \$expFieldMarkerPair );" );
+            $newNodes[] = eZTemplateNodeTool::createWriteToOutputVariableNode( 'expFieldMarkerOpen' );
+        }
 
         if ( is_string( $templateRoot ) )
         {
@@ -199,6 +218,12 @@ class eZObjectForwarder
 
                 $newNodes[] = eZTemplateNodeTool::createVariableUnsetNode( 'templateRootMatch' );
             }
+        }
+
+        if ( $fieldMarkers )
+        {
+            $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "\$expFieldMarkerClose = array_pop( \$expFieldMarkerStack );" );
+            $newNodes[] = eZTemplateNodeTool::createWriteToOutputVariableNode( 'expFieldMarkerClose' );
         }
 
         foreach ( $variableList as $variableName )
@@ -775,6 +800,10 @@ class eZObjectForwarder
                 }
             }
 
+            // the markers of a rendered attribute, as templateNodeTransformation() writes them for compiled templates
+            $fieldMarkers = $functionName === 'attribute_view_gui' ? expContentFieldMarker::pair( $input_var ) : array( '', '' );
+            if ( $fieldMarkers[0] !== '' )
+                $textElements[] = $fieldMarkers[0];
             $templateCompilationUsed = false;
             if ( $resourceData['compiled-template'] )
             {
@@ -789,6 +818,8 @@ class eZObjectForwarder
 
                 $textElements[] = $sub_text;
             }
+            if ( $fieldMarkers[1] !== '' )
+                $textElements[] = $fieldMarkers[1];
             foreach ( $setVariableArray as $setVariableName )
             {
                 $tpl->unsetVariable( $setVariableName, $outCurrentNamespace );

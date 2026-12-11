@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentObjectTreeNode class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -31,6 +32,17 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
     const SORT_ORDER_DESC = 0;
     const SORT_ORDER_ASC = 1;
+
+    /**
+     * From how many Subtree and User_Subtree values on a fetch of children looks up the path of the parent node,
+     * so that the values outside it stay out of the permission condition (permissionFetchScope()).
+     */
+    const PERMISSION_PATH_LOOKUP_MIN_VALUES = 20;
+
+    /**
+     * The longest OR chain permissionSQLOr() writes into a permission condition; longer ones are grouped.
+     */
+    const PERMISSION_SQL_OR_GROUP_SIZE = 100;
 
     public function __construct( $row = array() )
     {
@@ -194,7 +206,8 @@ class eZContentObjectTreeNode extends eZPersistentObject
                       'is_hidden' => false,
                       'is_invisible' => false,
                       'sort_field' => $sortField,
-                      'sort_order' => $sortOrder,
+                      // the column holds 0 or 1; false stored as is became the default 1
+                      'sort_order' => $sortOrder ? self::SORT_ORDER_ASC : self::SORT_ORDER_DESC,
                       'modified_subnode' => 0,
                       'remote_id' => eZRemoteIdUtility::generate( 'node' ),
                       'priority' => 0 );
@@ -744,7 +757,16 @@ class eZContentObjectTreeNode extends eZPersistentObject
                         {
                             if ( $allowCustomColumns )
                             {
-                                $sortingFields .= $sortField;
+                                // SEC: validate column name to prevent SQL injection (only allow word chars and dot)
+                                if ( preg_match( '/^[a-zA-Z0-9_.]+$/', $sortField ) )
+                                {
+                                    $sortingFields .= $sortField;
+                                }
+                                else
+                                {
+                                    eZDebug::writeWarning( 'Invalid custom sort field: ' . $sortField, __METHOD__ );
+                                    continue 2;
+                                }
                             }
                             else
                             {
@@ -845,6 +867,38 @@ class eZContentObjectTreeNode extends eZPersistentObject
      * @param array $extendedAttributeFilter
      * @return array
      */
+    /**
+     * The MongoDB pipeline stage for an extended attribute filter (createExtendedAttributeFilterSQLStrings()):
+     * the filter's SQL - its tables joined to the tree and the object, its conditions - is run as a SELECT of the
+     * node ids it lets through (the adapter answers it with its SQL fallback), and the stage keeps those nodes.
+     * The subtree fetch and count on MongoDB used to leave the filter out, so a tag's page listed every node of
+     * the subtree instead of the tagged ones.
+     *
+     * @param array $extendedAttributeFilter the result of createExtendedAttributeFilterSQLStrings()
+     * @return array no stage when there is no filter, else one $match on node_id
+     */
+    static function mongoExtendedAttributeFilterStages( $extendedAttributeFilter )
+    {
+        if ( !is_array( $extendedAttributeFilter )
+             || ( trim( (string)$extendedAttributeFilter['tables'] ) === '' && trim( (string)$extendedAttributeFilter['joins'] ) === '' ) )
+            return array();
+
+        $tables = trim( (string)$extendedAttributeFilter['tables'] );
+        // a filter that lists its tables after a comma ("FROM a, b") instead of joining them
+        if ( $tables !== '' && $tables[0] === ',' )
+            $tables = ' ' . $tables;
+        $joins = trim( (string)$extendedAttributeFilter['joins'] );
+        $sql = "SELECT DISTINCT ezcontentobject_tree.node_id FROM ezcontentobject_tree " .
+               "INNER JOIN ezcontentobject ON ( ezcontentobject_tree.contentobject_id = ezcontentobject.id ) " .
+               "$tables WHERE " . ( $joins !== '' ? $joins . ' ' : '' ) .
+               ( preg_match( '/\bAND\s*$/i', $joins ) || $joins === '' ? '1 = 1' : '' );
+        $rows = eZDB::instance()->arrayQuery( $sql );
+        $nodeIDs = array();
+        foreach ( is_array( $rows ) ? $rows : array() as $row )
+            $nodeIDs[] = (int)$row['node_id'];
+        return array( array( '$match' => array( 'node_id' => array( '$in' => $nodeIDs ) ) ) );
+    }
+
     static function createExtendedAttributeFilterSQLStrings( &$extendedAttributeFilter )
     {
         $filter = array( 'tables'   => '',
@@ -874,7 +928,11 @@ class eZContentObjectTreeNode extends eZPersistentObject
                 if ( $filterINI->hasVariable( $extendedAttributeFilterID, 'ExtensionName' ) )
                 {
                     $extensionName = $filterINI->variable( $extendedAttributeFilterID, 'ExtensionName' );
-                    include_once( eZExtension::baseDirectory() . "/$extensionName/$filterFile" );
+                    $extensionPath = eZExtension::extensionPath( $extensionName );
+                    if ( $extensionPath !== false )
+                    {
+                        include_once( $extensionPath . "/$filterFile" );
+                    }
                 }
                 else
                 {
@@ -951,6 +1009,47 @@ class eZContentObjectTreeNode extends eZPersistentObject
         }
         $objectNameFilterSQL =  " AND ezcontentobject_name.name LIKE '" . $db->escapeString( $filter ) ."%'";
         return $objectNameFilterSQL;
+    }
+
+    /**
+     * Reads the wildcard language of a "like" filter value and returns the LIKE pattern.
+     *
+     * Language: "*" matches any sequence; a plain "_" matches any one character;
+     * a backslash before "*", "\", "%" or "_" makes that character literal; every other
+     * byte, including a lone or trailing backslash and a plain "%" or "!", is literal.
+     * Literal "!", "%" and "_" are written with "!" as escape character.
+     *
+     * The result is NOT escaped for SQL: pass it through escapeString() with nothing
+     * applied afterwards, and put it in the query with ESCAPE '!'.
+     *
+     * @param string $value
+     * @return string
+     */
+    public static function likeFilterPattern( $value )
+    {
+        $value = (string)$value;
+        $length = strlen( $value );
+        $pattern = '';
+        for ( $i = 0; $i < $length; ++$i )
+        {
+            $char = $value[$i];
+            if ( $char === '*' )
+            {
+                $pattern .= '%';
+                continue;
+            }
+            if ( $char === '_' )
+            {
+                $pattern .= '_';
+                continue;
+            }
+            if ( $char === '\\' && $i + 1 < $length && strpos( '*\\%_', $value[$i + 1] ) !== false )
+            {
+                $char = $value[++$i];
+            }
+            $pattern .= ( $char === '!' || $char === '%' || $char === '_' ) ? '!' . $char : $char;
+        }
+        return $pattern;
     }
 
     /**
@@ -1222,8 +1321,6 @@ class eZContentObjectTreeNode extends eZPersistentObject
                         $hasFilterOperator = true;
                         // Controls quotes around filter value, some filters do this manually
                         $noQuotes = false;
-                        // Controls if $filterValue or $filter[2] is used, $filterValue is already escaped
-                        $unEscape = false;
 
                         switch ( $filterType )
                         {
@@ -1261,25 +1358,16 @@ class eZContentObjectTreeNode extends eZPersistentObject
                             case 'not_like':
                             {
                                 $filterOperator = ( $filterType == 'like' ? 'LIKE' : 'NOT LIKE' );
-                                // We escape the string ourselves, this MUST be done before wildcard replace
-                                $filter[2] = $db->escapeString( $filter[2] );
-                                $unEscape = true;
-                                // Since * is used as wildcard we need to transform the string to
-                                // use % as wildcard. The following rules apply:
-                                // - % -> \%
-                                // - * -> %
-                                // - \* -> *
-                                // - \\ -> \
-
-                                $filter[2] = preg_replace( array( '#%#m',
-                                                                  '#(?<!\\\\)\\*#m',
-                                                                  '#(?<!\\\\)\\\\\\*#m',
-                                                                  '#\\\\\\\\#m' ),
-                                                           array( '\\%',
-                                                                  '%',
-                                                                  '*',
-                                                                  '\\\\' ),
-                                                           $filter[2] );
+                                // The wildcard language is read from the raw value before SQL escaping;
+                                // no rule may run on the escaped string.
+                                $noQuotes = true;
+                                $likeValue = $filter[2];
+                                if ( is_array( $likeValue ) || is_object( $likeValue ) )
+                                {
+                                    eZDebug::writeError( 'like/not_like filter value must be a string', __METHOD__ );
+                                    $likeValue = '';
+                                }
+                                $filterValue = "'" . $db->escapeString( self::likeFilterPattern( $likeValue ) ) . "' ESCAPE '!'";
                             } break;
 
                             case 'in':
@@ -1341,10 +1429,6 @@ class eZContentObjectTreeNode extends eZPersistentObject
                         {
                             if ( ( $filterCount - $sortingInfo['sortCount'] ) > 0 )
                                 $attibuteFilterJoinSQL .= " $filterJoinType ";
-
-                            // If $unEscape is true we get the filter value from the 2nd element instead
-                            // which must have been escaped by filter type
-                            $filterValue = $unEscape ? $filter[2] : $filterValue;
 
                             $attibuteFilterJoinSQL .= "$filterField $filterOperator ";
                             $attibuteFilterJoinSQL .= $noQuotes ? "$filterValue " : "'$filterValue' ";
@@ -1448,10 +1532,13 @@ class eZContentObjectTreeNode extends eZPersistentObject
      * @param int $nodeID
      * @param bool $depth
      * @param string $depthOperator
+     * @param string[]|null $outNodePaths The path strings of the given nodes when they were loaded for the condition,
+     *        null when a parent_node_id condition sufficed (children only) and they were not
      * @return bool
      */
-    static function createPathConditionAndNotEqParentSQLStrings( &$outPathConditionStr, &$outNotEqParentStr, $nodeID, $depth = false, $depthOperator = 'le' )
+    static function createPathConditionAndNotEqParentSQLStrings( &$outPathConditionStr, &$outNotEqParentStr, $nodeID, $depth = false, $depthOperator = 'le', &$outNodePaths = null )
     {
+        $outNodePaths = null;
         if ( !$depthOperator )
         {
             $depthOperator = 'le';
@@ -1482,6 +1569,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
             {
                 $nodeIDList             = $nodeID;
                 $sqlPartForOneNodeList  = array();
+                $nodePaths              = array();
 
                 foreach ( $nodeIDList as $nodeID )
                 {
@@ -1490,6 +1578,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
                         return false;
 
                     $nodePath       = $node['path_string'];
+                    $nodePaths[]    = $nodePath;
                     $nodeDepth      = $node['depth'];
                     $depthCond      = '';
                     if ( $depth )
@@ -1528,6 +1617,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
                 }
                 $outPathConditionStr = implode( ' or ', $sqlPartForOneNodeList );
                 $outPathConditionStr = ' (' . $outPathConditionStr . ') and';
+                $outNodePaths = $nodePaths;
             }
         }
         else
@@ -1554,6 +1644,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
                 $outNotEqParentStr   = eZContentObjectTreeNode::createNotEqParentSQLString( $nodeID, $depth, $depthOperator );
                 $outPathConditionStr = eZContentObjectTreeNode::createPathConditionSQLString( $nodePath, $nodeDepth, $depth, $depthOperator );
+                $outNodePaths        = array( $nodePath );
             }
         }
 
@@ -1647,11 +1738,333 @@ class eZContentObjectTreeNode extends eZPersistentObject
         return $versionNameJoins;
     }
 
-    /*!
-        \a static
-    */
-    static function createPermissionCheckingSQL( $limitationList, $treeTableName = 'ezcontentobject_tree', $tableAliasName = 'ezcontentobject_tree' )
+    /**
+     * Whether the permission condition of a fetch is built from the shortened limitation list
+     * (site.ini [RoleSettings] PermissionSQLOptimization, enabled unless set to disabled).
+     *
+     * @return bool
+     */
+    static function permissionSQLOptimization()
     {
+        $ini = eZINI::instance();
+        return !$ini->hasVariable( 'RoleSettings', 'PermissionSQLOptimization' ) ||
+               $ini->variable( 'RoleSettings', 'PermissionSQLOptimization' ) !== 'disabled';
+    }
+
+    /**
+     * ORs the parts of a permission condition. Up to PERMISSION_SQL_OR_GROUP_SIZE parts this is the plain OR the
+     * condition always had; beyond, the parts are put into parenthesised groups of that size (and the groups into
+     * groups again), so that no OR chain is longer than that. The database reads a chain of n ORs as an expression
+     * n levels deep, and SQLite refuses one deeper than 1000 levels ("Expression tree is too large"); the groups
+     * keep a condition of a million parts below 400 levels. The parts and their meaning do not change.
+     *
+     * @param string[] $parts
+     * @return string
+     */
+    static function permissionSQLOr( array $parts )
+    {
+        if ( count( $parts ) <= self::PERMISSION_SQL_OR_GROUP_SIZE )
+        {
+            return implode( ' OR ', $parts );
+        }
+        $groups = array();
+        foreach ( array_chunk( $parts, self::PERMISSION_SQL_OR_GROUP_SIZE ) as $chunk )
+        {
+            $groups[] = '( ' . implode( ' OR ', $chunk ) . ' )';
+        }
+
+        return self::permissionSQLOr( $groups );
+    }
+
+    /**
+     * Merges the policies of a limitation list that differ only in their User_Subtree limitation.
+     *
+     * A role assigned for a subtree adds a User_Subtree limitation to each of its policies, so a role assigned
+     * for 120 subtrees brings every policy 120 times. The policies of a list are ORed and the values of one
+     * limitation are ORed as well, so these policies are the same as one policy with all their subtrees. The
+     * permission condition shrinks accordingly; SQLite refused a condition of 1000 policies and more.
+     *
+     * The last lists merged are remembered: a list of the current user arrives for every fetch, and comparing it
+     * with the same array costs nothing.
+     *
+     * @param array|bool $limitationList The list of getLimitationList()
+     * @return array|bool The merged list, a policy keeping the key of its first occurrence
+     */
+    static function mergeLimitationList( $limitationList )
+    {
+        if ( !is_array( $limitationList ) || count( $limitationList ) < 2 )
+        {
+            return $limitationList;
+        }
+        foreach ( self::$mergedLimitationLists as $merged )
+        {
+            if ( $merged[0] === $limitationList )
+            {
+                return $merged[1];
+            }
+        }
+
+        $mergedList = array();
+        $keyByRest = array();
+        foreach ( $limitationList as $policyKey => $limitationArray )
+        {
+            if ( !is_array( $limitationArray ) || !isset( $limitationArray['User_Subtree'] ) || !is_array( $limitationArray['User_Subtree'] ) )
+            {
+                $mergedList[$policyKey] = $limitationArray;
+                continue;
+            }
+            $rest = $limitationArray;
+            unset( $rest['User_Subtree'] );
+            $restKey = serialize( $rest );
+            if ( isset( $keyByRest[$restKey] ) )
+            {
+                foreach ( $limitationArray['User_Subtree'] as $pathString )
+                {
+                    $mergedList[$keyByRest[$restKey]]['User_Subtree'][] = $pathString;
+                }
+                continue;
+            }
+            $keyByRest[$restKey] = $policyKey;
+            $mergedList[$policyKey] = $limitationArray;
+        }
+        foreach ( $keyByRest as $policyKey )
+        {
+            $mergedList[$policyKey]['User_Subtree'] = array_values( array_unique( $mergedList[$policyKey]['User_Subtree'] ) );
+        }
+
+        array_unshift( self::$mergedLimitationLists, array( $limitationList, $mergedList ) );
+        array_splice( self::$mergedLimitationLists, 4 );
+
+        return $mergedList;
+    }
+
+    /**
+     * Leaves out of a limitation list what cannot give access to a node of a fetch.
+     *
+     * Every node a subtree fetch returns lies under one of the paths given. A Subtree or User_Subtree value is
+     * compared with the path of a node as its start, so a value that neither starts with one of these paths nor
+     * begins one of them matches no node of the fetch; a policy whose values of such a limitation are all left out
+     * gives no access there and is left out. Subtree is ORed with Node, so a policy with a Node limitation keeps
+     * it. With a class filter that includes classes, a policy for other classes only is left out, with one that
+     * excludes classes a policy for these classes only; a Class limitation without values adds no condition and
+     * leaves nothing out, and class ids are compared as numbers, as the database compares them. Values other than a
+     * path of node ids are kept as they are.
+     *
+     * createPermissionCheckingSQL() writes "0 = 1" when no policy is left, and also when the policies left add no
+     * condition (only limitations a read ignores): such policies were left out of the OR before as well.
+     *
+     * @param array $limitationList A list of policies
+     * @param string[]|null $nodePaths The paths the fetched nodes lie under; null when they are not known
+     * @param string|bool $classFilterType 'include', 'exclude' or false
+     * @param array $classIDList The ids of the classes of the class filter
+     * @return array The policies that can give access; an empty array when none can
+     */
+    static function pruneLimitationList( array $limitationList, $nodePaths, $classFilterType = false, array $classIDList = array() )
+    {
+        $prunedList = array();
+        foreach ( $limitationList as $policyKey => $limitationArray )
+        {
+            if ( !is_array( $limitationArray ) )
+            {
+                $prunedList[$policyKey] = $limitationArray;
+                continue;
+            }
+            if ( is_array( $nodePaths ) && count( $nodePaths ) > 0 )
+            {
+                if ( isset( $limitationArray['User_Subtree'] ) && is_array( $limitationArray['User_Subtree'] ) )
+                {
+                    $limitationArray['User_Subtree'] = self::pathValuesUnderPaths( $limitationArray['User_Subtree'], $nodePaths );
+                    if ( count( $limitationArray['User_Subtree'] ) == 0 )
+                    {
+                        continue;
+                    }
+                }
+                if ( isset( $limitationArray['Subtree'] ) && is_array( $limitationArray['Subtree'] ) )
+                {
+                    $limitationArray['Subtree'] = self::pathValuesUnderPaths( $limitationArray['Subtree'], $nodePaths );
+                    if ( count( $limitationArray['Subtree'] ) == 0 )
+                    {
+                        if ( !isset( $limitationArray['Node'] ) )
+                        {
+                            continue;
+                        }
+                        unset( $limitationArray['Subtree'] );
+                    }
+                }
+            }
+            // A Class limitation without values adds no condition (createPermissionCheckingSQL() skips it), so it
+            // narrows nothing here either. The values are compared as the database compares them: the policy's as
+            // integers (intval() in the condition), those of the filter as the numbers the filter puts into the query.
+            if ( isset( $limitationArray['Class'] ) && is_array( $limitationArray['Class'] ) && count( $limitationArray['Class'] ) > 0 &&
+                 count( $classIDList ) > 0 && ( $classFilterType === 'include' || $classFilterType === 'exclude' ) )
+            {
+                $filterClassIDs = array();
+                foreach ( $classIDList as $classID )
+                {
+                    if ( is_numeric( $classID ) && (float)$classID == (int)$classID )
+                    {
+                        $filterClassIDs[(int)$classID] = true;
+                    }
+                }
+                $matching = 0;
+                foreach ( $limitationArray['Class'] as $policyClassID )
+                {
+                    if ( isset( $filterClassIDs[intval( $policyClassID )] ) )
+                    {
+                        $matching++;
+                    }
+                }
+                if ( $classFilterType === 'include' && $matching == 0 )
+                {
+                    continue;
+                }
+                if ( $classFilterType === 'exclude' && $matching == count( $limitationArray['Class'] ) )
+                {
+                    continue;
+                }
+            }
+            $prunedList[$policyKey] = $limitationArray;
+        }
+
+        return $prunedList;
+    }
+
+    /**
+     * The values of a Subtree or User_Subtree limitation that can match a node under one of the paths.
+     *
+     * @param array $pathValues The values of the limitation
+     * @param string[] $nodePaths
+     * @return array
+     */
+    protected static function pathValuesUnderPaths( array $pathValues, array $nodePaths )
+    {
+        $kept = array();
+        foreach ( $pathValues as $pathValue )
+        {
+            if ( !is_string( $pathValue ) || !preg_match( '#^[0-9/]+$#', $pathValue ) )
+            {
+                $kept[] = $pathValue;
+                continue;
+            }
+            foreach ( $nodePaths as $nodePath )
+            {
+                if ( strncmp( $pathValue, $nodePath, strlen( $nodePath ) ) === 0 ||
+                     strncmp( $nodePath, $pathValue, strlen( $pathValue ) ) === 0 )
+                {
+                    $kept[] = $pathValue;
+                    break;
+                }
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * What a subtree fetch tells the permission condition about the nodes it returns, for pruneLimitationList().
+     *
+     * The paths come from createPathConditionAndNotEqParentSQLStrings(). A fetch of children only does not load
+     * them; they are looked up when the list has so many subtree values that a smaller condition is worth a query.
+     *
+     * @param array|bool $limitationList The list of getLimitationList()
+     * @param int|int[] $nodeID The node or nodes the fetch starts from
+     * @param string[]|null $nodePaths Their paths when known
+     * @param array $params The fetch parameters, for ClassFilterType and ClassFilterArray
+     * @return array For createPermissionCheckingSQL(): 'paths', 'class_filter_type' and 'class_ids'
+     */
+    static function permissionFetchScope( $limitationList, $nodeID, $nodePaths, $params )
+    {
+        if ( !is_array( $limitationList ) || count( $limitationList ) == 0 || !self::permissionSQLOptimization() )
+        {
+            return array();
+        }
+
+        if ( $nodePaths === null )
+        {
+            $pathValueCount = 0;
+            foreach ( self::mergeLimitationList( $limitationList ) as $limitationArray )
+            {
+                foreach ( array( 'Subtree', 'User_Subtree' ) as $identifier )
+                {
+                    if ( isset( $limitationArray[$identifier] ) && is_array( $limitationArray[$identifier] ) )
+                    {
+                        $pathValueCount += count( $limitationArray[$identifier] );
+                    }
+                }
+            }
+            if ( $pathValueCount >= self::PERMISSION_PATH_LOOKUP_MIN_VALUES )
+            {
+                $nodeIDList = array_map( 'intval', (array)$nodeID );
+                $rows = eZDB::instance()->arrayQuery( 'SELECT path_string FROM ezcontentobject_tree WHERE ' .
+                                                      eZDB::instance()->generateSQLINStatement( $nodeIDList, 'node_id', false, true, 'int' ) );
+                if ( is_array( $rows ) && count( $rows ) == count( array_unique( $nodeIDList ) ) )
+                {
+                    $nodePaths = array_column( $rows, 'path_string' );
+                }
+            }
+        }
+
+        // Read as the fetches read it: a loose comparison, 'include' first (true counts as 'include')
+        $classFilterType = isset( $params['ClassFilterType'] ) ? $params['ClassFilterType'] : false;
+        if ( $classFilterType == 'include' )
+        {
+            $classFilterType = 'include';
+        }
+        else if ( $classFilterType == 'exclude' )
+        {
+            $classFilterType = 'exclude';
+        }
+        else
+        {
+            $classFilterType = false;
+        }
+        $classIDList = array();
+        if ( $classFilterType &&
+             isset( $params['ClassFilterArray'] ) && is_array( $params['ClassFilterArray'] ) )
+        {
+            // The ids of the class filter as createClassFilteringSQLString() puts them into the query.
+            foreach ( $params['ClassFilterArray'] as $classID )
+            {
+                if ( is_string( $classID ) && !is_numeric( $classID ) )
+                {
+                    $classID = eZContentClass::classIDByIdentifier( $classID );
+                }
+                if ( is_numeric( $classID ) )
+                {
+                    $classIDList[] = $classID;
+                }
+            }
+        }
+
+        return array( 'paths' => $nodePaths, 'class_filter_type' => $classFilterType, 'class_ids' => $classIDList );
+    }
+
+    /**
+     * Returns the permission condition of a fetch: the joins, the WHERE part and the temporary tables it needs.
+     *
+     * The policies are merged first (mergeLimitationList()); with a fetch scope (permissionFetchScope()) the
+     * policies that cannot give access to a fetched node are left out (pruneLimitationList()). When none is left,
+     * the condition matches no node.
+     *
+     * false, the list of a user without any content/read policy (accessWord 'no', also when every read of the
+     * access array failed), gives a condition no node meets. An empty array (accessWord 'yes', or a fetch given an
+     * empty Limitation) gives no condition: every node.
+     *
+     * @param array|bool $limitationList The list of getLimitationList(): false for no read access, an empty array
+     *        for full access
+     * @param string $treeTableName
+     * @param string $tableAliasName
+     * @param array $fetchScope What the fetch tells about its nodes, from permissionFetchScope()
+     * @return array 'from', 'where' and 'temp_tables'
+     */
+    static function createPermissionCheckingSQL( $limitationList, $treeTableName = 'ezcontentobject_tree', $tableAliasName = 'ezcontentobject_tree', $fetchScope = array() )
+    {
+        if ( $limitationList === false )
+        {
+            // No read access at all: not one node. The empty condition this returned before listed every node.
+            return array( 'from' => '', 'where' => ' AND 0 = 1 ', 'temp_tables' => array() );
+        }
+
         $db = eZDB::instance();
 
         $sqlPermissionCheckingFrom = '';
@@ -1659,6 +2072,32 @@ class eZContentObjectTreeNode extends eZPersistentObject
         $sqlPermissionTempTables = array();
         $groupPermTempTable = false;
         $createdStateAliases = array();
+
+        $optimized = false;
+        $prunedPolicies = false;
+        if ( is_array( $limitationList ) && count( $limitationList ) > 0 && self::permissionSQLOptimization() )
+        {
+            $optimized = true;
+            $givenCount = count( $limitationList );
+            $limitationList = self::mergeLimitationList( $limitationList );
+            $mergedCount = count( $limitationList );
+            if ( isset( $fetchScope['paths'] ) || !empty( $fetchScope['class_ids'] ) )
+            {
+                $limitationList = self::pruneLimitationList( $limitationList,
+                                                             isset( $fetchScope['paths'] ) ? $fetchScope['paths'] : null,
+                                                             isset( $fetchScope['class_filter_type'] ) ? $fetchScope['class_filter_type'] : false,
+                                                             isset( $fetchScope['class_ids'] ) ? $fetchScope['class_ids'] : array() );
+                $prunedPolicies = count( $limitationList ) < $mergedCount;
+            }
+            // debug.ini [GeneralCondition] kernel-content-treenode=enabled shows what each fetch used
+            eZDebugSetting::writeDebug( 'kernel-content-treenode', "$givenCount policies given, $mergedCount merged, " .
+                                        count( $limitationList ) . ' in the condition' . ( isset( $fetchScope['paths'] ) ? ' (paths ' . implode( ' ', (array)$fetchScope['paths'] ) . ')' : '' ),
+                                        __METHOD__ );
+            if ( count( $limitationList ) == 0 )
+            {
+                return array( 'from' => '', 'where' => ' AND 0 = 1 ', 'temp_tables' => array() );
+            }
+        }
 
         if ( is_array( $limitationList ) && count( $limitationList ) > 0 )
         {
@@ -1675,13 +2114,15 @@ class eZContentObjectTreeNode extends eZPersistentObject
                     {
                         case 'Class':
                         {
-                            $sqlPartPart[] = 'ezcontentobject.contentclass_id in (' . implode( ', ', $limitationArray[$ident] ) . ')';
+                            if ( is_array( $limitationArray[$ident] ) && count( $limitationArray[$ident] ) > 0 )
+                                $sqlPartPart[] = 'ezcontentobject.contentclass_id in (' . implode( ', ', array_map( 'intval', $limitationArray[$ident] ) ) . ')';
                         } break;
 
                         case 'Section':
                         case 'User_Section':
                         {
-                            $sqlPartPart[] = 'ezcontentobject.section_id in (' . implode( ', ', $limitationArray[$ident] ) . ')';
+                            if ( is_array( $limitationArray[$ident] ) && count( $limitationArray[$ident] ) > 0 )
+                                $sqlPartPart[] = 'ezcontentobject.section_id in (' . implode( ', ', array_map( 'intval', $limitationArray[$ident] ) ) . ')';
                         } break;
 
                         case 'Owner':
@@ -1716,7 +2157,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
                         case 'Node':
                         {
-                            $sqlPlacementPart[] = $tableAliasName . '.node_id in (' . implode( ', ', $limitationArray[$ident] ) . ')';
+                            $sqlPlacementPart[] = $tableAliasName . '.node_id in (' . implode( ', ', array_map( 'intval', $limitationArray[$ident] ) ) . ')';
                         } break;
 
                         case 'Subtree':
@@ -1724,9 +2165,10 @@ class eZContentObjectTreeNode extends eZPersistentObject
                             $sqlSubtreePart = array();
                             foreach ( $limitationArray[$ident] as $limitationPathString )
                             {
-                                $sqlSubtreePart[] = "$tableAliasName.path_string like '$limitationPathString%'";
+                                $safePathString = $db->escapeString( $limitationPathString );
+                                $sqlSubtreePart[] = "$tableAliasName.path_string like '$safePathString%'";
                             }
-                            $sqlPlacementPart[] = implode( ' OR ', $sqlSubtreePart );
+                            $sqlPlacementPart[] = $optimized ? self::permissionSQLOr( $sqlSubtreePart ) : implode( ' OR ', $sqlSubtreePart );
                         } break;
 
                         case 'User_Subtree':
@@ -1734,9 +2176,19 @@ class eZContentObjectTreeNode extends eZPersistentObject
                             $sqlPartUserSubtree = array();
                             foreach ( $limitationArray[$ident] as $limitationPathString )
                             {
-                                $sqlPartUserSubtree[] = "$tableAliasName.path_string like '$limitationPathString%'";
+                                $safePathString = $db->escapeString( $limitationPathString );
+                                $sqlPartUserSubtree[] = "$tableAliasName.path_string like '$safePathString%'";
                             }
-                            $sqlPartPart[] = implode( ' OR ', $sqlPartUserSubtree );
+                            // ANDed with the other limitations of the policy: more than one value (a merged policy)
+                            // needs the parentheses, or "Class AND a OR b" would give b to every class
+                            if ( count( $sqlPartUserSubtree ) > 1 )
+                            {
+                                $sqlPartPart[] = '( ' . ( $optimized ? self::permissionSQLOr( $sqlPartUserSubtree ) : implode( ' OR ', $sqlPartUserSubtree ) ) . ' )';
+                            }
+                            else
+                            {
+                                $sqlPartPart[] = implode( ' OR ', $sqlPartUserSubtree );
+                            }
                         } break;
 
                         default:
@@ -1770,12 +2222,20 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
                                 if ( count( $limitationArray[$ident] ) > 1 )
                                 {
-                                    $sqlPartPart[] = $db->generateSQLINStatement( $limitationArray[$ident], "$stateTable.id" );
+                                    $sqlPartPart[] = $db->generateSQLINStatement( array_map( 'intval', $limitationArray[$ident] ), "$stateTable.id" );
                                 }
                                 else
                                 {
-                                    $sqlPartPart[] = "$stateTable.id = " . $limitationArray[$ident][0];
+                                    $sqlPartPart[] = "$stateTable.id = " . (int)$limitationArray[$ident][0];
                                 }
+                            }
+                            // A limitation of an extension: the condition of its handler. Without one the policy
+                            // gives no access here, as in checkAccess(); ignoring the limitation listed objects
+                            // that checkAccess() then refused. Kernel limitations of other functions (Language,
+                            // ParentClass, ...) do not narrow a read and stay out.
+                            else if ( !ezpContentLimitation::isKernelLimitation( $ident ) )
+                            {
+                                $sqlPartPart[] = ezpContentLimitation::permissionSQL( $ident, $limitationArray[$ident], $tableAliasName );
                             }
                         }
                     }
@@ -1788,9 +2248,32 @@ class eZContentObjectTreeNode extends eZPersistentObject
                 {
                     $sqlPartPart[] = '( ' . implode( ' ) OR ( ', $sqlPartPartPart ) . ' )';
                 }
-                $sqlParts[] = implode( ' AND ', $sqlPartPart );
+                if ( count( $sqlPartPart ) > 0 )
+                    $sqlParts[] = implode( ' AND ', $sqlPartPart );
             }
-            $sqlPermissionCheckingWhere .= ' AND ((' . implode( ") OR (", $sqlParts ) . ')) ';
+            if ( count( $sqlParts ) > 0 )
+            {
+                if ( $optimized )
+                {
+                    $wrappedParts = array();
+                    foreach ( $sqlParts as $sqlPart )
+                    {
+                        $wrappedParts[] = '(' . $sqlPart . ')';
+                    }
+                    $sqlPermissionCheckingWhere .= ' AND (' . self::permissionSQLOr( $wrappedParts ) . ') ';
+                }
+                else
+                {
+                    $sqlPermissionCheckingWhere .= ' AND ((' . implode( ") OR (", $sqlParts ) . ')) ';
+                }
+            }
+            else if ( $prunedPolicies )
+            {
+                // A policy that adds no condition (only limitations a read ignores) is left out of the OR, and
+                // the condition is empty only when no policy adds one. The policies that did were all left out as
+                // matching no node of the fetch: none matches, not every one.
+                $sqlPermissionCheckingWhere = ' AND 0 = 1 ';
+            }
         }
 
         $sqlPermissionChecking = array( 'from' => $sqlPermissionCheckingFrom,
@@ -1821,8 +2304,8 @@ class eZContentObjectTreeNode extends eZPersistentObject
         $sliceOffset = $limit && $pathArrayCount > $limit ? $pathArrayCount - $limit : 0;
         $sliceLength = $includingLastNodeInThePath ? $pathArrayCount - $sliceOffset : $pathArrayCount - ( $sliceOffset + 1 );
 
-        // only take a slice when necessary
-        if ( ( $sliceOffset + $sliceLength ) < $pathArrayCount )
+        // only take a slice when necessary: when nodes are left out at the start (a limit) or at the end (the last node)
+        if ( $sliceOffset > 0 || ( $sliceOffset + $sliceLength ) < $pathArrayCount )
         {
             $pathArray = array_slice( $pathArray, $sliceOffset, $sliceLength );
         }
@@ -1865,18 +2348,43 @@ class eZContentObjectTreeNode extends eZPersistentObject
     */
     static function showInvisibleNodes()
     {
-        static $cachedResult;
-
-        if ( !isset( $cachedResult ) )
+        // Cached in a static property, not a function static: under a
+        // persistent worker the property is reset between requests, so each
+        // request (and siteaccess) reads its own ShowHiddenNodes setting.
+        if ( self::$showInvisibleNodesCache === null )
         {
             $ini = eZINI::instance( 'site.ini' );
-            $cachedResult = $ini->hasVariable( 'SiteAccessSettings', 'ShowHiddenNodes' ) ?
-                            $ini->variable( 'SiteAccessSettings', 'ShowHiddenNodes' ) == 'true' :
-                            true;
+            self::$showInvisibleNodesCache = $ini->hasVariable( 'SiteAccessSettings', 'ShowHiddenNodes' ) ?
+                                             $ini->variable( 'SiteAccessSettings', 'ShowHiddenNodes' ) == 'true' :
+                                             true;
         }
 
-        return $cachedResult;
+        return self::$showInvisibleNodesCache;
     }
+
+    /**
+     * Forgets the ShowHiddenNodes value showInvisibleNodes() read, so the next call reads site.ini again. For code
+     * that changes [SiteAccessSettings] ShowHiddenNodes while it runs (the hide cronjob): without it, fetches in the
+     * same process keep the value read before the change.
+     */
+    public static function resetShowInvisibleNodesCache()
+    {
+        self::$showInvisibleNodesCache = null;
+    }
+
+    /**
+     * Per-request cache for showInvisibleNodes(); null means "not computed".
+     *
+     * @var bool|null
+     */
+    protected static $showInvisibleNodesCache = null;
+
+    /**
+     * The last limitation lists mergeLimitationList() merged, each as array( list, merged list ).
+     *
+     * @var array[]
+     */
+    protected static $mergedLimitationLists = array();
 
     /*!
         \a static
@@ -1926,6 +2434,408 @@ class eZContentObjectTreeNode extends eZPersistentObject
      * @param int $nodeID
      * @return array|null
      */
+    /**
+     * The MongoDB sort direction for one entry of a SortBy array.
+     *
+     * eZ spells the direction three ways depending on the caller: a boolean
+     * where false means descending, or the strings 'asc' and 'desc'.
+     */
+    static function mongoSortDirection( $direction )
+    {
+        if ( is_bool( $direction ) )
+            return $direction ? 1 : -1;
+
+        return strtolower( (string)$direction ) === 'desc' ? -1 : 1;
+    }
+
+    /**
+     * The aggregate stages that apply an AttributeFilter on MongoDB, as createAttributeFilterSQLStrings() does on
+     * the SQL engines. They run on tree documents with the object's and class's fields flattened in (id,
+     * current_version, published, modified, section_id, owner_id, class_identifier, name; see subTreeByNodeID());
+     * $withJoins puts the stages that flatten them in front, for a pipeline that has not joined yet (true, or the
+     * languages of mongoLanguageInfo() for the name lookup).
+     *
+     * The filters: path, published, modified, modified_subnode, node_id, contentobject_id, section, state, depth,
+     * class_identifier, priority, name, owner, visibility, and class attributes (identifier or id, by their sort
+     * key); the operators =, !=, <, >, <=, >=, like, not_like, in, not_in, between, not_between; "and" or "or" as
+     * the first entry. Before this the MongoDB path left the filter out and every fetch with one returned the whole
+     * subtree.
+     *
+     * @param array|false $attributeFilter
+     * @param bool|array $withJoins
+     * @return array|false the stages (none for no filter); false when the filter cannot be applied: an unknown
+     *                     class attribute in an "and" filter (null on the SQL engines), class_name or an unknown
+     *                     operator. The caller returns an empty result then, never the unfiltered subtree.
+     */
+    static function mongoAttributeFilterStages( $attributeFilter, $withJoins = false )
+    {
+        if ( !is_array( $attributeFilter ) || !$attributeFilter )
+            return array();
+        $filterArray = $attributeFilter;
+        $joinType = '$and';
+        if ( isset( $filterArray[0] ) && is_string( $filterArray[0] ) )
+        {
+            $joinType = strtolower( $filterArray[0] ) === 'or' ? '$or' : '$and';
+            unset( $filterArray[0] );
+        }
+        $fields = array( 'path' => array( 'path_string', 'string' ), 'published' => array( 'published', 'int' ),
+                         'modified' => array( 'modified', 'int' ), 'modified_subnode' => array( 'modified_subnode', 'int' ),
+                         'node_id' => array( 'node_id', 'int' ), 'contentobject_id' => array( 'contentobject_id', 'int' ),
+                         'section' => array( 'section_id', 'int' ), 'depth' => array( 'depth', 'int' ),
+                         'class_identifier' => array( 'class_identifier', 'string' ), 'priority' => array( 'priority', 'int' ),
+                         'name' => array( 'name', 'string' ), 'owner' => array( 'owner_id', 'int' ),
+                         'visibility' => array( 'is_invisible', 'int' ) );
+        $stages = array();
+        $conditions = array();
+        $n = 0;
+        foreach ( $filterArray as $filter )
+        {
+            if ( !is_array( $filter ) || count( $filter ) < 3 )
+                continue;
+            list( $attribute, $operator, $value ) = array_values( $filter );
+            if ( $attribute === 'class_name' )
+            {
+                eZDebug::writeWarning( 'The attribute filter class_name is not available on MongoDB', __METHOD__ );
+                return false;
+            }
+            if ( $attribute === 'visibility' )
+                $value = ( $value == '1' ) ? 0 : 1;
+            if ( $attribute === 'state' )
+            {
+                $as = '_afstate' . $n++;
+                $stages[] = array( '$lookup' => array( 'from' => 'ezcobj_state_link', 'localField' => 'id',
+                                                       'foreignField' => 'contentobject_id', 'as' => $as ) );
+                $field = "$as.contentobject_state_id";
+                $type = 'int';
+                if ( $operator === '=' )
+                    $operator = 'in';
+                else if ( $operator === '!=' )
+                    $operator = 'not_in';
+                if ( !is_array( $value ) )
+                    $value = array( $value );
+            }
+            else if ( isset( $fields[$attribute] ) )
+            {
+                list( $field, $type ) = $fields[$attribute];
+            }
+            else
+            {
+                $id = is_numeric( $attribute ) ? (int)$attribute : eZContentObjectTreeNode::classAttributeIDByIdentifier( $attribute );
+                $sortKey = $id ? eZContentObjectTreeNode::sortKeyByClassAttributeID( $id ) : false;
+                if ( !$id || $sortKey === false )
+                {
+                    if ( $joinType === '$and' )
+                        return false;
+                    continue;
+                }
+                $as = '_af' . $n++;
+                $stages[] = array( '$lookup' => array(
+                    'from' => 'ezcontentobject_attribute',
+                    'let' => array( 'oid' => '$contentobject_id', 'ver' => '$contentobject_version' ),
+                    'pipeline' => array(
+                        array( '$match' => array( '$expr' => array( '$and' => array( array( '$eq' => array( '$contentobject_id', '$$oid' ) ),
+                                                                                     array( '$eq' => array( '$version', '$$ver' ) ) ) ) ) ),
+                        array( '$match' => array( 'contentclassattribute_id' => $id ) ),
+                        array( '$project' => array( '_id' => 0, 'sort_key_int' => 1, 'sort_key_string' => 1 ) ),
+                    ),
+                    'as' => $as ) );
+                // the SQL engines join the attribute (INNER JOIN, also in an "or" filter): an object without it
+                // is never in the result, whatever the comparison
+                $stages[] = array( '$match' => array( "$as.0" => array( '$exists' => true ) ) );
+                $type = $sortKey === 'string' ? 'string' : 'int';
+                $field = $as . '.' . ( $type === 'string' ? 'sort_key_string' : 'sort_key_int' );
+            }
+            $condition = self::mongoAttributeFilterCondition( $field, $type, $operator, $value );
+            if ( $condition === false )
+            {
+                eZDebug::writeWarning( "Unknown attribute filter type on MongoDB: $operator", __METHOD__ );
+                return false;
+            }
+            $conditions[] = $condition;
+        }
+        if ( !$conditions )
+            return count( $filterArray ) ? false : array();
+        $stages[] = array( '$match' => count( $conditions ) === 1 ? $conditions[0] : array( $joinType => $conditions ) );
+        $joined = array();
+        foreach ( $stages as $stage )
+        {
+            if ( isset( $stage['$lookup']['as'] ) )
+                $joined[$stage['$lookup']['as']] = 0;
+        }
+        if ( $joined )
+            $stages[] = array( '$project' => $joined );
+        if ( $withJoins )
+            $stages = array_merge( self::mongoFlattenStages( is_array( $withJoins ) ? $withJoins : null ), $stages );
+        return $stages;
+    }
+
+    /**
+     * One AttributeFilter comparison as a MongoDB condition, or false for an unknown operator.
+     *
+     * @param string $field
+     * @param string $type int or string
+     * @param string $operator
+     * @param mixed $value
+     * @return array|false
+     */
+    static function mongoAttributeFilterCondition( $field, $type, $operator, $value )
+    {
+        $cast = function ( $v ) use ( $type ) {
+            return $type === 'int' && is_numeric( $v ) ? (int)$v : (string)$v;
+        };
+        $map = array( '=' => '$eq', '!=' => '$ne', '>' => '$gt', '<' => '$lt', '>=' => '$gte', '<=' => '$lte' );
+        if ( isset( $map[$operator] ) )
+            return array( $field => array( $map[$operator] => $cast( $value ) ) );
+        switch ( $operator )
+        {
+            case 'in':
+            case 'not_in':
+                if ( !is_array( $value ) )
+                    return false;
+                return array( $field => array( $operator === 'in' ? '$in' : '$nin' => array_values( array_map( $cast, $value ) ) ) );
+            case 'between':
+            case 'not_between':
+                if ( !is_array( $value ) || count( $value ) < 2 )
+                    return false;
+                $value = array_values( $value );
+                $range = array( '$gte' => $cast( $value[0] ), '$lte' => $cast( $value[1] ) );
+                return $operator === 'between' ? array( $field => $range ) : array( $field => array( '$not' => $range ) );
+            case 'like':
+            case 'not_like':
+                // * is the wildcard, \* a literal star (as on the SQL engines)
+                $parts = preg_split( '/(?<!\\\\)\*/', (string)$value );
+                $regex = '^' . implode( '.*', array_map( function ( $p ) { return preg_quote( str_replace( '\\*', '*', $p ) ); }, $parts ) ) . '$';
+                return $operator === 'like'
+                    ? array( $field => array( '$regex' => $regex ) )
+                    : array( $field => array( '$not' => array( '$regex' => $regex ) ) );
+        }
+        return false;
+    }
+
+    /**
+     * The stages that join a tree document with its object, class and name and flatten the fields the
+     * attribute filter reads (the same names subTreeByNodeID() gives them).
+     *
+     * @return array
+     */
+    static function mongoFlattenStages( $languageInfo = null )
+    {
+        if ( $languageInfo === null )
+            $languageInfo = self::mongoLanguageInfo();
+        return array(
+            array( '$lookup' => array( 'from' => 'ezcontentobject', 'localField' => 'contentobject_id', 'foreignField' => 'id', 'as' => '_obj' ) ),
+            array( '$unwind' => '$_obj' ),
+            array( '$lookup' => array( 'from' => 'ezcontentclass', 'localField' => '_obj.contentclass_id', 'foreignField' => 'id', 'as' => '_cls' ) ),
+            array( '$unwind' => '$_cls' ),
+            array( '$match' => array( '_cls.version' => 0 ) ),
+            array( '$lookup' => array(
+                'from' => 'ezcontentobject_name',
+                'let' => array( 'oid' => '$contentobject_id', 'ver' => '$contentobject_version' ),
+                'pipeline' => self::mongoNameLookupPipeline( $languageInfo ),
+                'as' => '_name' ) ),
+            array( '$unwind' => '$_name' ),
+            array( '$addFields' => array(
+                'id' => '$_obj.id', 'current_version' => '$_obj.current_version', 'modified' => '$_obj.modified',
+                'owner_id' => '$_obj.owner_id', 'published' => '$_obj.published', 'section_id' => '$_obj.section_id',
+                'contentclass_id' => '$_obj.contentclass_id', 'language_mask' => '$_obj.language_mask',
+                'class_identifier' => '$_cls.identifier', 'name' => '$_name.name' ) ),
+        );
+    }
+
+    /**
+     * The prioritized languages as the MongoDB stages need them, read where the SQL engines read
+     * eZContentLanguage::languagesSQLFilter() and sqlFilter(): while a fetch's Language is set.
+     *
+     * @return array 'mask' (1, always available, plus the id of every prioritized language) and 'ids' (the ids, the
+     *               most prioritized first)
+     */
+    static function mongoLanguageInfo()
+    {
+        $mask = 1;
+        $ids = array();
+        foreach ( eZContentLanguage::prioritizedLanguages() as $language )
+        {
+            $id = (int)$language->attribute( 'id' );
+            $mask += $id;
+            $ids[] = $id;
+        }
+        return array( 'mask' => $mask, 'ids' => $ids );
+    }
+
+    /**
+     * The language filter of a subtree fetch on MongoDB: only objects in a prioritized language or always
+     * available, as languagesSQLFilter() ( language_mask & mask > 0 ).
+     *
+     * @param array $languageInfo from mongoLanguageInfo()
+     * @return array one $match stage, on the flattened language_mask
+     */
+    static function mongoLanguageStages( array $languageInfo )
+    {
+        return array( array( '$match' => array( 'language_mask' => array( '$bitsAnySet' => (int)$languageInfo['mask'] ) ) ) );
+    }
+
+    /**
+     * The $lookup pipeline of an object's name on MongoDB, as eZContentLanguage::sqlFilter() picks it on the SQL
+     * engines: the name in the most prioritized language the version has, else the always available one; a
+     * version with neither has no name, and the fetch leaves it out (the SQL engines' join finds no row).
+     *
+     * @param array $languageInfo from mongoLanguageInfo()
+     * @return array
+     */
+    static function mongoNameLookupPipeline( array $languageInfo )
+    {
+        $branches = array();
+        foreach ( array_values( $languageInfo['ids'] ) as $rank => $id )
+        {
+            // a name row's language_id is the language's id, plus 1 when it is the always available one
+            $branches[] = array( 'case' => array( '$in' => array( '$language_id', array( $id, $id + 1 ) ) ), 'then' => $rank );
+        }
+        $fallback = array( '$cond' => array( array( '$eq' => array( array( '$mod' => array( '$language_id', 2 ) ), 1 ) ), 500, 1000 ) );
+        return array(
+            array( '$match' => array( '$expr' => array( '$and' => array( array( '$eq' => array( '$contentobject_id', '$$oid' ) ),
+                                                                         array( '$eq' => array( '$content_version', '$$ver' ) ) ) ) ) ),
+            array( '$addFields' => array( '_rank' => $branches ? array( '$switch' => array( 'branches' => $branches, 'default' => $fallback ) ) : $fallback ) ),
+            array( '$match' => array( '_rank' => array( '$lt' => 1000 ) ) ),
+            array( '$sort' => array( '_rank' => 1 ) ),
+            array( '$limit' => 1 ),
+        );
+    }
+
+    /**
+     * The read permission of a subtree fetch on MongoDB, as createPermissionCheckingSQL() gives it to the SQL
+     * engines: one condition per policy (its limitations ANDed, its Node and Subtree placements ORed), the policies
+     * ORed. The stages run on tree documents with the object's fields flattened in (contentclass_id, section_id,
+     * owner_id, id). Before this the MongoDB path checked no permission at all, and a fetch listed every node of the
+     * subtree, restricted sections included, to anybody.
+     *
+     * @param array|bool $limitationList from getLimitationList(): false for no read access, an empty array for all
+     * @param array $fetchScope from permissionFetchScope()
+     * @return array the stages: none for full access; a $match no document meets for no access
+     */
+    static function mongoPermissionStages( $limitationList, $fetchScope = array() )
+    {
+        $none = array( array( '$match' => array( '$expr' => false ) ) );
+        if ( $limitationList === false )
+            return $none;
+        if ( !is_array( $limitationList ) || count( $limitationList ) == 0 )
+            return array();
+
+        $prunedPolicies = false;
+        if ( self::permissionSQLOptimization() )
+        {
+            $limitationList = self::mergeLimitationList( $limitationList );
+            $mergedCount = count( $limitationList );
+            if ( isset( $fetchScope['paths'] ) || !empty( $fetchScope['class_ids'] ) )
+            {
+                $limitationList = self::pruneLimitationList( $limitationList,
+                                                             isset( $fetchScope['paths'] ) ? $fetchScope['paths'] : null,
+                                                             isset( $fetchScope['class_filter_type'] ) ? $fetchScope['class_filter_type'] : false,
+                                                             isset( $fetchScope['class_ids'] ) ? $fetchScope['class_ids'] : array() );
+                $prunedPolicies = count( $limitationList ) < $mergedCount;
+            }
+            if ( count( $limitationList ) == 0 )
+                return $none;
+        }
+
+        $stages = array();
+        $groupOwners = null;
+        $statesJoined = false;
+        $policies = array();
+        foreach ( $limitationList as $limitationArray )
+        {
+            $parts = array();
+            $placements = array();
+            foreach ( $limitationArray as $ident => $values )
+            {
+                $values = (array)$values;
+                switch ( $ident )
+                {
+                    case 'Class':
+                        if ( count( $values ) > 0 )
+                            $parts[] = array( 'contentclass_id' => array( '$in' => array_map( 'intval', $values ) ) );
+                        break;
+
+                    case 'Section':
+                    case 'User_Section':
+                        if ( count( $values ) > 0 )
+                            $parts[] = array( 'section_id' => array( '$in' => array_map( 'intval', $values ) ) );
+                        break;
+
+                    case 'Owner':
+                        $parts[] = array( 'owner_id' => (int)eZUser::currentUser()->attribute( 'contentobject_id' ) );
+                        break;
+
+                    case 'Group':
+                        if ( $groupOwners === null )
+                        {
+                            // the owners that share a user group with the current user, as the SQL engines' temporary table
+                            $groupOwners = array();
+                            $userObject = eZUser::currentUser()->attribute( 'contentobject' );
+                            $parentList = $userObject ? array_map( 'intval', (array)$userObject->attribute( 'parent_nodes' ) ) : array();
+                            if ( $parentList )
+                            {
+                                foreach ( (array)eZDB::instance()->aggregate( 'ezcontentobject_tree', array(
+                                    array( '$match' => array( 'parent_node_id' => array( '$in' => $parentList ) ) ),
+                                    array( '$group' => array( '_id' => '$contentobject_id' ) ) ) ) as $row )
+                                    $groupOwners[] = (int)$row['_id'];
+                            }
+                        }
+                        $parts[] = array( 'owner_id' => array( '$in' => $groupOwners ) );
+                        break;
+
+                    case 'Node':
+                        $placements[] = array( 'node_id' => array( '$in' => array_map( 'intval', $values ) ) );
+                        break;
+
+                    case 'Subtree':
+                        foreach ( $values as $pathString )
+                            $placements[] = array( 'path_string' => array( '$regex' => '^' . preg_quote( (string)$pathString ) ) );
+                        break;
+
+                    case 'User_Subtree':
+                        $subtrees = array();
+                        foreach ( $values as $pathString )
+                            $subtrees[] = array( 'path_string' => array( '$regex' => '^' . preg_quote( (string)$pathString ) ) );
+                        if ( $subtrees )
+                            $parts[] = count( $subtrees ) > 1 ? array( '$or' => $subtrees ) : $subtrees[0];
+                        break;
+
+                    default:
+                        if ( strncmp( $ident, 'StateGroup_', 11 ) === 0 )
+                        {
+                            // the state ids of a StateGroup limitation belong to that group: the object has one of them
+                            if ( !$statesJoined )
+                            {
+                                $stages[] = array( '$lookup' => array( 'from' => 'ezcobj_state_link', 'localField' => 'id',
+                                                                       'foreignField' => 'contentobject_id', 'as' => '_perm_states' ) );
+                                $statesJoined = true;
+                            }
+                            $parts[] = array( '_perm_states.contentobject_state_id' => array( '$in' => array_map( 'intval', $values ) ) );
+                        }
+                        // a limitation of an extension: its handler writes SQL, which MongoDB cannot run, so the
+                        // policy gives no access here (the SQL engines without a handler do the same)
+                        else if ( !ezpContentLimitation::isKernelLimitation( $ident ) )
+                        {
+                            $parts[] = array( '$expr' => false );
+                        }
+                }
+            }
+            if ( $placements )
+                $parts[] = count( $placements ) > 1 ? array( '$or' => $placements ) : $placements[0];
+            if ( $parts )
+                $policies[] = count( $parts ) > 1 ? array( '$and' => $parts ) : $parts[0];
+        }
+        if ( $policies )
+            $stages[] = array( '$match' => count( $policies ) > 1 ? array( '$or' => $policies ) : $policies[0] );
+        else if ( $prunedPolicies )
+            return $none;
+        else
+            return array();
+        if ( $statesJoined )
+            $stages[] = array( '$project' => array( '_perm_states' => 0 ) );
+        return $stages;
+    }
+
     static function subTreeByNodeID( $params = false, $nodeID = 0 )
     {
         if ( !is_numeric( $nodeID ) and !is_array( $nodeID ) )
@@ -1996,7 +2906,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
         $pathStringCond     = '';
         $notEqParentString  = '';
         // If the node(s) doesn't exist we return null.
-        if ( !eZContentObjectTreeNode::createPathConditionAndNotEqParentSQLStrings( $pathStringCond, $notEqParentString, $nodeID, $depth, $depthOperator ) )
+        if ( !eZContentObjectTreeNode::createPathConditionAndNotEqParentSQLStrings( $pathStringCond, $notEqParentString, $nodeID, $depth, $depthOperator, $nodePaths ) )
         {
             return null;
         }
@@ -2025,6 +2935,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         $languageFilter = eZContentLanguage::languagesSQLFilter( 'ezcontentobject' );
         $objectNameLanguageFilter = eZContentLanguage::sqlFilter( 'ezcontentobject_name', 'ezcontentobject' );
+        $mongoLanguage = self::mongoLanguageInfo();
 
         if ( $language )
         {
@@ -2034,7 +2945,18 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         $limitation = ( isset( $params['Limitation']  ) && is_array( $params['Limitation']  ) ) ? $params['Limitation']: false;
         $limitationList = eZContentObjectTreeNode::getLimitationList( $limitation );
-        $sqlPermissionChecking = eZContentObjectTreeNode::createPermissionCheckingSQL( $limitationList );
+        $permissionScope = eZContentObjectTreeNode::permissionFetchScope( $limitationList, $nodeID, $nodePaths, $params );
+        $mongoPermissionStages = array();
+        if ( eZDB::instance()->databaseName() === 'mongo' )
+        {
+            $mongoPermissionStages = self::mongoPermissionStages( $limitationList, $permissionScope );
+            $sqlPermissionChecking = array( 'from' => '', 'where' => '', 'temp_tables' => array() );
+        }
+        else
+        {
+            $sqlPermissionChecking = eZContentObjectTreeNode::createPermissionCheckingSQL( $limitationList, 'ezcontentobject_tree', 'ezcontentobject_tree',
+                $permissionScope );
+        }
 
         // Determine whether we should show invisible nodes.
         $showInvisibleNodesCond = eZContentObjectTreeNode::createShowInvisibleSQLString( !$ignoreVisibility );
@@ -2078,6 +3000,164 @@ class eZContentObjectTreeNode extends eZPersistentObject
         $db = eZDB::instance();
 
         $server = count( $sqlPermissionChecking['temp_tables'] ) > 0 ? eZDBInterface::SERVER_SLAVE : false;
+
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $parentMatch = is_array( $nodeID )
+                ? [ 'node_id' => [ '$in' => array_map( 'intval', (array)$nodeID ) ] ]
+                : [ 'node_id' => (int)$nodeID ];
+            $parentRows = $db->aggregate( 'ezcontentobject_tree', [
+                [ '$match'   => $parentMatch ],
+                [ '$project' => [ '_id' => 0, 'path_string' => 1, 'depth' => 1, 'node_id' => 1 ] ],
+            ] );
+            if ( empty( $parentRows ) )
+            {
+                $db->dropTempTableList( $sqlPermissionChecking['temp_tables'] );
+                return [];
+            }
+            $pathOrs = [];
+            foreach ( $parentRows as $pRow )
+            {
+                $ps = $pRow['path_string'];
+                $pd = (int)( $pRow['depth'] ?? 0 );
+                $cond = [
+                    'path_string' => [ '$regex' => '^' . preg_quote( $ps ) . '.+' ],
+                    'node_id'     => [ '$ne'    => (int)$pRow['node_id'] ],
+                ];
+                if ( $depth !== false && is_numeric( $depth ) )
+                {
+                    $targetDepth = $pd + (int)$depth;
+                    $cond['depth'] = ( $depthOperator === 'eq' )
+                        ? $targetDepth
+                        : [ '$lte' => $targetDepth ];
+                }
+                $pathOrs[] = $cond;
+            }
+            $matchStage = count( $pathOrs ) === 1 ? $pathOrs[0] : [ '$or' => $pathOrs ];
+            if ( !$ignoreVisibility )
+                $matchStage['is_invisible'] = 0;
+            if ( $mainNodeOnly )
+                $matchStage['$expr'] = [ '$eq' => [ '$node_id', '$main_node_id' ] ];
+            $mPipeline = [
+                [ '$match' => $matchStage ],
+                [ '$lookup' => [
+                    'from'         => 'ezcontentobject',
+                    'localField'   => 'contentobject_id',
+                    'foreignField' => 'id',
+                    'as'           => '_obj',
+                ] ],
+                [ '$unwind' => '$_obj' ],
+                [ '$lookup' => [
+                    'from'         => 'ezcontentclass',
+                    'localField'   => '_obj.contentclass_id',
+                    'foreignField' => 'id',
+                    'as'           => '_cls',
+                ] ],
+                [ '$unwind' => '$_cls' ],
+                [ '$match'  => [ '_cls.version' => 0 ] ],
+            ];
+            // Class filter
+            if ( $params['ClassFilterType'] && $params['ClassFilterArray'] && is_array( $params['ClassFilterArray'] ) )
+            {
+                $filterClassIDs = [];
+                foreach ( $params['ClassFilterArray'] as $fcid )
+                {
+                    if ( is_string( $fcid ) && !is_numeric( $fcid ) )
+                        $fcid = eZContentClass::classIDByIdentifier( $fcid );
+                    if ( is_numeric( $fcid ) )
+                        $filterClassIDs[] = (int)$fcid;
+                }
+                if ( !empty( $filterClassIDs ) )
+                {
+                    $fop = ( $params['ClassFilterType'] === 'include' ) ? '$in' : '$nin';
+                    $mPipeline[] = [ '$match' => [ '_obj.contentclass_id' => [ $fop => $filterClassIDs ] ] ];
+                }
+            }
+            // the extended attribute filter (eztags and the like): the nodes it lets through, read with its SQL
+            $mPipeline = array_merge( $mPipeline, self::mongoExtendedAttributeFilterStages( $extendedAttributeFilter ) );
+            // Name lookup: the name in the most prioritized language, as the SQL engines' join picks it; a version
+            // without a name in such a language is left out, as there
+            $mPipeline[] = [ '$lookup' => [
+                'from'     => 'ezcontentobject_name',
+                'let'      => [ 'oid' => '$contentobject_id', 'ver' => '$contentobject_version' ],
+                'pipeline' => self::mongoNameLookupPipeline( $mongoLanguage ),
+                'as' => '_name',
+            ] ];
+            $mPipeline[] = [ '$unwind' => '$_name' ];
+            // Flatten joined fields
+            $mPipeline[] = [ '$addFields' => [
+                'contentclass_id'            => '$_obj.contentclass_id',
+                'current_version'            => '$_obj.current_version',
+                'id'                         => '$_obj.id',
+                'initial_language_id'        => '$_obj.initial_language_id',
+                'language_mask'              => '$_obj.language_mask',
+                'modified'                   => '$_obj.modified',
+                'owner_id'                   => '$_obj.owner_id',
+                'published'                  => '$_obj.published',
+                'object_remote_id'           => '$_obj.remote_id',
+                'section_id'                 => '$_obj.section_id',
+                'status'                     => '$_obj.status',
+                'class_serialized_name_list' => '$_cls.serialized_name_list',
+                'class_identifier'           => '$_cls.identifier',
+                'is_container'               => '$_cls.is_container',
+                'name'                       => '$_name.name',
+                'real_translation'           => '$_name.real_translation',
+            ] ];
+            // the languages and the read permission (languagesSQLFilter(), createPermissionCheckingSQL())
+            $mPipeline = array_merge( $mPipeline, self::mongoLanguageStages( $mongoLanguage ), $mongoPermissionStages );
+            $filterStages = self::mongoAttributeFilterStages( $params['AttributeFilter'] );
+            if ( $filterStages === false )
+            {
+                $db->dropTempTableList( $sqlPermissionChecking['temp_tables'] );
+                return [];
+            }
+            $mPipeline = array_merge( $mPipeline, $filterStages );
+            $mPipeline[] = [ '$project' => [ '_id' => 0, '_obj' => 0, '_cls' => 0, '_name' => 0 ] ];
+            // Sort
+            $sortBy    = isset( $params['SortBy'] ) ? $params['SortBy'] : false;
+            $sortMap   = [
+                'published'  => 'published', 'modified'   => 'modified',  'name'    => 'name',
+                'priority'   => 'priority',  'node_id'    => 'node_id',   'depth'   => 'depth',
+                'path'       => 'path_string', 'section'  => 'section_id',
+            ];
+            $sortStage = [];
+            if ( $sortBy )
+            {
+                $sortItems = ( is_array( $sortBy ) && isset( $sortBy[0] ) && is_array( $sortBy[0] ) ) ? $sortBy : [ $sortBy ];
+                foreach ( $sortItems as $si )
+                {
+                    $sField = strtolower( $si[0] ?? '' );
+                    // eZ writes the direction as a boolean - array( 'published',
+                    // false ) means descending - and only sometimes as a string.
+                    // Comparing it to 'desc' alone matched neither, so every
+                    // list came back oldest-first however it was asked for.
+                    $sDir   = self::mongoSortDirection( $si[1] ?? true );
+                    if ( isset( $sortMap[$sField] ) )
+                        $sortStage[ $sortMap[$sField] ] = $sDir;
+                }
+            }
+            if ( empty( $sortStage ) )
+                $sortStage = [ 'priority' => -1, 'node_id' => 1 ];
+            $mPipeline[] = [ '$sort' => $sortStage ];
+            if ( $offset > 0 ) $mPipeline[] = [ '$skip'  => (int)$offset ];
+            if ( $limit  > 0 ) $mPipeline[] = [ '$limit' => (int)$limit  ];
+            $nodeListArray = $db->aggregate( 'ezcontentobject_tree', $mPipeline );
+            if ( $nodeListArray === false ) $nodeListArray = [];
+            if ( $asObject )
+            {
+                $retNodeList = eZContentObjectTreeNode::makeObjectsArray( $nodeListArray, true, null, $language );
+                if ( $loadDataMap === true )
+                    eZContentObject::fillNodeListAttributes( $retNodeList );
+                else if ( $loadDataMap && is_numeric( $loadDataMap ) && $loadDataMap >= count( $retNodeList ) )
+                    eZContentObject::fillNodeListAttributes( $retNodeList );
+            }
+            else
+            {
+                $retNodeList = $nodeListArray;
+            }
+            $db->dropTempTableList( $sqlPermissionChecking['temp_tables'] );
+            return $retNodeList;
+        }
 
         $nodeListArray = $db->arrayQuery( $query, array( 'offset' => $offset,
                                                          'limit'  => $limit ),
@@ -2205,18 +3285,13 @@ class eZContentObjectTreeNode extends eZPersistentObject
             {
                 $nodeParams['ClassFilterType'] = false;
             }
+            // Only the parent node is required; the filters are optional as in
+            // subTreeByNodeID(), and the result id goes into the SQL as a number
+            $nodeParams += array( 'ClassFilterArray' => false, 'AttributeFilter' => false, 'ExtendedAttributeFilter' => false );
+            $resultID = isset( $nodeParams['ResultID'] ) ? (int)$nodeParams['ResultID'] : 0;
 
             $sortingInfo             = eZContentObjectTreeNode::createSortingSQLStrings( $sortBy );
             $attributeFilter         = eZContentObjectTreeNode::createAttributeFilterSQLStrings( $nodeParams['AttributeFilter'], $sortingInfo, $language );
-
-            if ( $language )
-            {
-                if ( !is_array( $language ) )
-                {
-                    $language = array( $language );
-                }
-                eZContentLanguage::setPrioritizedLanguages( $language );
-            }
 
             $classCondition          = eZContentObjectTreeNode::createClassFilteringSQLString( $nodeParams['ClassFilterType'], $nodeParams['ClassFilterArray'] );
             $extendedAttributeFilter = eZContentObjectTreeNode::createExtendedAttributeFilterSQLStrings( $nodeParams['ExtendedAttributeFilter'] );
@@ -2230,6 +3305,16 @@ class eZContentObjectTreeNode extends eZPersistentObject
             {
                 $retValue = null;
                 return $retValue;
+            }
+
+            // Only now, as in subTreeByNodeID(): the start nodes are looked up in the site's languages
+            if ( $language )
+            {
+                if ( !is_array( $language ) )
+                {
+                    $language = array( $language );
+                }
+                eZContentLanguage::setPrioritizedLanguages( $language );
             }
 
 
@@ -2283,7 +3368,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
             "ezcontentobject_tree.node_id, ezcontentobject_tree.parent_node_id, ezcontentobject_tree.path_identification_string, ezcontentobject_tree.path_string, " .
             "ezcontentobject_tree.priority, ezcontentobject_tree.remote_id, ezcontentobject_tree.sort_field, ezcontentobject_tree.sort_order, ezcontentclass.serialized_name_list as class_serialized_name_list, " .
             "ezcontentclass.identifier as class_identifier, ezcontentclass.is_container $groupBySelectText, ezcontentobject_name.name, ezcontentobject_name.real_translation " .
-            "$sortingInfo[attributeTargetSQL], $nodeParams[ResultID] AS resultid " .
+            "$sortingInfo[attributeTargetSQL], $resultID AS resultid " .
             "FROM ezcontentobject_tree " .
             "INNER JOIN ezcontentobject ON (ezcontentobject.id = ezcontentobject_tree.contentobject_id) " .
             "INNER JOIN ezcontentclass ON (ezcontentclass.id = ezcontentobject.contentclass_id) " .
@@ -2379,6 +3464,10 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
     /*!
      \sa subTreeCount
+
+     With $params['GroupByParent'] = true, Depth 1 and DepthOperator 'eq' (the children of each node of $nodeID):
+     an array parent node id => number of its children, every node counted on its own in one query; null when the
+     database cannot (MongoDB) or the parameters are others.
     */
     static function subTreeCountByNodeID( $params, $nodeID )
     {
@@ -2389,6 +3478,25 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         $language = ( isset( $params['Language'] ) ) ? $params['Language'] : false;
 
+        $depth         = isset( $params['Depth'] ) && is_numeric( $params['Depth'] ) ? $params['Depth']              : false;
+        $depthOperator = isset( $params['DepthOperator'] )                           ? $params['DepthOperator']      : false;
+
+        $groupByParent = !empty( $params['GroupByParent'] );
+        if ( $groupByParent && ( (int)$depth !== 1 || $depthOperator !== 'eq' || eZDB::instance()->databaseName() === 'mongo' ) )
+        {
+            return null;
+        }
+
+        $pathStringCond     = '';
+        $notEqParentString  = '';
+        // If the node(s) doesn't exist we return null.
+        if ( !eZContentObjectTreeNode::createPathConditionAndNotEqParentSQLStrings( $pathStringCond, $notEqParentString, $nodeID, $depth, $depthOperator, $nodePaths ) )
+        {
+            return null;
+        }
+
+        // Only now, as in subTreeByNodeID(): the start node is looked up in the site's languages, not in
+        // the one counted (a site root without that translation would not be found)
         if ( $language )
         {
             if ( !is_array( $language ) )
@@ -2396,17 +3504,6 @@ class eZContentObjectTreeNode extends eZPersistentObject
                 $language = array( $language );
             }
             eZContentLanguage::setPrioritizedLanguages( $language );
-        }
-
-        $depth         = isset( $params['Depth'] ) && is_numeric( $params['Depth'] ) ? $params['Depth']              : false;
-        $depthOperator = isset( $params['DepthOperator'] )                           ? $params['DepthOperator']      : false;
-
-        $pathStringCond     = '';
-        $notEqParentString  = '';
-        // If the node(s) doesn't exist we return null.
-        if ( !eZContentObjectTreeNode::createPathConditionAndNotEqParentSQLStrings( $pathStringCond, $notEqParentString, $nodeID, $depth, $depthOperator ) )
-        {
-            return null;
         }
 
         $db = eZDB::instance();
@@ -2463,6 +3560,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         $languageFilter = ' AND '.eZContentLanguage::languagesSQLFilter( 'ezcontentobject' );
         $objectNameLanguageFilter = eZContentLanguage::sqlFilter( 'ezcontentobject_name', 'ezcontentobject' );
+        $mongoLanguage = self::mongoLanguageInfo();
 
         if ( $language )
         {
@@ -2487,9 +3585,21 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         $limitation = ( isset( $params['Limitation']  ) && is_array( $params['Limitation']  ) ) ? $params['Limitation']: false;
         $limitationList = eZContentObjectTreeNode::getLimitationList( $limitation );
-        $sqlPermissionChecking = eZContentObjectTreeNode::createPermissionCheckingSQL( $limitationList );
+        $permissionScope = eZContentObjectTreeNode::permissionFetchScope( $limitationList, $nodeID, $nodePaths, $params );
+        $mongoPermissionStages = array();
+        if ( eZDB::instance()->databaseName() === 'mongo' )
+        {
+            $mongoPermissionStages = self::mongoPermissionStages( $limitationList, $permissionScope );
+            $sqlPermissionChecking = array( 'from' => '', 'where' => '', 'temp_tables' => array() );
+        }
+        else
+        {
+            $sqlPermissionChecking = eZContentObjectTreeNode::createPermissionCheckingSQL( $limitationList, 'ezcontentobject_tree', 'ezcontentobject_tree',
+                $permissionScope );
+        }
 
-        $query = "SELECT
+        $groupSelect = $groupByParent ? 'ezcontentobject_tree.parent_node_id AS parent_node_id,' : '';
+        $query = "SELECT $groupSelect
                         count( DISTINCT ezcontentobject_tree.node_id ) as count
                   FROM
                        ezcontentobject_tree
@@ -2514,15 +3624,90 @@ class eZContentObjectTreeNode extends eZPersistentObject
                         $sqlPermissionChecking[where]
                         $objectNameFilterSQL
                         $languageFilter ";
+        if ( $groupByParent )
+        {
+            $query .= ' GROUP BY ezcontentobject_tree.parent_node_id';
+        }
 
         $server = count( $sqlPermissionChecking['temp_tables'] ) > 0 ? eZDBInterface::SERVER_SLAVE : false;
+
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $parentMatch = is_array( $nodeID )
+                ? [ 'node_id' => [ '$in' => array_map( 'intval', (array)$nodeID ) ] ]
+                : [ 'node_id' => (int)$nodeID ];
+            $parentRows = $db->aggregate( 'ezcontentobject_tree', [
+                [ '$match'   => $parentMatch ],
+                [ '$project' => [ '_id' => 0, 'path_string' => 1, 'depth' => 1, 'node_id' => 1 ] ],
+            ] );
+            if ( empty( $parentRows ) )
+            {
+                $db->dropTempTableList( $sqlPermissionChecking['temp_tables'] );
+                return 0;
+            }
+            $pathOrs = [];
+            foreach ( $parentRows as $pRow )
+            {
+                $ps = $pRow['path_string'];
+                $pd = (int)( $pRow['depth'] ?? 0 );
+                $cond = [
+                    'path_string' => [ '$regex' => '^' . preg_quote( $ps ) . '.+' ],
+                    'node_id'     => [ '$ne'    => (int)$pRow['node_id'] ],
+                ];
+                if ( $depth !== false && is_numeric( $depth ) )
+                {
+                    $targetDepth = $pd + (int)$depth;
+                    $cond['depth'] = ( $depthOperator === 'eq' )
+                        ? $targetDepth
+                        : [ '$lte' => $targetDepth ];
+                }
+                $pathOrs[] = $cond;
+            }
+            $matchStage = count( $pathOrs ) === 1 ? $pathOrs[0] : [ '$or' => $pathOrs ];
+            if ( !$ignoreVisibility )
+                $matchStage['is_invisible'] = 0;
+            if ( isset( $params['MainNodeOnly'] ) && $params['MainNodeOnly'] === true )
+                $matchStage['$expr'] = [ '$eq' => [ '$node_id', '$main_node_id' ] ];
+            // joined and flattened as the fetch does: the name in a prioritized language (none, no count), the
+            // object's class, section, owner and languages for the filters and the read permission
+            $countPipeline = array_merge( [ [ '$match' => $matchStage ] ], self::mongoFlattenStages( $mongoLanguage ) );
+            if ( isset( $classIDArray ) && !empty( $classIDArray ) )
+            {
+                $filterOp = ( isset( $params['ClassFilterType'] ) && $params['ClassFilterType'] === 'include' ) ? '$in' : '$nin';
+                $countPipeline[] = [ '$match' => [ 'contentclass_id' => [ $filterOp => array_map( 'intval', $classIDArray ) ] ] ];
+            }
+            $countPipeline = array_merge( $countPipeline, self::mongoLanguageStages( $mongoLanguage ), $mongoPermissionStages );
+            $countPipeline = array_merge( $countPipeline, self::mongoExtendedAttributeFilterStages( $extendedAttributeFilter ) );
+            $filterStages = self::mongoAttributeFilterStages( $attributeFilterParam );
+            if ( $filterStages === false )
+            {
+                $db->dropTempTableList( $sqlPermissionChecking['temp_tables'] );
+                return 0;
+            }
+            $countPipeline = array_merge( $countPipeline, $filterStages );
+            $countPipeline[] = [ '$count' => 'count' ];
+            $countRows = $db->aggregate( 'ezcontentobject_tree', $countPipeline );
+            $db->dropTempTableList( $sqlPermissionChecking['temp_tables'] );
+            return !empty( $countRows ) ? (int)$countRows[0]['count'] : 0;
+        }
 
         $nodeListArray = $db->arrayQuery( $query, array(), $server );
 
         // cleanup temp tables
         $db->dropTempTableList( $sqlPermissionChecking['temp_tables'] );
 
-        return $nodeListArray[0]['count'];
+        if ( $groupByParent )
+        {
+            if ( !is_array( $nodeListArray ) )
+                return null;
+            $counts = array();
+            foreach ( $nodeListArray as $row )
+                $counts[(int)$row['parent_node_id']] = (int)$row['count'];
+            return $counts;
+        }
+
+        // an int whatever the driver gives (MySQL without native types returns the count as a string)
+        return isset( $nodeListArray[0]['count'] ) ? (int)$nodeListArray[0]['count'] : 0;
     }
 
     /*!
@@ -2533,6 +3718,20 @@ class eZContentObjectTreeNode extends eZPersistentObject
     function subTreeCount( $params = array() )
     {
         return eZContentObjectTreeNode::subTreeCountByNodeID( $params, $this->attribute( 'node_id' ) );
+    }
+
+    /*!
+     \return The number of nodes below this node, whatever the current user may read,
+             whether they are hidden, and in which languages they exist. These are
+             the nodes that removing this node removes.
+    */
+    public function subtreeTotalNodeCount(): int
+    {
+        $db = eZDB::instance();
+        $rows = $db->arrayQuery( "SELECT COUNT(*) AS count FROM ezcontentobject_tree " .
+                                 "WHERE path_string LIKE '" . $db->escapeString( $this->attribute( 'path_string' ) ) . "%' " .
+                                 "AND node_id <> " . (int)$this->attribute( 'node_id' ) );
+        return isset( $rows[0]['count'] ) ? (int)$rows[0]['count'] : 0;
     }
 
     /*!
@@ -2574,7 +3773,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         $pathStringCond     = '';
         $notEqParentString  = '';
-        eZContentObjectTreeNode::createPathConditionAndNotEqParentSQLStrings( $pathStringCond, $notEqParentString, $nodeID, $depth, $depthOperator );
+        eZContentObjectTreeNode::createPathConditionAndNotEqParentSQLStrings( $pathStringCond, $notEqParentString, $nodeID, $depth, $depthOperator, $nodePaths );
 
         $groupBySelectText  = '';
         $groupBySQL         = $extendedAttributeFilter['group_by'];
@@ -2589,7 +3788,8 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         $limitation = ( isset( $params['Limitation']  ) && is_array( $params['Limitation']  ) ) ? $params['Limitation']: false;
         $limitationList = eZContentObjectTreeNode::getLimitationList( $limitation );
-        $sqlPermissionChecking = eZContentObjectTreeNode::createPermissionCheckingSQL( $limitationList );
+        $sqlPermissionChecking = eZContentObjectTreeNode::createPermissionCheckingSQL( $limitationList, 'ezcontentobject_tree', 'ezcontentobject_tree',
+            eZContentObjectTreeNode::permissionFetchScope( $limitationList, $nodeID, $nodePaths, $params ) );
 
         // Determine whether we should show invisible nodes.
         $showInvisibleNodesCond = eZContentObjectTreeNode::createShowInvisibleSQLString( !$ignoreVisibility );
@@ -2691,6 +3891,9 @@ class eZContentObjectTreeNode extends eZPersistentObject
     */
     function childrenCount( $checkPolicies = true )
     {
+        $batched = $this->batchedChildrenCount( $checkPolicies );
+        if ( $batched !== null )
+            return $batched;
         $params = array( 'Depth' => 1,
                          'DepthOperator' => 'eq' );
         if ( !$checkPolicies )
@@ -2703,8 +3906,9 @@ class eZContentObjectTreeNode extends eZPersistentObject
     */
     function viewCount()
     {
+        // No row in ezview_counter: never counted, so 0 (and no "array offset on null" warning)
         $count = eZViewCounter::fetch( $this->attribute( 'node_id' ), false );
-        return (int) $count['count'];
+        return is_array( $count ) && isset( $count['count'] ) ? (int) $count['count'] : 0;
     }
 
     /*!
@@ -2811,28 +4015,40 @@ class eZContentObjectTreeNode extends eZPersistentObject
     /*!
      Will assign a section to the current node and all child objects.
      Only main node assignments will be updated.
+     $oldSectionID: only objects in that section change. $scope (eZSection::SCOPE_*): which objects below the node
+     change at all, see sectionAssignmentObjectIDs(); with SCOPE_INHERITED, $oldSectionID is also the section it
+     follows (false: the section the node's object has).
+     $checkAccess: true leaves out the objects below the node the current user may not assign the section to
+     (section/assign with its Class, Section, Owner and Subtree limitations), as the content job does; false (the
+     default, for the kernel's own calls such as a new main location) changes them all.
      \note Transaction unsafe. If you call several transaction unsafe methods you must enclose
      the calls within a db transaction; thus within db->begin and db->commit.
     */
-    static function assignSectionToSubTree( $nodeID, $sectionID, $oldSectionID = false, $updateSearchIndexes = true )
+    static function assignSectionToSubTree( $nodeID, $sectionID, $oldSectionID = false, $updateSearchIndexes = true, $scope = eZSection::SCOPE_SUBTREE, $checkAccess = false )
     {
         $db = eZDB::instance();
         $node = eZContentObjectTreeNode::fetch( $nodeID );
+        if ( !$node instanceof eZContentObjectTreeNode )
+            return;
 
-        $objectSimpleIDArray = eZContentObjectTreeNode::getObjectIdsInNodeSubTree($node);
+        $objectSimpleIDArray = eZContentObjectTreeNode::sectionAssignmentObjectIDs( $node, $scope, $oldSectionID );
+        if ( $objectSimpleIDArray && $checkAccess )
+            $objectSimpleIDArray = eZContentObjectTreeNode::sectionAssignableObjectIDs( $objectSimpleIDArray, $sectionID );
         if ( !$objectSimpleIDArray )
             return;
 
         $sectionID =(int) $sectionID;
 
-        // Who assigns which section at which node should be logged.
-        $section = eZSection::fetch( $sectionID );
-        $object = $node->object();
-        eZAudit::writeAudit( 'section-assign', array( 'Section ID' => $sectionID, 'Section name' => $section->attribute( 'name' ),
-                                                      'Node ID' => $nodeID,
-                                                      'Content object ID' => $object->attribute( 'id' ),
-                                                      'Content object name' => $object->attribute( 'name' ),
-                                                      'Comment' => 'Assigned a section to the current node and all child objects: eZContentObjectTreeNode::assignSectionToSubTree()' ) );
+        // Who assigns which section at which node (doc/eng-us/bc/6.0/audit.md, content.node.section)
+        if ( class_exists( 'expAuditHook' ) )
+            expAuditHook::emit( 'content.node.section', function () use ( $node, $sectionID, $oldSectionID, $objectSimpleIDArray, $scope ) {
+                $object = $node->object();
+                return array( 'object' => expAuditHook::node( $node ),
+                              'target' => expAuditHook::section( $sectionID ),
+                              'before' => array( 'section' => $object ? (int)$object->attribute( 'section_id' ) : null,
+                                                 'only_section' => $oldSectionID !== false ? (int)$oldSectionID : null ),
+                              'after' => array( 'section' => (int)$sectionID, 'objects' => count( $objectSimpleIDArray ), 'scope' => $scope ) );
+            } );
 
         $filterPart = '';
         if ( $oldSectionID !== false )
@@ -2842,18 +4058,74 @@ class eZContentObjectTreeNode extends eZPersistentObject
         }
 
         $db->begin();
-        foreach ( array_chunk( $objectSimpleIDArray, 100 ) as $pagedObjectIDs )
+        try
         {
-            $db->query( "UPDATE ezcontentobject SET section_id='$sectionID' WHERE $filterPart " . $db->generateSQLINStatement( $pagedObjectIDs, 'id', false, true, 'int' ) );
-            if ( $updateSearchIndexes )
+            try
             {
-                eZSearch::updateObjectsSection( $pagedObjectIDs, $sectionID );
+                foreach ( array_chunk( $objectSimpleIDArray, 100 ) as $pagedObjectIDs )
+                {
+                    $db->query( "UPDATE ezcontentobject SET section_id='$sectionID' WHERE $filterPart " . $db->generateSQLINStatement( $pagedObjectIDs, 'id', false, true, 'int' ) );
+                    if ( $updateSearchIndexes )
+                    {
+                        eZSearch::updateObjectsSection( $pagedObjectIDs, $sectionID );
+                    }
+                }
             }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
 
         // clear caches for updated objects
         eZContentObject::clearCache( $objectSimpleIDArray );
+    }
+
+    /**
+     * The objects of $objectIDs the user may assign the section $sectionID to (eZUser::canAssignSectionToObject()).
+     * A user whose section/assign is unlimited gets them all without fetching one; otherwise the objects are read
+     * in pages of 100.
+     *
+     * @param int[] $objectIDs
+     * @param int $sectionID
+     * @param eZUser|null $user null: the current user
+     * @return int[]
+     */
+    static function sectionAssignableObjectIDs( array $objectIDs, $sectionID, $user = null )
+    {
+        if ( !$user instanceof eZUser )
+            $user = eZUser::currentUser();
+        $access = $user->hasAccessTo( 'section', 'assign' );
+        if ( $access['accessWord'] === 'yes' )
+            return array_values( array_map( 'intval', $objectIDs ) );
+        if ( $access['accessWord'] !== 'limited' )
+            return array();
+
+        $allowed = array();
+        foreach ( array_chunk( array_values( $objectIDs ), 100 ) as $pagedObjectIDs )
+        {
+            $objects = eZContentObject::fetchIDArray( $pagedObjectIDs );
+            foreach ( $pagedObjectIDs as $objectID )
+            {
+                $objectID = (int)$objectID;
+                if ( isset( $objects[$objectID] ) && $objects[$objectID]->mainNode() &&
+                     $user->canAssignSectionToObject( $sectionID, $objects[$objectID] ) )
+                    $allowed[] = $objectID;
+            }
+            eZContentObject::clearCache( $pagedObjectIDs );
+        }
+        return $allowed;
     }
 
     /*!
@@ -2877,23 +4149,52 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-        $db->query( "UPDATE ezcontentobject_tree SET main_node_id=$mainNodeID WHERE contentobject_id=$objectID" );
-        if ( !$version )
+        try
         {
-            $rows = $db->arrayQuery( "SELECT current_version FROM ezcontentobject WHERE id=$objectID" );
-            $version = $rows[0]['current_version'];
-        }
-        $db->query( "UPDATE eznode_assignment SET is_main=1 WHERE contentobject_id=$objectID AND contentobject_version=$version AND parent_node=$parentMainNodeID" );
-        $db->query( "UPDATE eznode_assignment SET is_main=0 WHERE contentobject_id=$objectID AND contentobject_version=$version AND parent_node!=$parentMainNodeID" );
+            try
+            {
+                $db->query( "UPDATE ezcontentobject_tree SET main_node_id=$mainNodeID WHERE contentobject_id=$objectID" );
+                if ( !$version )
+                {
+                    $rows = $db->arrayQuery( "SELECT current_version FROM ezcontentobject WHERE id=$objectID" );
+                    $version = $rows[0]['current_version'];
+                }
+                $db->query( "UPDATE eznode_assignment SET is_main=1 WHERE contentobject_id=$objectID AND contentobject_version=$version AND parent_node=$parentMainNodeID" );
+                $db->query( "UPDATE eznode_assignment SET is_main=0 WHERE contentobject_id=$objectID AND contentobject_version=$version AND parent_node!=$parentMainNodeID" );
 
-        $contentObject = eZContentObject::fetch( $objectID );
-        $parentContentObject = eZContentObject::fetchByNodeID( $parentMainNodeID );
-        if ( $updateSection && $contentObject->attribute( 'section_id' ) != $parentContentObject->attribute( 'section_id' ) )
+                $contentObject = eZContentObject::fetch( $objectID );
+                // The parent's object by id: fetchByNodeID() filters by language, and while
+                // an installation runs the base data is not yet in the site's language
+                $parentNode = eZContentObjectTreeNode::fetchStructural( $parentMainNodeID );
+                $parentContentObject = $parentNode ? eZContentObject::fetch( $parentNode->attribute( 'contentobject_id' ) ) : null;
+                if ( $updateSection && $contentObject && $parentContentObject && $contentObject->attribute( 'section_id' ) != $parentContentObject->attribute( 'section_id' ) )
+                {
+                    $newSectionID = $parentContentObject->attribute( 'section_id' );
+                    // the section follows the main location: part of that change, not an assignment of its own (audit)
+                    if ( class_exists( 'expAuditHook' ) )
+                        expAuditHook::muted( 'content.node.section', function () use ( $mainNodeID, $newSectionID ) {
+                            eZContentObjectTreeNode::assignSectionToSubTree( $mainNodeID, $newSectionID );
+                        } );
+                    else
+                        eZContentObjectTreeNode::assignSectionToSubTree( $mainNodeID, $newSectionID );
+                }
+
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
         {
-            $newSectionID = $parentContentObject->attribute( 'section_id' );
-            eZContentObjectTreeNode::assignSectionToSubTree( $mainNodeID, $newSectionID );
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
-
         $db->commit();
 
     }
@@ -2952,11 +4253,8 @@ class eZContentObjectTreeNode extends eZPersistentObject
         if ( !is_array( $nodeList ) || count( $nodeList ) < 1 )
             return array();
 
-        $db = eZDB::instance();
-        $where = $db->generateSQLINStatement( $nodeList, 'node_id', false, false, 'int' );
-        $query = "SELECT node_id, path_identification_string FROM ezcontentobject_tree WHERE $where";
-        $pathListArray = $db->arrayQuery( $query );
-        return $pathListArray;
+        // any number of nodes: asked in IN lists of expDBInList::chunkSize(); false when a list fails, as before
+        return expDBInList::rows( eZDB::instance(), 'SELECT node_id, path_identification_string FROM ezcontentobject_tree WHERE', $nodeList, 'node_id' );
     }
 
     /**
@@ -2970,12 +4268,23 @@ class eZContentObjectTreeNode extends eZPersistentObject
     static function findMainNode( $objectID, $asObject = false )
     {
         $objectID = (int)$objectID;
+        $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentobject_tree', [
+                [ '$match' => [ 'contentobject_id' => $objectID, '$expr' => [ '$eq' => [ '$node_id', '$main_node_id' ] ] ] ],
+                [ '$project' => [ '_id' => 0, 'node_id' => 1 ] ],
+            ] );
+            $nodeListArray = $rows ?: [];
+        }
+        else
+        {
         $query = "SELECT node_id
                   FROM ezcontentobject_tree
                   WHERE contentobject_id=$objectID AND
                   main_node_id = node_id";
-        $db = eZDB::instance();
         $nodeListArray = $db->arrayQuery( $query );
+        }
         if ( count( $nodeListArray ) == 1 )
         {
             if ( $asObject )
@@ -3010,7 +4319,8 @@ class eZContentObjectTreeNode extends eZPersistentObject
             return null;
 
         $db = eZDB::instance();
-        $nodeListArray = $db->arrayQuery(
+        // any number of ids: asked in IN lists of expDBInList::chunkSize(); false when a list fails, as before
+        $nodeListArray = expDBInList::rows( $db,
             "SELECT " .
             "ezcontentobject.contentclass_id, ezcontentobject.current_version, ezcontentobject.id, ezcontentobject.initial_language_id, ezcontentobject.language_mask, " .
             "ezcontentobject.modified, ezcontentobject.name, ezcontentobject.owner_id, ezcontentobject.published, ezcontentobject.remote_id AS object_remote_id, ezcontentobject.section_id, " .
@@ -3021,8 +4331,8 @@ class eZContentObjectTreeNode extends eZPersistentObject
             "FROM ezcontentobject_tree " .
             "INNER JOIN ezcontentobject ON (ezcontentobject.id = ezcontentobject_tree.contentobject_id) " .
             "INNER JOIN ezcontentclass ON (ezcontentclass.id = ezcontentobject.contentclass_id) " .
-            "WHERE " . $db->generateSQLINStatement( $objectIDArray, 'ezcontentobject_tree.contentobject_id', false, false, 'int' ) . " AND " .
-            "ezcontentobject_tree.main_node_id = ezcontentobject_tree.node_id AND " .
+            "WHERE", (array)$objectIDArray, 'ezcontentobject_tree.contentobject_id', 'int',
+            "AND ezcontentobject_tree.main_node_id = ezcontentobject_tree.node_id AND " .
             "ezcontentclass.version = 0"
         );
 
@@ -3048,109 +4358,336 @@ class eZContentObjectTreeNode extends eZPersistentObject
     {
         $returnValue = null;
         $db = eZDB::instance();
-        if ( ( is_numeric( $nodeID ) && $nodeID == 1 ) ||
-             ( is_array( $nodeID ) && count( $nodeID ) === 1 && $nodeID[0] == 1 ) )
+
+        // MongoDB path — bypass SQL JOIN and use aggregate pipeline instead
+        if ( $db->databaseName() === 'mongo' )
         {
-            $query = "SELECT *
-                FROM ezcontentobject_tree
-                WHERE node_id = 1";
+            return self::fetchMongo( $nodeID, $lang, $asObject, $conditions );
         }
-        else
+
+        if ( $db->databaseName() !== 'mongo' )
         {
-            $versionNameJoins = " AND ";
-            if ( $lang )
+            if ( ( is_numeric( $nodeID ) && $nodeID == 1 ) ||
+                 ( is_array( $nodeID ) && count( $nodeID ) === 1 && $nodeID[0] == 1 ) )
             {
-                $lang = $db->escapeString( $lang );
-                $versionNameJoins .= " ezcontentobject_name.content_translation = '$lang' ";
+                $query = "SELECT *
+                    FROM ezcontentobject_tree
+                    WHERE node_id = 1";
             }
             else
             {
-                $versionNameJoins .= eZContentLanguage::sqlFilter( 'ezcontentobject_name', 'ezcontentobject' );
-            }
-
-            $languageFilter = ' AND '.eZContentLanguage::languagesSQLFilter( 'ezcontentobject' );
-
-            $sqlCondition = '';
-
-            if ( $nodeID !== false )
-            {
-                if ( is_array( $nodeID ) )
+                $versionNameJoins = " AND ";
+                if ( $lang )
                 {
-                    if( count( $nodeID ) === 1 )
+                    $lang = $db->escapeString( $lang );
+                    $versionNameJoins .= " ezcontentobject_name.content_translation = '$lang' ";
+                }
+                else
+                {
+                    $versionNameJoins .= eZContentLanguage::sqlFilter( 'ezcontentobject_name', 'ezcontentobject' );
+                }
+
+                $languageFilter = ' AND '.eZContentLanguage::languagesSQLFilter( 'ezcontentobject' );
+
+                $sqlCondition = '';
+
+                if ( $nodeID !== false )
+                {
+                    if ( is_array( $nodeID ) )
                     {
-                        $sqlCondition = 'node_id = ' . (int) $nodeID[0] . ' AND ';
+                        if( count( $nodeID ) === 1 )
+                        {
+                            $sqlCondition = 'node_id = ' . (int) $nodeID[0] . ' AND ';
+                        }
+                        else
+                        {
+                            $sqlCondition = $db->generateSQLINStatement( $nodeID, 'node_id', false, true, 'int' ) . ' AND ';
+                        }
                     }
                     else
                     {
-                        $sqlCondition = $db->generateSQLINStatement( $nodeID, 'node_id', false, true, 'int' ) . ' AND ';
+                        $sqlCondition = 'node_id = ' . (int) $nodeID . ' AND ';
                     }
                 }
-                else
-                {
-                    $sqlCondition = 'node_id = ' . (int) $nodeID . ' AND ';
-                }
-            }
 
-            if ( is_array( $conditions ) )
-            {
-                foreach ( $conditions as $key => $condition )
+                if ( is_array( $conditions ) )
                 {
-                    if ( is_string( $condition ) )
+                    foreach ( $conditions as $key => $condition )
                     {
-                        $condition = $db->escapeString( $condition );
-                        $condition = "'$condition'";
-                    }
+                        if ( is_string( $condition ) )
+                        {
+                            $condition = $db->escapeString( $condition );
+                            $condition = "'$condition'";
+                        }
 
-                    $sqlCondition .= "ezcontentobject_tree." . $db->escapeString( $key ) . "=$condition AND ";
+                        $sqlCondition .= "ezcontentobject_tree." . $db->escapeString( $key ) . "=$condition AND ";
+                    }
+                }
+
+                if ( $sqlCondition == '' )
+                {
+                    eZDebug::writeWarning( 'Cannot fetch node, emtpy ID or no conditions given', __METHOD__ );
+                    return $returnValue;
+                }
+
+                $query = "SELECT " .
+                    "ezcontentobject.contentclass_id, ezcontentobject.current_version, ezcontentobject.id, ezcontentobject.initial_language_id, ezcontentobject.language_mask, " .
+                    "ezcontentobject.modified, ezcontentobject.owner_id, ezcontentobject.published, ezcontentobject.remote_id AS object_remote_id, ezcontentobject.section_id, " .
+                    "ezcontentobject.status, ezcontentobject_tree.contentobject_is_published, ezcontentobject_tree.contentobject_version, " .
+                    "ezcontentobject_tree.depth, ezcontentobject_tree.is_hidden, ezcontentobject_tree.is_invisible, ezcontentobject_tree.main_node_id, ezcontentobject_tree.modified_subnode, " .
+                    "ezcontentobject_tree.node_id, ezcontentobject_tree.parent_node_id, ezcontentobject_tree.path_identification_string, ezcontentobject_tree.path_string, ezcontentobject_tree.priority, " .
+                    "ezcontentobject_tree.remote_id, ezcontentobject_tree.sort_field, ezcontentobject_tree.sort_order, ezcontentclass.serialized_name_list as class_serialized_name_list, " .
+                    "ezcontentclass.identifier as class_identifier, ezcontentclass.is_container, ezcontentobject_name.name, ezcontentobject_name.real_translation " .
+                    "FROM ezcontentobject_tree " .
+                    "INNER JOIN ezcontentobject ON (ezcontentobject.id = ezcontentobject_tree.contentobject_id) " .
+                    "INNER JOIN ezcontentclass ON (ezcontentclass.id = ezcontentobject.contentclass_id) " .
+                    "INNER JOIN ezcontentobject_name ON ( " .
+                    "    ezcontentobject_name.contentobject_id = ezcontentobject_tree.contentobject_id AND " .
+                    "    ezcontentobject_name.content_version = ezcontentobject_tree.contentobject_version " .
+                    ") " .
+                    "WHERE $sqlCondition " .
+                    "ezcontentclass.version = 0 " .
+                    "$languageFilter " .
+                    $versionNameJoins;
+            }
+            $nodeListArray = $db->arrayQuery( $query );
+            if ( is_array( $nodeListArray ) )
+                $nodeListArray = self::onePerNodeID( $nodeListArray, $lang );
+
+            if ( is_array( $nodeListArray ) && !empty( $nodeListArray ) )
+            {
+                if ( $asObject )
+                {
+                    $returnValue = eZContentObjectTreeNode::makeObjectsArray( $nodeListArray, true, null, $lang );
+                    if ( count( $returnValue ) === 1 )
+                        $returnValue = $returnValue[0];
+                }
+                else
+                {
+                    if ( count( $nodeListArray ) === 1 )
+                        $returnValue = $nodeListArray[0];
+                    else
+                        $returnValue = $nodeListArray;
                 }
             }
-
-            if ( $sqlCondition == '' )
-            {
-                eZDebug::writeWarning( 'Cannot fetch node, emtpy ID or no conditions given', __METHOD__ );
-                return $returnValue;
-            }
-
-            $query = "SELECT " .
-                "ezcontentobject.contentclass_id, ezcontentobject.current_version, ezcontentobject.id, ezcontentobject.initial_language_id, ezcontentobject.language_mask, " .
-                "ezcontentobject.modified, ezcontentobject.owner_id, ezcontentobject.published, ezcontentobject.remote_id AS object_remote_id, ezcontentobject.section_id, " .
-                "ezcontentobject.status, ezcontentobject_tree.contentobject_is_published, ezcontentobject_tree.contentobject_version, " .
-                "ezcontentobject_tree.depth, ezcontentobject_tree.is_hidden, ezcontentobject_tree.is_invisible, ezcontentobject_tree.main_node_id, ezcontentobject_tree.modified_subnode, " .
-                "ezcontentobject_tree.node_id, ezcontentobject_tree.parent_node_id, ezcontentobject_tree.path_identification_string, ezcontentobject_tree.path_string, ezcontentobject_tree.priority, " .
-                "ezcontentobject_tree.remote_id, ezcontentobject_tree.sort_field, ezcontentobject_tree.sort_order, ezcontentclass.serialized_name_list as class_serialized_name_list, " .
-                "ezcontentclass.identifier as class_identifier, ezcontentclass.is_container, ezcontentobject_name.name, ezcontentobject_name.real_translation " .
-                "FROM ezcontentobject_tree " .
-                "INNER JOIN ezcontentobject ON (ezcontentobject.id = ezcontentobject_tree.contentobject_id) " .
-                "INNER JOIN ezcontentclass ON (ezcontentclass.id = ezcontentobject.contentclass_id) " .
-                "INNER JOIN ezcontentobject_name ON ( " .
-                "    ezcontentobject_name.contentobject_id = ezcontentobject_tree.contentobject_id AND " .
-                "    ezcontentobject_name.content_version = ezcontentobject_tree.contentobject_version " .
-                ") " .
-                "WHERE $sqlCondition " .
-                "ezcontentclass.version = 0 " .
-                "$languageFilter " .
-                $versionNameJoins;
-        }
-        $nodeListArray = $db->arrayQuery( $query );
-
-        if ( is_array( $nodeListArray ) && !empty( $nodeListArray ) )
-        {
-            if ( $asObject )
-            {
-                $returnValue = eZContentObjectTreeNode::makeObjectsArray( $nodeListArray, true, null, $lang );
-                if ( count( $returnValue ) === 1 )
-                    $returnValue = $returnValue[0];
-            }
-            else
-            {
-                if ( count( $nodeListArray ) === 1 )
-                    $returnValue = $nodeListArray[0];
-                else
-                    $returnValue = $nodeListArray;
-            }
-        }
+        } // end mysql block
 
         return $returnValue;
+    }
+
+    /**
+     * Reduces fetch() rows to one per node id. Several name rows can match for one node (for example when
+     * every translation is marked always available); a node must not be returned twice. The first occurrence
+     * keeps its place. Of the rows of one node the kept one is the one in the requested language, else the
+     * one earliest in the prioritized languages, else the one in the object's initial language, else the first.
+     *
+     * @param array $rows
+     * @param string|bool $lang the language code asked for, if any
+     * @return array
+     */
+    private static function onePerNodeID( array $rows, $lang )
+    {
+        $byNode = array();
+        foreach ( $rows as $row )
+        {
+            $byNode[$row['node_id']][] = $row;
+        }
+        if ( count( $byNode ) === count( $rows ) )
+            return $rows;
+
+        $prioritized = array_flip( eZContentLanguage::prioritizedLanguageCodes() );
+        $pick = function ( array $candidates ) use ( $lang, $prioritized )
+        {
+            if ( $lang )
+            {
+                foreach ( $candidates as $row )
+                {
+                    if ( isset( $row['real_translation'] ) && $row['real_translation'] == $lang )
+                        return $row;
+                }
+            }
+            $best = null;
+            $bestRank = null;
+            foreach ( $candidates as $row )
+            {
+                if ( isset( $row['real_translation'], $prioritized[$row['real_translation']] ) &&
+                     ( $bestRank === null || $prioritized[$row['real_translation']] < $bestRank ) )
+                {
+                    $best = $row;
+                    $bestRank = $prioritized[$row['real_translation']];
+                }
+            }
+            if ( $best !== null )
+                return $best;
+            foreach ( $candidates as $row )
+            {
+                $initial = isset( $row['initial_language_id'] ) ? eZContentLanguage::fetch( $row['initial_language_id'] ) : false;
+                if ( $initial && isset( $row['real_translation'] ) && $row['real_translation'] == $initial->attribute( 'locale' ) )
+                    return $row;
+            }
+            return $candidates[0];
+        };
+
+        $result = array();
+        foreach ( $byNode as $candidates )
+        {
+            $result[] = count( $candidates ) === 1 ? $candidates[0] : $pick( $candidates );
+        }
+        return $result;
+    }
+
+    /**
+     * MongoDB-native implementation of fetch() using aggregate pipelines.
+     * Joins ezcontentobject_tree, ezcontentobject, ezcontentclass and
+     * ezcontentobject_name in-process and returns the same flat row structure
+     * that makeObjectsArray() expects.
+     *
+     * @param int|array|bool $nodeID
+     * @param string|bool    $lang
+     * @param bool           $asObject
+     * @param array|bool     $conditions  field => value pairs matched on ezcontentobject_tree
+     *
+     * @return eZContentObjectTreeNode|array|null
+     */
+    static function fetchMongo( $nodeID = false, $lang = false, $asObject = true, $conditions = false )
+    {
+        $db = eZDB::instance();
+
+        // --- Build the match filter for ezcontentobject_tree -----------------
+        $treeMatch = [];
+
+        if ( $nodeID !== false )
+        {
+            if ( is_array( $nodeID ) )
+                $treeMatch['node_id'] = [ '$in' => array_map( 'intval', $nodeID ) ];
+            else
+                $treeMatch['node_id'] = (int) $nodeID;
+        }
+
+        if ( is_array( $conditions ) )
+        {
+            foreach ( $conditions as $key => $value )
+            {
+                // Strip table prefix if caller passed "ezcontentobject_tree.field"
+                $field = str_replace( 'ezcontentobject_tree.', '', $key );
+                $treeMatch[$field] = is_numeric( $value ) ? (int) $value : $value;
+            }
+        }
+
+        if ( empty( $treeMatch ) )
+        {
+            eZDebug::writeWarning( 'fetchMongo: empty match — no nodeID or conditions given', __METHOD__ );
+            return null;
+        }
+
+        // --- Aggregate pipeline: tree → object → class → name ---------------
+        $pipeline = [
+            [ '$match' => $treeMatch ],
+            [
+                '$lookup' => [
+                    'from'         => 'ezcontentobject',
+                    'localField'   => 'contentobject_id',
+                    'foreignField' => 'id',
+                    'as'           => '_obj',
+                ],
+            ],
+            [ '$unwind' => [ 'path' => '$_obj', 'preserveNullAndEmptyArrays' => true ] ],
+            [
+                '$lookup' => [
+                    'from' => 'ezcontentclass',
+                    'let'  => [ 'cid' => '$_obj.contentclass_id' ],
+                    'pipeline' => [
+                        [ '$match' => [ '$expr' => [ '$and' => [
+                            [ '$eq' => [ '$id', '$$cid' ] ],
+                            [ '$eq' => [ '$version', 0 ] ],
+                        ] ] ] ],
+                    ],
+                    'as' => '_cls',
+                ],
+            ],
+            [ '$unwind' => [ 'path' => '$_cls', 'preserveNullAndEmptyArrays' => true ] ],
+            [
+                '$lookup' => [
+                    'from' => 'ezcontentobject_name',
+                    'let'  => [
+                        'oid' => '$contentobject_id',
+                        'ver' => '$contentobject_version',
+                    ],
+                    'pipeline' => [
+                        [ '$match' => [ '$expr' => [ '$and' => [
+                            [ '$eq' => [ '$contentobject_id', '$$oid' ] ],
+                            [ '$eq' => [ '$content_version',  '$$ver' ] ],
+                        ] ] ] ],
+                        [ '$limit' => 1 ],
+                    ],
+                    'as' => '_name',
+                ],
+            ],
+            [ '$unwind' => [ 'path' => '$_name', 'preserveNullAndEmptyArrays' => true ] ],
+        ];
+
+        $rows = $db->aggregate( 'ezcontentobject_tree', $pipeline );
+
+        if ( empty( $rows ) )
+            return null;
+
+        // --- Flatten each aggregate result into the SQL-style row format -----
+        $nodeListArray = [];
+        foreach ( $rows as $r )
+        {
+            $row = [
+                // from ezcontentobject
+                'contentclass_id'              => $r['_obj']['contentclass_id']  ?? null,
+                'current_version'              => $r['_obj']['current_version']  ?? null,
+                'id'                           => $r['_obj']['id']               ?? null,
+                'initial_language_id'          => $r['_obj']['initial_language_id'] ?? null,
+                'language_mask'                => $r['_obj']['language_mask']    ?? null,
+                'modified'                     => $r['_obj']['modified']         ?? null,
+                'owner_id'                     => $r['_obj']['owner_id']         ?? null,
+                'published'                    => $r['_obj']['published']        ?? null,
+                'object_remote_id'             => $r['_obj']['remote_id']        ?? null,
+                'section_id'                   => $r['_obj']['section_id']       ?? null,
+                'status'                       => $r['_obj']['status']           ?? null,
+                // from ezcontentobject_tree
+                'contentobject_id'             => $r['contentobject_id']              ?? null,
+                'contentobject_is_published'   => $r['contentobject_is_published']    ?? null,
+                'contentobject_version'        => $r['contentobject_version']         ?? null,
+                'depth'                        => $r['depth']                         ?? null,
+                'is_hidden'                    => $r['is_hidden']                     ?? null,
+                'is_invisible'                 => $r['is_invisible']                  ?? null,
+                'main_node_id'                 => $r['main_node_id']                  ?? null,
+                'modified_subnode'             => $r['modified_subnode']              ?? null,
+                'node_id'                      => $r['node_id']                       ?? null,
+                'parent_node_id'               => $r['parent_node_id']               ?? null,
+                'path_identification_string'   => $r['path_identification_string']    ?? null,
+                'path_string'                  => $r['path_string']                   ?? null,
+                'priority'                     => $r['priority']                      ?? null,
+                'remote_id'                    => $r['remote_id']                     ?? null,
+                'sort_field'                   => $r['sort_field']                    ?? null,
+                'sort_order'                   => $r['sort_order']                    ?? null,
+                // from ezcontentclass
+                'class_serialized_name_list'   => $r['_cls']['serialized_name_list']  ?? null,
+                'class_identifier'             => $r['_cls']['identifier']            ?? null,
+                'is_container'                 => $r['_cls']['is_container']          ?? null,
+                // from ezcontentobject_name
+                'name'                         => $r['_name']['name']                 ?? ( $r['_obj']['name'] ?? '' ),
+                'real_translation'             => $r['_name']['real_translation']     ?? null,
+            ];
+            $nodeListArray[] = $row;
+        }
+
+        if ( empty( $nodeListArray ) )
+            return null;
+
+        if ( $asObject )
+        {
+            $returnValue = eZContentObjectTreeNode::makeObjectsArray( $nodeListArray, true, null, $lang );
+            return ( count( $returnValue ) === 1 ) ? $returnValue[0] : $returnValue;
+        }
+        else
+        {
+            return ( count( $nodeListArray ) === 1 ) ? $nodeListArray[0] : $nodeListArray;
+        }
     }
 
     /*!
@@ -3190,13 +4727,37 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
     function fetchParent()
     {
+        // The virtual node of a draft that has no placement yet (content/versionview of a new object) has no
+        // parent: null, without fetch()'s warning about an empty node id.
+        if ( !$this->attribute( 'parent_node_id' ) )
+            return null;
         return $this->fetch( $this->attribute( 'parent_node_id' ) );
+    }
+
+    /**
+     * A node by id whatever the prioritized languages, for operations on the
+     * tree itself - placing a node, building its path - rather than on what a
+     * visitor sees. fetch() filters by language, so while an installation runs
+     * (the base data not yet in the site's language) it did not find parents
+     * that were there.
+     *
+     * @param int $nodeID
+     * @return eZContentObjectTreeNode|null
+     */
+    static function fetchStructural( $nodeID )
+    {
+        $node = eZContentObjectTreeNode::fetch( $nodeID );
+        if ( $node instanceof eZContentObjectTreeNode )
+            return $node;
+        $db = eZDB::instance();
+        $rows = $db->arrayQuery( 'SELECT * FROM ezcontentobject_tree WHERE node_id = ' . (int)$nodeID );
+        return $rows ? new eZContentObjectTreeNode( $rows[0] ) : null;
     }
 
     function pathArray()
     {
         $pathString = $this->attribute( 'path_string' );
-        $pathItems = explode( '/', $pathString );
+        $pathItems = explode( '/', (string)$pathString );
         $pathArray = array();
         foreach ( $pathItems as $pathItem )
         {
@@ -3207,11 +4768,31 @@ class eZContentObjectTreeNode extends eZPersistentObject
     }
 
 
+    /**
+     * Returns the nodes above this node, from the root down (the "path" attribute).
+     *
+     * The last element of the path string is the node's own and is left out. A node without node ID (the preview node
+     * of an object that was never published, built by content/versionview) has the parent's path string with an empty
+     * last element (/1/2/58//): its last element is the parent, which is part of the path.
+     *
+     * @return eZContentObjectTreeNode[]
+     */
     function fetchPath()
     {
         $nodePath = $this->attribute( 'path_string' );
 
-        return eZContentObjectTreeNode::fetchNodesByPathString( $nodePath, false, true );
+        return static::fetchNodesByPathString( $nodePath, $this->pathStringEndsWithParent(), true );
+    }
+
+    /**
+     * Returns true when the last element of the path string is the parent node rather than the node itself: the node
+     * has no node ID yet (a preview node of an object that was never published) and the path string is not empty.
+     *
+     * @return bool
+     */
+    function pathStringEndsWithParent()
+    {
+        return !$this->attribute( 'node_id' ) && trim( (string)$this->attribute( 'path_string' ), '/' ) !== '';
     }
 
     /*!
@@ -3229,7 +4810,40 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         if ( $pathString  )
         {
-            $nodesListArray = eZDB::instance()->arrayQuery(
+            $db = eZDB::instance();
+            if ( $db->databaseName() === 'mongo' )
+            {
+                // $pathString is SQL like "node_id IN (2,67) AND" or "node_id = 2 AND"
+                // parse the node IDs out of it and use fetchMongo
+                $nodeIDs = array();
+                if ( preg_match( '/node_id\s+IN\s*\(([0-9,\s]+)\)/i', $pathString, $m ) )
+                    $nodeIDs = array_map( 'intval', explode( ',', $m[1] ) );
+                elseif ( preg_match( '/node_id\s*=\s*([0-9]+)/i', $pathString, $m ) )
+                    $nodeIDs = [ (int)$m[1] ];
+
+                if ( !empty( $nodeIDs ) )
+                {
+                    $result = eZContentObjectTreeNode::fetchMongo( $nodeIDs, false, $asObjects );
+                    if ( $result === null )
+                        return array();
+                    // fetchMongo returns single object when count=1 — normalise to array
+                    if ( !is_array( $result ) || ( !empty($result) && !is_array( reset($result) ) && !( reset($result) instanceof eZContentObjectTreeNode ) ) )
+                        $nodesListArray = [ $result ];
+                    else
+                        $nodesListArray = $result;
+                }
+                // the SQL engines join each node with its object: the root node 1 has none (object 0) and is never
+                // in a path. Kept here, it put an unnamed node before every page's path, so a front page's title
+                // read "Home / Content" instead of "Home"
+                $nodesListArray = array_values( array_filter( $nodesListArray, function ( $node ) {
+                    $objectID = $node instanceof eZContentObjectTreeNode ? $node->attribute( 'contentobject_id' )
+                              : ( is_array( $node ) && isset( $node['contentobject_id'] ) ? $node['contentobject_id'] : 0 );
+                    return (int)$objectID > 0;
+                } ) );
+                return $nodesListArray;
+            }
+
+            $nodesListArray = $db->arrayQuery(
                 "SELECT " .
                 "ezcontentobject.contentclass_id, ezcontentobject.current_version, ezcontentobject.id, ezcontentobject.initial_language_id, ezcontentobject.language_mask, " .
                 "ezcontentobject.modified, ezcontentobject.owner_id, ezcontentobject.published, ezcontentobject.remote_id AS object_remote_id, ezcontentobject.section_id, " .
@@ -3312,7 +4926,11 @@ class eZContentObjectTreeNode extends eZPersistentObject
     */
     static function addChildTo( $contentobjectID, $nodeID, $asObject = false, $contentObjectVersion = false )
     {
-        $node = eZContentObjectTreeNode::fetch( $nodeID );
+        self::$FetchBatchEpoch++;
+        // The tree, not a translation: the parent whatever the prioritized languages
+        $node = eZContentObjectTreeNode::fetchStructural( $nodeID );
+        if ( !$node )
+            return false;
         $contentObject = eZContentObject::fetch( $contentobjectID );
         if ( !$contentObject )
         {
@@ -3348,11 +4966,31 @@ class eZContentObjectTreeNode extends eZPersistentObject
         $insertedNode->setAttribute( 'is_invisible', $isInvinsible );
 
         $db->begin();
-        $insertedNode->store();
-        $insertedID = $insertedNode->attribute( 'node_id' );
-        $newNodePath = $parentPath . $insertedID . '/';
-        $insertedNode->setAttribute( 'path_string', $newNodePath );
-        $insertedNode->store();
+        try
+        {
+            try
+            {
+                $insertedNode->store();
+                $insertedID = $insertedNode->attribute( 'node_id' );
+                $newNodePath = $parentPath . $insertedID . '/';
+                $insertedNode->setAttribute( 'path_string', $newNodePath );
+                $insertedNode->store();
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
 
         if ( $asObject )
@@ -3363,6 +5001,41 @@ class eZContentObjectTreeNode extends eZPersistentObject
         {
             return $insertedID;
         }
+    }
+
+    /**
+     * pathWithNames() could not build the node's URL path in the languages of this siteaccess and falls back to
+     * content/view/full/<id>. When every node of the path has a URL alias, only in other languages (content of a
+     * site in another language, asked for from a siteaccess that does not show that language, as a sitemap cronjob
+     * does), that is the designed fallback and only debug output. When an element has no alias at all, the URL
+     * aliases are missing and updateniceurls.php rebuilds them: that is an error, as before.
+     *
+     * @param array $pathArray the node ids of the path asked for
+     */
+    protected function reportMissingPath( array $pathArray )
+    {
+        $nodeID = $this->attribute( 'node_id' );
+        $missing = array();
+        foreach ( $pathArray as $pathNodeID )
+        {
+            if ( !$this->hasURLAlias( $pathNodeID ) )
+                $missing[] = $pathNodeID;
+        }
+        if ( $missing )
+            eZDebug::writeError( __CLASS__ . "::pathWithNames() failed to fetch path of node $nodeID: no URL alias for node(s) " . implode( ', ', $missing ) . ", falling back to generated url entries. Run updateniceurls.php to fix the problem.", __METHOD__ );
+        else
+            eZDebug::writeDebug( "Node $nodeID has no URL alias path in the languages of this siteaccess, only in others; content/view/full/$nodeID is used", __METHOD__ );
+    }
+
+    /**
+     * Whether a node has a URL alias in any language.
+     *
+     * @param int $nodeID
+     * @return bool
+     */
+    protected function hasURLAlias( $nodeID )
+    {
+        return (bool)eZURLAliasML::fetchByAction( 'eznode', $nodeID );
     }
 
     /*!
@@ -3389,6 +5062,8 @@ class eZContentObjectTreeNode extends eZPersistentObject
             }
             else
             {
+                if ( !$regenerateCurrent && $this->FetchBatch !== null )
+                    $this->primeURLAliasBatch();
                 $path = eZURLAliasML::fetchPathByActionList( "eznode", $pathArray, $this->CurrentLanguage );
             }
 
@@ -3402,7 +5077,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
                     return '';
                 }
 
-                eZDebug::writeError( __METHOD__ . "() failed to fetch path of node " . $this->attribute( 'node_id' ) . ", falling back to generated url entries. Run updateniceurls.php to fix the problem." );
+                $this->reportMissingPath( $pathArray );
 
                 // Return a perma-link when the path lookup failed, this link will always work
                 $path = 'content/view/full/' . $this->attribute( 'node_id' );
@@ -3632,11 +5307,12 @@ class eZContentObjectTreeNode extends eZPersistentObject
         if ( $this->attribute( 'parent_node_id' ) != 1 )
         {
             if ( !isset( $parentNode ) )
-                $parentNode = $this->fetchParent();
+                $parentNode = self::fetchStructural( $this->attribute( 'parent_node_id' ) );
             // Avoid crashes due to database inconsistencies
             if ( $parentNode instanceof eZContentObjectTreeNode )
             {
-                $pathIdentificationString = $parentNode->attribute( 'path_identification_string' );
+                // NULL where the database keeps an empty string as NULL (Oracle: the top level node's)
+                $pathIdentificationString = (string)$parentNode->attribute( 'path_identification_string' );
             }
             else
             {
@@ -3648,9 +5324,17 @@ class eZContentObjectTreeNode extends eZPersistentObject
             $pathIdentificationString .= '/' . $pathIdentificationName;
         else
             $pathIdentificationString = $pathIdentificationName;
+        // The subtree below is rewritten by cutting the old string's length off the front of each
+        // descendant's string, so that length has to be the one stored now. A node object can be older
+        // than its row (built from a row read before an ancestor was renamed, as the package installer's
+        // alias regeneration does); its own copy then has the wrong length and every path below came out
+        // shifted ('fit_healthyhy/...').
+        $db = eZDB::instance();
+        $storedRows = $db->arrayQuery( "SELECT path_identification_string FROM ezcontentobject_tree WHERE node_id = " . (int)$this->attribute( 'node_id' ) );
+        if ( $storedRows )
+            $this->setAttribute( 'path_identification_string', (string)$storedRows[0]['path_identification_string'] );
         if ( $this->attribute( 'path_identification_string' ) != $pathIdentificationString )
         {
-            $db = eZDB::instance();
             $db->query(
                 "UPDATE ezcontentobject_tree " .
                 "SET path_identification_string = " .
@@ -3700,91 +5384,117 @@ class eZContentObjectTreeNode extends eZPersistentObject
         $object = $this->object();
         $nodeID = $this->attribute( 'node_id' );
         $objectID = $object->attribute( 'id' );
-        if ( eZAudit::isAuditEnabled() )
-        {
-            // Set audit params.
-            $objectName = $object->attribute( 'name' );
-
-            eZAudit::writeAudit( 'content-delete', array( 'Node ID' => $nodeID, 'Object ID' => $objectID, 'Content Name' => $objectName,
-                                                          'Comment' => 'Removed the current node: eZContentObjectTreeNode::removeNode()' ) );
-        }
+        // Audit: the callers record the removal as a whole (removeNodeFromTree(), removeSubtrees(),
+        // eZContentOperationCollection::removeNodes(); doc/eng-us/bc/6.0/audit.md, content.node.remove*)
 
         $db = eZDB::instance();
         $db->begin();
-
-        $nodePath = $this->attribute( 'path_string' );
-        $childrensPath = $nodePath ;
-
-        $pathString = " path_string like '$childrensPath%' ";
-
-        $urlAlias = $this->attribute( 'url_alias' );
-
-        // Remove static cache
-        if ( $ini->variable( 'ContentSettings', 'StaticCache' ) == 'enabled' )
+        try
         {
-            $optionArray = array( 'iniFile'      => 'site.ini',
-                                  'iniSection'   => 'ContentSettings',
-                                  'iniVariable'  => 'StaticCacheHandler' );
+            try
+            {
 
-            $options = new ezpExtensionOptions( $optionArray );
+                $nodePath = $this->attribute( 'path_string' );
+                $childrensPath = $nodePath ;
 
-            $staticCacheHandler = eZExtension::getHandlerClass( $options );
+                $pathString = " path_string like '$childrensPath%' ";
 
-            $staticCacheHandler->removeURL( "/" . $urlAlias );
-            $staticCacheHandler->generateAlwaysUpdatedCache();
+                // A node with rows below it is not removed on its own: the rows below would be deleted with it
+                // and their objects would be left without a location. The locking read also keeps a child from
+                // being published below the node until the transaction ends.
+                $rowsBelow = self::lockRowsBelow( $this );
+                if ( $rowsBelow )
+                {
+                    eZDebug::writeError( "Refusing to remove node $nodeID: " . count( $rowsBelow ) .
+                                         " node(s) are below it, remove it with its subtree",
+                                         __METHOD__ );
+                    throw new RuntimeException( "Node $nodeID has nodes below it and cannot be removed on its own" );
+                }
 
-            $parent = $this->fetchParent();
-        }
+                $urlAlias = $this->attribute( 'url_alias' );
 
-        $db->query( "DELETE FROM ezcontentobject_tree
+                // Remove static cache
+                if ( $ini->variable( 'ContentSettings', 'StaticCache' ) == 'enabled' )
+                {
+                    $optionArray = array( 'iniFile'      => 'site.ini',
+                                          'iniSection'   => 'ContentSettings',
+                                          'iniVariable'  => 'StaticCacheHandler' );
+
+                    $options = new ezpExtensionOptions( $optionArray );
+
+                    $staticCacheHandler = eZExtension::getHandlerClass( $options );
+
+                    $staticCacheHandler->removeURL( "/" . $urlAlias );
+                    $staticCacheHandler->generateAlwaysUpdatedCache();
+
+                    $parent = $this->fetchParent();
+                }
+
+                $db->query( "DELETE FROM ezcontentobject_tree
                             WHERE $pathString OR
                             path_string = '$nodePath'" );
 
-        // Re-cache parent node
-        if ( $ini->variable( 'ContentSettings', 'StaticCache' ) == 'enabled' )
-        {
-            if ( $parent )
+                // Re-cache parent node
+                if ( $ini->variable( 'ContentSettings', 'StaticCache' ) == 'enabled' )
+                {
+                    if ( $parent )
+                    {
+                        $staticCacheHandler->cacheURL( "/" . $parent->urlAlias() );
+                    }
+                }
+
+                // Clean up URL alias entries
+                eZURLAliasML::removeByAction( 'eznode', $nodeID );
+
+                // Clean up content cache
+                eZContentCacheManager::clearContentCacheIfNeeded( $this->attribute( 'contentobject_id' ) );
+
+                // clean up user cache
+                if ( in_array( $object->attribute( 'contentclass_id' ), eZUser::contentClassIDs() ) )
+                {
+                    eZUser::removeSessionData( $objectID );
+                    eZUser::purgeUserCacheByUserId( $objectID );
+                }
+
+                $parentNode = $this->attribute( 'parent' );
+                if ( is_object( $parentNode ) )
+                {
+                    eZContentCacheManager::clearContentCacheIfNeeded( $parentNode->attribute( 'contentobject_id' ) );
+                    $parentNode->updateAndStoreModified();
+                    eZNodeAssignment::purgeByParentAndContentObjectID( $parentNode->attribute( 'node_id' ), $objectID );
+                }
+
+                // Clean up policies and limitations
+                eZRole::cleanupByNode( $this );
+
+                // Clean up recent items
+                eZContentBrowseRecent::removeRecentByNodeID( $nodeID );
+
+                // Clean up bookmarks
+                eZContentBrowseBookmark::removeByNodeID( $nodeID );
+
+                // Clean up tip-a-friend counter
+                eZTipafriendCounter::removeForNode( $nodeID );
+
+                // Clean up view counter
+                eZViewCounter::removeCounter( $nodeID );
+
+            }
+            catch ( Throwable $e )
             {
-                $staticCacheHandler->cacheURL( "/" . $parent->urlAlias() );
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
         }
-
-        // Clean up URL alias entries
-        eZURLAliasML::removeByAction( 'eznode', $nodeID );
-
-        // Clean up content cache
-        eZContentCacheManager::clearContentCacheIfNeeded( $this->attribute( 'contentobject_id' ) );
-
-        // clean up user cache
-        if ( in_array( $object->attribute( 'contentclass_id' ), eZUser::contentClassIDs() ) )
+        catch ( Throwable $e )
         {
-            eZUser::removeSessionData( $objectID );
-            eZUser::purgeUserCacheByUserId( $objectID );
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
-
-        $parentNode = $this->attribute( 'parent' );
-        if ( is_object( $parentNode ) )
-        {
-            eZContentCacheManager::clearContentCacheIfNeeded( $parentNode->attribute( 'contentobject_id' ) );
-            $parentNode->updateAndStoreModified();
-            eZNodeAssignment::purgeByParentAndContentObjectID( $parentNode->attribute( 'node_id' ), $objectID );
-        }
-
-        // Clean up policies and limitations
-        eZRole::cleanupByNode( $this );
-
-        // Clean up recent items
-        eZContentBrowseRecent::removeRecentByNodeID( $nodeID );
-
-        // Clean up bookmarks
-        eZContentBrowseBookmark::removeByNodeID( $nodeID );
-
-        // Clean up tip-a-friend counter
-        eZTipafriendCounter::removeForNode( $nodeID );
-
-        // Clean up view counter
-        eZViewCounter::removeCounter( $nodeID );
-
         $db->commit();
     }
 
@@ -3794,14 +5504,14 @@ class eZContentObjectTreeNode extends eZPersistentObject
      is removed. The returned structure is:
      - move_to_trash     - \c true if removed objects can be moved to trash,
                            some objects are not allowed to be in trash (e.g user).
-     - total_child_count - The total number of children for all delete items
+     - total_child_count - The total number of children for all delete items, whatever the user may read
      - can_remove_all    - Will be set to \c true if all selected items can be removed, \c false otherwise
      - delete_list - A list of all subtrees that should be removed, structure:
      -- node               - The content node
      -- object             - The content object
      -- class              - The content class
      -- node_name          - The name of the node
-     -- child_count        - Total number of child items below the node
+     -- child_count        - Total number of child items below the node, whatever the user may read
      -- can_remove         - Boolean which tells if the user has permission to remove the node
      -- can_remove_subtree - Boolean which tells if the user has permission to remove items in the subtree
      -- new_main_node_id   - The new main node ID for the node if it needs to be moved, or \c false if not
@@ -3835,193 +5545,279 @@ class eZContentObjectTreeNode extends eZPersistentObject
     */
     static function removeSubtrees( $deleteIDArray, $moveToTrash = true, $infoOnly = false )
     {
-        $moveToTrashAllowed = true;
-        $deleteResult = array();
-        $totalChildCount = 0;
-        $totalLoneNodeCount = 0;
-        $canRemoveAll = true;
-        $hasPendingObject = false;
-
-        $db = eZDB::instance();
-        $db->begin();
-
-        foreach ( $deleteIDArray as $deleteID )
+        // A removal must find every child, whatever languages the siteaccess shows.
+        $previousCronjobMode = !empty( $GLOBALS['eZContentLanguageCronjobMode'] );
+        eZContentLanguage::setCronjobMode( true );
+        try
         {
-            $node = eZContentObjectTreeNode::fetch( $deleteID );
-            if ( $node === null )
-                continue;
+            $moveToTrashAllowed = true;
+            $deleteResult = array();
+            $totalChildCount = 0;
+            $totalLoneNodeCount = 0;
+            $canRemoveAll = true;
+            $hasPendingObject = false;
+            $selectedLocations = array();
 
-            $object = $node->attribute( 'object' );
-            if ( $object === null )
-                continue;
-
-            $class = $object->attribute( 'content_class' );
-            $canRemove = $node->attribute( 'can_remove' );
-            $canRemoveSubtree = true;
-
-            $nodeID = $node->attribute( 'node_id' );
-            $nodeName = $object->attribute( 'name' );
-
-            $childCount = 0;
-            $newMainNodeID = false;
-            $objectNodeCount = 0;
-            $readableChildCount = 0;
-
-            if ( $canRemove )
+            $db = eZDB::instance();
+            $db->begin();
+            try
             {
-                $moveToTrashAllowed = $node->isNodeTrashAllowed();
-
-                $readableChildCount = $node->subTreeCount( array( 'Limitation' => array() ) );
-                $childCount = $node->subTreeCount( array( 'IgnoreVisibility' => true ) );
-                $totalChildCount += $childCount;
-
-                $allAssignedNodes = $object->attribute( 'assigned_nodes' );
-                $objectNodeCount = count( $allAssignedNodes );
-                // We need to find a new main node ID if we are trying
-                // to remove the current main node.
-                if ( $node->attribute( 'main_node_id' ) == $nodeID )
+                try
                 {
-                    if ( count( $allAssignedNodes ) > 1 )
+
+                    foreach ( $deleteIDArray as $deleteID )
                     {
-                        foreach( $allAssignedNodes as $assignedNode )
+                        $node = eZContentObjectTreeNode::fetch( $deleteID );
+                        if ( $node === null )
+                            continue;
+
+                        $object = $node->attribute( 'object' );
+                        if ( $object === null )
+                            continue;
+
+                        $class = $object->attribute( 'content_class' );
+                        $canRemove = $node->attribute( 'can_remove' );
+                        $canRemoveSubtree = true;
+
+                        $nodeID = $node->attribute( 'node_id' );
+                        $nodeName = $object->attribute( 'name' );
+
+                        $childCount = 0;
+                        $newMainNodeID = false;
+                        $objectNodeCount = 0;
+                        $visibleChildCount = 0;
+
+                        if ( $canRemove )
                         {
-                            $assignedNodeID = $assignedNode->attribute( 'node_id' );
-                            if ( $assignedNodeID == $nodeID )
-                                continue;
-                            $newMainNodeID = $assignedNodeID;
-                            break;
+                            $moveToTrashAllowed = $node->isNodeTrashAllowed();
+
+                            $visibleChildCount = $node->subTreeCount( array( 'Limitation' => array() ) );
+                            $childCount = $node->subtreeTotalNodeCount();
+                            $totalChildCount += $childCount;
+
+                            $allAssignedNodes = $object->attribute( 'assigned_nodes' );
+                            $objectNodeCount = count( $allAssignedNodes );
+                            // We need to find a new main node ID if we are trying
+                            // to remove the current main node.
+                            if ( $node->attribute( 'main_node_id' ) == $nodeID )
+                            {
+                                if ( count( $allAssignedNodes ) > 1 )
+                                {
+                                    foreach( $allAssignedNodes as $assignedNode )
+                                    {
+                                        $assignedNodeID = $assignedNode->attribute( 'node_id' );
+                                        if ( $assignedNodeID == $nodeID )
+                                            continue;
+                                        $newMainNodeID = $assignedNodeID;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            // Find the number of items in the subtree we are allowed to remove
+                            // if this differs from the total count it means we have items we cannot remove.
+                            // We do this by fetching the limitation list for content/remove
+                            // and passing it to the subtree count function. A confirmed removal
+                            // applies the same check, so it never removes more than was offered.
+                            $currentUser = eZUser::currentUser();
+                            $accessResult = $currentUser->hasAccessTo( 'content', 'remove' );
+                            if ( $accessResult['accessWord'] == 'limited' )
+                            {
+                                $limitationList = $accessResult['policies'];
+                                $removeableChildCount = $node->subTreeCount( array( 'Limitation' => $limitationList, 'IgnoreVisibility' => true ) );
+                                $canRemoveSubtree = ( $removeableChildCount == $childCount );
+                                $canRemove = $canRemoveSubtree;
+                                if ( !$canRemove and !$infoOnly )
+                                {
+                                    eZDebug::writeWarning( "Node $nodeID is not removed: the current user may not remove every item below it", __METHOD__ );
+                                }
+                            }
+
+                            if ( $infoOnly )
+                            {
+                                //check if there is sub object in pending status
+                                $limitCount = 100;
+                                $offset = 0;
+                                while( 1 )
+                                {
+                                    $children = $node->subTree( array( 'Limitation' => array(),
+                                                                        'SortBy' => array( 'path' , false ),
+                                                                        'Offset' => $offset,
+                                                                        'Limit' => $limitCount,
+                                                                        'IgnoreVisibility' => true,
+                                                                        'AsObject' => false ) );
+                                    // fetch pending node assignment(pending object)
+                                    $idList = array();
+                                    //add node itself into idList
+                                    if( $offset === 0 )
+                                    {
+                                        $idList[] = $nodeID;
+                                    }
+                                    foreach( $children as $child )
+                                    {
+                                        $idList[] = $child['node_id'];
+                                    }
+
+                                    if( count( $idList ) === 0 )
+                                    {
+                                        break;
+                                    }
+                                    $pendingChildCount = eZNodeAssignment::fetchChildCountByVersionStatus( $idList,
+                                                                                                   eZContentObjectVersion::STATUS_PENDING );
+                                    if( $pendingChildCount !== 0 )
+                                    {
+                                        // there is pending object
+                                        $hasPendingObject = true;
+                                        break;
+                                    }
+                                    $offset += $limitCount;
+                                }
+                            }
+
+                            // We will only remove the subtree if are allowed
+                            // and are told to do so.
+                            if ( $canRemove and !$infoOnly )
+                            {
+                                $moveToTrashTemp = $moveToTrash;
+                                if ( !$moveToTrashAllowed )
+                                    $moveToTrashTemp = false;
+
+                                // Audit (doc/eng-us/bc/6.0/audit.md, F2): the subtree's root is the parent event, every node removed
+                                // below it a child event of the same kind
+                                $auditParent = null;
+                                if ( class_exists( 'expAuditHook' ) )
+                                {
+                                    $rootLast = $node->attribute( 'main_node_id' ) == $nodeID && $objectNodeCount <= 1;
+                                    $auditName = !$rootLast ? 'content.node.remove' : ( $moveToTrashTemp ? 'content.node.remove.trash' : 'content.object.remove' );
+                                    if ( expAuditHook::on( $auditName ) )
+                                    {
+                                        $auditParent = expAuditHook::begin( $auditName, self::auditRemovalData( $node, $object, $auditName, $allAssignedNodes ) );
+                                        if ( $auditParent !== null )
+                                            expAuditHook::subtreeRoot( $nodeID );
+                                    }
+                                }
+
+                                $removeSubtree = function () use ( $node, $moveToTrashTemp )
+                                {
+                                    // Remove children, fetching them by 100 to avoid memory overflow.
+                                    // removeNodeFromTree -> removeThis handles cache clearing
+                                    while ( 1 )
+                                    {
+                                        // We should remove the latest subitems first,
+                                        // so we should fetch subitems sorted by 'path_string' DESC
+                                        $children = $node->subTree( array( 'Limitation' => array(),
+                                                                           'SortBy' => array( 'path' , false ),
+                                                                           'Limit' => 100,
+                                                                           'IgnoreVisibility' => true ) );
+                                        if ( !$children )
+                                            break;
+
+                                        foreach ( $children as $child )
+                                        {
+                                            $child->removeNodeFromTree( $moveToTrashTemp );
+                                            eZContentObject::clearCache();
+                                        }
+                                    }
+
+                                    $node->removeNodeFromTree( $moveToTrashTemp );
+                                };
+                                if ( $auditParent !== null )
+                                {
+                                    try
+                                    {
+                                        expAuditHook::withParent( $auditParent, $removeSubtree );
+                                    }
+                                    catch ( Throwable $e )
+                                    {
+                                        expAuditHook::subtreeRoot( $nodeID, false );
+                                        expAuditHook::end( $auditParent, array( 'result' => 'failed', 'reason' => 'error',
+                                                                                'error' => array( 'message' => get_class( $e ) ) ) );
+                                        throw $e;
+                                    }
+                                    expAuditHook::subtreeRoot( $nodeID, false );
+                                    expAuditHook::end( $auditParent, array( 'after' => array( 'subtree_nodes' => (int)$childCount ) ) );
+                                }
+                                else
+                                    $removeSubtree();
+                            }
                         }
+                        if ( !$canRemove )
+                            $canRemoveAll = false;
+
+                        // Do not create info list if we are removing subtrees
+                        if ( !$infoOnly )
+                            continue;
+
+                        $soleNodeCount = $node->subtreeSoleNodeCount();
+                        $totalLoneNodeCount += $soleNodeCount;
+                        if ( $objectNodeCount <= 1 )
+                            ++$totalLoneNodeCount;
+                        else
+                        {
+                            // Remembered per object: it goes to the trash when every location is selected.
+                            $selectedLocations[(int)$object->attribute( 'id' )]['count'] = $objectNodeCount;
+                            $selectedLocations[(int)$object->attribute( 'id' )]['nodes'][(int)$nodeID] = true;
+                        }
+
+                        $item = array( "nodeName" => $nodeName, // Backwards compatibility
+                                       "childCount" => $childCount, // Backwards compatibility
+                                       "additionalWarning" => '', // Backwards compatibility, this will always be empty
+                                       'node' => $node,
+                                       'object' => $object,
+                                       'class' => $class,
+                                       'node_name' => $nodeName,
+                                       'child_count' => $childCount,
+                                       'object_node_count' => $objectNodeCount,
+                                       'sole_node_count' => $soleNodeCount,
+                                       'can_remove' => $canRemove,
+                                       'can_remove_subtree' => $canRemoveSubtree,
+                                       'real_child_count' => $visibleChildCount,
+                                       'new_main_node_id' => $newMainNodeID );
+                        $deleteResult[] = $item;
                     }
+
                 }
-
-                if ( $infoOnly )
+                catch ( Throwable $e )
                 {
-                    // Find the number of items in the subtree we are allowed to remove
-                    // if this differs from the total count it means we have items we cannot remove
-                    // We do this by fetching the limitation list for content/remove
-                    // and passing it to the subtree count function.
-                    $currentUser = eZUser::currentUser();
-                    $accessResult = $currentUser->hasAccessTo( 'content', 'remove' );
-                    if ( $accessResult['accessWord'] == 'limited' )
-                    {
-                        $limitationList = $accessResult['policies'];
-                        $removeableChildCount = $node->subTreeCount( array( 'Limitation' => $limitationList, 'IgnoreVisibility' => true ) );
-                        $canRemoveSubtree = ( $removeableChildCount == $childCount );
-                        $canRemove = $canRemoveSubtree;
-                    }
-                    //check if there is sub object in pending status
-                    $limitCount = 100;
-                    $offset = 0;
-                    while( 1 )
-                    {
-                        $children = $node->subTree( array( 'Limitation' => array(),
-                                                            'SortBy' => array( 'path' , false ),
-                                                            'Offset' => $offset,
-                                                            'Limit' => $limitCount,
-                                                            'IgnoreVisibility' => true,
-                                                            'AsObject' => false ) );
-                        // fetch pending node assignment(pending object)
-                        $idList = array();
-                        //add node itself into idList
-                        if( $offset === 0 )
-                        {
-                            $idList[] = $nodeID;
-                        }
-                        foreach( $children as $child )
-                        {
-                            $idList[] = $child['node_id'];
-                        }
-
-                        if( count( $idList ) === 0 )
-                        {
-                            break;
-                        }
-                        $pendingChildCount = eZNodeAssignment::fetchChildCountByVersionStatus( $idList,
-                                                                                       eZContentObjectVersion::STATUS_PENDING );
-                        if( $pendingChildCount !== 0 )
-                        {
-                            // there is pending object
-                            $hasPendingObject = true;
-                            break;
-                        }
-                        $offset += $limitCount;
-                    }
-                }
-
-                // We will only remove the subtree if are allowed
-                // and are told to do so.
-                if ( $canRemove and !$infoOnly )
-                {
-                    $moveToTrashTemp = $moveToTrash;
-                    if ( !$moveToTrashAllowed )
-                        $moveToTrashTemp = false;
-
-                    // Remove children, fetching them by 100 to avoid memory overflow.
-                    // removeNodeFromTree -> removeThis handles cache clearing
-                    while ( 1 )
-                    {
-                        // We should remove the latest subitems first,
-                        // so we should fetch subitems sorted by 'path_string' DESC
-                        $children = $node->subTree( array( 'Limitation' => array(),
-                                                           'SortBy' => array( 'path' , false ),
-                                                           'Limit' => 100,
-                                                           'IgnoreVisibility' => true ) );
-                        if ( !$children )
-                            break;
-
-                        foreach ( $children as $child )
-                        {
-                            $child->removeNodeFromTree( $moveToTrashTemp );
-                            eZContentObject::clearCache();
-                        }
-                    }
-
-                    $node->removeNodeFromTree( $moveToTrashTemp );
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
                 }
             }
-            if ( !$canRemove )
-                $canRemoveAll = false;
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+            $db->commit();
 
-            // Do not create info list if we are removing subtrees
             if ( !$infoOnly )
-                continue;
+                return true;
 
-            $soleNodeCount = $node->subtreeSoleNodeCount();
-            $totalLoneNodeCount += $soleNodeCount;
-            if ( $objectNodeCount <= 1 )
-                ++$totalLoneNodeCount;
+            foreach ( $selectedLocations as $selected )
+            {
+                if ( count( $selected['nodes'] ) >= $selected['count'] )
+                    ++$totalLoneNodeCount;
+            }
 
-            $item = array( "nodeName" => $nodeName, // Backwards compatibility
-                           "childCount" => $childCount, // Backwards compatibility
-                           "additionalWarning" => '', // Backwards compatibility, this will always be empty
-                           'node' => $node,
-                           'object' => $object,
-                           'class' => $class,
-                           'node_name' => $nodeName,
-                           'child_count' => $childCount,
-                           'object_node_count' => $objectNodeCount,
-                           'sole_node_count' => $soleNodeCount,
-                           'can_remove' => $canRemove,
-                           'can_remove_subtree' => $canRemoveSubtree,
-                           'real_child_count' => $readableChildCount,
-                           'new_main_node_id' => $newMainNodeID );
-            $deleteResult[] = $item;
+            if ( $moveToTrashAllowed and $totalLoneNodeCount == 0 )
+                $moveToTrashAllowed = false;
+
+            return array( 'move_to_trash' => $moveToTrashAllowed,
+                          'total_child_count' => $totalChildCount,
+                          'can_remove_all' => $canRemoveAll,
+                          'delete_list' => $deleteResult,
+                          'has_pending_object' => $hasPendingObject,
+                          'reverse_related_count' => eZContentObjectTreeNode::reverseRelatedCount( $deleteIDArray ) );
+
         }
-
-        $db->commit();
-
-        if ( !$infoOnly )
-            return true;
-
-        if ( $moveToTrashAllowed and $totalLoneNodeCount == 0 )
-            $moveToTrashAllowed = false;
-
-        return array( 'move_to_trash' => $moveToTrashAllowed,
-                      'total_child_count' => $totalChildCount,
-                      'can_remove_all' => $canRemoveAll,
-                      'delete_list' => $deleteResult,
-                      'has_pending_object' => $hasPendingObject,
-                      'reverse_related_count' => eZContentObjectTreeNode::reverseRelatedCount( $deleteIDArray ) );
+        finally
+        {
+            eZContentLanguage::setCronjobMode( $previousCronjobMode );
+        }
     }
 
     /*!
@@ -4041,22 +5837,31 @@ class eZContentObjectTreeNode extends eZPersistentObject
             return 0;
         }
 
+        $db = eZDB::instance();
         $pathStringArray = array();
         $path2StringArray = array();
         foreach( $nodeIDArray as $nodeID )
         {
             $contentObjectTreeNode = eZContentObjectTreeNode::fetch( $nodeID, false, false );
-            $tempPathString = $contentObjectTreeNode['path_string'];
+            // A location removed in the meantime has nothing to count
+            if ( !$contentObjectTreeNode || empty( $contentObjectTreeNode['path_string'] ) )
+            {
+                continue;
+            }
+            $tempPathString = $db->escapeString( $contentObjectTreeNode['path_string'] );
 
             // Create WHERE section
             $pathStringArray[] = "tree.path_string like '$tempPathString%'";
             $path2StringArray[] = "tree2.path_string like '$tempPathString%'";
         }
+        if ( $pathStringArray === array() )
+        {
+            return 0;
+        }
         $path_strings = '( ' . implode( ' OR ', $pathStringArray ) . ' ) ';
         $path_strings_where = '( ' . implode( ' OR ', $path2StringArray ) . ' ) ';
 
         // Total count of sub items
-        $db = eZDB::instance();
         $countOfItems = $db->arrayQuery( "SELECT COUNT( DISTINCT( tree.node_id ) ) as count
                                                   FROM  ezcontentobject_tree tree,  ezcontentobject obj,
                                                         ezcontentobject_link link LEFT JOIN ezcontentobject_tree tree2
@@ -4069,8 +5874,10 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         if ( $countOfItems )
         {
-            return $countOfItems[0]['count'];
+            return (int)$countOfItems[0]['count'];
         }
+
+        return 0;
     }
 
     /*!
@@ -4087,65 +5894,227 @@ class eZContentObjectTreeNode extends eZPersistentObject
     function removeNodeFromTree( $moveToTrash = true )
     {
         $nodeID = $this->attribute( 'node_id' );
+        $this->refreshMainNodeID();
         $object = $this->object();
         $assignedNodes = $object->attribute( 'assigned_nodes' );
-        if ( $nodeID == $this->attribute( 'main_node_id' ) )
-        {
-            if ( count( $assignedNodes ) > 1 )
-            {
-                $newMainNode = false;
-                foreach ( $assignedNodes as $assignedNode )
-                {
-                    $assignedNodeID = $assignedNode->attribute( 'node_id' );
-                    if ( $assignedNodeID == $nodeID )
-                        continue;
-                    $newMainNode = $assignedNode;
-                    break;
-                }
 
-                // We need to change the main node ID before we remove the current node
-                $db = eZDB::instance();
-                $db->begin();
-                eZContentObjectTreeNode::updateMainNodeID( $newMainNode->attribute( 'node_id' ),
-                                                           $object->attribute( 'id' ),
-                                                           $object->attribute( 'current_version' ),
-                                                           $newMainNode->attribute( 'parent_node_id' ) );
-                $this->removeThis();
-                eZSearch::addObject( $object );
-                $db->commit();
-            }
+        // The name and the location count below come from a read before the removal locks the object's rows; a
+        // removal committed meanwhile by another transaction is not seen here, only by the removal itself.
+        // Audit (doc/eng-us/bc/6.0/audit.md): a location only (content.node.remove), the object to the trash
+        // (content.node.remove.trash) or removed for good (content.object.remove); described before it goes. The
+        // root of a subtree removal is recorded by removeSubtrees() as the parent of these.
+        $auditName = null;
+        $auditData = null;
+        if ( class_exists( 'expAuditHook' ) && !expAuditHook::isSubtreeRoot( $nodeID ) )
+        {
+            $last = count( $assignedNodes ) <= 1;
+            $auditName = !$last ? 'content.node.remove' : ( $moveToTrash ? 'content.node.remove.trash' : 'content.object.remove' );
+            if ( expAuditHook::on( $auditName ) )
+                $auditData = self::auditRemovalData( $this, $object, $auditName, $assignedNodes );
             else
+                $auditName = null;
+        }
+        $auditMute = array( 'content.object.purge', 'content.node.section', 'content.node.remove.trash' );
+        if ( class_exists( 'expAuditHook' ) )
+        {
+            $self = $this;
+            expAuditHook::muted( $auditMute, function () use ( $self, $moveToTrash ) {
+                $self->removeNodeFromTreeUnaudited( $moveToTrash );
+            } );
+            if ( $auditName !== null )
+                expAuditHook::emit( $auditName, $auditData );
+            return;
+        }
+        $this->removeNodeFromTreeUnaudited( $moveToTrash );
+    }
+
+    /**
+     * The audit record of a removal (removeNodeFromTree(), removeSubtrees()): the node and object as they were.
+     *
+     * @param eZContentObjectTreeNode $node
+     * @param eZContentObject $object
+     * @param string $name content.node.remove, content.node.remove.trash or content.object.remove
+     * @param array $assignedNodes
+     * @return array
+     */
+    static function auditRemovalData( $node, $object, $name, $assignedNodes )
+    {
+        $nodeDesc = expAuditHook::node( $node );
+        $before = array( 'parent' => (int)$node->attribute( 'parent_node_id' ), 'path' => (string)$node->attribute( 'path_string' ),
+                         'object_id' => (int)$object->attribute( 'id' ), 'name' => (string)$object->attribute( 'name' ),
+                         'class' => (string)$object->attribute( 'class_identifier' ) );
+        if ( $name === 'content.object.remove' )
+        {
+            $locations = array();
+            foreach ( (array)$assignedNodes as $n )
+                $locations[] = (int)$n->attribute( 'node_id' );
+            $before['owner'] = (int)$object->attribute( 'owner_id' );
+            $before['locations'] = $locations;
+            return array( 'object' => expAuditHook::object( $object ) + array( 'node' => (int)$node->attribute( 'node_id' ) ),
+                          'before' => $before );
+        }
+        return array( 'object' => $nodeDesc,
+                      'target' => $name === 'content.node.remove.trash' ? array( 'type' => 'trash' ) : null,
+                      'before' => $before );
+    }
+
+    /**
+     * removeNodeFromTree() without its audit record.
+     *
+     * @param bool $moveToTrash
+     */
+    function removeNodeFromTreeUnaudited( $moveToTrash = true )
+    {
+        self::$FetchBatchEpoch++;
+        $nodeID = (int)$this->attribute( 'node_id' );
+        $object = $this->object();
+        $db = eZDB::instance();
+        // The locations are read under lock inside the transaction: a plain read could return a snapshot that
+        // misses a location another transaction removed or made the main location meanwhile.
+        $db->begin();
+        try
+        {
+            $rows = self::lockObjectLocations( array( (int)$object->attribute( 'id' ) ) );
+            $found = false;
+            $newMainRow = false;
+            foreach ( $rows as $row )
+            {
+                if ( (int)$row['node_id'] === $nodeID )
+                {
+                    $found = true;
+                    $this->setAttribute( 'main_node_id', (int)$row['main_node_id'] );
+                    // the path as locked: the node may have been moved since it was fetched, and removeThis()
+                    // looks for rows below it by this path
+                    $this->setAttribute( 'path_string', $row['path_string'] );
+                }
+                elseif ( $newMainRow === false )
+                {
+                    $newMainRow = $row;
+                }
+            }
+            if ( !$found )
+            {
+                eZDebug::writeWarning( "Node $nodeID is already removed, nothing to do", __METHOD__ );
+                $db->commit();
+                return;
+            }
+
+            // the last location takes the object with it, whatever its (possibly dangling) main-node flag says
+            if ( $newMainRow === false )
             {
                 // This is the last assignment so we remove the object too
-                $db = eZDB::instance();
-                $db->begin();
                 $this->removeThis();
 
                 if ( $moveToTrash )
                 {
                     // saving information about this node in ..trash_node table
                     $trashNode = eZContentObjectTrashNode::createFromNode( $this );
-                    $db = eZDB::instance();
-                    $db->begin();
                     $trashNode->storeToTrash();
-                    $db->commit();
                     $object->removeThis();
                 }
                 else
                 {
                     $object->purge();
                 }
-                $db->commit();
             }
-        }
-        else
-        {
-            $this->removeThis();
-            if ( count( $assignedNodes ) > 1 )
+            elseif ( $nodeID == (int)$this->attribute( 'main_node_id' ) )
             {
+                // We need to change the main node ID before we remove the current node
+                eZContentObjectTreeNode::updateMainNodeID( (int)$newMainRow['node_id'],
+                                                           $object->attribute( 'id' ),
+                                                           $object->attribute( 'current_version' ),
+                                                           (int)$newMainRow['parent_node_id'] );
+                $this->removeThis();
+                eZSearch::addObject( $object );
+            }
+            else
+            {
+                $this->removeThis();
                 eZSearch::addObject( $object );
             }
         }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
+        $db->commit();
+    }
+
+    /**
+     * Reads the node's main_node_id again from the database.
+     *
+     * A node fetched in a batch (removeSubtrees() fetches a subtree's children 100 at a time) keeps the main-node
+     * flag it had then. Once another location of the same object was removed before it, and the main location
+     * moved to this one, the flag in the batch is stale: the node looks like a secondary location, and removing it
+     * as one left the object published with no location at all.
+     *
+     * @return int|null the current main_node_id, null when the node is gone
+     */
+    function refreshMainNodeID()
+    {
+        $nodeID = (int)$this->attribute( 'node_id' );
+        if ( !$nodeID )
+            return null;
+        $rows = eZDB::instance()->arrayQuery( "SELECT main_node_id FROM ezcontentobject_tree WHERE node_id=$nodeID" );
+        if ( !$rows )
+            return null;
+        $this->setAttribute( 'main_node_id', (int)$rows[0]['main_node_id'] );
+        return (int)$rows[0]['main_node_id'];
+    }
+
+    /**
+     * Reads every location of the given objects and locks the rows until the transaction ends.
+     *
+     * A plain read inside a transaction sees the snapshot taken at its first read (REPEATABLE READ), so a location
+     * another transaction removed or made the main location in the meantime would go unnoticed. The locking read
+     * is a current read: it waits for such a transaction and returns what it committed. The objects are locked in
+     * ascending id order in one statement, so two callers with overlapping objects wait instead of deadlocking.
+     * Call it inside a transaction; outside one the lock is released at once.
+     *
+     * @param int[] $objectIDs
+     * @throws RuntimeException when the query fails; a failed read must not look like "no locations"
+     * @return array rows with the keys node_id, parent_node_id, contentobject_id, main_node_id, path_string,
+     *               ordered by contentobject_id, path_string
+     */
+    public static function lockObjectLocations( array $objectIDs )
+    {
+        if ( !$objectIDs )
+            return array();
+
+        $db = eZDB::instance();
+        $in = $db->generateSQLINStatement( $objectIDs, 'contentobject_id', false, true, 'int' );
+        $sql = "SELECT node_id, parent_node_id, contentobject_id, main_node_id, path_string " .
+               "FROM ezcontentobject_tree WHERE $in ORDER BY contentobject_id, path_string";
+        $rows = $db->arrayQuery( $db->sqlForUpdate( $sql ) );
+        if ( $rows === false )
+            throw new RuntimeException( 'Could not read the locations of the objects ' . implode( ', ', array_map( 'intval', $objectIDs ) ) );
+        return $rows;
+    }
+
+    /**
+     * Returns the ids of the nodes below a node and locks their rows until the transaction ends.
+     *
+     * The locking read is a current read, not the transaction snapshot, and its next-key locks on the path_string
+     * index keep a node from being inserted below the node until the commit. The node itself is not listed.
+     * Call it inside a transaction; outside one the lock is released at once.
+     *
+     * @param eZContentObjectTreeNode $node
+     * @throws RuntimeException when the query fails; a failed read must not look like "no rows below"
+     * @return int[]
+     */
+    public static function lockRowsBelow( eZContentObjectTreeNode $node )
+    {
+        $db = eZDB::instance();
+        $nodeID = (int)$node->attribute( 'node_id' );
+        $path = $db->escapeString( (string)$node->attribute( 'path_string' ) );
+        $sql = "SELECT node_id FROM ezcontentobject_tree WHERE path_string LIKE '$path%' AND node_id <> $nodeID";
+        $rows = $db->arrayQuery( $db->sqlForUpdate( $sql ) );
+        if ( $rows === false )
+            throw new RuntimeException( "Could not read the nodes below node $nodeID" );
+        return array_map( 'intval', array_column( $rows, 'node_id' ) );
     }
 
     /**
@@ -4156,37 +6125,24 @@ class eZContentObjectTreeNode extends eZPersistentObject
      */
     function subtreeSoleNodeCount( $params = array() )
     {
-        $nodeID = $this->attribute( 'node_id' );
-        $node = $this;
+        $nodeID = (int)$this->attribute( 'node_id' );
+        $nodePath = (string)$this->attribute( 'path_string' );
+        $nodeDepth = (int)$this->attribute( 'depth' );
 
         $depth = false;
         if ( isset( $params['Depth'] ) && is_numeric( $params['Depth'] ) )
         {
             $depth = $params['Depth'];
-
         }
-
-        $fromNode = $nodeID;
-
-        $nodePath = null;
-        $nodeDepth = 0;
-        if ( is_countable( $node ) && count( $node ) != 0 )
-        {
-            $nodePath = $node->attribute( 'path_string' );
-            $nodeDepth = $node->attribute( 'depth' );
-        }
-
-        $childPath = $nodePath;
 
         $db = eZDB::instance();
-        $pathString = " ezcot.path_string like '$childPath%' and ";
+        $pathString = " ezcot.path_string like '" . $db->escapeString( $nodePath ) . "%' and ";
 
-        $notEqParentString = "ezcot.node_id != $fromNode";
+        $notEqParentString = "ezcot.node_id != $nodeID";
         $depthCond = '';
         if ( $depth )
         {
-
-            $nodeDepth += $depth;
+            $nodeDepth += (int)$depth;
             if ( isset( $params[ 'DepthOperator' ] ) && $params[ 'DepthOperator' ] == 'eq' )
             {
                 $depthCond = ' ezcot.depth = ' . $nodeDepth . '';
@@ -4196,29 +6152,21 @@ class eZContentObjectTreeNode extends eZPersistentObject
                 $depthCond = ' ezcot.depth <= ' . $nodeDepth . ' and ';
         }
 
-        $tmpTableName = $db->generateUniqueTempTableName( 'eznode_count_%' );
-        $db->createTempTable( "CREATE TEMPORARY TABLE $tmpTableName ( count int )" );
-        $query = "INSERT INTO $tmpTableName
-                  SELECT
-                          count( ezcot.main_node_id ) AS count
-                    FROM
-                          ezcontentobject_tree ezcot,
-                          ezcontentobject_tree ezcot_all
-                    WHERE
-                           $pathString
-                           $depthCond
-                           $notEqParentString
-                           and ezcot.contentobject_id = ezcot_all.contentobject_id
-                    GROUP BY ezcot_all.main_node_id
-                    HAVING count( ezcot.main_node_id ) <= 1";
-
-        $db->query( $query, eZDBInterface::SERVER_SLAVE );
+        // A derived table instead of a temporary table: no table to create and drop, and the
+        // statement also runs where temporary tables are not available.
         $query = "SELECT count( * ) AS count
-                  FROM $tmpTableName";
+                  FROM ( SELECT ezcot_all.main_node_id
+                         FROM ezcontentobject_tree ezcot,
+                              ezcontentobject_tree ezcot_all
+                         WHERE $pathString
+                               $depthCond
+                               $notEqParentString
+                               and ezcot.contentobject_id = ezcot_all.contentobject_id
+                         GROUP BY ezcot_all.main_node_id
+                         HAVING count( ezcot.main_node_id ) <= 1 ) sole_nodes";
 
         $rows = $db->arrayQuery( $query, array(), eZDBInterface::SERVER_SLAVE );
-        $db->dropTempTable( "DROP TABLE $tmpTableName" );
-        return $rows[0]['count'];
+        return isset( $rows[0]['count'] ) ? (int)$rows[0]['count'] : 0;
     }
 
     /*!
@@ -4228,6 +6176,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
     */
     function move( $newParentNodeID, $nodeID = 0 )
     {
+        self::$FetchBatchEpoch++;
         if ( $nodeID == 0 )
         {
             $node = $this;
@@ -4244,12 +6193,35 @@ class eZContentObjectTreeNode extends eZPersistentObject
         if ( $oldParentNodeID != $newParentNodeID )
         {
             $node->updateAndStoreModified();
-            // Who moves which content should be logged.
-            $object = $node->object();
-            eZAudit::writeAudit( 'content-move', array( 'Node ID' => $node->attribute( 'node_id' ),
-                                                        'Old parent node ID' => $oldParentNodeID, 'New parent node ID' => $newParentNodeID,
-                                                        'Object ID' => $object->attribute( 'id' ), 'Content Name' => $object->attribute( 'name' ),
-                                                        'Comment' => 'Moved the node to the given node: eZContentObjectTreeNode::move()' ) );
+            // Who moves which content (doc/eng-us/bc/6.0/audit.md, content.node.move)
+            if ( class_exists( 'expAuditHook' ) )
+                expAuditHook::emit( 'content.node.move', function () use ( $node, $oldParentNodeID, $newParentNodeID, $oldPath, $nodeID ) {
+                    $newParent = eZContentObjectTreeNode::fetch( $newParentNodeID );
+                    return array( 'object' => expAuditHook::node( $node ),
+                                  'target' => expAuditHook::node( $newParent ) ?: array( 'type' => 'node', 'id' => $newParentNodeID ),
+                                  'before' => array( 'parent' => (int)$oldParentNodeID, 'path' => (string)$oldPath ),
+                                  'after' => array( 'parent' => (int)$newParentNodeID,
+                                                    'path' => $newParent ? $newParent->attribute( 'path_string' ) . $nodeID . '/' : null ) );
+                } );
+            // A user account moved to another group (doc/eng-us/bc/6.0/member-management.md, access.user.move)
+            if ( class_exists( 'expAuditHook' ) && expAuditHook::on( 'access.user.move' )
+                 && ( $movedUser = eZUser::fetch( (int)$node->attribute( 'contentobject_id' ) ) ) instanceof eZUser )
+                expAuditHook::emit( 'access.user.move', function () use ( $movedUser, $oldParentNodeID, $newParentNodeID ) {
+                    $oldParent = eZContentObjectTreeNode::fetch( $oldParentNodeID );
+                    $newParent = eZContentObjectTreeNode::fetch( $newParentNodeID );
+                    return array( 'object' => expAuditHook::user( $movedUser ),
+                                  'target' => expAuditHook::node( $newParent ) ?: array( 'type' => 'node', 'id' => (int)$newParentNodeID ),
+                                  'before' => array( 'group' => (int)$oldParentNodeID, 'group_name' => $oldParent ? (string)$oldParent->attribute( 'name' ) : null ),
+                                  'after' => array( 'group' => (int)$newParentNodeID, 'group_name' => $newParent ? (string)$newParent->attribute( 'name' ) : null ) );
+                } );
+
+            // content/move ( node id, object id, old parent, new parent ) for listeners (site.ini [Event] Listeners[]),
+            // and the live mirror of the data tables in every process; both act at the end of the request
+            ezpEvent::getInstance()->notify( 'content/move', array( (int)$nodeID, (int)$node->attribute( 'contentobject_id' ), (int)$oldParentNodeID, (int)$newParentNodeID ) );
+            if ( class_exists( 'expDataSyncListener' ) )
+                expDataSyncListener::moved( (int)$nodeID, (int)$node->attribute( 'contentobject_id' ) );
+            if ( class_exists( 'expGraphQLEventListener' ) )
+                expGraphQLEventListener::moved( (int)$nodeID, (int)$node->attribute( 'contentobject_id' ), (int)$oldParentNodeID, (int)$newParentNodeID );
 
             $newParentNode = eZContentObjectTreeNode::fetch( $newParentNodeID );
             $newParentPath = $newParentNode->attribute( 'path_string' );
@@ -4344,10 +6316,39 @@ class eZContentObjectTreeNode extends eZPersistentObject
         }
     }
 
-    function checkAccess( $functionName, $originalClassID = false, $parentClassID = false, $returnAccessList = false, $language = false )
+    /**
+     * Check access for the node
+     *
+     * @param string $functionName Function name ( edit, read, remove, etc. )
+     * @param int|bool $originalClassID Used to check access for object creation
+     * @param int|bool $parentClassID Used to check access for object creation
+     * @param bool $returnAccessList Not used; kept for the signature of eZContentObject::checkAccess()
+     * @param string|bool $language
+     * @param int|bool $userID The user to check the access for; false for the current user
+     * @return int 1 if has access, 0 if not
+     */
+    function checkAccess( $functionName, $originalClassID = false, $parentClassID = false, $returnAccessList = false, $language = false, $userID = false )
+    {
+        $result = $this->checkAccessWithoutMemberGuard( $functionName, $originalClassID, $parentClassID, $returnAccessList, $language, $userID );
+        // An account with a location below a protected user group (membermanagement.ini) keeps an allowed function only
+        // when each such location allows it on its own (doc/eng-us/bc/6.0/member-management.md)
+        if ( !is_array( $result ) && $result == 1 && class_exists( 'expMemberManagement' ) && expMemberManagement::guards( $functionName )
+             && !expMemberManagement::guardAllows( $this->object(), $functionName, $userID ) )
+            return 0;
+        return $result;
+    }
+
+    /**
+     * checkAccess() without the member management guard; same parameters and result.
+     */
+    protected function checkAccessWithoutMemberGuard( $functionName, $originalClassID = false, $parentClassID = false, $returnAccessList = false, $language = false, $userID = false )
     {
         $classID = $originalClassID;
-        $user = eZUser::currentUser();
+        $user = eZUser::accessUser( $userID );
+        if ( !$user instanceof eZUser )
+        {
+            return 0;
+        }
         $userID = $user->attribute( 'contentobject_id' );
 
         // Fetch the ID of the language if we get a string with a language code
@@ -4356,6 +6357,11 @@ class eZContentObjectTreeNode extends eZPersistentObject
         if ( is_string( $language ) && strlen( $language ) > 0 )
         {
             $language = eZContentLanguage::idByLocale( $language );
+            // An unknown language matches no Language limitation, instead of all of them.
+            if ( $language === false )
+            {
+                $language = 0;
+            }
         }
         else
         {
@@ -4454,22 +6460,12 @@ class eZContentObjectTreeNode extends eZPersistentObject
         {
             if ( $functionName == 'edit' )
             {
-                // Check if we have 'create' access under the main parent
+                // Check if we have 'create' access under the main parent of an object that was never published,
+                // whatever version it is at (the same rule as eZContentObject::checkAccess())
                 $object = $currentNode->object();
-                if ( $object && $object->attribute( 'current_version' ) == 1 && !$object->attribute( 'status' ) )
+                if ( $object instanceof eZContentObject )
                 {
-                    $mainNode = eZNodeAssignment::fetchForObject( $object->attribute( 'id' ), $object->attribute( 'current_version' ) );
-                    $parentObj = $mainNode[0]->attribute( 'parent_contentobject' );
-                    if ( $parentObj instanceof eZContentObject )
-                    {
-                        $result = $parentObj->checkAccess( 'create', $object->attribute( 'contentclass_id' ),
-                                                           $parentObj->attribute( 'contentclass_id' ), false, $originalLanguage );
-                        return $result;
-                    }
-                    else
-                    {
-                        eZDebug::writeError( "Error retrieving parent object of main node for object id: " . $object->attribute( 'id' ), __METHOD__ );
-                    }
+                    return (int)$object->draftCreateAccess( $originalLanguage, $userID );
                 }
             }
 
@@ -4625,11 +6621,12 @@ class eZContentObjectTreeNode extends eZPersistentObject
                         case 'Owner':
                         case 'ParentOwner':
                         {
-                            // if limitation value == 2, anonymous limited to current session.
+                            // if limitation value == 2, anonymous limited to current session (only the current
+                            // user has a session to look at)
                             if ( in_array( 2, $valueList ) &&
                                  $user->isAnonymous() )
                             {
-                                $createdObjectIDList = eZPreferences::value( 'ObjectCreationIDList' );
+                                $createdObjectIDList = $userID == eZUser::currentUserID() ? eZPreferences::value( 'ObjectCreationIDList' ) : false;
                                 if ( $createdObjectIDList &&
                                      in_array( $contentObject->attribute( 'id' ), unserialize( $createdObjectIDList ) ) )
                                 {
@@ -4779,6 +6776,17 @@ class eZContentObjectTreeNode extends eZPersistentObject
                                     $access = 'allowed';
                                 }
                             }
+                            // A limitation of an extension: its handler decides, without one it denies
+                            else if ( ezpContentLimitation::checkAccess( $key, $valueList, $functionName, $currentNode, $userID ) )
+                            {
+                                $access = 'allowed';
+                            }
+                            else
+                            {
+                                $access = 'denied';
+                                $limitationList = array( 'Limitation' => $key,
+                                                         'Required' => $valueList );
+                            }
                         }
                     }
 
@@ -4812,7 +6820,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
     // This code is automatically generated from templates/classlistfrompolicy.ctpl
     // DO NOT EDIT THIS CODE DIRECTLY, CHANGE THE TEMPLATE FILE INSTEAD
 
-    function classListFromPolicy( $policy, $allowedLanguageCodes = false )
+    function classListFromPolicy( $policy, $allowedLanguageCodes = false, &$assignedNodes = null )
     {
         $canCreateClassIDListPart = array();
         $hasClassIDLimitation = false;
@@ -4877,7 +6885,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
             if ( $object === false )
                 $object = $this->attribute( 'object' );
 
-            $assignedNodes = $object->attribute( 'assigned_nodes' );
+            $assignedNodes = $assignedNodes ?? $object->attribute( 'assigned_nodes' );
             foreach ( $assignedNodes as $assignedNode )
             {
                 $path = $assignedNode->attribute( 'path_string' );
@@ -4964,7 +6972,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
             $allowed = false;
             if ( $object === false )
                 $object = $this->attribute( 'object' );
-            $assignedNodes = $object->attribute( 'assigned_nodes' );
+            $assignedNodes = $assignedNodes ?? $object->attribute( 'assigned_nodes' );
             foreach ( $assignedNodes as $assignedNode )
             {
                 $path = $assignedNode->attribute( 'path_string' );
@@ -5089,9 +7097,12 @@ class eZContentObjectTreeNode extends eZPersistentObject
         }
         else
         {
+            // The locations of the object are loaded by the first policy that needs them and handed to the
+            // next: a role assigned for many subtrees brings each of its policies once per subtree.
+            $assignedNodes = null;
             foreach ( $accessResult['policies'] as $policy )
             {
-                $policyArray = $this->classListFromPolicy( $policy, $languageCodeList );
+                $policyArray = $this->classListFromPolicy( $policy, $languageCodeList, $assignedNodes );
                 if ( empty( $policyArray ) )
                     continue;
 
@@ -5160,7 +7171,42 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         $classNameFilter = eZContentClassName::sqlFilter( 'cc' );
 
-        if ( $fetchAll )
+        if ( $db->databaseName() === 'mongo' ) {
+            // Build group filter if needed
+            $classMatch = [ 'version' => eZContentClass::VERSION_STATUS_DEFINED ];
+            if ( is_array( $groupList ) ) {
+                $cgRows = $db->aggregate( 'ezcontentclass_classgroup', [
+                    [ '$match' => [ 'group_id' => [ '$in' => array_map( 'intval', $groupList ) ] ] ],
+                    [ '$group' => [ '_id' => '$contentclass_id' ] ],
+                ] );
+                $cgIDs = array_column( $cgRows, '_id' );
+                if ( $includeFilter ) {
+                    if ( empty( $cgIDs ) ) return $classList;
+                    $classMatch['id'] = [ '$in' => $cgIDs ];
+                } elseif ( !empty( $cgIDs ) ) {
+                    $classMatch['id'] = [ '$nin' => $cgIDs ];
+                }
+            }
+            if ( $fetchAll ) {
+                $rows = $db->aggregate( 'ezcontentclass', [
+                    [ '$match' => $classMatch ],
+                    [ '$sort' => [ 'identifier' => 1 ] ],
+                ] );
+                $classList = eZPersistentObject::handleRows( $rows, 'eZContentClass', $asObject );
+            } else {
+                if ( count( $classIDArray ) == 0 ) {
+                    return $classList;
+                }
+                $classMatch['id'] = isset( $classMatch['id'] )
+                    ? [ '$in' => array_values( array_intersect( $classMatch['id']['$in'] ?? array_map( 'intval', $classIDArray ), array_map( 'intval', $classIDArray ) ) ) ]
+                    : [ '$in' => array_map( 'intval', $classIDArray ) ];
+                $rows = $db->aggregate( 'ezcontentclass', [
+                    [ '$match' => $classMatch ],
+                    [ '$sort' => [ 'identifier' => 1 ] ],
+                ] );
+                $classList = eZPersistentObject::handleRows( $rows, 'eZContentClass', $asObject );
+            }
+        } elseif ( $fetchAll )
         {
             // If $asObject is true we fetch all fields in class
             $fields = $asObject ? "cc.*, $classNameFilter[nameField]" : "cc.id, $classNameFilter[nameField]";
@@ -5213,7 +7259,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
     // This code is automatically generated from templates/classcreatelist.ctpl
     // code-template::auto-generated:END can-instantiate-class-list
 
-    static public function makeObjectsArray( $array , $with_contentobject = true, array $propertiesOverride = null, $lang = null )
+    static public function makeObjectsArray( $array , $with_contentobject = true, ?array $propertiesOverride = null, $lang = null )
     {
         $retNodes = array();
         if ( !is_array( $array ) )
@@ -5321,6 +7367,31 @@ class eZContentObjectTreeNode extends eZPersistentObject
             }
             $retNodes[] = $object;
         }
+        // a list of nodes (a menu level, a page of children) usually has the url_alias and the children_count of
+        // each one asked for: the first such question reads them for all of them (primeURLAliasBatch(),
+        // childrenCount())
+        if ( count( $retNodes ) > 1 )
+        {
+            $contentRootID = (int)eZINI::instance( 'content.ini' )->variable( 'NodeSettings', 'RootNode' );
+            $batch = new stdClass();
+            $batch->primed = false;
+            $batch->lists = array();
+            $batch->nodeIDs = array();
+            $batch->childCounts = array();
+            $batch->epoch = self::$FetchBatchEpoch;
+            foreach ( $retNodes as $retNode )
+            {
+                $batch->nodeIDs[] = (int)$retNode->attribute( 'node_id' );
+                if ( (int)$retNode->attribute( 'node_id' ) === $contentRootID )
+                    continue;
+                $pathArray = $retNode->pathArray();
+                array_shift( $pathArray );
+                if ( $pathArray )
+                    $batch->lists[] = array( $pathArray, $retNode->CurrentLanguage );
+            }
+            foreach ( $retNodes as $retNode )
+                $retNode->FetchBatch = $batch;
+        }
         return $retNodes;
     }
 
@@ -5362,18 +7433,28 @@ class eZContentObjectTreeNode extends eZPersistentObject
             $objectIDs = array( $objectIDs );
 
         $db = eZDB::instance();
-        $query = 'SELECT
-                    parent_node_id, contentobject_id
-                  FROM
-                    ezcontentobject_tree
-                  WHERE ' . $db->generateSQLINStatement( $objectIDs, 'contentobject_id', false, false, 'int' );
 
-        if ( $onlyMainNode )
+        if ( $db->databaseName() === 'mongo' )
         {
-            $query .= ' AND node_id = main_node_id';
-        }
+            $matchCond = [ 'contentobject_id' => [ '$in' => array_map( 'intval', $objectIDs ) ] ];
+            if ( $onlyMainNode )
+                $matchCond['$expr'] = [ '$eq' => [ '$node_id', '$main_node_id' ] ];
 
-        $list = $db->arrayQuery( $query );
+            $list = $db->aggregate( 'ezcontentobject_tree', [
+                [ '$match'   => $matchCond ],
+                [ '$project' => [ '_id' => 0, 'parent_node_id' => 1, 'contentobject_id' => 1 ] ],
+            ] );
+        }
+        else
+        {
+        // any number of objects: asked in IN lists of expDBInList::chunkSize(); a failed list gives no parents
+        // instead of a foreach over false
+        $list = expDBInList::rows( $db, 'SELECT parent_node_id, contentobject_id FROM ezcontentobject_tree WHERE', $objectIDs,
+                                   'contentobject_id', 'int', $onlyMainNode ? 'AND node_id = main_node_id' : '' );
+        } // end SQL path
+        if ( !is_array( $list ) )
+            $list = array();
+
         $parentNodeIDs = array();
         if ( $groupByObjectId )
         {
@@ -5415,6 +7496,146 @@ class eZContentObjectTreeNode extends eZPersistentObject
         }
         $propertiesOverride = array( "parent_node_id" => $parentNode = (int) $parentNode );
         $db = eZDB::instance();
+
+        if ( $db->databaseName() === 'mongo' )
+        {
+            if ( $asObject )
+            {
+                // Build match filter for the tree collection
+                $treeMatch = [ 'parent_node_id' => $parentNode ];
+                if ( $remoteID )
+                {
+                    $propertiesOverride["object_remote_id"] = $id;
+                    // Match on ezcontentobject.remote_id via $lookup + $match
+                    $pipeline = [
+                        [ '$match' => $treeMatch ],
+                        [ '$lookup' => [
+                            'from'         => 'ezcontentobject',
+                            'localField'   => 'contentobject_id',
+                            'foreignField' => 'id',
+                            'as'           => '_obj',
+                        ]],
+                        [ '$unwind' => '$_obj' ],
+                        [ '$match' => [ '_obj.remote_id' => $id ] ],
+                        [ '$lookup' => [
+                            'from'         => 'ezcontentclass',
+                            'let'          => [ 'class_id' => '$_obj.contentclass_id' ],
+                            'pipeline'     => [
+                                [ '$match' => [ '$expr' => [ '$eq' => [ '$id', '$$class_id' ] ], 'version' => 0 ] ],
+                            ],
+                            'as'           => '_class',
+                        ]],
+                        [ '$unwind' => '$_class' ],
+                        [ '$project' => [
+                            // tree fields
+                            'contentobject_id'          => 1,
+                            'contentobject_is_published' => 1,
+                            'contentobject_version'     => 1,
+                            'depth'                     => 1,
+                            'is_hidden'                 => 1,
+                            'is_invisible'              => 1,
+                            'main_node_id'              => 1,
+                            'modified_subnode'          => 1,
+                            'node_id'                   => 1,
+                            'parent_node_id'            => 1,
+                            'path_identification_string' => 1,
+                            'path_string'               => 1,
+                            'priority'                  => 1,
+                            'remote_id'                 => 1,
+                            'sort_field'                => 1,
+                            'sort_order'                => 1,
+                            // object fields (flattened)
+                            'id'                         => '$_obj.id',
+                            'contentclass_id'            => '$_obj.contentclass_id',
+                            'current_version'            => '$_obj.current_version',
+                            'initial_language_id'        => '$_obj.initial_language_id',
+                            'language_mask'              => '$_obj.language_mask',
+                            'modified'                   => '$_obj.modified',
+                            'name'                       => '$_obj.name',
+                            'owner_id'                   => '$_obj.owner_id',
+                            'published'                  => '$_obj.published',
+                            'object_remote_id'           => '$_obj.remote_id',
+                            'section_id'                 => '$_obj.section_id',
+                            'status'                     => '$_obj.status',
+                            // class fields
+                            'class_serialized_name_list' => '$_class.serialized_name_list',
+                            'class_identifier'           => '$_class.identifier',
+                            'is_container'               => '$_class.is_container',
+                        ]],
+                    ];
+                }
+                else
+                {
+                    $treeMatch['contentobject_id'] = (int) $id;
+                    $propertiesOverride["id"] = $id;
+                    $pipeline = [
+                        [ '$match' => $treeMatch ],
+                        [ '$lookup' => [
+                            'from'         => 'ezcontentobject',
+                            'localField'   => 'contentobject_id',
+                            'foreignField' => 'id',
+                            'as'           => '_obj',
+                        ]],
+                        [ '$unwind' => '$_obj' ],
+                        [ '$lookup' => [
+                            'from'         => 'ezcontentclass',
+                            'let'          => [ 'class_id' => '$_obj.contentclass_id' ],
+                            'pipeline'     => [
+                                [ '$match' => [ '$expr' => [ '$eq' => [ '$id', '$$class_id' ] ], 'version' => 0 ] ],
+                            ],
+                            'as'           => '_class',
+                        ]],
+                        [ '$unwind' => '$_class' ],
+                        [ '$project' => [
+                            'contentobject_id'          => 1,
+                            'contentobject_is_published' => 1,
+                            'contentobject_version'     => 1,
+                            'depth'                     => 1,
+                            'is_hidden'                 => 1,
+                            'is_invisible'              => 1,
+                            'main_node_id'              => 1,
+                            'modified_subnode'          => 1,
+                            'node_id'                   => 1,
+                            'parent_node_id'            => 1,
+                            'path_identification_string' => 1,
+                            'path_string'               => 1,
+                            'priority'                  => 1,
+                            'remote_id'                 => 1,
+                            'sort_field'                => 1,
+                            'sort_order'                => 1,
+                            'id'                         => '$_obj.id',
+                            'contentclass_id'            => '$_obj.contentclass_id',
+                            'current_version'            => '$_obj.current_version',
+                            'initial_language_id'        => '$_obj.initial_language_id',
+                            'language_mask'              => '$_obj.language_mask',
+                            'modified'                   => '$_obj.modified',
+                            'name'                       => '$_obj.name',
+                            'owner_id'                   => '$_obj.owner_id',
+                            'published'                  => '$_obj.published',
+                            'object_remote_id'           => '$_obj.remote_id',
+                            'section_id'                 => '$_obj.section_id',
+                            'status'                     => '$_obj.status',
+                            'class_serialized_name_list' => '$_class.serialized_name_list',
+                            'class_identifier'           => '$_class.identifier',
+                            'is_container'               => '$_class.is_container',
+                        ]],
+                    ];
+                }
+
+                $rows = $db->aggregate( 'ezcontentobject_tree', $pipeline );
+                $retNodeArray = eZContentObjectTreeNode::makeObjectsArray( $rows, true, $propertiesOverride );
+                return !empty( $retNodeArray ) ? $retNodeArray[0] : null;
+            }
+            else
+            {
+                $rows = $db->aggregate( 'ezcontentobject_tree', [
+                    [ '$match'   => [ 'parent_node_id' => $parentNode, 'contentobject_id' => (int) $id ] ],
+                    [ '$project' => [ 'node_id' => 1, '_id' => 0 ] ],
+                ] );
+                return isset( $rows[0]['node_id'] ) ? $rows[0]['node_id'] : false;
+            }
+        }
+
         if ( $asObject )
         {
             if ( $remoteID )
@@ -5543,6 +7764,10 @@ class eZContentObjectTreeNode extends eZPersistentObject
         $remoteID = $contentNodeDOMNode->getAttribute( 'remote-id' );
         $parentNodeRemoteID = $contentNodeDOMNode->getAttribute( 'parent-node-remote-id' );
         $node = eZContentObjectTreeNode::fetchByRemoteID( $remoteID );
+        // Installed as drafts: an existing node is left as it is (the draft of its object keeps the node
+        // assignments of the published version)
+        if ( is_object( $node ) && !empty( $options['as_drafts'] ) )
+            return true;
         if ( is_object( $node ) )
         {
             $description = "Node with remote ID $remoteID already exists.";
@@ -5638,8 +7863,9 @@ class eZContentObjectTreeNode extends eZPersistentObject
                 $options['suspended-nodes'] = array();
             }
 
-            $options['suspended-nodes'][$parentNodeRemoteID] = array( 'nodeinfo' => $nodeInfo,
-                                                                      'priority' => $contentNodeDOMNode->getAttribute( 'priority' ) );
+            // A list per parent: several children can wait for the same one
+            $options['suspended-nodes'][$parentNodeRemoteID][] = array( 'nodeinfo' => $nodeInfo,
+                                                                        'priority' => $contentNodeDOMNode->getAttribute( 'priority' ) );
             return true;
         }
 
@@ -5725,11 +7951,32 @@ class eZContentObjectTreeNode extends eZPersistentObject
      */
     function store( $fieldFilters = null )
     {
+        self::$FetchBatchEpoch++;
         $db = eZDB::instance();
 
         $db->begin();
-        parent::store( $fieldFilters );
-        $this->updateAndStoreModified();
+        try
+        {
+            try
+            {
+                parent::store( $fieldFilters );
+                $this->updateAndStoreModified();
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -5973,43 +8220,63 @@ class eZContentObjectTreeNode extends eZPersistentObject
      */
     static function hideSubTree( eZContentObjectTreeNode $node, $modifyRootNode = true )
     {
+        self::$FetchBatchEpoch++;
         $nodeID = $node->attribute( 'node_id' );
         $time = time();
         $db = eZDB::instance();
 
-        if ( eZAudit::isAuditEnabled() )
-        {
-            // Set audit params.
-            $objectID = $node->attribute( 'contentobject_id' );
-            $objectName = $node->attribute( 'name' );
-            eZAudit::writeAudit( 'content-hide', array( 'Node ID' => $nodeID,
-                                                        'Object ID' => $objectID,
-                                                        'Content Name' => $objectName,
-                                                        'Time' => $time,
-                                                        'Comment' => 'Node has been hidden: eZContentObjectTreeNode::hideSubTree()' ) );
-        }
+        // Who hides which subtree (doc/eng-us/bc/6.0/audit.md, content.node.hide)
+        if ( class_exists( 'expAuditHook' ) )
+            expAuditHook::emit( 'content.node.hide', function () use ( $node, $modifyRootNode ) {
+                return array( 'object' => expAuditHook::node( $node ),
+                              'before' => array( 'hidden' => (bool)$node->attribute( 'is_hidden' ), 'invisible' => (bool)$node->attribute( 'is_invisible' ) ),
+                              'after' => array( 'hidden' => $modifyRootNode ? true : (bool)$node->attribute( 'is_hidden' ), 'invisible' => true ) );
+            } );
+        // the GraphQL event journal (webhooks, subscriptions): the node hidden itself, not a subtree's update
+        if ( $modifyRootNode && class_exists( 'expGraphQLEventListener' ) )
+            expGraphQLEventListener::hidden( $node, true );
 
         $db->begin();
-
-        if ( !$node->attribute( 'is_invisible' ) ) // if root node is visible
+        try
         {
-            // 1) Mark root node as hidden and invisible.
-            if ( $modifyRootNode )
-                $db->query( "UPDATE ezcontentobject_tree SET is_hidden=1, is_invisible=1, modified_subnode=$time WHERE node_id=$nodeID" );
+            try
+            {
 
-            // 2) Recursively mark child nodes as invisible, except for ones which have been previously marked as invisible.
-            $nodePath = $node->attribute( 'path_string' );
-            $db->query( "UPDATE ezcontentobject_tree SET is_invisible=1, modified_subnode=$time WHERE is_invisible=0 AND path_string LIKE '$nodePath%'" );
+                if ( !$node->attribute( 'is_invisible' ) ) // if root node is visible
+                {
+                    // 1) Mark root node as hidden and invisible.
+                    if ( $modifyRootNode )
+                        $db->query( "UPDATE ezcontentobject_tree SET is_hidden=1, is_invisible=1, modified_subnode=$time WHERE node_id=$nodeID" );
+
+                    // 2) Recursively mark child nodes as invisible, except for ones which have been previously marked as invisible.
+                    $nodePath = $node->attribute( 'path_string' );
+                    $db->query( "UPDATE ezcontentobject_tree SET is_invisible=1, modified_subnode=$time WHERE is_invisible=0 AND path_string LIKE '$nodePath%'" );
+                }
+                else
+                {
+                    // Mark root node as hidden
+                    if ( $modifyRootNode )
+                        $db->query( "UPDATE ezcontentobject_tree SET is_hidden=1, modified_subnode=$time WHERE node_id=$nodeID" );
+                }
+
+                $node->updateAndStoreModified();
+
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
         }
-        else
+        catch ( Throwable $e )
         {
-            // Mark root node as hidden
-            if ( $modifyRootNode )
-                $db->query( "UPDATE ezcontentobject_tree SET is_hidden=1, modified_subnode=$time WHERE node_id=$nodeID" );
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
-
-        $node->updateAndStoreModified();
-
         $db->commit();
 
         eZContentObjectTreeNode::clearViewCacheForSubtree( $node, $modifyRootNode );
@@ -6037,6 +8304,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
      */
     static function unhideSubTree( eZContentObjectTreeNode $node, $modifyRootNode = true )
     {
+        self::$FetchBatchEpoch++;
         $nodeID = $node->attribute( 'node_id' );
         $nodePath = $node->attribute( 'path_string' );
         $nodeInvisible = $node->attribute( 'is_invisible' );
@@ -6049,50 +8317,68 @@ class eZContentObjectTreeNode extends eZPersistentObject
 
         $time = time();
 
-        if ( eZAudit::isAuditEnabled() )
-        {
-            // Set audit params.
-            $objectID = $node->attribute( 'contentobject_id' );
-            $objectName = $node->attribute( 'name' );
-
-            eZAudit::writeAudit( 'content-hide', array( 'Node ID' => $nodeID,
-                                                        'Object ID' => $objectID,
-                                                        'Content Name' => $objectName,
-                                                        'Time' => $time,
-                                                        'Comment' => 'Node has been unhidden: eZContentObjectTreeNode::unhideSubTree()' ) );
-        }
+        // Who reveals which subtree (doc/eng-us/bc/6.0/audit.md, content.node.reveal)
+        if ( class_exists( 'expAuditHook' ) )
+            expAuditHook::emit( 'content.node.reveal', function () use ( $node, $parentNode, $modifyRootNode ) {
+                return array( 'object' => expAuditHook::node( $node ),
+                              'before' => array( 'hidden' => (bool)$node->attribute( 'is_hidden' ), 'invisible' => (bool)$node->attribute( 'is_invisible' ) ),
+                              'after' => array( 'hidden' => $modifyRootNode ? false : (bool)$node->attribute( 'is_hidden' ),
+                                                'invisible' => (bool)$parentNode->attribute( 'is_invisible' ) ) );
+            } );
+        if ( $modifyRootNode && class_exists( 'expGraphQLEventListener' ) )
+            expGraphQLEventListener::hidden( $node, false );
 
         $db = eZDB::instance();
 
         $db->begin();
-
-        if ( ! $parentNode->attribute( 'is_invisible' ) ) // if parent node is visible
+        try
         {
-            // 1) Mark root node as not hidden and visible.
-            if ( $modifyRootNode )
-                $db->query( "UPDATE ezcontentobject_tree SET is_invisible=0, is_hidden=0, modified_subnode=$time WHERE node_id=$nodeID" );
+            try
+            {
 
-            // 2) Recursively mark child nodes as visible (except for nodes previosly marked as hidden, and all their children).
+                if ( ! $parentNode->attribute( 'is_invisible' ) ) // if parent node is visible
+                {
+                    // 1) Mark root node as not hidden and visible.
+                    if ( $modifyRootNode )
+                        $db->query( "UPDATE ezcontentobject_tree SET is_invisible=0, is_hidden=0, modified_subnode=$time WHERE node_id=$nodeID" );
 
-            // 2.1) $hiddenChildren = Fetch all hidden children for the root node
-            $hiddenChildren = $db->arrayQuery( "SELECT path_string FROM ezcontentobject_tree " .
-                                                "WHERE node_id <> $nodeID AND is_hidden=1 AND path_string LIKE '$nodePath%'" );
-            $skipSubtreesString = '';
-            foreach ( $hiddenChildren as $i )
-                $skipSubtreesString .= " AND path_string NOT LIKE '" . $i['path_string'] . "%'";
+                    // 2) Recursively mark child nodes as visible (except for nodes previosly marked as hidden, and all their children).
 
-            // 2.2) Mark those children as visible which are not under nodes in $hiddenChildren
-            $db->query( "UPDATE ezcontentobject_tree SET is_invisible=0, modified_subnode=$time WHERE path_string LIKE '$nodePath%' $skipSubtreesString" );
+                    // 2.1) $hiddenChildren = Fetch all hidden children for the root node
+                    $hiddenChildren = $db->arrayQuery( "SELECT path_string FROM ezcontentobject_tree " .
+                                                        "WHERE node_id <> $nodeID AND is_hidden=1 AND path_string LIKE '$nodePath%'" );
+                    $skipSubtreesString = '';
+                    foreach ( $hiddenChildren as $i )
+                        $skipSubtreesString .= " AND path_string NOT LIKE '" . $i['path_string'] . "%'";
+
+                    // 2.2) Mark those children as visible which are not under nodes in $hiddenChildren
+                    $db->query( "UPDATE ezcontentobject_tree SET is_invisible=0, modified_subnode=$time WHERE path_string LIKE '$nodePath%' $skipSubtreesString" );
+                }
+                else
+                {
+                    // Mark root node as not hidden.
+                    if ( $modifyRootNode )
+                        $db->query( "UPDATE ezcontentobject_tree SET is_hidden=0, modified_subnode=$time WHERE node_id=$nodeID" );
+                }
+
+                $node->updateAndStoreModified();
+
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
         }
-        else
+        catch ( Throwable $e )
         {
-            // Mark root node as not hidden.
-            if ( $modifyRootNode )
-                $db->query( "UPDATE ezcontentobject_tree SET is_hidden=0, modified_subnode=$time WHERE node_id=$nodeID" );
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
-
-        $node->updateAndStoreModified();
-
         $db->commit();
 
         eZContentObjectTreeNode::clearViewCacheForSubtree( $node, $modifyRootNode );
@@ -6108,6 +8394,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
      */
     static function updateNodeVisibility( $node, $parentNode, $recursive = true )
     {
+        self::$FetchBatchEpoch++;
         if ( !$node )
         {
             eZDebug::writeWarning( 'No such node to update visibility for.' );
@@ -6127,15 +8414,35 @@ class eZContentObjectTreeNode extends eZPersistentObject
             $nodeID                 = $node->attribute( 'node_id' );
             $db                     = eZDB::instance();
             $db->begin();
-            $db->query( "UPDATE ezcontentobject_tree SET is_invisible=$parentNodeIsVisible WHERE node_id=$nodeID" );
-
-            if ( $recursive )
+            try
             {
-                // update visibility for children of the node
-                if( $parentNodeIsVisible )
-                    eZContentObjectTreeNode::hideSubTree( $node, $modifyRootNode = false );
-                else
-                    eZContentObjectTreeNode::unhideSubTree( $node, $modifyRootNode = false );
+                try
+                {
+                    $db->query( "UPDATE ezcontentobject_tree SET is_invisible=$parentNodeIsVisible WHERE node_id=$nodeID" );
+
+                    if ( $recursive )
+                    {
+                        // update visibility for children of the node
+                        if( $parentNodeIsVisible )
+                            eZContentObjectTreeNode::hideSubTree( $node, $modifyRootNode = false );
+                        else
+                            eZContentObjectTreeNode::unhideSubTree( $node, $modifyRootNode = false );
+                    }
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
             $db->commit();
         }
@@ -6195,6 +8502,18 @@ class eZContentObjectTreeNode extends eZPersistentObject
     static function setVersionByObjectID( $objectID, $newVersion )
     {
         $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            // An UPDATE that matches no row is a no-op, so this must not
+            // upsert: upserting invented a node_id-less document for every
+            // object whose tree row did not exist yet, and one remote id then
+            // matched three documents. The SQL below also updates every node
+            // of the object, not just one of them.
+            $db->mongoUpdateMany( 'ezcontentobject_tree',
+                array( 'contentobject_id' => (int)$objectID ),
+                array( '$set' => array( 'contentobject_version' => (int)$newVersion ) ) );
+            return;
+        }
         $db->query( "UPDATE ezcontentobject_tree SET contentobject_version='$newVersion' WHERE contentobject_id='$objectID'" );
     }
 
@@ -6318,7 +8637,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
             if ( !$pathString )
                 return $falseValue;
 
-            $pathItems = explode( '/', $pathString );
+            $pathItems = explode( '/', (string)$pathString );
             $pathArray = array();
             foreach ( $pathItems as $pathItem )
             {
@@ -6382,7 +8701,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
             elseif ( is_array( $class ) )
             {
                 $classID = $class['id'];
-                $className = $class['name'];
+                $className = $class['name'] ?? '';
             }
             $classList[] = array(
                 'classID' => (int) $classID,
@@ -6462,6 +8781,104 @@ class eZContentObjectTreeNode extends eZPersistentObject
     }
 
     /**
+     * The objects a section assignment at $node changes, by scope (eZSection::SCOPE_*):
+     *  - SCOPE_SUBTREE: the objects whose main location is in the subtree of $node (getObjectIdsInNodeSubTree());
+     *  - SCOPE_OBJECT: the object of $node;
+     *  - SCOPE_INHERITED: as SCOPE_SUBTREE, without the locations below $node whose object is not in $oldSectionID
+     *    (false: the section of the object of $node) and without everything below them.
+     *
+     * @param eZContentObjectTreeNode $node
+     * @param string $scope
+     * @param int|false $oldSectionID
+     * @return int[]|null the object IDs, null when there is none or $scope is not known
+     */
+    static function sectionAssignmentObjectIDs( $node, $scope = eZSection::SCOPE_SUBTREE, $oldSectionID = false )
+    {
+        switch ( $scope )
+        {
+            case eZSection::SCOPE_SUBTREE:
+                return eZContentObjectTreeNode::getObjectIdsInNodeSubTree( $node );
+
+            case eZSection::SCOPE_OBJECT:
+                return array( (int)$node->attribute( 'contentobject_id' ) );
+
+            case eZSection::SCOPE_INHERITED:
+                $db = eZDB::instance();
+                $nodePath = $db->escapeString( $node->attribute( 'path_string' ) );
+                $boundaries = eZContentObjectTreeNode::sectionBoundaryPaths( $node, $oldSectionID );
+                $objectIDArray = array();
+                foreach ( $db->arrayQuery( "SELECT ezcontentobject_tree.path_string, ezcontentobject.id
+                                            FROM ezcontentobject_tree, ezcontentobject
+                                            WHERE ezcontentobject_tree.path_string LIKE '$nodePath%' AND
+                                                  ezcontentobject_tree.contentobject_id=ezcontentobject.id AND
+                                                  ezcontentobject_tree.main_node_id=ezcontentobject_tree.node_id" ) as $row )
+                {
+                    if ( !eZContentObjectTreeNode::pathIsInAny( $row['path_string'], $boundaries ) )
+                        $objectIDArray[] = (int)$row['id'];
+                }
+                return $objectIDArray ? $objectIDArray : null;
+        }
+
+        eZDebug::writeError( "Unknown section assignment scope <" . ( is_scalar( $scope ) ? $scope : gettype( $scope ) ) . ">.", __METHOD__ );
+        return null;
+    }
+
+    /**
+     * The top-most locations below $node whose object is not in $sectionID: where a section assignment with
+     * eZSection::SCOPE_INHERITED stops.
+     *
+     * @param eZContentObjectTreeNode $node
+     * @param int|false $sectionID false: the section of the object of $node
+     * @return array path strings as keys (values true), for pathIsInAny()
+     */
+    static function sectionBoundaryPaths( $node, $sectionID = false )
+    {
+        if ( $sectionID === false )
+        {
+            $object = $node->object();
+            $sectionID = $object ? $object->attribute( 'section_id' ) : 0;
+        }
+        $sectionID = (int)$sectionID;
+        $nodeID = (int)$node->attribute( 'node_id' );
+        $db = eZDB::instance();
+        $nodePath = $db->escapeString( $node->attribute( 'path_string' ) );
+
+        // by depth: a location's parents come before it, so only the top-most of each branch is kept
+        $boundaries = array();
+        foreach ( $db->arrayQuery( "SELECT ezcontentobject_tree.path_string
+                                    FROM ezcontentobject_tree, ezcontentobject
+                                    WHERE ezcontentobject_tree.path_string LIKE '$nodePath%' AND
+                                          ezcontentobject_tree.node_id <> $nodeID AND
+                                          ezcontentobject_tree.contentobject_id=ezcontentobject.id AND
+                                          ezcontentobject.section_id <> $sectionID
+                                    ORDER BY ezcontentobject_tree.depth" ) as $row )
+        {
+            if ( !eZContentObjectTreeNode::pathIsInAny( $row['path_string'], $boundaries ) )
+                $boundaries[$row['path_string']] = true;
+        }
+        return $boundaries;
+    }
+
+    /**
+     * @param string $pathString a location's path string, e.g. "/1/2/42/"
+     * @param array $pathStrings path strings as keys
+     * @return bool true when the location is one of $pathStrings or below one of them
+     */
+    static function pathIsInAny( $pathString, array $pathStrings )
+    {
+        if ( !$pathStrings )
+            return false;
+        $prefix = '/';
+        foreach ( explode( '/', trim( $pathString, '/' ) ) as $id )
+        {
+            $prefix .= $id . '/';
+            if ( isset( $pathStrings[$prefix] ) )
+                return true;
+        }
+        return false;
+    }
+
+    /**
      * @var string|bool The current language for the node
      */
     public $CurrentLanguage = false;
@@ -6488,6 +8905,63 @@ class eZContentObjectTreeNode extends eZPersistentObject
      * @var int|null Whether the node's class is a container (1) or not (0)
      */
     protected $ClassIsContainer = null;
+
+    /**
+     * @var stdClass|null The nodes fetched together with this one (makeObjectsArray()): their ids, paths and
+     *      languages, so that the first url_alias or children_count asked of any of them is read for all of them in
+     *      one go (eZURLAliasML::primePathLists(), one grouped count) instead of one or two queries per node. Plain
+     *      data, no node references.
+     */
+    protected $FetchBatch = null;
+
+    /**
+     * @var int Raised by every change to the tree made through this class (store, move, removal, visibility): the
+     *      children counts a fetch batch read before it are not used any more.
+     */
+    public static $FetchBatchEpoch = 0;
+
+    /**
+     * Reads the URL aliases of the nodes fetched together with this one at once, the first time one of them is asked
+     * for its path; once per batch. The paths land in eZURLAliasML's per-request memo, so pathWithNames() then finds
+     * them there; a node whose language changed in between simply misses the memo and is read as before.
+     */
+    protected function primeURLAliasBatch()
+    {
+        $batch = $this->FetchBatch;
+        if ( $batch === null || $batch->primed )
+            return;
+        $batch->primed = true;
+        if ( count( $batch->lists ) > 1 )
+            eZURLAliasML::primePathLists( $batch->lists );
+    }
+
+    /**
+     * The number of children of this node, read for every node of its fetch batch in one grouped query the first time
+     * one of them is asked (the same conditions as subTreeCount() with Depth 1, each node counted on its own); null
+     * when that is not possible here (no batch, a change to the tree since, a database without the grouped count).
+     *
+     * @param bool $checkPolicies
+     * @return int|string|null
+     */
+    protected function batchedChildrenCount( $checkPolicies )
+    {
+        $batch = $this->FetchBatch;
+        if ( $batch === null || count( $batch->nodeIDs ) < 2 || $batch->epoch !== self::$FetchBatchEpoch )
+            return null;
+        $key = $checkPolicies ? 'policies' : 'all';
+        if ( !array_key_exists( $key, $batch->childCounts ) )
+        {
+            $params = array( 'Depth' => 1, 'DepthOperator' => 'eq', 'GroupByParent' => true );
+            if ( !$checkPolicies )
+                $params['Limitation'] = array();
+            $counts = self::subTreeCountByNodeID( $params, $batch->nodeIDs );
+            $batch->childCounts[$key] = is_array( $counts ) ? $counts : false;
+        }
+        if ( $batch->childCounts[$key] === false )
+            return null;
+        $nodeID = (int)$this->attribute( 'node_id' );
+        return isset( $batch->childCounts[$key][$nodeID] ) ? $batch->childCounts[$key][$nodeID] : 0;
+    }
 }
 
 ?>

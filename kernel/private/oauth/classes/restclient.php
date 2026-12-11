@@ -2,6 +2,7 @@
 /**
  * File containing the ezpRestClient class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -68,6 +69,18 @@ class ezpRestClient
      * @var int
      */
     public $version = null;
+
+    /**
+     * Cached owner for _owner(); false means "not fetched". Not part of getState().
+     * @var eZUser|null|false
+     */
+    private $ownerCache = false;
+
+    /**
+     * owner_id the cached owner was fetched for
+     * @var int|null
+     */
+    private $ownerCacheId = null;
 
     public function getState()
     {
@@ -144,14 +157,17 @@ class ezpRestClient
      */
     protected function _owner()
     {
-        static $owner = false;
-
-        if ( $owner === false )
+        // Cached per instance (and per owner_id), not in a method static: a
+        // method static is shared by every ezpRestClient object and, under a
+        // persistent worker, by every request, so it returned the first
+        // client's owner for all later clients.
+        if ( $this->ownerCache === false || $this->ownerCacheId !== $this->owner_id )
         {
-            $owner = eZUser::fetch( $this->owner_id );
+            $this->ownerCache = eZUser::fetch( $this->owner_id );
+            $this->ownerCacheId = $this->owner_id;
         }
 
-        return $owner;
+        return $this->ownerCache;
     }
 
     public function __isset( $propertyName )
@@ -177,7 +193,7 @@ class ezpRestClient
         if ( $client === false )
             return false;
 
-        if ( $clientSecret !== null && ( $clientSecret !== $client->client_secret ) )
+        if ( $clientSecret !== null && !$client->validateSecret( $clientSecret ) )
             return false;
 
         if ( ( $client->endpoint_uri !== '' ) && ( $endPointUri !== $client->endpoint_uri ) )
@@ -212,7 +228,9 @@ class ezpRestClient
      */
     public function validateSecret( $secret )
     {
-        return $secret === $this->client_secret;
+        // constant time: the comparison must not tell how much of a guessed secret was right
+        return is_string( $secret ) && is_string( $this->client_secret ) && $this->client_secret !== ''
+               && hash_equals( $this->client_secret, $secret );
     }
 
     /**
@@ -247,6 +265,8 @@ class ezpRestClient
         $authorization = new ezpRestAuthorizedClient();
         $authorization->rest_client_id = $this->id;
         $authorization->user_id = $user->attribute( 'contentobject_id' );
+        // when the user authorized the application, shown on its page in the administration
+        $authorization->created = time();
 
         $session = ezcPersistentSessionInstance::get();
         $session->save( $authorization );

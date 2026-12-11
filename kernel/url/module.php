@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -17,7 +18,7 @@ $ViewList['list'] = array(
     'post_action_parameters' => array( 'SetValid' => array( 'URLSelection' => 'URLSelection' ),
                                        'SetInvalid' => array( 'URLSelection' => 'URLSelection' ) ),
     'params' => array( 'ViewMode' ),
-    "unordered_params" => array( "offset" => "Offset" ) );
+    "unordered_params" => array( "offset" => "Offset", "sort" => "Sort", "q" => "Query" ) );
 $ViewList['view'] = array(
     'script' => 'view.php',
     'default_navigation_part' => 'ezsetupnavigationpart',

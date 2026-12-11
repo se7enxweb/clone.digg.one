@@ -1,11 +1,14 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
  */
 
+
+if ( !function_exists( 'checkNodeAssignments' ) ) {
 function checkNodeAssignments( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage, $FromLanguage, &$validation )
 {
     $http = eZHTTPTool::instance();
@@ -58,6 +61,8 @@ function checkNodeAssignments( $module, $class, $object, $version, $contentObjec
                 $isPermitted = true;
                 // Check access
                 $newNode = eZContentObjectTreeNode::fetch( $nodeID );
+                if ( $newNode === null )
+                    continue;
                 $newNodeObject = $newNode->attribute( 'object' );
 
                 $canCreate = $newNodeObject->checkAccess( 'create', $class->attribute( 'id' ), $newNodeObject->attribute( 'contentclass_id' ) ) == 1;
@@ -90,20 +95,32 @@ function checkNodeAssignments( $module, $class, $object, $version, $contentObjec
                     $setMainNode = false;
                     $db = eZDB::instance();
                     $db->begin();
-                    $version->assignToNode(
-                        $nodeID,
-                        $isMain,
-                        0,
-                        $class->attribute( 'sort_field' ),
-                        $class->attribute( 'sort_order' )
-                    );
+                    try
+                    {
+                        $version->assignToNode(
+                            $nodeID,
+                            $isMain,
+                            0,
+                            $class->attribute( 'sort_field' ),
+                            $class->attribute( 'sort_order' )
+                        );
+                    }
+                    catch ( Throwable $e )
+                    {
+                        // nothing of a transaction that failed half way is committed by a later commit()
+                        if ( $db->transactionCounter() > 0 )
+                            $db->rollback();
+                        throw $e;
+                    }
                     $db->commit();
                 }
             }
         }
     }
 }
+}
 
+if ( !function_exists( 'checkNodeMovements' ) ) {
 function checkNodeMovements( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage, $FromLanguage, &$validation )
 {
     $http = eZHTTPTool::instance();
@@ -146,6 +163,8 @@ function checkNodeMovements( $module, $class, $object, $version, $contentObjectA
                     $isPermitted = true;
                     // Check access
                     $newNode = eZContentObjectTreeNode::fetch( $nodeID );
+                    if ( $newNode === null )
+                        continue;
                     $newNodeObject = $newNode->attribute( 'object' );
 
                     $canCreate = $newNodeObject->checkAccess( 'create', $class->attribute( 'id' ), $newNodeObject->attribute( 'contentclass_id' ) ) == 1;
@@ -216,7 +235,9 @@ function checkNodeMovements( $module, $class, $object, $version, $contentObjectA
         }
     }
 }
+}
 
+if ( !function_exists( 'storeNodeAssignments' ) ) {
 function storeNodeAssignments( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage )
 {
     $http = eZHTTPTool::instance();
@@ -381,7 +402,9 @@ function storeNodeAssignments( $module, $class, $object, $version, $contentObjec
     }
     $db->commit();
 }
+}
 
+if ( !function_exists( 'checkNodeActions' ) ) {
 function checkNodeActions( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage, $fromLanguage )
 {
     // If the object has been previously published we do not allow node assignment operations
@@ -482,7 +505,17 @@ function checkNodeActions( $module, $class, $object, $version, $contentObjectAtt
         $nodeID = $http->postVariable( 'RemoveNodeID' );
         $db = eZDB::instance();
         $db->begin();
-        $version->removeAssignment( $nodeID );
+        try
+        {
+            $version->removeAssignment( $nodeID );
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -515,7 +548,17 @@ function checkNodeActions( $module, $class, $object, $version, $contentObjectAtt
                     {
                         $db = eZDB::instance();
                         $db->begin();
-                        $version->removeAssignment( $nodeID );
+                        try
+                        {
+                            $version->removeAssignment( $nodeID );
+                        }
+                        catch ( Throwable $e )
+                        {
+                            // nothing of a transaction that failed half way is committed by a later commit()
+                            if ( $db->transactionCounter() > 0 )
+                                $db->rollback();
+                            throw $e;
+                        }
                         $db->commit();
                     }
                 }
@@ -537,7 +580,17 @@ function checkNodeActions( $module, $class, $object, $version, $contentObjectAtt
                 }
                 $db = eZDB::instance();
                 $db->begin();
-                $version->removeAssignment( $nodeID );
+                try
+                {
+                    $version->removeAssignment( $nodeID );
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
                 $db->commit();
             }
         }
@@ -582,12 +635,22 @@ function checkNodeActions( $module, $class, $object, $version, $contentObjectAtt
             {
                 $db = eZDB::instance();
                 $db->begin();
-                foreach ( $assignments as $assignment )
+                try
                 {
-                    if ( $assignment->attribute( 'op_code' ) == eZNodeAssignment::OP_CODE_CREATE )
+                    foreach ( $assignments as $assignment )
                     {
-                        $assignment->purge();
+                        if ( $assignment->attribute( 'op_code' ) == eZNodeAssignment::OP_CODE_CREATE )
+                        {
+                            $assignment->purge();
+                        }
                     }
+                }
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
                 }
                 $db->commit();
             }
@@ -611,15 +674,25 @@ function checkNodeActions( $module, $class, $object, $version, $contentObjectAtt
                 $mainNodeChanged = false;
                 $db = eZDB::instance();
                 $db->begin();
-                foreach ( $assignments as $assignment )
+                try
                 {
-                    $assignmentID = $assignment->attribute( 'id' );
-                    if ( $assignment->attribute( 'is_main' ) )
-                        $mainNodeChanged = true;
-                    eZNodeAssignment::removeByID( $assignmentID );
+                    foreach ( $assignments as $assignment )
+                    {
+                        $assignmentID = $assignment->attribute( 'id' );
+                        if ( $assignment->attribute( 'is_main' ) )
+                            $mainNodeChanged = true;
+                        eZNodeAssignment::removeByID( $assignmentID );
+                    }
+                    if ( $mainNodeChanged )
+                        eZNodeAssignment::setNewMainAssignment( $objectID, $versionInt );
                 }
-                if ( $mainNodeChanged )
-                    eZNodeAssignment::setNewMainAssignment( $objectID, $versionInt );
+                catch ( Throwable $e )
+                {
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
+                }
                 $db->commit();
                 unset( $mainNodeChanged );
             }
@@ -690,7 +763,9 @@ function checkNodeActions( $module, $class, $object, $version, $contentObjectAtt
         }
     }
 }
+}
 
+if ( !function_exists( 'handleNodeTemplate' ) ) {
 function handleNodeTemplate( $module, $class, $object, $version, $contentObjectAttributes, $editVersion, $editLanguage, $tpl )
 {
     // When the object has been published we will use the nodes as
@@ -755,41 +830,51 @@ function handleNodeTemplate( $module, $class, $object, $version, $contentObjectA
 
     $db = eZDB::instance();
     $db->begin();
-    foreach ( $assignedNodeArray as $assignedNodeKey => $assignedNode )
+    try
     {
-        $node = $assignedNode->getParentNode();
-        if ( $node !== null )
+        foreach ( $assignedNodeArray as $assignedNodeKey => $assignedNode )
         {
-            $remoteID = $assignedNode->attribute( 'remote_id' );
-            if ( $remoteID > 0 )
+            $node = $assignedNode->getParentNode();
+            if ( $node !== null )
             {
-                if ( isset( $remoteMap[$remoteID] ) )
+                $remoteID = $assignedNode->attribute( 'remote_id' );
+                if ( $remoteID > 0 )
                 {
-                    if ( is_array( $remoteMap[$remoteID] ) )
+                    if ( isset( $remoteMap[$remoteID] ) )
                     {
-                        $remoteMap[$remoteID][] = $assignedNode;
+                        if ( is_array( $remoteMap[$remoteID] ) )
+                        {
+                            $remoteMap[$remoteID][] = $assignedNode;
+                        }
+                        else
+                        {
+                            $currentRemote = $remoteMap[$remoteID];
+                            unset( $remoteMap[$remoteID] );
+                            $remoteMap[$remoteID] = array();
+                            $remoteMap[$remoteID][] = $currentRemote;
+                            $remoteMap[$remoteID][] = $assignedNode;
+                        }
                     }
                     else
                     {
-                        $currentRemote = $remoteMap[$remoteID];
-                        unset( $remoteMap[$remoteID] );
-                        $remoteMap[$remoteID] = array();
-                        $remoteMap[$remoteID][] = $currentRemote;
-                        $remoteMap[$remoteID][] = $assignedNode;
+                        $remoteMap[$remoteID] = $assignedNode;
                     }
                 }
-                else
-                {
-                    $remoteMap[$remoteID] = $assignedNode;
-                }
+            }
+            else
+            {
+                $assignedNode->purge();
+                if( isset( $assignedNodeArray[$assignedNodeKey] ) )
+                    unset( $assignedNodeArray[$assignedNodeKey] );
             }
         }
-        else
-        {
-            $assignedNode->purge();
-            if( isset( $assignedNodeArray[$assignedNodeKey] ) )
-                unset( $assignedNodeArray[$assignedNodeKey] );
-        }
+    }
+    catch ( Throwable $e )
+    {
+        // nothing of a transaction that failed half way is committed by a later commit()
+        if ( $db->transactionCounter() > 0 )
+            $db->rollback();
+        throw $e;
     }
     $db->commit();
     eZDebugSetting::writeDebug( 'kernel-content-edit', $assignedNodeArray, "assigned nodes array" );
@@ -805,7 +890,9 @@ function handleNodeTemplate( $module, $class, $object, $version, $contentObjectA
     $tpl->setVariable( 'published_node_array', $publishedNodeArray );
     $tpl->setVariable( 'main_node_id', $mainParentNodeID );
 }
+}
 
+if ( !function_exists( 'initializeNodeEdit' ) ) {
 function initializeNodeEdit( $module )
 {
     $module->addHook( 'post_fetch', 'checkNodeAssignments' );
@@ -814,5 +901,12 @@ function initializeNodeEdit( $module )
     $module->addHook( 'action_check', 'checkNodeActions' );
     $module->addHook( 'pre_template', 'handleNodeTemplate' );
 }
+}
+
+
+
+
+
+
 
 ?>

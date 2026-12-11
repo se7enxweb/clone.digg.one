@@ -5,40 +5,40 @@
     <name>design/admin/content/browse</name>
     <message>
         <source>Bookmarks</source>
-        <translation type="unfinished"></translation>
+        <translation>Lesezeichen</translation>
     </message>
 </context>
 <context>
     <name>design/admin/content/edit</name>
     <message>
         <source>Name</source>
-        <translation type="unfinished">Name</translation>
+        <translation>Name</translation>
     </message>
     <message>
         <source>File type</source>
-        <translation type="unfinished"></translation>
+        <translation>Dateityp</translation>
     </message>
     <message>
         <source>Size</source>
-        <translation type="unfinished">Größe</translation>
+        <translation>Größe</translation>
     </message>
     <message>
         <source>Type</source>
-        <translation type="unfinished">Art</translation>
+        <translation>Art</translation>
     </message>
 </context>
 <context>
     <name>design/admin/content/search</name>
     <message>
         <source>Search</source>
-        <translation type="unfinished"></translation>
+        <translation>Suchen</translation>
     </message>
 </context>
 <context>
     <name>design/admin/content/upload</name>
     <message>
         <source>Upload</source>
-        <translation type="unfinished"></translation>
+        <translation>Hochladen</translation>
     </message>
 </context>
 <context>
@@ -56,40 +56,164 @@
     <name>design/standard/content/edit</name>
     <message>
         <source>Send for publishing</source>
-        <translation type="unfinished"></translation>
+        <translation>Zur Veröffentlichung schicken</translation>
     </message>
     <message>
         <source>Store draft</source>
-        <translation type="unfinished"></translation>
+        <translation>Entwurf speichern</translation>
     </message>
     <message>
         <source>Discard</source>
-        <translation type="unfinished"></translation>
+        <translation>Verwerfen</translation>
     </message>
 </context>
 <context>
     <name>design/standard/content/search</name>
     <message>
         <source>No results were found when searching for &amp;quot;%1&amp;quot;</source>
-        <translation type="unfinished"></translation>
+        <translation>Die Suche nach &amp;quot;%1&amp;quot; ergab keine Treffer</translation>
     </message>
 </context>
 <context>
     <name>design/standard/content/view</name>
     <message>
         <source>You have no bookmarks</source>
-        <translation type="unfinished"></translation>
+        <translation>Sie haben keine Lesezeichen</translation>
     </message>
 </context>
 <context>
     <name>design/standard/error/kernel</name>
     <message>
         <source>Your current user does not have the proper privileges to access this page.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ihr aktueller Benutzer hat nicht die richtigen Rechte, diese Seite zu betreten.</translation>
     </message>
 </context>
 <context>
     <name>design/standard/ezoe</name>
+    <message>
+        <source>Custom tag controls</source>
+        <translation>Steuerung des benutzerdefinierten Tags</translation>
+    </message>
+    <message>
+        <source>Move the custom tag up</source>
+        <translation>Benutzerdefiniertes Tag nach oben verschieben</translation>
+    </message>
+    <message>
+        <source>Move the custom tag down</source>
+        <translation>Benutzerdefiniertes Tag nach unten verschieben</translation>
+    </message>
+    <message>
+        <source>Edit the custom tag</source>
+        <translation>Benutzerdefiniertes Tag bearbeiten</translation>
+    </message>
+    <message>
+        <source>Remove the custom tag</source>
+        <translation>Benutzerdefiniertes Tag entfernen</translation>
+    </message>
+    <message>
+        <source>Example</source>
+        <translation>Beispiel</translation>
+    </message>
+    <message>
+        <source>Example of the tag %tag_name</source>
+        <translation>Beispiel für das Tag %tag_name</translation>
+    </message>
+    <message>
+        <source>TinyMCE 3</source>
+        <translation>TinyMCE 3</translation>
+    </message>
+    <message>
+        <source>TinyMCE 8</source>
+        <translation>TinyMCE 8</translation>
+    </message>
+    <message>
+        <source>Switch to the editor %engine</source>
+        <translation>Zum Editor %engine wechseln</translation>
+    </message>
+    <message>
+        <source>This file type is not accepted by the editor: %file</source>
+        <translation>Dieser Dateityp wird vom Editor nicht akzeptiert: %file</translation>
+    </message>
+    <message>
+        <source>Online editor</source>
+        <translation>Online-Editor</translation>
+    </message>
+    <message>
+        <source>The editor of your user was saved.</source>
+        <translation>Der Editor Ihres Benutzers wurde gespeichert.</translation>
+    </message>
+    <message>
+        <source>This editor is not available.</source>
+        <translation>Dieser Editor ist nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Editor for text fields</source>
+        <translation>Editor für Textfelder</translation>
+    </message>
+    <message>
+        <source>Default of this site (%engine)</source>
+        <translation>Voreinstellung dieser Website (%engine)</translation>
+    </message>
+    <message>
+        <source>In use now: %engine. Saved only for your user, the text of your content is the same with every editor.</source>
+        <translation>Aktuell verwendet: %engine. Die Auswahl gilt nur für Ihren Benutzer, der Text Ihrer Inhalte ist mit jedem Editor derselbe.</translation>
+    </message>
+    <message>
+        <source>This site uses %engine for every editor; a choice of your own does not apply here.</source>
+        <translation>Diese Seite verwendet %engine für alle Redakteure; eine eigene Wahl gilt hier nicht.</translation>
+    </message>
+    <message>
+        <source>Editor engines</source>
+        <translation>Editoren</translation>
+    </message>
+    <message>
+        <source>Editor</source>
+        <translation>Editor</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Available</source>
+        <translation>Verfügbar</translation>
+    </message>
+    <message>
+        <source>Available, in use now</source>
+        <translation>Verfügbar, aktuell verwendet</translation>
+    </message>
+    <message>
+        <source>Not available: its files are missing</source>
+        <translation>Nicht verfügbar: seine Dateien fehlen</translation>
+    </message>
+    <message>
+        <source>Cannot be used: %reason</source>
+        <translation>Nicht verwendbar: %reason</translation>
+    </message>
+    <message>
+        <source>The edit form also has a button to switch to each of the other available editors.</source>
+        <translation>Das Bearbeitungsformular hat außerdem für jeden anderen verfügbaren Editor eine Schaltfläche zum Wechseln.</translation>
+    </message>
+    <message>
+        <source>The Online Editor on TinyMCE 3.5, the editor of every installation.</source>
+        <translation>Der Online Editor auf TinyMCE 3.5, der Editor jeder Installation.</translation>
+    </message>
+    <message>
+        <source>The Online Editor on TinyMCE 8 (GPL), with the dialogs of the Online Editor.</source>
+        <translation>Der Online Editor auf TinyMCE 8 (GPL), mit den Dialogen des Online Editors.</translation>
+    </message>
+    <message>
+        <source>Switch to the new editor (TinyMCE 8)</source>
+        <translation>Zum neuen Editor wechseln (TinyMCE 8)</translation>
+    </message>
+    <message>
+        <source>Switch to the previous editor (TinyMCE 3)</source>
+        <translation>Zum bisherigen Editor wechseln (TinyMCE 3)</translation>
+    </message>
+    <message>
+        <source>The text is kept, the choice is saved for your user.</source>
+        <translation>Der Text bleibt erhalten, die Auswahl wird für Ihren Benutzer gespeichert.</translation>
+    </message>
     <message>
         <source>Do you want to use the WYSIWYG mode for this textarea?</source>
         <translation type="unfinished">Wollen Sie den WSIWYG-Modus für diesen Textbereich nutzen?</translation>
@@ -802,7 +926,7 @@ Benötigen Sie hierzu weitere Informationen?</translation>
     </message>
     <message>
         <source>Alternative text</source>
-        <translation type="unfinished"></translation>
+        <translation>Alternativtext</translation>
     </message>
     <message>
         <source>Description</source>
@@ -838,299 +962,443 @@ Benötigen Sie hierzu weitere Informationen?</translation>
     </message>
     <message>
         <source>this</source>
-        <translation type="unfinished"></translation>
+        <translation>diese</translation>
     </message>
     <message>
         <source>Top</source>
-        <translation type="unfinished"></translation>
+        <translation>Oben</translation>
     </message>
     <message>
         <source>Bottom</source>
-        <translation type="unfinished"></translation>
+        <translation>Unten</translation>
     </message>
     <message>
         <source>List of possible link types. Link types that use the &apos;://&apos; format are technically called protocols.</source>
-        <translation type="unfinished"></translation>
+        <translation>Liste der möglichen Linktypen. Linktypen im Format „://“ heißen technisch Protokolle.</translation>
     </message>
     <message>
         <source>eznode</source>
-        <translation type="unfinished"></translation>
+        <translation>eznode</translation>
     </message>
     <message>
         <source>ezobject</source>
-        <translation type="unfinished"></translation>
+        <translation>ezobject</translation>
     </message>
     <message>
         <source>Ftp</source>
-        <translation type="unfinished"></translation>
+        <translation>FTP</translation>
     </message>
     <message>
         <source>Http</source>
-        <translation type="unfinished"></translation>
+        <translation>HTTP</translation>
     </message>
     <message>
         <source>Https</source>
-        <translation type="unfinished"></translation>
+        <translation>HTTPS</translation>
     </message>
     <message>
         <source>Mail</source>
-        <translation type="unfinished"></translation>
+        <translation>E-Mail</translation>
     </message>
     <message>
         <source>Anchor</source>
-        <translation type="unfinished"></translation>
+        <translation>Anker</translation>
     </message>
     <message>
         <source>Other</source>
-        <translation type="unfinished"></translation>
+        <translation>Andere</translation>
     </message>
     <message>
         <source>Id not valid!</source>
-        <translation type="unfinished"></translation>
+        <translation>Ungültige ID!</translation>
     </message>
     <message>
         <source>The url the link points to, starts with link type (like http://).</source>
-        <translation type="unfinished"></translation>
+        <translation>Die URL, auf die der Link zeigt, beginnt mit dem Linktyp (zum Beispiel http://).</translation>
     </message>
     <message>
         <source>Class are often used to give different design or appearance, either by using a different template, style or both.</source>
-        <translation type="unfinished"></translation>
+        <translation>Klassen geben oft ein anderes Design oder Aussehen, entweder durch ein anderes Template, einen anderen Stil oder beides.</translation>
     </message>
     <message>
         <source>Lets you specify the target window for the link, if any.</source>
-        <translation type="unfinished"></translation>
+        <translation>Legt gegebenenfalls das Zielfenster des Links fest.</translation>
     </message>
     <message>
         <source>The title on the (x)html tag, used by screen readers, and to give better explanation like this one.</source>
-        <translation type="unfinished"></translation>
+        <translation>Der Titel des (X)HTML-Tags, wird von Bildschirmlesern genutzt und gibt eine Erklärung wie diese.</translation>
     </message>
     <message>
         <source>To set the width of the tag, either as percentage by appending % or as pixel size by just using a number.</source>
-        <translation type="unfinished"></translation>
+        <translation>Legt die Breite des Tags fest, entweder in Prozent mit angehängtem % oder in Pixeln durch eine einfache Zahl.</translation>
     </message>
     <message>
         <source>The unique identifier used for the element in the (x)html output, used by style sheets and/or anchors.</source>
-        <translation type="unfinished"></translation>
+        <translation>Der eindeutige Bezeichner des Elements in der (X)HTML-Ausgabe, genutzt von Stylesheets und/oder Ankern.</translation>
     </message>
     <message>
         <source>New %tag_name tag</source>
-        <translation type="unfinished"></translation>
+        <translation>Neues Tag %tag_name</translation>
     </message>
     <message>
         <source>Edit %tag_name tag</source>
-        <translation type="unfinished"></translation>
+        <translation>Tag %tag_name bearbeiten</translation>
     </message>
     <message>
         <source>Object</source>
-        <translation type="unfinished"></translation>
+        <translation>Objekt</translation>
     </message>
     <message>
         <source>Node</source>
-        <translation type="unfinished"></translation>
+        <translation>Knoten</translation>
     </message>
     <message>
         <source>Relation</source>
-        <translation type="unfinished"></translation>
+        <translation>Relation</translation>
     </message>
     <message>
         <source>Switch embed file</source>
-        <translation type="unfinished"></translation>
+        <translation>Eingebettete Datei wechseln</translation>
     </message>
     <message>
         <source>Edit file</source>
-        <translation type="unfinished"></translation>
+        <translation>Datei bearbeiten</translation>
     </message>
     <message>
         <source>Edit image</source>
-        <translation type="unfinished"></translation>
+        <translation>Bild bearbeiten</translation>
     </message>
     <message>
         <source>Edit object</source>
-        <translation type="unfinished"></translation>
+        <translation>Objekt bearbeiten</translation>
     </message>
     <message>
         <source>[default]</source>
-        <translation type="unfinished"></translation>
+        <translation>[Standard]</translation>
     </message>
     <message>
         <source>New window (_blank)</source>
-        <translation type="unfinished"></translation>
+        <translation>Neues Fenster (_blank)</translation>
     </message>
     <message>
         <source>Table cell</source>
-        <translation type="unfinished"></translation>
+        <translation>Tabellenzelle</translation>
     </message>
     <message>
         <source>Table header</source>
-        <translation type="unfinished"></translation>
+        <translation>Tabellenkopf</translation>
     </message>
     <message>
         <source>Upload new File</source>
-        <translation type="unfinished"></translation>
+        <translation>Neue Datei hochladen</translation>
     </message>
     <message>
         <source>There are no related files.</source>
-        <translation type="unfinished"></translation>
+        <translation>Es gibt keine verknüpften Dateien.</translation>
     </message>
     <message>
         <source>Upload new Image</source>
-        <translation type="unfinished"></translation>
+        <translation>Neues Bild hochladen</translation>
     </message>
     <message>
         <source>Tags</source>
-        <translation type="unfinished"></translation>
+        <translation>Tags</translation>
     </message>
     <message>
         <source>There are no related images.</source>
-        <translation type="unfinished"></translation>
+        <translation>Es gibt keine verknüpften Bilder.</translation>
     </message>
     <message>
         <source>Upload new Object</source>
-        <translation type="unfinished"></translation>
+        <translation>Neues Objekt hochladen</translation>
     </message>
     <message>
         <source>Run spell checking</source>
-        <translation type="unfinished"></translation>
+        <translation>Rechtschreibprüfung ausführen</translation>
     </message>
     <message>
         <source>ieSpell not detected. Do you want to install it now?</source>
-        <translation type="unfinished"></translation>
+        <translation>ieSpell wurde nicht gefunden. Möchten Sie es jetzt installieren?</translation>
     </message>
     <message>
         <source>Horizontale rule</source>
-        <translation type="unfinished"></translation>
+        <translation>Horizontale Linie</translation>
     </message>
     <message>
         <source>Emotions</source>
-        <translation type="unfinished"></translation>
+        <translation>Emoticons</translation>
     </message>
     <message>
         <source>Insert emotion</source>
-        <translation type="unfinished"></translation>
+        <translation>Emoticon einfügen</translation>
     </message>
     <message>
         <source>Cool</source>
-        <translation type="unfinished"></translation>
+        <translation>Cool</translation>
     </message>
     <message>
         <source>Cry</source>
-        <translation type="unfinished"></translation>
+        <translation>Weinen</translation>
     </message>
     <message>
         <source>Embarassed</source>
-        <translation type="unfinished"></translation>
+        <translation>Verlegen</translation>
     </message>
     <message>
         <source>Foot in mouth</source>
-        <translation type="unfinished"></translation>
+        <translation>Fettnäpfchen</translation>
     </message>
     <message>
         <source>Frown</source>
-        <translation type="unfinished"></translation>
+        <translation>Stirnrunzeln</translation>
     </message>
     <message>
         <source>Innocent</source>
-        <translation type="unfinished"></translation>
+        <translation>Unschuldig</translation>
     </message>
     <message>
         <source>Kiss</source>
-        <translation type="unfinished"></translation>
+        <translation>Kuss</translation>
     </message>
     <message>
         <source>Laughing</source>
-        <translation type="unfinished"></translation>
+        <translation>Lachen</translation>
     </message>
     <message>
         <source>Money mouth</source>
-        <translation type="unfinished"></translation>
+        <translation>Geldgierig</translation>
     </message>
     <message>
         <source>Sealed</source>
-        <translation type="unfinished"></translation>
+        <translation>Verschwiegen</translation>
     </message>
     <message>
         <source>Smile</source>
-        <translation type="unfinished"></translation>
+        <translation>Lächeln</translation>
     </message>
     <message>
         <source>Surprised</source>
-        <translation type="unfinished"></translation>
+        <translation>Überrascht</translation>
     </message>
     <message>
         <source>Tongue out</source>
-        <translation type="unfinished"></translation>
+        <translation>Zunge rausstrecken</translation>
     </message>
     <message>
         <source>Undecided</source>
-        <translation type="unfinished"></translation>
+        <translation>Unentschlossen</translation>
     </message>
     <message>
         <source>Wink</source>
-        <translation type="unfinished"></translation>
+        <translation>Zwinkern</translation>
     </message>
     <message>
         <source>Yell</source>
-        <translation type="unfinished"></translation>
+        <translation>Schreien</translation>
     </message>
     <message>
         <source>Paste is now in plain text mode. Click again to toggle back to regular paste mode. After you paste something you will be returned to regular paste mode.</source>
-        <translation type="unfinished"></translation>
+        <translation>Einfügen erfolgt jetzt als reiner Text. Klicken Sie erneut, um zum normalen Einfügen zurückzukehren. Nach dem Einfügen wird automatisch wieder normal eingefügt.</translation>
     </message>
     <message>
         <source>Paste is now in plain text mode. Click again to toggle back to regular paste mode.</source>
-        <translation type="unfinished"></translation>
+        <translation>Einfügen erfolgt jetzt als reiner Text. Klicken Sie erneut, um zum normalen Einfügen zurückzukehren.</translation>
     </message>
     <message>
         <source>Toggle spellchecker</source>
-        <translation type="unfinished"></translation>
+        <translation>Rechtschreibprüfung ein-/ausschalten</translation>
     </message>
     <message>
         <source>Spellchecker settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Einstellungen der Rechtschreibprüfung</translation>
     </message>
     <message>
         <source>Ignore word</source>
-        <translation type="unfinished"></translation>
+        <translation>Wort ignorieren</translation>
     </message>
     <message>
         <source>Ignore all</source>
-        <translation type="unfinished"></translation>
+        <translation>Alle ignorieren</translation>
     </message>
     <message>
         <source>Languages</source>
-        <translation type="unfinished"></translation>
+        <translation>Sprachen</translation>
     </message>
     <message>
         <source>Please wait...</source>
-        <translation type="unfinished"></translation>
+        <translation>Bitte warten...</translation>
     </message>
     <message>
         <source>Suggestions</source>
-        <translation type="unfinished"></translation>
+        <translation>Vorschläge</translation>
     </message>
     <message>
         <source>No suggestions</source>
-        <translation type="unfinished"></translation>
+        <translation>Keine Vorschläge</translation>
     </message>
     <message>
         <source>No misspellings found.</source>
-        <translation type="unfinished"></translation>
+        <translation>Keine Rechtschreibfehler gefunden.</translation>
     </message>
     <message>
         <source>Definition term</source>
-        <translation type="unfinished"></translation>
+        <translation>Definitionsbegriff</translation>
     </message>
     <message>
         <source>Insert/edit file</source>
-        <translation type="unfinished"></translation>
+        <translation>Datei einfügen/bearbeiten</translation>
     </message>
     <message>
         <source>Insert horizontal ruler</source>
-        <translation type="unfinished"></translation>
+        <translation>Horizontale Linie einfügen</translation>
     </message>
     <message>
         <source>Use left and right arrows to navigate.</source>
-        <translation type="unfinished"></translation>
+        <translation>Mit den Pfeiltasten links und rechts navigieren.</translation>
+    </message>
+    <message>
+        <source>Go back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>keine</translation>
+    </message>
+    <message>
+        <source>hidden</source>
+        <translation>versteckt</translation>
+    </message>
+    <message>
+        <source>dotted</source>
+        <translation>gepunktet</translation>
+    </message>
+    <message>
+        <source>dashed</source>
+        <translation>gestrichelt</translation>
+    </message>
+    <message>
+        <source>solid</source>
+        <translation>durchgezogen</translation>
+    </message>
+    <message>
+        <source>double</source>
+        <translation>doppelt</translation>
+    </message>
+    <message>
+        <source>groove</source>
+        <translation>eingekerbt</translation>
+    </message>
+    <message>
+        <source>ridge</source>
+        <translation>erhaben</translation>
+    </message>
+    <message>
+        <source>inset</source>
+        <translation>eingelassen</translation>
+    </message>
+    <message>
+        <source>outset</source>
+        <translation>hervorstehend</translation>
+    </message>
+    <message>
+        <source>Size inputs for all 4 edges</source>
+        <translation>Größenangaben für alle 4 Seiten</translation>
+    </message>
+    <message>
+        <source>Tel</source>
+        <translation>Tel.</translation>
+    </message>
+    <message>
+        <source>Click to select table size</source>
+        <translation>Klicken, um die Tabellengröße zu wählen</translation>
+    </message>
+    <message>
+        <source>The address is not a valid http or https URL.</source>
+        <translation>Die Adresse ist keine gültige http- oder https-URL.</translation>
+    </message>
+    <message>
+        <source>Only http and https addresses can be fetched.</source>
+        <translation>Es können nur http- und https-Adressen abgerufen werden.</translation>
+    </message>
+    <message>
+        <source>Addresses with a user name or password are not accepted.</source>
+        <translation>Adressen mit Benutzername oder Passwort werden nicht akzeptiert.</translation>
+    </message>
+    <message>
+        <source>The address points to a host that is not reachable from the server for this purpose.</source>
+        <translation>Die Adresse verweist auf einen Rechner, der vom Server für diesen Zweck nicht abgerufen werden darf.</translation>
+    </message>
+    <message>
+        <source>The host name %host could not be resolved.</source>
+        <translation>Der Rechnername %host konnte nicht aufgelöst werden.</translation>
+    </message>
+    <message>
+        <source>The address redirects too often.</source>
+        <translation>Die Adresse leitet zu oft weiter.</translation>
+    </message>
+    <message>
+        <source>The server answered with the status %status, no file was fetched.</source>
+        <translation>Der Server antwortete mit dem Status %status, es wurde keine Datei abgerufen.</translation>
+    </message>
+    <message>
+        <source>The server sent an empty file.</source>
+        <translation>Der Server hat eine leere Datei geliefert.</translation>
+    </message>
+    <message>
+        <source>The content of the file is not of the type its name says: %file</source>
+        <translation>Der Inhalt der Datei entspricht nicht dem Typ, den ihr Name angibt: %file</translation>
+    </message>
+    <message>
+        <source>The file could not be fetched.</source>
+        <translation>Die Datei konnte nicht abgerufen werden.</translation>
+    </message>
+    <message>
+        <source>Upload from a URL is switched off.</source>
+        <translation>Das Hochladen von einer URL ist ausgeschaltet.</translation>
+    </message>
+    <message>
+        <source>The file is larger than the allowed %size.</source>
+        <translation>Die Datei ist größer als die erlaubten %size.</translation>
+    </message>
+    <message>
+        <source>The server did not answer in time.</source>
+        <translation>Der Server hat nicht rechtzeitig geantwortet.</translation>
+    </message>
+    <message>
+        <source>Source</source>
+        <translation>Quelle</translation>
+    </message>
+    <message>
+        <source>From your computer</source>
+        <translation>Von Ihrem Computer</translation>
+    </message>
+    <message>
+        <source>From a URL</source>
+        <translation>Von einer URL</translation>
+    </message>
+    <message>
+        <source>Address of the file (URL)</source>
+        <translation>Adresse der Datei (URL)</translation>
+    </message>
+    <message>
+        <source>The server fetches the file from this address.</source>
+        <translation>Der Server lädt die Datei von dieser Adresse.</translation>
+    </message>
+    <message>
+        <source>Upload from URL</source>
+        <translation>Von URL hochladen</translation>
+    </message>
+    <message>
+        <source>Please enter the address of a file.</source>
+        <translation>Bitte die Adresse einer Datei eingeben.</translation>
+    </message>
+    <message>
+        <source>Please enter a valid http or https address without user name and password.</source>
+        <translation>Bitte eine gültige http- oder https-Adresse ohne Benutzername und Passwort eingeben.</translation>
+    </message>
+    <message>
+        <source>required</source>
+        <translation>erforderlich</translation>
     </message>
 </context>
 <context>
@@ -1153,7 +1421,39 @@ Benötigen Sie hierzu weitere Informationen?</translation>
     </message>
     <message>
         <source>Some objects used in embed(-inline) tags have been deleted and are no longer available.</source>
-        <translation type="unfinished"></translation>
+        <translation>Einige in embed(-inline)-Tags verwendete Objekte wurden gelöscht und sind nicht mehr verfügbar.</translation>
+    </message>
+    <message>
+        <source>Invalid link: &quot;%1&quot;. Target object does not exist.</source>
+        <translation>Ungültiger Link: „%1“. Das Zielobjekt existiert nicht.</translation>
+    </message>
+    <message>
+        <source>Invalid link: &quot;%1&quot;. Target node does not exist.</source>
+        <translation>Ungültiger Link: „%1“. Der Zielknoten existiert nicht.</translation>
+    </message>
+    <message>
+        <source>The link &quot;%1&quot; cannot be saved: its target (%2) no longer exists, not even in the trash. Remove the link or choose a new target.</source>
+        <translation>Der Link „%1“ kann nicht gespeichert werden: Sein Ziel (%2) existiert nicht mehr, auch nicht im Papierkorb. Entfernen Sie den Link oder wählen Sie ein neues Ziel.</translation>
+    </message>
+    <message>
+        <source>The link &quot;%1&quot; cannot be saved: its target (%2) is in the trash. Remove the link or choose a new target.</source>
+        <translation>Der Link „%1“ kann nicht gespeichert werden: Sein Ziel (%2) liegt im Papierkorb. Entfernen Sie den Link oder wählen Sie ein neues Ziel.</translation>
+    </message>
+    <message>
+        <source>The link &quot;%1&quot; cannot be saved: its target &quot;%2&quot; (%3), located at %4, was moved to the trash on %6. Remove the link or choose a new target. (Link: %5)</source>
+        <translation>Der Link „%1“ kann nicht gespeichert werden: Sein Ziel „%2“ (%3) unter %4 wurde am %6 in den Papierkorb gelegt. Entfernen Sie den Link oder wählen Sie ein neues Ziel. (Link: %5)</translation>
+    </message>
+    <message>
+        <source>The link &quot;%1&quot; cannot be saved: its target &quot;%2&quot; (%3), located at %4, was moved to the trash. Remove the link or choose a new target. (Link: %5)</source>
+        <translation>Der Link „%1“ kann nicht gespeichert werden: Sein Ziel „%2“ (%3) unter %4 wurde in den Papierkorb gelegt. Entfernen Sie den Link oder wählen Sie ein neues Ziel. (Link: %5)</translation>
+    </message>
+    <message>
+        <source>Restoring the target from the trash does not repair the link, because the restored object gets a new location: set the link again afterwards, or link to the object instead of its location.</source>
+        <translation>Wiederherstellen aus dem Papierkorb repariert den Link nicht, weil das wiederhergestellte Objekt einen neuen Ort bekommt: Setzen Sie den Link danach neu oder verlinken Sie auf das Objekt statt auf seinen Ort.</translation>
+    </message>
+    <message>
+        <source>Using scripts in links is not allowed, '%1' has been removed</source>
+        <translation>Skripte in Links sind nicht erlaubt, „%1“ wurde entfernt</translation>
     </message>
 </context>
 <context>
@@ -1164,11 +1464,11 @@ Benötigen Sie hierzu weitere Informationen?</translation>
     </message>
     <message>
         <source>Make the selected text &lt;b&gt;bold&lt;/b&gt;. If the selected text is &lt;b&gt;bold&lt;/b&gt; already, this button will remove the formating.</source>
-        <translation>Ausgewählten Text fett darstellen. Wenn der ausgewählte Text bereits fett ist, wird die Formatierung zurückgesetzt.</translation>
+        <translation>Ausgewählten Text &lt;b&gt;fett&lt;/b&gt; darstellen. Wenn der ausgewählte Text bereits &lt;b&gt;fett&lt;/b&gt; ist, wird die Formatierung zurückgesetzt.</translation>
     </message>
     <message>
         <source>Make the selected text &lt;i&gt;italic&lt;/i&gt;. If the selected text is &lt;i&gt;italic&lt;/i&gt; already, this button will remove the formating.</source>
-        <translation>Ausgewählten Text kursiv darstellen. Wenn der ausgewählte Text bereits kursiv ist, wird die Formatierung zurückgesetzt.</translation>
+        <translation>Ausgewählten Text &lt;i&gt;kursiv&lt;/i&gt; darstellen. Wenn der ausgewählte Text bereits &lt;i&gt;kursiv&lt;/i&gt; ist, wird die Formatierung zurückgesetzt.</translation>
     </message>
     <message>
         <source>Make the selected text &lt;u&gt;underline&lt;/u&gt;. This button is only enabled if you have a custom tag named underline, template code to handle underline custom tags is not included in Online Editor.</source>
@@ -1292,7 +1592,7 @@ Benötigen Sie hierzu weitere Informationen?</translation>
     </message>
     <message>
         <source>Tips &amp;amp; Tricks</source>
-        <translation>Tipps &amp; Tricks</translation>
+        <translation>Tipps &amp;amp; Tricks</translation>
     </message>
     <message>
         <source>You can adjust the height of the editor by draging the bottom right corner of the editor.</source>
@@ -1320,74 +1620,74 @@ Benötigen Sie hierzu weitere Informationen?</translation>
     </message>
     <message>
         <source>You can find more documentation in the doc folder of this extension and online on %link.</source>
-        <translation>Weitere Dokumentationen finden Sie im doc-Ordner dieser Erweiterung sowie online unter %link.</translation>
+        <translation>Weitere Dokumentationen finden Sie im doc-Ordner dieser Extension sowie online unter %link.</translation>
     </message>
     <message>
         <source>Toggle &lt;u&gt;underline&lt;/u&gt; style on the selected text. This button is only enabled if you have a custom tag named underline.</source>
-        <translation type="unfinished"></translation>
+        <translation>Schaltet &lt;u&gt;Unterstreichen&lt;/u&gt; für den markierten Text um. Diese Schaltfläche ist nur aktiv, wenn es ein benutzerdefiniertes Tag namens underline gibt.</translation>
     </message>
     <message>
         <source>Toggle &lt;sub&gt;subscript&lt;/sub&gt; style on the selected text. This button is only enabled if you have a custom tag named subscript, template code to handle subscript custom tags is not included in Online Editor.</source>
-        <translation type="unfinished"></translation>
+        <translation>Schaltet &lt;sub&gt;Tiefstellung&lt;/sub&gt; für den markierten Text um. Diese Schaltfläche ist nur aktiv, wenn es ein benutzerdefiniertes Tag namens subscript gibt; Template-Code für subscript-Tags ist im Online Editor nicht enthalten.</translation>
     </message>
     <message>
         <source>Toggle &lt;sup&gt;superscript&lt;/sup&gt; style on the selected text. This button is only enabled if you have a custom tag named superscript, template code to handle superscript custom tags is not included in Online Editor.</source>
-        <translation type="unfinished"></translation>
+        <translation>Schaltet &lt;sup&gt;Hochstellung&lt;/sup&gt; für den markierten Text um. Diese Schaltfläche ist nur aktiv, wenn es ein benutzerdefiniertes Tag namens superscript gibt; Template-Code für superscript-Tags ist im Online Editor nicht enthalten.</translation>
     </message>
     <message>
         <source>Toggle left align text, or float block content to the left.</source>
-        <translation type="unfinished"></translation>
+        <translation>Text linksbündig ausrichten oder Blockinhalt links umfließen lassen.</translation>
     </message>
     <message>
         <source>Toggle center align text, or float block content to the center (Same as not aligned by default).</source>
-        <translation type="unfinished"></translation>
+        <translation>Text zentrieren oder Blockinhalt mittig ausrichten (entspricht standardmäßig keiner Ausrichtung).</translation>
     </message>
     <message>
         <source>Toggle right align text, or float block content to the right.</source>
-        <translation type="unfinished"></translation>
+        <translation>Text rechtsbündig ausrichten oder Blockinhalt rechts umfließen lassen.</translation>
     </message>
     <message>
         <source>Toggle justify text, stretches the lines so that each line has equal width.</source>
-        <translation type="unfinished"></translation>
+        <translation>Blocksatz umschalten; die Zeilen werden gestreckt, sodass jede Zeile gleich breit ist.</translation>
     </message>
     <message>
         <source>Insert an file from the related file list, upload a new file, search for an existing file or browse for it. To upload a local file, click &quot;Upload new&quot; button choose the local file, specify the name of the new file, choose placement from list and then click &quot;Upload&quot; button. This button is not enabled by default.</source>
-        <translation type="unfinished"></translation>
+        <translation>Fügt eine Datei aus der Liste der verknüpften Dateien ein, lädt eine neue Datei hoch oder sucht bzw. durchsucht vorhandene Dateien. Um eine lokale Datei hochzuladen, klicken Sie auf „Neu hochladen“, wählen die Datei aus, geben den Namen der neuen Datei an, wählen den Ort aus der Liste und klicken dann auf „Hochladen“. Diese Schaltfläche ist standardmäßig nicht aktiv.</translation>
     </message>
     <message>
         <source>Allows you to spellcheck your text using google api or other depending on ezoe.ini settings. This button is not enabled by default.</source>
-        <translation type="unfinished"></translation>
+        <translation>Prüft die Rechtschreibung Ihres Textes über die Google-API oder einen anderen Dienst, je nach ezoe.ini. Diese Schaltfläche ist standardmäßig nicht aktiv.</translation>
     </message>
     <message>
         <source>Find a string or a word in your text. This button is not enabled by default.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sucht eine Zeichenfolge oder ein Wort im Text. Diese Schaltfläche ist standardmäßig nicht aktiv.</translation>
     </message>
     <message>
         <source>Replace a string or a word in your text. This button is not enabled by default.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ersetzt eine Zeichenfolge oder ein Wort im Text. Diese Schaltfläche ist standardmäßig nicht aktiv.</translation>
     </message>
     <message>
         <source>Dialog to paste text from word, the dialog will handle cleaning the content from word.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dialog zum Einfügen von Text aus Word; der Dialog bereinigt den aus Word stammenden Inhalt.</translation>
     </message>
     <message>
         <source>Browse for a node / object in your bookmarks.</source>
-        <translation type="unfinished"></translation>
+        <translation>Einen Knoten / ein Objekt in Ihren Lesezeichen suchen.</translation>
     </message>
     <message>
         <source>You can switch text style from paragraph to header using keybord shortcut CTRL+1 to 6, and back to paragraph using CTRL+7</source>
-        <translation type="unfinished"></translation>
+        <translation>Mit STRG+1 bis 6 wechseln Sie vom Absatz zu einer Überschrift, mit STRG+7 zurück zum Absatz</translation>
     </message>
 </context>
 <context>
     <name>design/standard/ezoe/searchreplace</name>
     <message>
         <source>Find again</source>
-        <translation type="unfinished"></translation>
+        <translation>Weitersuchen</translation>
     </message>
     <message>
         <source>The search has been completed. The search string could not be found.</source>
-        <translation type="unfinished"></translation>
+        <translation>Die Suche ist abgeschlossen. Der Suchbegriff wurde nicht gefunden.</translation>
     </message>
     <message>
         <source>Find</source>
@@ -1399,137 +1699,137 @@ Benötigen Sie hierzu weitere Informationen?</translation>
     </message>
     <message>
         <source>All occurrences of the search string were replaced.</source>
-        <translation type="unfinished"></translation>
+        <translation>Alle Vorkommen des Suchbegriffs wurden ersetzt.</translation>
     </message>
     <message>
         <source>Find what</source>
-        <translation type="unfinished"></translation>
+        <translation>Suchen nach</translation>
     </message>
     <message>
         <source>Replace with</source>
-        <translation type="unfinished"></translation>
+        <translation>Ersetzen durch</translation>
     </message>
     <message>
         <source>Direction</source>
-        <translation type="unfinished"></translation>
+        <translation>Richtung</translation>
     </message>
     <message>
         <source>Up</source>
-        <translation type="unfinished"></translation>
+        <translation>Hinauf</translation>
     </message>
     <message>
         <source>Down</source>
-        <translation type="unfinished"></translation>
+        <translation>Hinunter</translation>
     </message>
     <message>
         <source>Match case</source>
-        <translation type="unfinished"></translation>
+        <translation>Groß-/Kleinschreibung beachten</translation>
     </message>
     <message>
         <source>Find next</source>
-        <translation type="unfinished"></translation>
+        <translation>Nächstes suchen</translation>
     </message>
     <message>
         <source>Replace</source>
-        <translation type="unfinished"></translation>
+        <translation>Ersetzen</translation>
     </message>
     <message>
         <source>Replace all</source>
-        <translation type="unfinished"></translation>
+        <translation>Alle ersetzen</translation>
     </message>
 </context>
 <context>
     <name>design/standard/ezoe/validator</name>
     <message>
         <source>&amp;quot;%label&amp;quot; is required and must have a value</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;quot;%label&amp;quot; ist ein Pflichtfeld und muss einen Wert haben</translation>
     </message>
     <message>
         <source>&amp;quot;%label&amp;quot; must be a valid number</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;quot;%label&amp;quot; muss eine gültige Zahl sein</translation>
     </message>
     <message>
         <source>&amp;quot;%label&amp;quot; must be a valid integer number</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;quot;%label&amp;quot; muss eine gültige ganze Zahl sein</translation>
     </message>
     <message>
         <source>&amp;quot;%label&amp;quot; must be a valid absolute url address</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;quot;%label&amp;quot; muss eine gültige absolute URL sein</translation>
     </message>
     <message>
         <source>&amp;quot;%label&amp;quot; must be a valid email address</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;quot;%label&amp;quot; muss eine gültige E-Mail-Adresse sein</translation>
     </message>
     <message>
         <source>&amp;quot;%label&amp;quot; must be a valid css size/unit value</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;quot;%label&amp;quot; muss eine gültige CSS-Größe mit Einheit sein</translation>
     </message>
     <message>
         <source>&amp;quot;%label&amp;quot; must be a valid html element id</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;quot;%label&amp;quot; muss eine gültige HTML-Element-ID sein</translation>
     </message>
     <message>
         <source>&amp;quot;%label&amp;quot; must be higher then %min</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;quot;%label&amp;quot; muss größer als %min sein</translation>
     </message>
     <message>
         <source>&amp;quot;%label&amp;quot; must be lower then %max</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;quot;%label&amp;quot; muss kleiner als %max sein</translation>
     </message>
 </context>
 <context>
     <name>design/standard/ezoe/wai</name>
     <message>
         <source>Upload file from your local machine.</source>
-        <translation type="unfinished"></translation>
+        <translation>Datei von Ihrem Rechner hochladen.</translation>
     </message>
     <message>
-        <source>Search for content already in eZ Publish.</source>
-        <translation type="unfinished"></translation>
+        <source>Search for content already in Exponential.</source>
+        <translation>Nach Inhalten suchen, die bereits in Exponential vorhanden sind.</translation>
     </message>
     <message>
-        <source>Browse the content tree in eZ Publish.</source>
-        <translation type="unfinished"></translation>
+        <source>Browse the content tree in Exponential.</source>
+        <translation>Den Inhaltsbaum in Exponential durchsuchen.</translation>
     </message>
     <message>
-        <source>Select or browse content among your personal eZ Publish bookmarks.</source>
-        <translation type="unfinished"></translation>
+        <source>Select or browse content among your personal Exponential bookmarks.</source>
+        <translation>Inhalte aus Ihren persönlichen Exponential-Lesezeichen auswählen oder durchsuchen.</translation>
     </message>
     <message>
         <source>Name for the uploaded object, filename is used if none is specified.</source>
-        <translation type="unfinished"></translation>
+        <translation>Name des hochgeladenen Objekts; ohne Angabe wird der Dateiname verwendet.</translation>
     </message>
     <message>
         <source>Choose file to upload from your local machine.</source>
-        <translation type="unfinished"></translation>
+        <translation>Datei auf Ihrem Rechner zum Hochladen auswählen.</translation>
     </message>
     <message>
-        <source>Lets you specify where in eZ Publish to store the uploaded object.</source>
-        <translation type="unfinished"></translation>
+        <source>Lets you specify where in Exponential to store the uploaded object.</source>
+        <translation>Legt fest, wo in Exponential das hochgeladene Objekt gespeichert wird.</translation>
     </message>
     <message>
         <source>Alternative text for the image, lets internet clients know what kind of image this is without dowloading it or actually seeing it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Alternativtext für das Bild; er sagt Besuchern, was das Bild zeigt, ohne dass sie es laden oder sehen müssen.</translation>
     </message>
     <message>
         <source>Caption for a image is usually shown bellow it as a description to the image.</source>
-        <translation type="unfinished"></translation>
+        <translation>Die Bildunterschrift wird meist unter dem Bild als Beschreibung angezeigt.</translation>
     </message>
     <message>
         <source>Description to the file your uploading, so internet clients can read more about it before they decide to download it.</source>
-        <translation type="unfinished"></translation>
+        <translation>Beschreibung der hochgeladenen Datei, damit Besucher mehr darüber erfahren, bevor sie sie herunterladen.</translation>
     </message>
     <message>
         <source>Enter the word you want to search for here, for instance the name of the content you are looking for.</source>
-        <translation type="unfinished"></translation>
+        <translation>Geben Sie hier das Suchwort ein, zum Beispiel den Namen des gesuchten Inhalts.</translation>
     </message>
     <message>
-        <source>Lets you limit the content type your searching for, by limiting the eZ Publish content classes that are returned in the search result.</source>
-        <translation type="unfinished"></translation>
+        <source>Lets you limit the content type your searching for, by limiting the Exponential content classes that are returned in the search result.</source>
+        <translation>Schränkt die gesuchten Inhaltstypen ein, indem nur die gewählten Exponential-Inhaltsklassen im Suchergebnis erscheinen.</translation>
     </message>
     <message>
         <source>Tags, aka Keywords are a comma separated list of words thats categorizes the content.</source>
-        <translation type="unfinished"></translation>
+        <translation>Tags, auch Schlagwörter, sind eine kommagetrennte Liste von Wörtern, die den Inhalt einordnen.</translation>
     </message>
 </context>
 <context>
@@ -1543,21 +1843,29 @@ Benötigen Sie hierzu weitere Informationen?</translation>
     <name>kernel/classes/datatypes</name>
     <message>
         <source>Content required</source>
-        <translation type="unfinished"></translation>
+        <translation>Eingabe erforderlich</translation>
     </message>
 </context>
 <context>
     <name>kernel/classes/datatypes/ezxmltext</name>
     <message>
         <source>Invalid e-mail address: &apos;%1&apos;</source>
-        <translation type="unfinished"></translation>
+        <translation>Ungültige E-Mail-Adresse: &apos;%1&apos;</translation>
+    </message>
+    <message>
+        <source>Class &apos;%1&apos; is not allowed for element &amp;lt;%2&amp;gt; (check content.ini).</source>
+        <translation>Klasse &apos;%1&apos; ist nicht erlaubt für das Element &amp;lt;%2&amp;gt; (überprüfen Sie die content.ini).</translation>
+    </message>
+    <message>
+        <source>Required attribute &apos;%1&apos; is not presented in tag &amp;lt;%2&amp;gt;.</source>
+        <translation>Notwendiges Attribut &apos;%1&apos; ist bei Tag &amp;lt;%2&amp;gt; nicht vorhanden.</translation>
     </message>
 </context>
 <context>
     <name>kernel/content</name>
     <message>
         <source>Top Level Nodes</source>
-        <translation type="unfinished"></translation>
+        <translation>Inhalte</translation>
     </message>
 </context>
 </TS>

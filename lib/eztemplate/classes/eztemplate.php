@@ -2,8 +2,10 @@
 /**
  * File containing the eZTemplate class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 0bb0bac618), Copyright (C) Mugo Web, GPL v2
  * @version //autogentag//
  * @package lib
  */
@@ -398,24 +400,24 @@ class eZTemplate
         {
             echo "<h1>Template data:</h1>";
             echo "<p class=\"filename\">" . $template . "</p>";
-            echo "<pre class=\"example\">" . htmlspecialchars( $this->Text ) . "</pre>";
+            echo "<pre class=\"example\">" . htmlspecialchars( $this->Text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) . "</pre>";
             reset( $this->IncludeText );
             while ( ( $key = key( $this->IncludeText ) ) !== null )
             {
                 $item = $this->IncludeText[$key];
                 echo "<p class=\"filename\">" . $key . "</p>";
-                echo "<pre class=\"example\">" . htmlspecialchars( $item ) . "</pre>";
+                echo "<pre class=\"example\">" . htmlspecialchars( $item, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) . "</pre>";
                 next( $this->IncludeText );
             }
             echo "<h1>Result text:</h1>";
             echo "<p class=\"filename\">" . $template . "</p>";
-            echo "<pre class=\"example\">" . htmlspecialchars( $output ) . "</pre>";
+            echo "<pre class=\"example\">" . htmlspecialchars( $output, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) . "</pre>";
             reset( $this->IncludeOutput );
             while ( ( $key = key( $this->IncludeOutput ) ) !== null )
             {
                 $item = $this->IncludeOutput[$key];
                 echo "<p class=\"filename\">" . $key . "</p>";
-                echo "<pre class=\"example\">" . htmlspecialchars( $item ) . "</pre>";
+                echo "<pre class=\"example\">" . htmlspecialchars( $item, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) . "</pre>";
                 next( $this->IncludeOutput );
             }
         }
@@ -499,6 +501,7 @@ class eZTemplate
         eZDebug::accumulatorStart( 'template_total' );
         eZDebug::accumulatorStart( 'template_load', 'template_total', 'Template load' );
         $root = null;
+        $resourceData = null;
         if ( is_string( $template ) )
         {
             $resourceData = $this->loadURIRoot( $template, true, $extraParameters );
@@ -507,7 +510,8 @@ class eZTemplate
                 $root =& $resourceData['root-node'];
         }
         eZDebug::accumulatorStop( 'template_load' );
-        if ( $resourceData['locales'] && !empty( $resourceData['locales'] ) )
+        // A template that is not found leaves $resourceData null or false.
+        if ( !empty( $resourceData['locales'] ) )
         {
             $savedLocale = setlocale( LC_CTYPE, null );
             setlocale( LC_CTYPE, $resourceData['locales'] );
@@ -515,8 +519,14 @@ class eZTemplate
 
         $text = "";
 
+        // the debug bar's template tree; lib/ does not need the kernel
+        $treeIndex = false;
+        if ( ( !empty( $GLOBALS['eZDebugEnabled'] ) || !empty( $GLOBALS['eZDebugCollect'] ) ) && $resourceData && class_exists( 'expRenderStats' ) )
+            $treeIndex = expRenderStats::templateEnter( $template, $resourceData['template-filename'] ?? null, $resourceData['template-name'] ?? null,
+                                                        !empty( $resourceData['compiled-template'] ) );
+
         if ( $root !== null or
-             $resourceData['compiled-template'] )
+             !empty( $resourceData['compiled-template'] ) )
         {
             if ( $this->ShowDetails )
                 eZDebug::addTimingPoint( "Process" );
@@ -526,11 +536,13 @@ class eZTemplate
             if ( $resourceData['compiled-template'] )
             {
                 $textElements = array();
-                if ( $this->executeCompiledTemplate( $resourceData, $textElements, "", "", $extraParameters ) )
+                if ( $this->executeCompiledTemplate( $resourceData, $textElements, "", "", $extraParameters ) ||
+                     $this->reloadAfterFailedCompiledTemplate( $template, $resourceData, $textElements, "", "", $extraParameters ) )
                 {
                     $text = implode( '', $textElements );
                     $templateCompilationUsed = true;
                 }
+                $root =& $resourceData['root-node'];
             }
             if ( !$templateCompilationUsed )
             {
@@ -539,7 +551,7 @@ class eZTemplate
                     $fname = $resourceData['template-filename'];
                     eZDebug::writeDebug( "FETCH START URI: $template, $fname" );
                 }
-                $this->process( $root, $text, "", "" );
+                $this->process( $root, $text, "", "", $template );
                 if ( eZTemplate::isDebugEnabled() )
                     eZDebug::writeDebug( "FETCH END URI: $template, $fname" );
             }
@@ -550,11 +562,33 @@ class eZTemplate
         }
 
         eZDebug::accumulatorStop( 'template_total' );
+        if ( $treeIndex !== false )
+            expRenderStats::templateLeave( $treeIndex );
 
-        if ( $resourceData['locales'] && !empty( $resourceData['locales'] ) )
+        if ( !empty( $resourceData['locales'] ) )
         {
             setlocale( LC_CTYPE, $savedLocale );
         }
+
+        // Development aid: name each rendered template in the output, the way
+        // Symfony/Twig debug does. Applies to both the compiled and interpreted
+        // paths because it wraps the finished text. Off unless
+        // [TemplateSettings]ShowTemplatePathComments=enabled.
+        if ( self::showTemplatePathComments() )
+        {
+            $templatePath = isset( $resourceData['template-filename'] ) && $resourceData['template-filename']
+                ? $resourceData['template-filename']
+                : $template;
+            $templateBase = isset( $resourceData['template-source'] ) && $resourceData['template-source']
+                ? $resourceData['template-source']
+                : ( isset( $resourceData['template-name'] ) ? $resourceData['template-name'] : $template );
+            if ( self::templateAllowsDebugComments( $templatePath ) )
+                $text = self::wrapWithTemplatePathComment( $text, $templatePath, $templateBase );
+        }
+        // No list needed for the places where a comment breaks the output: inside a tag, an attribute value,
+        // <script>, <style>, <title>, <textarea>, and in output that is not HTML (XML, JSON, plain-text mail)
+        if ( self::showTemplatePathComments() or self::isDebugEnabled() )
+            $text = self::removeMisplacedDebugComments( $text );
 
         if ( $returnResourceData )
         {
@@ -564,8 +598,56 @@ class eZTemplate
         return $text;
     }
 
-    function process( $root, &$text, $rootNamespace, $currentNamespace )
+    /**
+     * A compiled template was found when the template was loaded, but its file could not be run: it was removed in
+     * between (a template cache clear while the page renders: "Unknown compiled template"). The template is loaded
+     * once more, which compiles it again, and run; when that fails too, its tree (loaded with it) is processed by the
+     * caller. Before, the caller processed a template that had no tree, which wrote "Trying to access array offset on
+     * null" for every such template.
+     *
+     * @param string $uri
+     * @param array $resourceData replaced by the reloaded template's
+     * @param array $textElements
+     * @param string $rootNamespace
+     * @param string $currentNamespace
+     * @param array|false $extraParameters
+     * @return bool true when the compiled template ran and wrote to $textElements
+     */
+    function reloadAfterFailedCompiledTemplate( $uri, &$resourceData, &$textElements, $rootNamespace, $currentNamespace, &$extraParameters )
     {
+        if ( !is_string( $uri ) || $uri === '' || ( isset( $resourceData['root-node'] ) && $resourceData['root-node'] !== null ) )
+            return false;
+        $reloaded = $this->loadURIRoot( $uri, false, $extraParameters );
+        if ( !$reloaded )
+            return false;
+        $resourceData = $reloaded;
+        if ( !empty( $resourceData['compiled-template'] ) && $resourceData['root-node'] === null )
+            return $this->executeCompiledTemplate( $resourceData, $textElements, $rootNamespace, $currentNamespace, $extraParameters );
+        return false;
+    }
+
+    /**
+     * @param array|null $root the template's tree
+     * @param string $text the output
+     * @param string $rootNamespace
+     * @param string $currentNamespace
+     * @param string $templateName for the error when there is no tree
+     */
+    function process( $root, &$text, $rootNamespace, $currentNamespace, $templateName = '' )
+    {
+        if ( !is_array( $root ) )
+        {
+            // A template without a tree (it could not be loaded or parsed): one error per template and request,
+            // not a PHP warning for every node
+            $name = $templateName !== '' ? $templateName : '(unknown template)';
+            if ( !isset( $this->MissingRootReported[$name] ) )
+            {
+                $this->MissingRootReported[$name] = true;
+                eZDebug::writeError( "The template '$name' has no tree to process (it could not be loaded or parsed); it renders nothing", __METHOD__ );
+            }
+            $text = '';
+            return;
+        }
         $this->createLocalVariablesList();
 
         $textElements = array();
@@ -582,6 +664,8 @@ class eZTemplate
     function processNode( $node, &$textElements, $rootNamespace, $currentNamespace )
     {
         $rslt = null;
+        if ( !is_array( $node ) || !isset( $node[0] ) )
+            return $rslt;
         $nodeType = $node[0];
         if ( $nodeType == eZTemplate::NODE_ROOT )
         {
@@ -632,7 +716,7 @@ class eZTemplate
     {
         // Note: This code piece is replicated in the eZTemplateCompiler,
         //       if this code is changed the replicated code must be updated as well.
-        $func = $this->Functions[$functionName];
+        $func = $this->Functions[$functionName] ?? null;
         if ( is_array( $func ) )
         {
             $this->loadAndRegisterFunctions( $this->Functions[$functionName] );
@@ -657,7 +741,7 @@ class eZTemplate
 
     function fetchFunctionObject( $functionName )
     {
-        $func = $this->Functions[$functionName];
+        $func = $this->Functions[$functionName] ?? null;
         if ( is_array( $func ) )
         {
             $this->loadAndRegisterFunctions( $this->Functions[$functionName] );
@@ -816,15 +900,48 @@ class eZTemplate
 
         $templateCompilationUsed = false;
 
+        // the debug bar's template tree; lib/ does not need the kernel
+        $treeIndex = false;
+        if ( ( !empty( $GLOBALS['eZDebugEnabled'] ) || !empty( $GLOBALS['eZDebugCollect'] ) ) && class_exists( 'expRenderStats' ) )
+            $treeIndex = expRenderStats::templateEnter( $uri, $resourceData['template-filename'] ?? null, $resourceData['template-name'] ?? null,
+                                                        !empty( $resourceData['compiled-template'] ) );
+
         if ( $resourceData['locales'] && !empty( $resourceData['locales'] ) )
         {
             $savedLocale = setlocale( LC_CTYPE, null );
             setlocale( LC_CTYPE, $resourceData['locales'] );
         }
 
+        // Every {include} lands here, so this is where the per-template debug
+        // comments are emitted. Pushed around the render rather than wrapping a
+        // string, because the compiled path appends straight into $textElements.
+        $pathCommentTemplate = false;
+        $pathCommentBase = false;
+        if ( self::showTemplatePathComments() &&
+             self::templateAllowsDebugComments( isset( $resourceData['template-filename'] ) ? $resourceData['template-filename'] : '' ) )
+        {
+            $pathCommentTemplate = isset( $resourceData['template-filename'] ) && $resourceData['template-filename']
+                ? $resourceData['template-filename']
+                : $uri;
+            $pathCommentBase = isset( $resourceData['template-source'] ) && $resourceData['template-source']
+                ? $resourceData['template-source']
+                : ( isset( $resourceData['template-name'] ) ? $resourceData['template-name'] : $uri );
+            $sourceFromMatch = eZTemplateDesignResource::sourceForMatchFile( $resourceData['template-filename'] );
+            if ( is_string( $sourceFromMatch ) &&
+                 $sourceFromMatch !== '' &&
+                 $sourceFromMatch !== $pathCommentBase &&
+                 strpos( $pathCommentBase, $sourceFromMatch ) === false &&
+                 strpos( $sourceFromMatch, $pathCommentBase ) === false )
+            {
+                $pathCommentBase = $sourceFromMatch;
+            }
+            $textElements[] = self::templatePathComment( 'START', $pathCommentTemplate, $pathCommentBase );
+        }
+
         if ( $resourceData['compiled-template'] )
         {
-            if ( $this->executeCompiledTemplate( $resourceData, $textElements, $rootNamespace, $currentNamespace, $extraParameters ) )
+            if ( $this->executeCompiledTemplate( $resourceData, $textElements, $rootNamespace, $currentNamespace, $extraParameters ) ||
+                 $this->reloadAfterFailedCompiledTemplate( $uri, $resourceData, $textElements, $rootNamespace, $currentNamespace, $extraParameters ) )
                 $templateCompilationUsed = true;
         }
         if ( !$templateCompilationUsed )
@@ -835,17 +952,22 @@ class eZTemplate
                 $fname = $resourceData['template-filename'];
                 eZDebug::writeDebug( "START URI: $uri, $fname" );
             }
-            $this->process( $resourceData['root-node'], $text, $rootNamespace, $currentNamespace );
+            $this->process( $resourceData['root-node'], $text, $rootNamespace, $currentNamespace, $uri );
             if ( eZTemplate::isDebugEnabled() )
                 eZDebug::writeDebug( "END URI: $uri, $fname" );
             $this->setIncludeOutput( $uri, $text );
             $textElements[] = $text;
         }
 
+        if ( $pathCommentTemplate !== false )
+            $textElements[] = self::templatePathComment( 'STOP', $pathCommentTemplate, $pathCommentBase );
+
         if ( $resourceData['locales'] && !empty( $resourceData['locales'] ) )
         {
             setlocale( LC_CTYPE, $savedLocale );
         }
+        if ( $treeIndex !== false )
+            expRenderStats::templateLeave( $treeIndex );
         $this->Level--;
 
     }
@@ -1008,7 +1130,8 @@ class eZTemplate
         {
             eZDebug::writeNotice( "eZTemplate: Loading template \"$template\" with resource \"$res\"" );
         }
-        if ( isset( $this->Resources[$res] ) and is_object( $this->Resources[$res] ) )
+        // a URI without a resource (a plain file name) has none: the default resource (null is no array offset in PHP 8.5)
+        if ( $res !== null and isset( $this->Resources[$res] ) and is_object( $this->Resources[$res] ) )
         {
             return $this->Resources[$res];
         }
@@ -1316,11 +1439,19 @@ class eZTemplate
                     if ( !$checkExistance )
                         $this->warning( "eZTemplateOperatorElement", "Parameter '$parameterName' ($i) missing",
                                         $placement );
-                    $namedParameters[$parameterName] = $parameterType["default"];
+                }
+                if ( array_key_exists( 'default', $parameterType ) )
+                {
+                    $namedParameters[$parameterName] = $parameterType['default'];
                 }
                 else
                 {
-                    $namedParameters[$parameterName] = $parameterType["default"];
+                    // An operator whose namedParameterList() gives no default for a parameter the template left out.
+                    // A compiled template was told so when it was compiled (eZTemplateCompiler), it calls this
+                    // with $placement false and is not told again on every run.
+                    $namedParameters[$parameterName] = null;
+                    if ( !$checkExistance && $placement !== false )
+                        $this->warnOperatorParameterWithoutDefault( $operatorName, $parameterName, $placement );
                 }
             }
             else
@@ -1399,6 +1530,76 @@ class eZTemplate
         if ( !empty( $attrs ) )
             $txt .= "." . implode( ".", $attrs );
         return $txt;
+    }
+
+    /**
+     * The warning for an operator parameter that the template left out and the operator gives no default value for,
+     * "Operator '<op>' has no default value for parameter '<name>'".
+     *
+     * Interpreted templates: written once per operator and parameter in a request, however often the operator runs
+     * (an operator in a loop would otherwise fill the debug output). The list of those already written is per request:
+     * reset() empties it, and a persistent worker (Velocity) that keeps the template object finds it empty again at
+     * the next request (it is keyed by the request's start time). Compiled templates are warned when they are compiled,
+     * see eZTemplateCompiler::generateVariableDataCode().
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 0bb0bac618), Copyright (C) Mugo Web, GPL v2
+     *
+     * @param string $operatorName
+     * @param string $parameterName
+     * @param array|false $placement
+     * @return bool true when the warning was written now, false when it was written before in this request
+     */
+    function warnOperatorParameterWithoutDefault( $operatorName, $parameterName, $placement = false )
+    {
+        $request = isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? (string)$_SERVER['REQUEST_TIME_FLOAT'] : '';
+        if ( !is_array( $this->OperatorDefaultWarnings ) || $this->OperatorDefaultWarnings['request'] !== $request )
+            $this->OperatorDefaultWarnings = array( 'request' => $request, 'seen' => array() );
+        $key = $operatorName . "\0" . $parameterName;
+        if ( isset( $this->OperatorDefaultWarnings['seen'][$key] ) )
+            return false;
+        $this->OperatorDefaultWarnings['seen'][$key] = true;
+        $this->warning( 'eZTemplateOperatorElement', self::operatorParameterWithoutDefaultText( $operatorName, $parameterName ),
+                        $placement );
+        return true;
+    }
+
+    /**
+     * The text of the warning for an operator parameter without a default value.
+     *
+     * @param string $operatorName
+     * @param string $parameterName
+     * @return string
+     */
+    static function operatorParameterWithoutDefaultText( $operatorName, $parameterName )
+    {
+        return "Operator '$operatorName' has no default value for parameter '$parameterName'";
+    }
+
+    /**
+     * The parameters that a use of operator $operatorName leaves out and that the operator gives no default value
+     * for, by the same rule processOperator() fills them in: a parameter is left out when its element list is
+     * missing, empty or void.
+     *
+     * @param string $operatorName
+     * @param array $operatorParameters the parameter element lists of the use, as processOperator() gets them
+     * @return string[] the parameter names
+     */
+    function operatorParametersWithoutDefault( $operatorName, $operatorParameters )
+    {
+        $missing = array();
+        $i = 0;
+        foreach ( $this->operatorParameterList( $operatorName ) as $parameterName => $parameterType )
+        {
+            if ( ( !isset( $operatorParameters[$i] ) or
+                   !isset( $operatorParameters[$i][0] ) or
+                   $operatorParameters[$i][0] == eZTemplate::TYPE_VOID ) and
+                 is_array( $parameterType ) and !array_key_exists( 'default', $parameterType ) )
+            {
+                $missing[] = $parameterName;
+            }
+            ++$i;
+        }
+        return $missing;
     }
 
     /*!
@@ -1741,6 +1942,9 @@ class eZTemplate
         // Do not ouput debug on pagelayout templates to avoid trigering
         // browser quirks mode
         if ( isset( $root[1][0][2] ) && is_string( $root[1][0][2] ) && stripos( $root[1][0][2], '<!DOCTYPE' ) === 0 )
+            return;
+        // Nor on templates that print into a start tag (TemplatesWithoutDebugComments)
+        if ( !self::templateAllowsDebugComments( $path ) )
             return;
         $uri = $resourceData['uri'];
         $preText = "\n<!-- START: including template: $path ($uri) -->\n";
@@ -2217,6 +2421,32 @@ class eZTemplate
     function autoload()
     {
         $pathList = $this->autoloadPathList();
+        // The definitions the autoload files give are worked out from the settings: a persistent worker keeps them
+        // while its settings are kept (expKernelServiceScope::memo()) instead of including some 30 files on every
+        // request. The functions those files declare stay declared in the worker.
+        $definitions = class_exists( 'expKernelServiceScope' )
+            ? expKernelServiceScope::memo( 'template-autoload|' . implode( '|', $pathList ),
+                                           function () use ( $pathList ) { return self::readAutoloadDefinitions( $pathList ); } )
+            : self::readAutoloadDefinitions( $pathList );
+        foreach ( $definitions as $definition )
+        {
+            if ( $definition[0] === 'operator' )
+                $this->registerAutoloadOperators( $definition[1] );
+            else
+                $this->registerAutoloadFunctions( $definition[1] );
+        }
+    }
+
+    /**
+     * The operator and function definitions of the eztemplateautoload.php files in $pathList, in the order
+     * autoload() registers them: array( 'operator'|'function', definition ).
+     *
+     * @param string[] $pathList
+     * @return array
+     */
+    private static function readAutoloadDefinitions( array $pathList )
+    {
+        $definitions = array();
         foreach ( $pathList as $path )
         {
             $autoloadFile = $path . 'eztemplateautoload.php';
@@ -2230,7 +2460,7 @@ class eZTemplate
                 {
                     foreach ( $eZTemplateOperatorArray as $operatorDefinition )
                     {
-                        $this->registerAutoloadOperators( $operatorDefinition );
+                        $definitions[] = array( 'operator', $operatorDefinition );
                     }
                 }
                 if ( isset( $eZTemplateFunctionArray ) &&
@@ -2238,7 +2468,7 @@ class eZTemplate
                 {
                     foreach ( $eZTemplateFunctionArray as $functionDefinition )
                     {
-                        $this->registerAutoloadFunctions( $functionDefinition );
+                        $definitions[] = array( 'function', $functionDefinition );
                     }
                 }
             }
@@ -2249,6 +2479,7 @@ class eZTemplate
                                        "Check the setting [TemplateSettings]/ExtensionAutoloadPath or AutoloadPathList in your site.ini settings." );
             }
         }
+        return $definitions;
     }
 
     /*!
@@ -2297,6 +2528,7 @@ class eZTemplate
 
         $this->TemplatesUsageStatistics = array();
         $this->TemplateFetchList = array();
+        $this->OperatorDefaultWarnings = null;
     }
 
     /*!
@@ -2469,6 +2701,352 @@ class eZTemplate
         if ( !isset( $GLOBALS['eZTemplateDebugInternalsEnabled'] ) )
              $GLOBALS['eZTemplateDebugInternalsEnabled'] = eZTemplate::DEBUG_INTERNALS;
         return $GLOBALS['eZTemplateDebugInternalsEnabled'];
+    }
+
+    /**
+     * Whether each rendered template is wrapped in HTML comments naming its path,
+     * mirroring the Symfony/Twig debug output.
+     *
+     * Controlled by [TemplateSettings]ShowTemplatePathComments in site.ini and
+     * disabled unless it is explicitly 'enabled', so production pays only one
+     * cached INI lookup per request.
+     *
+     * @return bool
+     */
+    static function showTemplatePathComments()
+    {
+        if ( !isset( $GLOBALS['eZTemplateShowTemplatePathComments'] ) )
+        {
+            $enabled = false;
+            $ini = eZINI::instance();
+            if ( $ini->hasVariable( 'TemplateSettings', 'ShowTemplatePathComments' ) )
+                $enabled = ( $ini->variable( 'TemplateSettings', 'ShowTemplatePathComments' ) === 'enabled' );
+            $GLOBALS['eZTemplateShowTemplatePathComments'] = $enabled;
+        }
+        return $GLOBALS['eZTemplateShowTemplatePathComments'];
+    }
+
+    /**
+     * Whether a template may be wrapped in debug comments, those of Debug and
+     * of ShowTemplatePathComments.
+     *
+     * A template that prints into a start tag, such as
+     * parts/exp_content_direction.tpl in <h1 class="context-title"{include ...}>,
+     * may not: a comment inside the tag ends it at its first ">" and the browser
+     * shows the rest of the comment as text, and set-block captures the comment
+     * so a test of the output for '' fails. Such templates are named in
+     * [TemplateSettings]TemplatesWithoutDebugComments[] of site.ini by their
+     * path below templates/; a file of the same path in another design or in an
+     * extension is covered too.
+     *
+     * The list is only needed where the output is used before it reaches the
+     * page (set-block captures tested or passed on) or where the comment would
+     * break the page in a way fetch() cannot see; a comment that merely lands in
+     * a start tag, an attribute value, <script>, <style>, <title>, <textarea> or
+     * a non-HTML output is taken out by removeMisplacedDebugComments() anyway.
+     *
+     * Asked on every include while comments are on, so the answer costs O(1):
+     * the setting is read once into a lookup array and every path's verdict is
+     * kept for the rest of the request.
+     *
+     * @param string $path template file, e.g. design/standard/templates/parts/exp_content_direction.tpl
+     * @return bool
+     */
+    static function templateAllowsDebugComments( $path )
+    {
+        if ( !is_string( $path ) or $path === '' )
+            return true;
+
+        $lookup =& $GLOBALS['eZTemplateTemplatesWithoutDebugComments'];
+        if ( !isset( $lookup['names'] ) )
+        {
+            $names = array();
+            $ini = eZINI::instance();
+            if ( $ini->hasVariable( 'TemplateSettings', 'TemplatesWithoutDebugComments' ) )
+            {
+                foreach ( (array)$ini->variable( 'TemplateSettings', 'TemplatesWithoutDebugComments' ) as $entry )
+                {
+                    $entry = trim( str_replace( '\\', '/', (string)$entry ), '/ ' );
+                    if ( $entry !== '' )
+                        $names[$entry] = true;
+                }
+            }
+            $lookup = array( 'names' => $names, 'verdicts' => array() );
+        }
+        if ( isset( $lookup['verdicts'][$path] ) )
+            return $lookup['verdicts'][$path];
+
+        $allowed = true;
+        if ( $lookup['names'] )
+        {
+            // the part below each /templates/ of the path (normally one), looked up by key
+            $normalized = '/' . ltrim( str_replace( '\\', '/', $path ), '/' );
+            $offset = 0;
+            while ( ( $found = strpos( $normalized, '/templates/', $offset ) ) !== false )
+            {
+                $offset = $found + 11;
+                if ( isset( $lookup['names'][substr( $normalized, $offset )] ) )
+                {
+                    $allowed = false;
+                    break;
+                }
+            }
+        }
+        return $lookup['verdicts'][$path] = $allowed;
+    }
+
+    /**
+     * The part of a compiled template's file name that keeps the compiled
+     * templates of Debug apart: appendDebugNodes() writes its comments into the
+     * tree that is compiled, so a template compiled with Debug on (or with
+     * another TemplatesWithoutDebugComments list, or ShowXHTMLCode) is a
+     * different file from one compiled without. Empty with Debug off, so the
+     * names of production's compiled templates do not change.
+     *
+     * @return string
+     */
+    static function debugCommentsCompilationKey()
+    {
+        if ( !self::isDebugEnabled() )
+            return '';
+        if ( !isset( $GLOBALS['eZTemplateDebugCommentsCompilationKey'] ) )
+        {
+            $names = array();
+            $ini = eZINI::instance();
+            if ( $ini->hasVariable( 'TemplateSettings', 'TemplatesWithoutDebugComments' ) )
+                $names = (array)$ini->variable( 'TemplateSettings', 'TemplatesWithoutDebugComments' );
+            $GLOBALS['eZTemplateDebugCommentsCompilationKey'] = '-debug' . ( self::isXHTMLCodeIncluded() ? '-xhtml' : '' ) . '-' .
+                                                                substr( md5( implode( "\n", $names ) ), 0, 8 );
+        }
+        return $GLOBALS['eZTemplateDebugCommentsCompilationKey'];
+    }
+
+    /**
+     * The debug comments of Debug and ShowTemplatePathComments, with the
+     * template name paragraph of ShowXHTMLCode after a START.
+     */
+    const DEBUG_COMMENT_PATTERN = '#\n<!-- (?:START|STOP)(?:: including template:)? [^\n]*?\.tpl[^\n]*? -->\n(?:<p class="small">[^<\n]*</p><br/>\n)?#';
+
+    /**
+     * Takes the debug comments out of a rendered output where an HTML comment
+     * breaks it, so no list is needed for those places:
+     *
+     * - all of them when the output is not HTML: XML (a comment before
+     *   <?xml is an error), JSON, and text without any HTML tag (plain-text
+     *   mail, CSV, iCal, a URL)
+     * - in HTML, those inside a start or end tag (between attributes or in a
+     *   quoted attribute value), inside <script>, <style>, <title> and
+     *   <textarea> (their content is text: the comment shows or breaks the
+     *   code) and inside another comment (the inner one would end it)
+     *
+     * Runs once per fetch() and only while Debug or ShowTemplatePathComments
+     * is on; production never gets here.
+     *
+     * @param string $text
+     * @return string
+     */
+    static function removeMisplacedDebugComments( $text )
+    {
+        if ( !is_string( $text ) or strpos( $text, "\n<!-- " ) === false )
+            return $text;
+        if ( !preg_match_all( self::DEBUG_COMMENT_PATTERN, $text, $matches, PREG_OFFSET_CAPTURE ) )
+            return $text;
+
+        $withoutComments = preg_replace( self::DEBUG_COMMENT_PATTERN, '', $text );
+        if ( !self::isHTMLOutput( $withoutComments ) )
+            return $withoutComments;
+
+        $result = '';
+        $position = 0;
+        $state = array( 'mode' => 'text', 'quote' => null, 'raw' => null );
+        foreach ( $matches[0] as $match )
+        {
+            list( $comment, $offset ) = $match;
+            self::advanceHTMLState( $text, $position, $offset, $state );
+            $result .= substr( $text, $position, $offset - $position );
+            if ( $state['mode'] === 'text' )
+                $result .= $comment;
+            $position = $offset + strlen( $comment );
+        }
+        return $result . substr( $text, $position );
+    }
+
+    /**
+     * Whether Debug or ShowTemplatePathComments may have put comments into the output.
+     *
+     * @return bool
+     */
+    static function debugCommentsEnabled()
+    {
+        return self::showTemplatePathComments() or self::isDebugEnabled();
+    }
+
+    /**
+     * The text a set-block or append-block captured, as a template uses it: a captured value that is not HTML (a
+     * code, a name, a URL, attributes, plain text, nothing at all) loses every debug comment, so a test of it for ''
+     * and its use as a value, a template name or an attribute work as with the comments off; captured HTML keeps
+     * them except where they break it (removeMisplacedDebugComments()). Called by the set-block code, interpreted
+     * and compiled, only while the comments are on.
+     *
+     * @param string $text
+     * @return string
+     */
+    static function capturedText( $text )
+    {
+        if ( !is_string( $text ) or strpos( $text, "\n<!-- " ) === false )
+            return $text;
+        $withoutComments = preg_replace( self::DEBUG_COMMENT_PATTERN, '', $text );
+        if ( !self::isHTMLOutput( $withoutComments ) )
+            return $withoutComments;
+        return self::removeMisplacedDebugComments( $text );
+    }
+
+    /**
+     * Whether an output (without debug comments) is HTML: not XML, not JSON,
+     * and with at least one HTML tag, comment or doctype in it.
+     *
+     * @param string $text
+     * @return bool
+     */
+    static function isHTMLOutput( $text )
+    {
+        $head = ltrim( $text, "\xEF\xBB\xBF \t\r\n" );
+        if ( $head === '' )
+            return false;
+        if ( strncmp( $head, '<?xml', 5 ) === 0 )
+            return false;
+        if ( ( $head[0] === '{' or $head[0] === '[' ) )
+        {
+            json_decode( $head );
+            if ( json_last_error() === JSON_ERROR_NONE )
+                return false;
+        }
+        return (bool)preg_match( '#<(?:[a-zA-Z][a-zA-Z0-9-]*[\s/>]|!--|!doctype)#i', $head );
+    }
+
+    /**
+     * Moves an HTML tokenizer state over $text from $from to $to: the mode is
+     * text, tag (inside a start or end tag, with the open quote of an attribute
+     * value), raw (the content of script, style, title or textarea) or comment.
+     *
+     * @param string $text
+     * @param int $from
+     * @param int $to
+     * @param array $state mode, quote, raw
+     */
+    private static function advanceHTMLState( $text, $from, $to, array &$state )
+    {
+        $i = $from;
+        while ( $i < $to )
+        {
+            switch ( $state['mode'] )
+            {
+                case 'text':
+                    $lt = strpos( $text, '<', $i );
+                    if ( $lt === false or $lt >= $to )
+                        return;
+                    $next = isset( $text[$lt + 1] ) ? $text[$lt + 1] : '';
+                    if ( substr( $text, $lt, 4 ) === '<!--' )
+                    {
+                        $state['mode'] = 'comment';
+                        $i = $lt + 4;
+                    }
+                    else if ( $next !== '' and ctype_alpha( $next ) )
+                    {
+                        $length = strspn( $text, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-', $lt + 1, 32 );
+                        $name = strtolower( substr( $text, $lt + 1, $length ) );
+                        $state['mode'] = 'tag';
+                        $state['raw'] = in_array( $name, array( 'script', 'style', 'title', 'textarea' ) ) ? $name : null;
+                        $i = $lt + 1 + $length;
+                    }
+                    else if ( $next === '/' or $next === '!' or $next === '?' )
+                    {
+                        $state['mode'] = 'tag';
+                        $state['raw'] = null;
+                        $i = $lt + 2;
+                    }
+                    else
+                        $i = $lt + 1;
+                    break;
+
+                case 'tag':
+                    if ( $state['quote'] !== null )
+                    {
+                        $close = strpos( $text, $state['quote'], $i );
+                        if ( $close === false or $close >= $to )
+                            return;
+                        $state['quote'] = null;
+                        $i = $close + 1;
+                        break;
+                    }
+                    $i += strcspn( $text, "\"'>", $i, $to - $i );
+                    if ( $i >= $to )
+                        return;
+                    if ( $text[$i] === '>' )
+                        $state['mode'] = $state['raw'] !== null ? 'raw' : 'text';
+                    else
+                        $state['quote'] = $text[$i];
+                    $i++;
+                    break;
+
+                case 'raw':
+                    $close = stripos( $text, '</' . $state['raw'], $i );
+                    if ( $close === false or $close >= $to )
+                        return;
+                    $state['mode'] = 'tag';
+                    $state['raw'] = null;
+                    $i = $close + 2;
+                    break;
+
+                case 'comment':
+                    $close = strpos( $text, '-->', $i );
+                    if ( $close === false or $close >= $to )
+                        return;
+                    $state['mode'] = 'text';
+                    $i = $close + 3;
+                    break;
+            }
+        }
+    }
+
+    /**
+     * Wraps rendered template output in START/STOP HTML comments naming the template.
+     *
+     * @param string $text rendered template output
+     * @param string $path template path to report
+     * @return string
+     */
+    static function wrapWithTemplatePathComment( $text, $path, $base = false )
+    {
+        if ( !is_string( $path ) or $path === '' or $text === '' or $text === null )
+            return $text;
+
+        return self::templatePathComment( 'START', $path, $base ) . $text
+             . self::templatePathComment( 'STOP', $path, $base );
+    }
+
+    /**
+     * One START/STOP template path comment.
+     *
+     * @param string $marker 'START' or 'STOP'
+     * @param string $path
+     * @return string empty string when $path is unusable
+     */
+    static function templatePathComment( $marker, $path, $base = false )
+    {
+        if ( !is_string( $path ) or $path === '' )
+            return '';
+
+        // `--` and `>` would close or invalidate the comment.
+        $safePath = str_replace( array( '--', '>' ), array( '- -', '' ), $path );
+
+        if ( is_string( $base ) and $base !== '' and $base !== $path )
+        {
+            $safeBase = str_replace( array( '--', '>' ), array( '- -', '' ), $base );
+            $safePath .= ' (' . $safeBase . ')';
+        }
+
+        return "\n<!-- $marker $safePath -->\n";
     }
 
     /*!
@@ -2718,6 +3296,22 @@ class eZTemplate
 
    public $MaxLevelWarning;
    public $TemplateFetchList;
+
+    /**
+     * The operator parameters without a default value already warned about in this request, see
+     * warnOperatorParameterWithoutDefault(): array( 'request' => start time, 'seen' => array( key => true ) ) or null.
+     *
+     * @var array|null
+     */
+    public $OperatorDefaultWarnings = null;
+
+    /**
+     * The templates without a tree already reported by process() (one error per template for this template object,
+     * which a request uses for all its templates).
+     *
+     * @var array template name => true
+     */
+    public $MissingRootReported = array();
 }
 
 ?>

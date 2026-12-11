@@ -2,10 +2,13 @@
 /**
  * File containing the eZImageType class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
+ *
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit c8e45fced7), Copyright (C) Mugo Web, GPL v2
  */
 
 /*!
@@ -15,12 +18,18 @@
 
   \note The method initializeObjectAttribute was removed in 3.8, the new
         storage technique removes the need to have it.
+
+  The class attribute option "Alternative text is required" (ALT_TEXT_REQUIRED_FIELD):
+  Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit a28863d9c0), Copyright (C) Mugo Web, GPL v2
 */
 
 class eZImageType extends eZDataType
 {
     const FILESIZE_FIELD = 'data_int1';
     const FILESIZE_VARIABLE = '_ezimage_max_filesize_';
+    /// 1 when the alternative text of an image is required (off, 0, by default)
+    const ALT_TEXT_REQUIRED_FIELD = 'data_int2';
+    const ALT_TEXT_REQUIRED_VARIABLE = '_ezimage_alt_text_required_';
     const DATA_TYPE_STRING = "ezimage";
 
     public function __construct()
@@ -36,7 +45,49 @@ class eZImageType extends eZDataType
         {
             $dataText = $originalContentObjectAttribute->attribute( "data_text" );
             $contentObjectAttribute->setAttribute( "data_text", $dataText );
+
+            // A copy into another content object (eZContentObject::copy()) gets
+            // image files, XML and ezimagefile rows of its own, see
+            // eZImageAliasHandler::ownCopiedImage(). A new version or a
+            // translation of the same object keeps sharing the image.
+            if ( $contentObjectAttribute->attribute( 'id' ) &&
+                 $originalContentObjectAttribute->attribute( 'contentobject_id' ) != $contentObjectAttribute->attribute( 'contentobject_id' ) )
+            {
+                // The clone carries the source's handler and DOM: start from the copied XML alone
+                $contentObjectAttribute->DataTypeCustom = array();
+                $imageHandler = new eZImageAliasHandler( $contentObjectAttribute );
+                if ( $imageHandler->ownCopiedImage( self::filePathsInXML( $dataText ) ) )
+                {
+                    $imageHandler->store( $contentObjectAttribute );
+                }
+                $contentObjectAttribute->setContent( $imageHandler );
+            }
         }
+    }
+
+    /**
+     * Every url="" the image XML $dataText names (the original and its aliases).
+     *
+     * @param string $dataText
+     * @return string[]
+     */
+    static function filePathsInXML( $dataText )
+    {
+        if ( !is_string( $dataText ) || trim( $dataText ) === '' )
+            return array();
+        $useErrors = libxml_use_internal_errors( true );
+        $doc = simplexml_load_string( $dataText );
+        libxml_clear_errors();
+        libxml_use_internal_errors( $useErrors );
+        if ( $doc === false )
+            return array();
+        $paths = array();
+        foreach ( $doc->xpath( "//*/@url" ) as $url )
+        {
+            if ( (string)$url !== '' )
+                $paths[] = (string)$url;
+        }
+        return array_values( array_unique( $paths ) );
     }
 
     /*!
@@ -49,7 +100,8 @@ class eZImageType extends eZDataType
         $originalAlias = $imageHandler->imageAlias( "original" );
 
         // check if there is an actual image, 'is_valid' says if there is an image or not
-        if ( $originalAlias['is_valid'] != '1' && empty( $originalAlias['filename'] ) )
+        // (no original at all: XML without an <ezimage> element)
+        if ( !is_array( $originalAlias ) || ( $originalAlias['is_valid'] != '1' && empty( $originalAlias['filename'] ) ) )
         {
             return;
         }
@@ -120,6 +172,8 @@ class eZImageType extends eZDataType
     {
         $imageHandler = $contentObjectAttribute->attribute( "content" );
         $originalAlias = $imageHandler->imageAlias( "original" );
+        if ( !is_array( $originalAlias ) )
+            return;
         $originalPath = str_replace( "/trashed", "", $originalAlias["dirpath"]);
         $originalName = $imageHandler->imageName( $contentObjectAttribute, $contentObjectAttribute->objectVersion() );
         $imageHandler->updateAliasPath( $originalPath, $originalName );
@@ -230,7 +284,28 @@ class eZImageType extends eZDataType
             return eZInputValidator::STATE_INVALID;
         }
 
+        // A file field posted as name[] (or a forged request) gives arrays in
+        // $_FILES: that is no image upload, and every check below expects strings
+        if ( isset( $_FILES[$httpFileName] ) &&
+             ( !is_array( $_FILES[$httpFileName] ) || !isset( $_FILES[$httpFileName]['tmp_name'], $_FILES[$httpFileName]['name'] ) ||
+               !is_string( $_FILES[$httpFileName]['tmp_name'] ) || !is_string( $_FILES[$httpFileName]['name'] ) ||
+               ( isset( $_FILES[$httpFileName]['error'] ) && !is_scalar( $_FILES[$httpFileName]['error'] ) ) ||
+               ( isset( $_FILES[$httpFileName]['size'] ) && !is_scalar( $_FILES[$httpFileName]['size'] ) ) ) )
+        {
+            $contentObjectAttribute->setValidationError( ezpI18n::tr( 'kernel/classes/datatypes',
+                'A valid image file is required.' ) );
+            return eZInputValidator::STATE_INVALID;
+        }
+
         $canFetchResult = eZHTTPFile::canFetch( $httpFileName, $maxSize );
+        // A partial upload, a missing temporary directory or a failed write is
+        // an upload that did not work, not "no file"
+        if ( in_array( $canFetchResult, array( eZHTTPFile::UPLOADEDFILE_UNKNOWN_ERROR, eZHTTPFile::UPLOADEDFILE_MISSING_TMP_DIR, eZHTTPFile::UPLOADEDFILE_CANT_WRITE ), true ) )
+        {
+            $contentObjectAttribute->setValidationError( ezpI18n::tr( 'kernel/classes/datatypes',
+                'The image could not be uploaded. Please try again or contact the site administrator.' ) );
+            return eZInputValidator::STATE_INVALID;
+        }
         if ( isset( $_FILES[$httpFileName] ) and  $_FILES[$httpFileName]["tmp_name"] != "" )
         {
              $imagefile = $_FILES[$httpFileName]['tmp_name'];
@@ -255,6 +330,14 @@ class eZImageType extends eZDataType
                                                                            'A valid image file is required.' ) );
                  return eZInputValidator::STATE_INVALID;
              }
+
+             // The name says image; the content must say so as well
+             $imageError = self::imageFileError( $imagefile, $_FILES[$httpFileName]['name'] );
+             if ( $imageError !== false )
+             {
+                 $contentObjectAttribute->setValidationError( $imageError );
+                 return eZInputValidator::STATE_INVALID;
+             }
         }
         if ( $mustUpload && $canFetchResult == eZHTTPFile::UPLOADEDFILE_DOES_NOT_EXIST )
         {
@@ -274,16 +357,276 @@ class eZImageType extends eZDataType
                 'The size of the uploaded file exceeds the limit set for this site: %1 bytes.' ), $maxSize );
             return eZInputValidator::STATE_INVALID;
         }
+
+        // The class attribute can require an alternative text: checked when the field keeps or gets an image
+        if ( self::isAltTextRequired( $classAttribute ) &&
+             ( $canFetchResult == eZHTTPFile::UPLOADEDFILE_OK || !empty( $original['is_valid'] ) ) )
+        {
+            $altTextName = $base . "_data_imagealttext_" . $contentObjectAttribute->attribute( "id" );
+            // A form without the field keeps the stored text, which then counts
+            $altText = $http->hasPostVariable( $altTextName ) ?
+                       $http->postVariable( $altTextName ) :
+                       $tmpImgObj->attribute( 'alternative_text' );
+            if ( !self::validateImageAltText( $altText ) )
+            {
+                $contentObjectAttribute->setValidationError( ezpI18n::tr( 'kernel/classes/datatypes',
+                    'An alternative text is required for this image.' ) );
+                return eZInputValidator::STATE_INVALID;
+            }
+        }
         return eZInputValidator::STATE_ACCEPTED;
+    }
+
+    /**
+     * Whether the class attribute (or the class attribute of the content object attribute) requires an
+     * alternative text for its image: the class attribute option "Alternative text is required", off by default.
+     *
+     * @param eZContentClassAttribute|eZContentObjectAttribute|null $attribute
+     * @return bool
+     */
+    public static function isAltTextRequired( $attribute )
+    {
+        if ( $attribute instanceof eZContentObjectAttribute )
+            $attribute = $attribute->contentClassAttribute();
+        if ( !$attribute instanceof eZContentClassAttribute )
+            return false;
+        return (int)$attribute->attribute( self::ALT_TEXT_REQUIRED_FIELD ) === 1;
+    }
+
+    /**
+     * Whether $altText counts as an alternative text: a string with more than white space.
+     *
+     * @param mixed $altText
+     * @return bool
+     */
+    public static function validateImageAltText( $altText )
+    {
+        if ( !is_scalar( $altText ) )
+            return false;
+        return trim( (string)self::cleanAlternativeText( (string)$altText ) ) !== '';
+    }
+
+    /**
+     * What the image attributes of $class say about alternative text, for the upload dialogs: null when the
+     * class has no image (ezimage) attribute, true when one of them requires an alternative text, false otherwise.
+     * With $attributeIdentifier only that attribute is looked at.
+     *
+     * @param eZContentClass|string|int|null $class a class, its identifier or its id
+     * @param string|false $attributeIdentifier
+     * @return bool|null
+     */
+    public static function classAltTextRequired( $class, $attributeIdentifier = false )
+    {
+        if ( is_numeric( $class ) )
+            $class = eZContentClass::fetch( (int)$class );
+        else if ( is_string( $class ) && $class !== '' )
+            $class = eZContentClass::fetchByIdentifier( $class );
+        if ( !$class instanceof eZContentClass )
+            return null;
+        $required = null;
+        foreach ( $class->dataMap() as $identifier => $classAttribute )
+        {
+            if ( $classAttribute->attribute( 'data_type_string' ) !== self::DATA_TYPE_STRING )
+                continue;
+            if ( $attributeIdentifier !== false && $identifier !== $attributeIdentifier )
+                continue;
+            $required = $required || self::isAltTextRequired( $classAttribute );
+        }
+        return $required;
+    }
+
+    /**
+     * Whether $filename is the name of an image file the site accepts (by its name; SVG only when
+     * svgAccepted()). The check an upload's name must pass, for other ways a file comes in.
+     *
+     * @param string $filename
+     * @return bool
+     */
+    public static function isAcceptedImageFileName( $filename )
+    {
+        return self::validateImageFileExtension( $filename );
     }
 
     private static function validateImageFileExtension($filename)
     {
+        if ( !is_string( $filename ) || $filename === '' )
+            return false;
         $mimeType = eZMimeType::findByURL( $filename );
-        $nameMimeType = $mimeType['name'];
+        $nameMimeType = isset( $mimeType['name'] ) ? (string)$mimeType['name'] : '';
         $nameMimeTypes = explode('/', $nameMimeType);
 
-        return $nameMimeTypes[0] === 'image';
+        // SVG is an image by name, but a document a browser can run script
+        // from: taken only when it is sanitized on upload (see svgAccepted())
+        return $nameMimeTypes[0] === 'image' && ( $nameMimeType !== 'image/svg+xml' || self::svgAccepted() );
+    }
+
+    /**
+     * Whether SVG images are accepted: image/svg+xml is on image.ini [ImageUploadSettings]
+     * AllowedMIMETypes[] and SanitizeSVG is not disabled. An SVG is then stored only as the
+     * output of expSvgSanitizer; with SanitizeSVG=disabled it is refused, so an SVG is never
+     * stored unsanitized.
+     *
+     * @return bool
+     */
+    public static function svgAccepted()
+    {
+        $ini = eZINI::instance( 'image.ini' );
+        if ( $ini->hasVariable( 'ImageUploadSettings', 'SanitizeSVG' ) &&
+             $ini->variable( 'ImageUploadSettings', 'SanitizeSVG' ) === 'disabled' )
+        {
+            return false;
+        }
+        return in_array( 'image/svg+xml', expImageUploadValidator::allowedMIMETypes(), true );
+    }
+
+    /**
+     * Sanitizes the SVG file at $path into $targetPath ($path itself when null), when SVG images
+     * are accepted (svgAccepted()).
+     *
+     * @param string $path
+     * @param string|null $targetPath
+     * @return bool false when SVG is not accepted or the file is refused by the sanitizer
+     */
+    public static function sanitizeSVGFile( $path, $targetPath = null )
+    {
+        if ( !self::svgAccepted() )
+            return false;
+        if ( !expSvgSanitizer::sanitizeFile( $path, $targetPath ) )
+        {
+            eZDebug::writeNotice( 'SVG image refused: ' . expSvgSanitizer::lastError(), __METHOD__ );
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Why the SVG file at $filePath is not stored, as a translated validation message, or false
+     * when it is accepted: SVG must be accepted (svgAccepted()) and the sanitizer must leave a
+     * well-formed SVG with something to show.
+     *
+     * @param string $filePath
+     * @return string|false
+     */
+    static function svgFileError( $filePath )
+    {
+        if ( !self::svgAccepted() )
+        {
+            return ezpI18n::tr( 'kernel/classes/datatypes', 'Images of the type %1 are not accepted.', null,
+                                array( '%1' => 'image/svg+xml' ) );
+        }
+        $markup = expSvgSanitizer::readFile( $filePath );
+        if ( $markup === false || expSvgSanitizer::sanitize( $markup ) === false )
+        {
+            return ezpI18n::tr( 'kernel/classes/datatypes',
+                'The SVG image could not be read, or nothing in it can be shown safely.' );
+        }
+        return false;
+    }
+
+    /**
+     * Why the file at $filePath is not an image this datatype stores, as a
+     * translated validation message, or false when it is one.
+     *
+     * The content decides, not the name: its type read by content (finfo) must
+     * be on image.ini [ImageUploadSettings] AllowedMIMETypes[] (see
+     * expImageUploadValidator), it must be a raster image PHP can read
+     * the size of (so no HTML, script or archive named .jpg), must not
+     * start with markup a browser could sniff as HTML, and must not have more
+     * pixels than [ImageSettings] MaxImagePixels in image.ini (default 100
+     * million), which the image converters would need all at once in memory.
+     *
+     * An SVG (by content, .svgz included) is checked by svgFileError()
+     * instead: accepted when SVG is on the list and SanitizeSVG is enabled,
+     * and stored sanitized (eZImageAliasHandler). $allowSVG false refuses it
+     * (the package thumbnails stay raster images).
+     *
+     * @param string $filePath
+     * @param string|null $originalName the uploaded file's name, used only when PHP can read the type neither by content nor by getimagesize()
+     * @param bool $allowSVG
+     * @return string|false
+     */
+    static function imageFileError( $filePath, $originalName = null, $allowSVG = true )
+    {
+        $invalid = ezpI18n::tr( 'kernel/classes/datatypes', 'A valid image file is required.' );
+        if ( !is_string( $filePath ) || $filePath === '' || strpos( $filePath, "\0" ) !== false || !is_file( $filePath ) || !filesize( $filePath ) )
+            return $invalid;
+
+        if ( expSvgSanitizer::isSVGFile( $filePath ) )
+        {
+            if ( !$allowSVG )
+            {
+                return ezpI18n::tr( 'kernel/classes/datatypes', 'Images of the type %1 are not accepted.', null,
+                                    array( '%1' => 'image/svg+xml' ) );
+            }
+            return self::svgFileError( $filePath );
+        }
+
+        $check = expImageUploadValidator::validate( $filePath, $originalName );
+        if ( !$check['valid'] )
+        {
+            if ( $check['mime'] !== '' && strpos( $check['mime'], 'image/' ) === 0 )
+            {
+                return ezpI18n::tr( 'kernel/classes/datatypes', 'Images of the type %1 are not accepted.', null,
+                                    array( '%1' => $check['mime'] ) );
+            }
+            return $invalid;
+        }
+
+        $info = @getimagesize( $filePath );
+        if ( !is_array( $info ) || empty( $info[0] ) || empty( $info[1] ) || !isset( $info['mime'] ) ||
+             strpos( $info['mime'], 'image/' ) !== 0 || $info['mime'] === 'image/svg+xml' )
+            return $invalid;
+
+        $head = (string)@file_get_contents( $filePath, false, null, 0, 256 );
+        if ( preg_match( '/<(?:!doctype|html|head|body|script|svg|iframe|\?php)/i', $head ) )
+            return $invalid;
+
+        $maxPixels = 100000000;
+        $ini = eZINI::instance( 'image.ini' );
+        if ( $ini->hasVariable( 'ImageSettings', 'MaxImagePixels' ) && (int)$ini->variable( 'ImageSettings', 'MaxImagePixels' ) > 0 )
+            $maxPixels = (int)$ini->variable( 'ImageSettings', 'MaxImagePixels' );
+        if ( (float)$info[0] * (float)$info[1] > $maxPixels )
+        {
+            return ezpI18n::tr( 'kernel/classes/datatypes', 'The image is too large: %1 x %2 pixels.', null,
+                                array( '%1' => $info[0], '%2' => $info[1] ) );
+        }
+        return false;
+    }
+
+    /**
+     * True if $filePath, a path given to fromString() (package or CSV import),
+     * is a file inside the installation, its var directory or the temporary
+     * directory. A path through "..", an absolute path elsewhere, a URL or a
+     * stream wrapper is not read.
+     */
+    static function isImportablePath( $filePath )
+    {
+        if ( !is_string( $filePath ) || $filePath === '' || strpos( $filePath, "\0" ) !== false || preg_match( '#^[a-z][a-z0-9+.-]*://#i', $filePath ) )
+            return false;
+        $real = realpath( $filePath );
+        if ( $real === false || !is_file( $real ) )
+            return false;
+        foreach ( array( eZSys::rootDir(), eZSys::varDirectory(), sys_get_temp_dir() ) as $dir )
+        {
+            $dir = $dir ? realpath( $dir ) : false;
+            if ( $dir && $real !== $dir && eZDir::isInside( $real, $dir ) )
+                return true;
+        }
+        return false;
+    }
+
+    /**
+     * $text as alternative text the XML storage can hold: a string, without
+     * the control characters XML 1.0 does not allow (they were written as
+     * character references, and the stored image XML then no longer parsed).
+     */
+    static function cleanAlternativeText( $text )
+    {
+        if ( $text === false || $text === null )
+            return $text;
+        if ( !is_scalar( $text ) )
+            return '';
+        return preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', (string)$text );
     }
 
     /**
@@ -302,7 +645,8 @@ class eZImageType extends eZDataType
         $hasImageAltText = false;
         if ( $http->hasPostVariable( $base . "_data_imagealttext_" . $contentObjectAttribute->attribute( "id" ) ) )
         {
-            $imageAltText = $http->postVariable( $base . "_data_imagealttext_" . $contentObjectAttribute->attribute( "id" ) );
+            // Text only: an array became "Array" or a TypeError in the XML
+            $imageAltText = self::cleanAlternativeText( $http->postVariable( $base . "_data_imagealttext_" . $contentObjectAttribute->attribute( "id" ) ) );
             $hasImageAltText = true;
         }
 
@@ -339,7 +683,10 @@ class eZImageType extends eZDataType
         if ( $imageHandler )
         {
             $httpFile = $imageHandler->httpFile( true );
-            if ( $httpFile && self::validateImageFileExtension( $httpFile->attribute( 'original_filename' ) ) )
+            // Validation checked the upload; checked again here for callers that
+            // store without validating, since this is where the file is kept
+            if ( $httpFile && self::validateImageFileExtension( $httpFile->attribute( 'original_filename' ) ) &&
+                 self::imageFileError( $httpFile->attribute( 'filename' ), $httpFile->attribute( 'original_filename' ) ) === false )
             {
                 $imageAltText = $imageHandler->attribute( 'alternative_text' );
 
@@ -386,6 +733,17 @@ class eZImageType extends eZDataType
             return false;
         }
 
+        // The upload module and the WebDAV/REST inserts skip the edit form's
+        // validation: the same content check applies here
+        $imageError = self::validateImageFileExtension( $httpFile->attribute( 'original_filename' ) ) ?
+                      self::imageFileError( $httpFile->attribute( 'filename' ), $httpFile->attribute( 'original_filename' ) ) :
+                      ezpI18n::tr( 'kernel/classes/datatypes', 'A valid image file is required.' );
+        if ( $imageError !== false )
+        {
+            $result['errors'][] = array( 'description' => $imageError );
+            return false;
+        }
+
         $status = $handler->initializeFromHTTPFile( $httpFile );
         $result['require_storage'] = $handler->isStorageRequired();
         return $status;
@@ -406,6 +764,13 @@ class eZImageType extends eZDataType
         {
             $result['errors'][] = array( 'description' => ezpI18n::tr( 'kernel/classes/datatypes/ezimage',
                                                                   'Failed to fetch Image Handler. Please contact the site administrator.' ) );
+            return false;
+        }
+
+        $imageError = self::imageFileError( $filePath );
+        if ( $imageError !== false )
+        {
+            $result['errors'][] = array( 'description' => $imageError );
             return false;
         }
 
@@ -483,22 +848,115 @@ class eZImageType extends eZDataType
 
     function fetchClassAttributeHTTPInput( $http, $base, $classAttribute )
     {
+        // "Alternative text is required": a checkbox, read only when the form says it shows it (a form
+        // without the option, such as another design's, leaves the setting as it is)
+        $altTextChanged = false;
+        $altTextRequiredName = $base . self::ALT_TEXT_REQUIRED_VARIABLE . $classAttribute->attribute( 'id' );
+        if ( $http->hasPostVariable( $altTextRequiredName . '_posted' ) )
+        {
+            $classAttribute->setAttribute( self::ALT_TEXT_REQUIRED_FIELD, $http->hasPostVariable( $altTextRequiredName ) ? 1 : 0 );
+            $altTextChanged = true;
+        }
+
         $filesizeName = $base . self::FILESIZE_VARIABLE . $classAttribute->attribute( 'id' );
         if ( $http->hasPostVariable( $filesizeName ) )
         {
+            // Megabytes, a whole number that is not negative (0 is no limit)
             $filesizeValue = $http->postVariable( $filesizeName );
+            $filesizeValue = is_scalar( $filesizeValue ) && is_numeric( $filesizeValue ) ? max( 0, (int)$filesizeValue ) : 0;
             $classAttribute->setAttribute( self::FILESIZE_FIELD, $filesizeValue );
             return true;
         }
-        return false;
+        return $altTextChanged;
     }
 
     function customObjectAttributeHTTPAction( $http, $action, $contentObjectAttribute, $parameters )
     {
-        if( $action == "delete_image" )
+        $attributeID = $contentObjectAttribute->attribute( 'id' );
+        switch ( $action )
         {
-            $this->deleteStoredObjectAttribute( $contentObjectAttribute );
+            case 'delete_image':
+            {
+                $this->deleteStoredObjectAttribute( $contentObjectAttribute );
+            } break;
+
+            // "Choose an existing image": browse the content tree for an object with an image
+            case 'browse_for_image':
+            {
+                if ( !isset( $parameters['module'] ) || !$parameters['module'] instanceof eZModule )
+                    break;
+                $browseParameters = array( 'action_name' => 'ExpImageFromObject_' . $attributeID,
+                                           'type' => 'ExpImageFromObjectToDataType',
+                                           'browse_custom_action' => array( 'name' => 'CustomActionButton[' . $attributeID . '_set_image_from_browse]',
+                                                                            'value' => $attributeID ),
+                                           'persistent_data' => array( 'HasObjectInput' => 0 ),
+                                           'from_page' => $parameters['current-redirection-uri'] );
+                $classIdentifiers = expImageCopy::imageClassIdentifiers();
+                if ( !empty( $classIdentifiers ) )
+                    $browseParameters['class_array'] = $classIdentifiers;
+                eZContentBrowse::browse( $browseParameters, $parameters['module'] );
+            } break;
+
+            // The object chosen in the browse: its image is copied into this field
+            case 'set_image_from_browse':
+            {
+                if ( $http->hasPostVariable( 'BrowseCancelButton' ) ||
+                     !$http->hasPostVariable( 'BrowseActionName' ) ||
+                     $http->postVariable( 'BrowseActionName' ) !== 'ExpImageFromObject_' . $attributeID ||
+                     !$http->hasPostVariable( 'SelectedObjectIDArray' ) )
+                    break;
+                $this->copyImageFromObject( $contentObjectAttribute, $http->postVariable( 'SelectedObjectIDArray' ) );
+            } break;
+
+            // An object found by the search of the edit form: the button's value is its id
+            case 'use_existing_image':
+            {
+                $buttons = $http->hasPostVariable( 'CustomActionButton' ) ? $http->postVariable( 'CustomActionButton' ) : array();
+                $key = $attributeID . '_use_existing_image';
+                $this->copyImageFromObject( $contentObjectAttribute, is_array( $buttons ) && isset( $buttons[$key] ) ? $buttons[$key] : false );
+            } break;
+
+            // The search of the edit form: the objects with an image whose name has the text
+            case 'search_existing_image':
+            {
+                $base = isset( $parameters['base_name'] ) ? $parameters['base_name'] : 'ContentObjectAttribute';
+                $textName = $base . '_data_imagesearch_' . $attributeID;
+                $text = $http->hasPostVariable( $textName ) ? $http->postVariable( $textName ) : '';
+                $text = is_scalar( $text ) ? trim( (string)$text ) : '';
+                $handler = $contentObjectAttribute->attribute( 'content' );
+                if ( $handler instanceof eZImageAliasHandler )
+                {
+                    $handler->setExistingImagePick( array( 'text' => $text,
+                                                           'searched' => true,
+                                                           'results' => expImageCopy::search( $text ) ) );
+                }
+            } break;
         }
+    }
+
+    /**
+     * Copies the image of the object $sourceObjectID into $contentObjectAttribute (expImageCopy) and
+     * tells the edit form how it went: the field shows the reason when the copy is refused.
+     *
+     * @param eZContentObjectAttribute $contentObjectAttribute
+     * @param mixed $sourceObjectID as posted
+     * @return bool
+     */
+    protected function copyImageFromObject( $contentObjectAttribute, $sourceObjectID )
+    {
+        $result = expImageCopy::copyFromObject( $contentObjectAttribute, $sourceObjectID );
+        $handler = $contentObjectAttribute->attribute( 'content' );
+        if ( $result === true )
+        {
+            $source = eZContentObject::fetch( (int)expImageCopy::objectIDFromInput( $sourceObjectID ) );
+            if ( $handler instanceof eZImageAliasHandler )
+                $handler->setExistingImagePick( array( 'copied_from' => $source instanceof eZContentObject ? (string)$source->attribute( 'name' ) : '' ) );
+            return true;
+        }
+        $contentObjectAttribute->setValidationError( $result );
+        if ( $handler instanceof eZImageAliasHandler )
+            $handler->setExistingImagePick( array( 'error' => $result ) );
+        return false;
     }
 
     /*!
@@ -510,9 +968,12 @@ class eZImageType extends eZDataType
     function title( $contentObjectAttribute, $name = 'original_filename' )
     {
         $content = $contentObjectAttribute->content();
-        $original = $content->attribute( 'original' );
+        // XML without an <ezimage> element has no original alias
+        $original = $content ? $content->attribute( 'original' ) : null;
+        if ( !is_array( $original ) )
+            return '';
         $value = $original['alternative_text'];
-        if ( trim( $value ) == '' )
+        if ( trim( (string)$value ) == '' )
         {
             if ( array_key_exists( $name, $original ) )
                 $value = $original[$name];
@@ -541,8 +1002,8 @@ class eZImageType extends eZDataType
     function metaData( $contentObjectAttribute )
     {
         $content = $contentObjectAttribute->content();
-        $original = $content->attribute( 'original' );
-        $value = $original['alternative_text'];
+        $original = $content ? $content->attribute( 'original' ) : null;
+        $value = is_array( $original ) ? $original['alternative_text'] : '';
         return $value;
     }
 
@@ -555,14 +1016,23 @@ class eZImageType extends eZDataType
         $maxSizeNode->appendChild( $dom->createTextNode( $maxSize ) );
         $maxSizeNode->setAttribute( 'unit-size', 'mega' );
         $attributeParametersNode->appendChild( $maxSizeNode );
+        // Only when on, so a package of a class without the option reads as before
+        if ( self::isAltTextRequired( $classAttribute ) )
+        {
+            $altTextNode = $dom->createElement( 'alternative-text-required' );
+            $altTextNode->appendChild( $dom->createTextNode( '1' ) );
+            $attributeParametersNode->appendChild( $altTextNode );
+        }
     }
 
     function unserializeContentClassAttribute( $classAttribute, $attributeNode, $attributeParametersNode )
     {
+        // A package without <max-size> gets no limit (0), as a new class attribute has
         $sizeNode = $attributeParametersNode->getElementsByTagName( 'max-size' )->item( 0 );
-        $maxSize = $sizeNode->textContent;
-        $unitSize = $sizeNode->getAttribute( 'unit-size' );
+        $maxSize = $sizeNode ? $sizeNode->textContent : 0;
         $classAttribute->setAttribute( self::FILESIZE_FIELD, $maxSize );
+        $altTextNode = $attributeParametersNode->getElementsByTagName( 'alternative-text-required' )->item( 0 );
+        $classAttribute->setAttribute( self::ALT_TEXT_REQUIRED_FIELD, $altTextNode && trim( $altTextNode->textContent ) === '1' ? 1 : 0 );
     }
 
 
@@ -574,7 +1044,9 @@ class eZImageType extends eZDataType
         $node = $this->createContentObjectAttributeDOMNode( $objectAttribute );
 
         $content = $objectAttribute->content();
-        $original = $content->attribute( 'original' );
+        $original = $content ? $content->attribute( 'original' ) : null;
+        if ( !is_array( $original ) )
+            $original = array( 'url' => false, 'alternative_text' => '' );
 
         if ( $original['url'] )
         {
@@ -585,6 +1057,23 @@ class eZImageType extends eZDataType
         }
 
         $node->setAttribute( 'alternative-text', $original['alternative_text'] );
+
+        // The focal point and crop rectangle, only when set (a package without them reads as before)
+        if ( $content && $original['url'] )
+        {
+            $focal = $content->focalPoint();
+            if ( $focal !== null )
+            {
+                $node->setAttribute( 'focal-x', $focal['x'] );
+                $node->setAttribute( 'focal-y', $focal['y'] );
+            }
+            $crop = $content->cropRectangle();
+            if ( $crop !== null )
+            {
+                foreach ( $crop as $key => $value )
+                    $node->setAttribute( 'crop-' . $key, $value );
+            }
+        }
 
         return $node;
     }
@@ -604,6 +1093,15 @@ class eZImageType extends eZDataType
         if ( $imageFileKey )
         {
             $content->initializeFromFile( $package->simpleFilePath( $imageFileKey ), $alternativeText );
+            $focal = $attributeNode->hasAttribute( 'focal-x' ) ?
+                array( 'x' => $attributeNode->getAttribute( 'focal-x' ), 'y' => $attributeNode->getAttribute( 'focal-y' ) ) : null;
+            $crop = $attributeNode->hasAttribute( 'crop-width' ) ?
+                array( 'x' => $attributeNode->getAttribute( 'crop-x' ), 'y' => $attributeNode->getAttribute( 'crop-y' ),
+                       'width' => $attributeNode->getAttribute( 'crop-width' ), 'height' => $attributeNode->getAttribute( 'crop-height' ) ) : null;
+            if ( $focal !== null || $crop !== null )
+            {
+                $content->setFocalPoint( $focal, $crop );
+            }
         }
         else
         {
@@ -619,25 +1117,49 @@ class eZImageType extends eZDataType
     function toString( $objectAttribute )
     {
         $content = $objectAttribute->content();
-        $original = $content->attribute( 'original' );
-        $alternativeText = $content->attribute( 'alternative_text' );
-        return $original['url'] . '|' . $alternativeText;
+        $original = $content ? $content->attribute( 'original' ) : null;
+        $alternativeText = $content ? $content->attribute( 'alternative_text' ) : '';
+        return ( is_array( $original ) ? $original['url'] : '' ) . '|' . $alternativeText;
     }
 
+    /**
+     * "path|alternative text" or just "path", as toString() gives it. The path
+     * must be a file inside the installation, its var directory or the
+     * temporary directory (no "..", other absolute paths, URLs or stream
+     * wrappers) and an image by its content; otherwise nothing changes and
+     * false is returned. An empty path keeps the image and sets the text only.
+     */
     function fromString( $objectAttribute, $string )
     {
+        $string = is_scalar( $string ) ? (string)$string : '';
         $delimiterPos = strpos( $string, '|' );
+        $path = $delimiterPos === false ? $string : substr( $string, 0, $delimiterPos );
+        $alternativeText = $delimiterPos === false ? null : substr( $string, $delimiterPos + 1 );
+
+        if ( $path !== '' )
+        {
+            if ( !self::isImportablePath( $path ) )
+            {
+                eZDebug::writeError( "The image file is not a file inside the installation, its var or temporary directory: $path", __METHOD__ );
+                return false;
+            }
+            $imageError = self::imageFileError( $path );
+            if ( $imageError !== false )
+            {
+                eZDebug::writeError( "The file is not an image that can be stored: $path", __METHOD__ );
+                return false;
+            }
+        }
 
         /** @var eZImageAliasHandler $content */
         $content = $objectAttribute->attribute( 'content' );
-        if ( $delimiterPos === false )
+        if ( $path !== '' )
         {
-               $content->initializeFromFile( $string, '' );
+            $content->initializeFromFile( $path, '' );
         }
-        else
+        if ( $alternativeText !== null )
         {
-            $content->initializeFromFile( substr( $string, 0, $delimiterPos ), '' );
-            $content->setAttribute( 'alternative_text', substr( $string, $delimiterPos + 1 ) );
+            $content->setAttribute( 'alternative_text', $alternativeText );
         }
         $content->store( $objectAttribute );
         return true;
@@ -656,7 +1178,15 @@ class eZImageType extends eZDataType
     {
         $objectAttributeId = $objectAttribute->attribute( "id" );
 
-        if ( ( $doc = simplexml_load_string( $objectAttribute->attribute( "data_text" ) ) ) === false )
+        // Empty or broken XML references no files, and is no warning
+        $dataText = $objectAttribute->attribute( "data_text" );
+        if ( !is_string( $dataText ) || trim( $dataText ) === '' )
+            return;
+        $useErrors = libxml_use_internal_errors( true );
+        $doc = simplexml_load_string( $dataText );
+        libxml_clear_errors();
+        libxml_use_internal_errors( $useErrors );
+        if ( $doc === false )
             return;
 
         // Creates ezimagefile entries

@@ -2,6 +2,7 @@
 /**
  * File containing the eZBorkTranslator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -74,7 +75,8 @@ class eZBorkTranslator extends eZTranslatorHandler
         $newTextBlocks = array();
         foreach ( $textBlocks as $text )
         {
-            if ( $text[0] == '%' )
+            // preg_split() gives an empty first block when the text starts with a placeholder
+            if ( $text === '' || $text[0] == '%' )
             {
                 $newTextBlocks[] = $text;
                 continue;

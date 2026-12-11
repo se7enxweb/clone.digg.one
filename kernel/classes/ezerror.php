@@ -2,6 +2,7 @@
 /**
  * File containing the eZError class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -35,6 +36,11 @@ const KERNEL_MOVED = 4;
  The language is not found.
 */
 const KERNEL_LANGUAGE_NOT_FOUND = 5;
+/*!
+ A POST was refused: its form token (CSRF token) was missing or wrong.
+ See ezpFormTokenException and ezpFormTokenRefusal; sent as HTTP 403.
+*/
+const KERNEL_FORM_TOKEN_REFUSED = 6;
 
 /*!
  The module could not be found.

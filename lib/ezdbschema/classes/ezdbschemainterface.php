@@ -2,6 +2,7 @@
 /**
  * File containing the eZDBSchemaInterface class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -176,6 +177,30 @@ class eZDBSchemaInterface
            code will do simple SELECT queries
      \sa data()
     */
+    /**
+     * A table or column name as the engine's SELECT needs it. The default leaves it as it is; an engine whose reserved
+     * words can name columns (MySQL, MariaDB) quotes it.
+     *
+     * @param string $name
+     * @return string
+     */
+    function quoteSchemaIdentifier( $name )
+    {
+        return $name;
+    }
+
+    /**
+     * A column name in a generated INSERT. The default leaves it as it is (so existing SQL dumps do not change); an
+     * engine that must quote reserved words there (PostgreSQL: "group") says so.
+     *
+     * @param string $name
+     * @return string
+     */
+    function insertColumnName( $name )
+    {
+        return $name;
+    }
+
     function fetchTableData( $tableInfo, $offset = false, $limit = false )
     {
         if ( count( $tableInfo['fields'] ) == 0 )
@@ -183,8 +208,11 @@ class eZDBSchemaInterface
 
         $tableName = $tableInfo['name'];
         $fields = array_keys( $tableInfo['fields'] );
-        $fieldText = implode( ', ', $fields );
-        $rows = $this->DBInstance->arrayQuery( "SELECT $fieldText FROM $tableName", array( 'offset' => $offset, 'limit' => $limit ) );
+        // quoted per engine: a column named like a reserved word (MySQL/MariaDB "interval", "key", "order" ...) broke
+        // the whole data dump with a syntax error
+        $fieldText = implode( ', ', array_map( array( $this, 'quoteSchemaIdentifier' ), $fields ) );
+        $rows = $this->DBInstance->arrayQuery( "SELECT $fieldText FROM " . $this->quoteSchemaIdentifier( $tableName ),
+                                               array( 'offset' => $offset, 'limit' => $limit ) );
         $resultArray = array();
         /// @todo scan only once for fields of type char, not once per row
         foreach ( $rows as $row )
@@ -377,6 +405,55 @@ class eZDBSchemaInterface
                      - data - Whether to insert the data or not, default is \c false
       \return \c false if the schema could not be inserted, \c true if successful
     */
+    /**
+     * Gives the data fields of a table the column names of the table definition they are inserted with, where the
+     * engine's dbschema.ini ColumnNameTranslation renames a column (Oracle:
+     * ezurl_object_link.contentobject_attribute_version is contentobject_attr_version, 31 characters being too
+     * long there).
+     *
+     * transformData() renames the fields only of data marked as generic. The .dba data files of extensions are
+     * dumps of a MySQL installation and say "local", which on MySQL is the generic form; on Oracle the renamed
+     * column was then not in the table definition, the insert left it out, and every one of those rows got the
+     * column's default instead (all the seeded URL links pointed at version 0 of their attribute).
+     *
+     * @param string $tableName
+     * @param array $tableDef the table definition the rows are inserted with
+     * @param array $dataEntries fields and rows, changed in place
+     */
+    /**
+     * The engine's column renames, dbschema.ini [<schema type>] ColumnNameTranslation: "table.column" => local name.
+     *
+     * @return array
+     */
+    protected function columnNameTranslations()
+    {
+        $type = $this->schemaType();
+        if ( !is_string( $type ) || $type === '' || !class_exists( 'eZINI' ) )
+            return array();
+        $rules = $this->loadSchemaTransformationRules( $type );
+        return is_array( $rules ) && isset( $rules['column-name'] ) && is_array( $rules['column-name'] ) ? $rules['column-name'] : array();
+    }
+
+    protected function alignDataFieldNames( $tableName, $tableDef, &$dataEntries )
+    {
+        if ( !isset( $dataEntries['fields'] ) || !is_array( $dataEntries['fields'] ) || !isset( $tableDef['fields'] ) )
+            return;
+        $renames = array();
+        foreach ( $this->columnNameTranslations() as $key => $local )
+        {
+            list( $table, $generic ) = array_pad( explode( '.', $key, 2 ), 2, '' );
+            if ( $table !== $tableName )
+                continue;
+            $renames[$generic] = $local;
+            $renames[$local] = $generic;
+        }
+        foreach ( $dataEntries['fields'] as $index => $field )
+        {
+            if ( !isset( $tableDef['fields'][$field] ) && isset( $renames[$field] ) && isset( $tableDef['fields'][$renames[$field]] ) )
+                $dataEntries['fields'][$index] = $renames[$field];
+        }
+    }
+
     function insertSchema( $params = array() )
     {
         $params = array_merge( array( 'schema' => true,
@@ -396,6 +473,18 @@ class eZDBSchemaInterface
         $includeData = $params['data'];
         $params['format'] = 'local';
         $schema = $this->schema( $params );
+
+        // Fetch existing tables once so both schema and data insertion can skip them
+        $existingTables = array();
+        if ( method_exists( $this->DBInstance, 'relationList' ) )
+        {
+            $existingList = $this->DBInstance->relationList();
+            if ( is_array( $existingList ) )
+            {
+                $existingTables = array_flip( $existingList );
+            }
+        }
+
         if ( $includeSchema )
         {
             foreach ( $schema as $tableName => $table )
@@ -404,12 +493,22 @@ class eZDBSchemaInterface
                 if ( $tableName == '_info' )
                     continue;
 
+                // Skip tables that already exist in the database
+                if ( isset( $existingTables[$tableName] ) )
+                {
+                    eZDebug::writeNotice( "Table '$tableName' already exists, skipping schema creation", __METHOD__ );
+                    continue;
+                }
+
                 $sqlList = $this->generateTableSQLList( $tableName, $table, $params, false );
-                foreach ( $sqlList as $sql )
+                foreach ( array_values( $sqlList ) as $i => $sql )
                 {
                     if ( !$this->DBInstance->query( $sql ) )
                     {
-                        eZDebug::writeError( "Failed inserting the SQL:\n$sql" );
+                        // The statement and the database's reason are the entry
+                        // just before this one (the driver's): not repeated here
+                        eZDebug::writeError( sprintf( "Stopped creating the tables at '%s', statement %d of %d for it (the failed query is logged just before this)",
+                                                      $tableName, $i + 1, count( $sqlList ) ), __METHOD__ );
                         return false;
                     }
                 }
@@ -432,12 +531,23 @@ class eZDBSchemaInterface
                     continue;
                 }
 
+                // Skip data insertion for tables that already existed, when the tables are inserted too (a setup
+                // run again on a database it filled before). A call for the data alone ('schema' => false) is
+                // for tables that exist by definition, e.g. a package adding rows after the install: skipping
+                // them there made such a call return true and insert nothing.
+                if ( $includeSchema && isset( $existingTables[$tableName] ) )
+                {
+                    continue;
+                }
+
+                $this->alignDataFieldNames( $tableName, $table, $data[$tableName] );
                 $sqlList = $this->generateTableInsertSQLList( $tableName, $table, $data[$tableName], $params, false );
-                foreach ( $sqlList as $sql )
+                foreach ( array_values( $sqlList ) as $i => $sql )
                 {
                     if ( !$this->DBInstance->query( $sql ) )
                     {
-                        eZDebug::writeError( "Failed inserting the SQL:\n$sql" );
+                        eZDebug::writeError( sprintf( "Stopped inserting the data at table '%s', statement %d of %d for it; nothing of this data set is kept (the failed query is logged just before this)",
+                                                      $tableName, $i + 1, count( $sqlList ) ), __METHOD__ );
                         $this->DBInstance->rollback();
                         return false;
                     }
@@ -671,9 +781,10 @@ class eZDBSchemaInterface
         $diffFriendly = isset( $params['diff_friendly'] ) ? $params['diff_friendly'] : false;
         $multiInsert = ( isset( $params['allow_multi_insert'] ) and $params['allow_multi_insert'] ) ? $this->isMultiInsertSupported() : false;
 
-        // Make sure we don't generate SQL when there are no rows
+        // Make sure we don't generate SQL when there are no rows: an empty
+        // list, as every caller iterates over the result
         if ( count( $dataEntries['rows'] ) == 0 )
-            return '';
+            return array();
 
         $sqlList = array();
         $sql = '';
@@ -701,7 +812,7 @@ class eZDBSchemaInterface
                     $defText .= ", ";
                 }
             }
-            $defText .= $fieldName;
+            $defText .= $this->insertColumnName( $fieldName );
             ++$entryIndex;
         }
 

@@ -2,6 +2,7 @@
 /**
  * File containing the eZUserDiscountRule class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -135,6 +136,11 @@ class eZUserDiscountRule extends eZPersistentObject
     static public function generateIDListByUserID( $userId )
     {
         $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            // ezdiscountrule/ezuser_discountrule not used in MongoDB — return empty
+            return [];
+        }
         $query = "SELECT DISTINCT ezdiscountrule.id
               FROM ezdiscountrule,
                    ezuser_discountrule
@@ -153,6 +159,12 @@ class eZUserDiscountRule extends eZPersistentObject
     static function &fetchByUserIDArray( $idArray )
     {
         $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            // ezdiscountrule/ezuser_discountrule collections not used in MongoDB — return empty
+            $empty = [];
+            return $empty;
+        }
         $inString = $db->generateSQLINStatement( $idArray, 'ezuser_discountrule.contentobject_id', false, false, 'int' );
         $query = "SELECT DISTINCT ezdiscountrule.id,
                                   ezdiscountrule.name

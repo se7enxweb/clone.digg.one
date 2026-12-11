@@ -2,6 +2,7 @@
 /**
  * File containing the ezpContentList class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -24,6 +25,7 @@ class ezpContentList implements Countable, Iterator
      * Countable::count
      * @return int
      */
+    #[\ReturnTypeWillChange]
     public function count()
     {
     }
@@ -31,6 +33,7 @@ class ezpContentList implements Countable, Iterator
     /**
      * Iterator::key()
      */
+    #[\ReturnTypeWillChange]
     public function key()
     {
     }
@@ -38,6 +41,7 @@ class ezpContentList implements Countable, Iterator
     /**
      * Iterator::key()
      */
+    #[\ReturnTypeWillChange]
     public function current ()
     {
     }
@@ -45,6 +49,7 @@ class ezpContentList implements Countable, Iterator
     /**
      * Iterator::key()
      */
+    #[\ReturnTypeWillChange]
     public function next()
     {
     }
@@ -52,6 +57,7 @@ class ezpContentList implements Countable, Iterator
     /**
      * Iterator::key()
      */
+    #[\ReturnTypeWillChange]
     public function rewind()
     {
     }
@@ -59,6 +65,7 @@ class ezpContentList implements Countable, Iterator
     /**
      * Iterator::key()
      */
+    #[\ReturnTypeWillChange]
     public function valid()
     {
     }

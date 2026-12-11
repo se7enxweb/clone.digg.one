@@ -2,6 +2,7 @@
 /**
  * File containing the ezpOuathUtility class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -27,14 +28,14 @@ class ezpOauthUtility extends ezpRestModel
      * According to section 5.1 the header is the preferred way, and the query
      * component and HTTP body are only looked at if no such header can be found.
      *
-     * @TODO A configuration mechanism should alternatively let us select which
-     * method to use: 1. header, 2. query component, 3. http body, in other words
-     * to override the default behaviour according to spec.
+     * Which of the three are looked at is set in rest.ini [OAuthSettings]
+     * (AllowTokenInQuery, AllowTokenInBody), see tokenSources().
      *
-     * @param string $ezcMvcRequest
-     * @return void
+     * @param ezcMvcRequest $request
+     * @param array|null $sources the places to look at, in order ('header', 'get', 'post'); tokenSources() by default
+     * @return string|null a value that is not a string (oauth_token[]=...) is no token
      */
-    public static function getToken( ezcMvcRequest $request )
+    public static function getToken( ezcMvcRequest $request, $sources = null )
     {
         // 1. Should first extract required token from the request object
         //    as we know that the request parser does not support this at the
@@ -43,7 +44,7 @@ class ezpOauthUtility extends ezpRestModel
         //    when available, automatically.
 
         $token = null;
-        $checkStack = array( 'header', 'get', 'post' );
+        $checkStack = $sources === null ? self::tokenSources() : $sources;
 
         foreach ( $checkStack as $step )
         {
@@ -62,13 +63,56 @@ class ezpOauthUtility extends ezpRestModel
                 break;
             }
 
+            // a parameter posted as a list (oauth_token[]=...) is no token
+            if ( isset( $token ) && !is_string( $token ) )
+            {
+                $token = null;
+            }
+
             if ( isset( $token ) ) // Go out of the loop if we find the token during the iteration
             {
                 break;
             }
         }
 
+        // A client that still sends ?oauth_token= gets 401 since AllowTokenInQuery is disabled by default; say why in
+        // the debug output, so the change is found from the site's side as well.
+        if ( !isset( $token ) && !in_array( 'get', $checkStack, true ) && $request instanceof ezpRestRequest
+             && isset( $request->get['oauth_token'] ) )
+        {
+            eZDebug::writeNotice( 'An OAuth token in the query string (oauth_token) was ignored: rest.ini [OAuthSettings] AllowTokenInQuery is not enabled; send it in the Authorization header', __METHOD__ );
+        }
+
         return $token;
+    }
+
+    /**
+     * The places an access token is taken from, in order: always the Authorization header, the
+     * form body (RFC 6750 section 2.2) unless rest.ini [OAuthSettings] AllowTokenInBody=disabled,
+     * the query string (RFC 6750 section 2.3) only with AllowTokenInQuery=enabled.
+     *
+     * The oauth_token query parameter used to be accepted always. A token in the address ends up
+     * in web server and proxy access logs, the browser history and Referer headers, which RFC 6750
+     * section 2.3 advises against, so it is off by default.
+     *
+     * @return array
+     */
+    public static function tokenSources()
+    {
+        $ini = eZINI::instance( 'rest.ini' );
+        $sources = array( 'header' );
+        if ( !$ini->hasVariable( 'OAuthSettings', 'AllowTokenInBody' )
+             || $ini->variable( 'OAuthSettings', 'AllowTokenInBody' ) !== 'disabled' )
+        {
+            $sources[] = 'post';
+        }
+        if ( $ini->hasVariable( 'OAuthSettings', 'AllowTokenInQuery' )
+             && $ini->variable( 'OAuthSettings', 'AllowTokenInQuery' ) === 'enabled' )
+        {
+            // the query before the body, the order used before this setting existed
+            array_splice( $sources, 1, 0, array( 'get' ) );
+        }
+        return $sources;
     }
 
 
@@ -91,22 +135,13 @@ class ezpOauthUtility extends ezpRestModel
     protected static function getTokenFromAuthorizationHeader()
     {
         $token = null;
-        $authHeader = null;
-        if ( function_exists( 'apache_request_headers' ) )
-        {
-            $apacheHeaders = apache_request_headers();
-            if ( isset( $apacheHeaders[self::AUTH_HEADER_NAME] ) )
-                $authHeader = $apacheHeaders[self::AUTH_HEADER_NAME];
-        }
-        else
-        {
-            if ( isset( $_SERVER[self::AUTH_CGI_HEADER_NAME] ) )
-                $authHeader = $_SERVER[self::AUTH_CGI_HEADER_NAME];
-        }
+        $authHeader = self::getAuthorizationHeader();
 
         if ( isset( $authHeader ) )
         {
-            $tokenPattern = "/^(?P<authscheme>OAuth)\s(?P<token>[a-zA-Z0-9]+)$/";
+            // "OAuth <token>" (draft 10) and "Bearer <token>" (RFC 6750). A personal API key (expk_...) is not an
+            // OAuth token: expApiKeyRest takes it from the header, so it is never looked up as one here.
+            $tokenPattern = "/^(?P<authscheme>OAuth|Bearer)\s(?P<token>[a-zA-Z0-9]+)$/i";
             $match = preg_match( $tokenPattern, $authHeader, $m );
             if ( $match > 0 )
             {
@@ -116,6 +151,40 @@ class ezpOauthUtility extends ezpRestModel
 
 
         return $token;
+    }
+
+    /**
+     * The raw value of the request's Authorization header, or null when there is none.
+     *
+     * PHP does not expose the Authorization header unless it uses the 'Basic' or 'Digest' schemes, so it is read
+     * from the raw Apache headers, else from HTTP_AUTHORIZATION (CGI, FastCGI, and servers that emulate
+     * apache_request_headers() for the CLI SAPI without carrying it).
+     *
+     * @return string|null
+     */
+    public static function getAuthorizationHeader()
+    {
+        $authHeader = null;
+        if ( function_exists( 'apache_request_headers' ) )
+        {
+            // Header names are case-insensitive; not every server keeps the client's case.
+            foreach ( (array)apache_request_headers() as $name => $value )
+            {
+                if ( strcasecmp( $name, self::AUTH_HEADER_NAME ) === 0 )
+                {
+                    $authHeader = $value;
+                    break;
+                }
+            }
+        }
+        // Also when apache_request_headers() exists but does not carry it, as
+        // under a server that emulates the function for the CLI SAPI.
+        if ( !isset( $authHeader ) && isset( $_SERVER[self::AUTH_CGI_HEADER_NAME] ) )
+        {
+            $authHeader = $_SERVER[self::AUTH_CGI_HEADER_NAME];
+        }
+
+        return is_string( $authHeader ) ? $authHeader : null;
     }
 
     /**
@@ -174,7 +243,8 @@ class ezpOauthUtility extends ezpRestModel
         if (! ( $client instanceof ezpRestClient ) )
             throw new ezpOauthInvalidRequestException( ezpOauthTokenEndpointErrorType::INVALID_CLIENT );
 
-        if ( !$client->validateSecret( $clientSecret ) )
+        // a confidential client sends its secret; a public client (no secret) is identified by its client_id
+        if ( !expOAuthPkce::clientAuthenticates( $client, $clientSecret ) )
             throw new ezpOauthInvalidRequestException( ezpOauthTokenEndpointErrorType::INVALID_CLIENT );
 
         $session = ezcPersistentSessionInstance::get();
@@ -190,8 +260,31 @@ class ezpOauthUtility extends ezpRestModel
 
         $refreshInfo = array_shift( $refreshInfo );
 
+        // a refresh token is redeemed only by the client it was issued to
+        if ( !self::clientMatches( $refreshInfo->client_id, $clientId ) )
+            throw self::invalidGrant( 'Specified refresh-token does not exist.' );
+
+        // A user disabled in the administration or locked by failed logins used to keep getting fresh
+        // access tokens with a refresh token issued before; the API key and password filters refuse
+        // such a user.
+        $user = eZUser::fetch( $refreshInfo->user_id );
+        self::checkGrantUser( $user, $refreshInfo->user_id, 'Specified refresh-token does not exist.' );
+
+        // Refresh tokens used to live for ever: a leaked one gave access for as long as the user and the
+        // client authorization existed. The token row carries no issue time; it is derived from the
+        // access token's expiry, see refreshTokenExpired().
+        $restINI = eZINI::instance( 'rest.ini' );
+        $refreshTokenTTL = $restINI->hasVariable( 'OAuthSettings', 'RefreshTokenTTL' )
+            ? (int)$restINI->variable( 'OAuthSettings', 'RefreshTokenTTL' )
+            : 0;
+        if ( self::refreshTokenExpired( $refreshInfo->expirytime, $tokenTTL, $refreshTokenTTL, time() ) )
+        {
+            $session->delete( $refreshInfo );
+            throw self::invalidGrant( 'Specified refresh-token has expired.' );
+        }
+
         // Validate client is still authorized, then validate code is not expired
-        $authorized = ezpRestAuthorizedClient::fetchForClientUser( $client, eZUser::fetch( $refreshInfo->user_id ) );
+        $authorized = ezpRestAuthorizedClient::fetchForClientUser( $client, $user );
 
         if ( !($authorized instanceof ezpRestAuthorizedClient ) )
         {
@@ -199,7 +292,6 @@ class ezpOauthUtility extends ezpRestModel
         }
 
 
-        // Ideally there should be a separate expiry for refresh tokens here, for now allow.
         $newToken = new ezpRestToken();
         $newToken->id = ezpRestToken::generateToken( '' );
         $newToken->refresh_token = ezpRestToken::generateToken( '' );
@@ -221,20 +313,23 @@ class ezpOauthUtility extends ezpRestModel
      * @param string $clientSecret Client secret key
      * @param string $authCode Authorization code provided by the client
      * @param string $redirectUri Redirect URI. Must be the same as registered in admin
+     * @param string|null $codeVerifier PKCE code_verifier (RFC 7636), null when the request has none
      * @return ezpRestToken
      * @throws ezpOauthInvalidRequestException
      * @throws ezpOauthInvalidTokenException
      * @throws ezpOauthExpiredTokenException
      */
-    public static function doRefreshTokenWithAuthorizationCode( $clientId, $clientSecret, $authCode, $redirectUri )
+    public static function doRefreshTokenWithAuthorizationCode( $clientId, $clientSecret, $authCode, $redirectUri, $codeVerifier = null )
     {
         $client = ezpRestClient::fetchByClientId( $clientId );
-        $tokenTTL = (int)eZINI::instance( 'rest.ini' )->variable( 'OAuthSettings', 'TokenTTL' );
+        $restINI = eZINI::instance( 'rest.ini' );
+        $tokenTTL = (int)$restINI->variable( 'OAuthSettings', 'TokenTTL' );
 
         if (! ( $client instanceof ezpRestClient ) )
             throw new ezpOauthInvalidRequestException( ezpOauthTokenEndpointErrorType::INVALID_CLIENT );
 
-        if ( !$client->validateSecret( $clientSecret ) )
+        // a confidential client sends its secret; a public client (no secret) is bound to its code by PKCE below
+        if ( !expOAuthPkce::clientAuthenticates( $client, $clientSecret ) )
             throw new ezpOauthInvalidRequestException( ezpOauthTokenEndpointErrorType::INVALID_CLIENT );
 
         if ( !$client->isEndPointValid( $redirectUri ) )
@@ -252,8 +347,25 @@ class ezpOauthUtility extends ezpRestModel
         }
         $codeInfo = array_shift( $codeInfo );
 
+        // a code is redeemed only by the client it was issued to
+        if ( !self::clientMatches( $codeInfo->client_id, $clientId ) )
+            throw self::invalidGrant( 'Specified authorization code does not exist.' );
+
+        // PKCE (RFC 7636, section 4.6): the code_verifier must match the challenge stored with the code. A failed
+        // attempt uses the code up, so a verifier cannot be guessed over many requests.
+        $pkceError = expOAuthPkce::checkRedemption( $client, $codeInfo, $codeVerifier, $restINI );
+        if ( $pkceError !== null )
+        {
+            $session->delete( $codeInfo );
+            throw self::invalidGrant( $pkceError );
+        }
+
+        // A user disabled or locked after authorizing the client used to get tokens for the code.
+        $user = eZUser::fetch( $codeInfo->user_id );
+        self::checkGrantUser( $user, $codeInfo->user_id, 'Specified authorization code does not exist.' );
+
         // Validate client is still authorized, then validate code is not expired
-        $authorized = ezpRestAuthorizedClient::fetchForClientUser( $client, eZUser::fetch( $codeInfo->user_id ) );
+        $authorized = ezpRestAuthorizedClient::fetchForClientUser( $client, $user );
 
         if ( !($authorized instanceof ezpRestAuthorizedClient ) )
         {
@@ -288,6 +400,99 @@ class ezpOauthUtility extends ezpRestModel
         $session->delete( $codeInfo );
 
         return $token;
+    }
+
+    /**
+     * A refused grant (RFC 6749, section 5.2): 400 Bad Request, the body names invalid_grant and the reason.
+     *
+     * @param string $description
+     * @return ezpOauthInvalidRequestException
+     */
+    protected static function invalidGrant( $description )
+    {
+        return new ezpOauthInvalidRequestException( ezpOauthTokenEndpointErrorType::INVALID_GRANT . ': ' . $description );
+    }
+
+    /**
+     * Refuses a grant whose user may not use it (userMayUseToken()) with $description, the text the grant gives for a
+     * code or refresh token of another client: the answer goes to whoever holds the token, and a reason of its own
+     * would tell them that the account exists and is disabled or locked. The reason goes to the debug output.
+     *
+     * @param eZUser|null $user
+     * @param int $userID the user id stored with the grant
+     * @param string $description
+     * @param callable|null $enabledAfterFailedLogin see userMayUseToken()
+     * @throws ezpOauthInvalidRequestException
+     */
+    public static function checkGrantUser( $user, $userID, $description, $enabledAfterFailedLogin = null )
+    {
+        if ( self::userMayUseToken( $user, $enabledAfterFailedLogin ) )
+            return;
+        eZDebug::writeNotice( "OAuth grant refused: user #" . (int)$userID . " is missing, disabled or locked", __METHOD__ );
+        throw self::invalidGrant( $description );
+    }
+
+    /**
+     * Whether $user may still use an OAuth grant or access token: an existing user that is
+     * enabled and not locked by failed logins, the rule expRestPasswordAuthFilter and
+     * expApiKeyAuthFilter apply.
+     *
+     * @param eZUser|null $user
+     * @param callable|null $enabledAfterFailedLogin lock check by user id, eZUser::isEnabledAfterFailedLogin() by default (tests pass their own)
+     * @return bool
+     */
+    public static function userMayUseToken( $user, $enabledAfterFailedLogin = null )
+    {
+        if ( !$user instanceof eZUser || !$user->isEnabled() )
+            return false;
+        if ( $enabledAfterFailedLogin === null )
+            $enabledAfterFailedLogin = array( 'eZUser', 'isEnabledAfterFailedLogin' );
+        return (bool)call_user_func( $enabledAfterFailedLogin, $user->attribute( 'contentobject_id' ) );
+    }
+
+    /**
+     * Whether a refresh token has outlived rest.ini [OAuthSettings] RefreshTokenTTL.
+     *
+     * ezprest_token stores one expiry per row, the access token's: issued at + TokenTTL. The issue
+     * time is derived from it with the current TokenTTL, so changing TokenTTL shifts the deadline
+     * of tokens issued before by the difference. Every refresh issues a new refresh token, so the
+     * lifetime counts from the last refresh (a sliding window), not from the first authorization.
+     * A row stored without expiry (0) has no issue time and is refused while a TTL is set.
+     *
+     * @param int $expirytime the row's expirytime
+     * @param int $tokenTTL TokenTTL in seconds
+     * @param int $refreshTokenTTL RefreshTokenTTL in seconds, 0 = refresh tokens do not expire
+     * @param int $now
+     * @return bool
+     */
+    public static function refreshTokenExpired( $expirytime, $tokenTTL, $refreshTokenTTL, $now )
+    {
+        $refreshTokenTTL = (int)$refreshTokenTTL;
+        if ( $refreshTokenTTL <= 0 )
+            return false;
+        $expirytime = (int)$expirytime;
+        if ( $expirytime <= 0 )
+            return true;
+        $issued = $expirytime - max( 0, (int)$tokenTTL );
+        return $now > $issued + $refreshTokenTTL;
+    }
+
+    /**
+     * Whether a grant (authorization code, refresh token) issued to $issuedClientId may be
+     * redeemed by $requestingClientId (RFC 6749 sections 4.1.3 and 6). Both are the public client
+     * identifier strings of ezprest_clients.client_id; they are compared as strings in constant
+     * time, and an empty or non-scalar identifier never matches.
+     *
+     * @param mixed $issuedClientId
+     * @param mixed $requestingClientId
+     * @return bool
+     */
+    public static function clientMatches( $issuedClientId, $requestingClientId )
+    {
+        if ( !is_scalar( $issuedClientId ) || !is_scalar( $requestingClientId ) )
+            return false;
+        $issued = (string)$issuedClientId;
+        return $issued !== '' && hash_equals( $issued, (string)$requestingClientId );
     }
 }
 ?>

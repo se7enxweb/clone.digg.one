@@ -2,8 +2,10 @@
 /**
  * File containing the eZCharTransform class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 7517c0e925), Copyright (C) Mugo Web, GPL v2
  * @version //autogentag//
  * @package lib
  */
@@ -42,6 +44,9 @@ class eZCharTransform
             return $text;
         }
 
+        // Needed by the cache file name and by the mapper, also when no cache is used
+        $charsetName = ( $charset === false ? eZTextCodec::internalCharset() : eZCharsetInfo::realCharsetCode( $charset ) );
+
         if ( $useCache )
         {
             // CRC32 is used for speed, MD5 would be more unique but is slower
@@ -49,8 +54,6 @@ class eZCharTransform
             $filepath = $this->cacheFilePath( 'rule-',
                                               '-' . $charsetName,
                                               $key );
-
-            $charsetName = ( $charset === false ? eZTextCodec::internalCharset() : eZCharsetInfo::realCharsetCode( $charset ) );
 
             // Try to execute code in the cache file, if it succeeds
             // \a $text will/ transformated
@@ -374,14 +377,30 @@ class eZCharTransform
 
     static function commandUrlCleanupCompat( $text, $charsetName )
     {
-        // Old style of url alias with lowercase only and underscores for separators
+        // Old style of url alias with lowercase only: underscores for separators, or the separator
+        // [URLTranslator] CompatWordSeparator names (dash: lowercase url aliases with dashes)
+        $sep = eZCharTransform::compatWordSeparator();
+        $quoted = preg_quote( $sep, '#' );
         $text = strtolower( $text );
         $text = preg_replace( array( "#[^a-z0-9]+#",
-                                     "#^_+|_+$#" ),
-                              array( "_",
+                                     "#^{$quoted}+|{$quoted}+$#" ),
+                              array( $sep,
                                      "" ),
                               $text );
         return $text;
+    }
+
+    /**
+     * The separator of url_cleanup_compat: site.ini [URLTranslator] CompatWordSeparator, underscore (the default, the
+     * old style) or dash. A site that wants lowercase url aliases with dashes sets it, instead of overriding this class.
+     *
+     * @return string
+     */
+    static function compatWordSeparator()
+    {
+        $ini = eZINI::instance();
+        $name = $ini->hasVariable( 'URLTranslator', 'CompatWordSeparator' ) ? $ini->variable( 'URLTranslator', 'CompatWordSeparator' ) : 'underscore';
+        return $name === 'dash' ? '-' : '_';
     }
 
     static function commandUrlCleanup( $text, $charsetName )
@@ -400,11 +419,29 @@ class eZCharTransform
         return $text;
     }
 
+    /**
+     * Whether site.ini [URLTranslator] TrailingCleanup is enabled: the IRI URL alias cleanup then also treats the
+     * double quote as a reserved character, so it becomes a word separator and is stripped at the beginning and
+     * end like "!", dots and separators. Off (the shipped value): today's aliases. Read on every call, so a
+     * persistent worker sees a changed setting with the INI cache.
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 7517c0e925), Copyright (C) Mugo Web, GPL v2
+     *
+     * @return bool
+     */
+    static function trailingCleanup()
+    {
+        $ini = eZINI::instance();
+        return $ini->hasVariable( 'URLTranslator', 'TrailingCleanup' )
+            && $ini->variable( 'URLTranslator', 'TrailingCleanup' ) === 'enabled';
+    }
+
     static function commandUrlCleanupIRI( $text, $charsetName )
     {
         // With IRI support we keep all characters except some reserved ones,
         // they are space, tab, ampersand, semi-colon, forward slash, colon, equal sign, question mark,
-        //          square brackets, parenthesis, plus.
+        //          square brackets, parenthesis, plus; with [URLTranslator] TrailingCleanup=enabled
+        //          also the double quote.
         //
         // Note: Spaces and tabs are turned into a dash to make it easier for people to
         //       paste urls from the system and have the whole url recognized
@@ -414,7 +451,8 @@ class eZCharTransform
         $prepost = " ." . $sepQ;
         if ( $sep != "-" )
             $prepost .= "-";
-        $text = preg_replace( array( "#[ \t\\\\%\#&;/:=?\[\]()+]+#",
+        $reserved = eZCharTransform::trailingCleanup() ? "#[ \t\\\\%\#&;/:=?\[\]()+\"]+#" : "#[ \t\\\\%\#&;/:=?\[\]()+]+#";
+        $text = preg_replace( array( $reserved,
                                      "#\.\.+#", # Remove double dots
                                      "#[{$sepQ}]+#", # Turn multiple separators into one
                                      "#^[{$prepost}]+|[!{$prepost}]+$#" ), # Strip "!", dots and separator from beginning/end

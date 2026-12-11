@@ -2,6 +2,7 @@
 /**
  * File containing the ezpLanguageSwitcher class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -271,15 +272,41 @@ class ezpLanguageSwitcher implements ezpLanguageSwitcherCapable
 
         // Detect the type of siteaccess we are dealing with. Initially URI and Host are supported.
         // We don't want the siteaccess part here, since we are inserting our siteaccess name.
-        $indexFile = trim( eZSys::indexFile( false ), '/' );
+        $indexFile = trim( (string)eZSys::indexFile( false ), '/' );
         switch ( $GLOBALS['eZCurrentAccess']['type'] )
         {
             case eZSiteAccess::TYPE_URI:
+                // The site root, made full: transformURI() takes the href by reference and
+                // ltrim()s it, which an unset variable turned into a deprecation on every switch
+                $host = '';
                 eZURI::transformURI( $host, true, 'full' );
                 break;
 
             default:
                 $host = $saIni->variable( 'SiteSettings', 'SiteURL' );
+
+                // Carry the port the visitor is actually on.
+                //
+                // SiteURL names a host and usually no port, because most
+                // installations are reached on the default one. An installation
+                // served both through a front-end server on 443 and directly on
+                // another port is not, and switching language moved the visitor
+                // from the deployment they were browsing to the other one --
+                // https://host:8080/bold_ger sent them to https://host/bold.
+                //
+                // Only when the target siteaccess names the same host and does
+                // not name a port of its own. A siteaccess on a different host,
+                // or one that has chosen a port, is left exactly as configured.
+                if ( strpos( $host, ':' ) === false )
+                {
+                    $currentHost = eZSys::hostname();
+                    if ( preg_match( '/^(.+):(\d+)$/', (string)$currentHost, $matches )
+                      && strcasecmp( $matches[1], $host ) === 0 )
+                    {
+                        $host .= ':' . $matches[2];
+                    }
+                }
+
                 $host = eZSys::serverProtocol()."://".$host;
                 break;
         }

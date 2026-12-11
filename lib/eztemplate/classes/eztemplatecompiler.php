@@ -2,8 +2,10 @@
 /**
  * File containing the eZTemplateCompiler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 0bb0bac618), Copyright (C) Mugo Web, GPL v2
  * @version //autogentag//
  * @package lib
  */
@@ -46,7 +48,7 @@
 
 class eZTemplateCompiler
 {
-    const CODE_DATE = 1074699607;
+    const CODE_DATE = 1795980406;
 
     /*!
      \static
@@ -306,11 +308,16 @@ class eZTemplateCompiler
     /*!
      Creates the name for the compiled template and returns it.
      The name conists of original filename with the md5 of the key and charset appended.
+     The md5 also covers \a $codeDate, so a compiled file of an older compiler is never found after an update.
     */
-    static function compilationFilename( $key, $resourceData )
+    static function compilationFilename( $key, $resourceData, $codeDate = eZTemplateCompiler::CODE_DATE )
     {
         $internalCharset = eZTextCodec::internalCharset();
         $templateFilepath = $resourceData['template-filename'];
+        // a backslash separates directories on Windows: without this the name of the compiled file of
+        // D:\site\design\x.tpl was "D:\site\design\x-<md5>.php", which cannot be a file below the compilation directory
+        if ( DIRECTORY_SEPARATOR === '\\' )
+            $templateFilepath = str_replace( '\\', '/', (string)$templateFilepath );
         $extraName = '';
         if ( preg_match( "#^.+/(.*)\.tpl$#", $templateFilepath, $matches ) )
             $extraName = $matches[1] . '-';
@@ -335,9 +342,15 @@ class eZTemplateCompiler
                             false;
 
         if ( $shareTemplates )
-            $cacheFileKey = $key . '-' . $language;
+            $cacheFileKey = $codeDate . '-' . $key . '-' . $language;
         else
-            $cacheFileKey = $key . '-' . $internalCharset . '-' . $language . '-' . $useFullUrlText . $accessText . "-" . $pageLayoutVariable . '-' . eZSys::indexFile();
+            $cacheFileKey = $codeDate . '-' . $key . '-' . $internalCharset . '-' . $language . '-' . $useFullUrlText . $accessText . "-" . $pageLayoutVariable . '-' . eZSys::indexFile();
+        // the signed-in user's interface choices (expUISwitch: another design, ...); only when one is applied
+        if ( !empty( $GLOBALS['expUISwitchVariantKey'] ) )
+            $cacheFileKey .= '-' . $GLOBALS['expUISwitchVariantKey'];
+        // Debug compiles its comments into the template (eZTemplate::appendDebugNodes): its own files, so switching
+        // Debug or changing TemplatesWithoutDebugComments needs no template cache clear; empty with Debug off
+        $cacheFileKey .= eZTemplate::debugCommentsCompilationKey();
 
         $cacheFileName = $extraName . md5( $cacheFileKey ) . '.php';
         return $cacheFileName;
@@ -404,8 +417,17 @@ class eZTemplateCompiler
                                                                           $rootNamespace, $currentNamespace );
             if ( $helperStatus )
             {
+                if ( ( !empty( $GLOBALS['eZDebugEnabled'] ) || !empty( $GLOBALS['eZDebugCollect'] ) ) && class_exists( 'expRenderStats' ) )
+                    expRenderStats::noteTemplateExecuted();
                 $textElements[] = $text;
                 return true;
+            }
+            else if ( $helperStatus === null )
+            {
+                // The file was removed between file_exists() and include (a template cache clear under traffic):
+                // as for a missing file below, the caller compiles the template again or processes its tree
+                eZDebug::writeNotice( "Compiled template '$phpScript' was removed while it was being executed (a template cache clear); it is made again", __METHOD__ );
+                return false;
             }
             else
             {
@@ -421,8 +443,30 @@ class eZTemplateCompiler
             }
         }
         else
-            eZDebug::writeError( "Unknown compiled template '$phpScript'", __METHOD__ );
+        {
+            // A notice, not an error: the file was compiled in this request or found by an earlier one and removed
+            // since by a template cache clear. eZTemplate::processURI() recovers (reloadAfterFailedCompiledTemplate()
+            // compiles it again, else the template's tree is processed), and logs its own error when it cannot.
+            eZDebug::writeNotice( "Compiled template '$phpScript' is gone (a template cache clear); it is made again", __METHOD__ );
+        }
         return false;
+    }
+
+    /**
+     * Defines the functions every compiled template calls (compiledFetchAttribute() and the others of common.php)
+     * before a compiled template runs. A compiled template includes common.php itself only when they are not
+     * defined yet, and a template cache clear can remove common.php between the request that wrote it and the one
+     * that runs the template: the template then died with "Call to undefined function compiledFetchAttribute()".
+     * common.php is written again when it is missing.
+     */
+    static function loadCommonCode()
+    {
+        if ( defined( 'EZ_TEMPLATE_COMPILER_COMMON_CODE' ) )
+            return;
+        eZTemplateCompiler::createCommonCompileTemplate();
+        $common = eZTemplateCompiler::compilationDirectory() . '/common.php';
+        if ( file_exists( $common ) )
+            include_once( eZTemplateCompiler::TemplatePrefix() . $common );
     }
 
     /*!
@@ -430,7 +474,7 @@ class eZTemplateCompiler
      set the result text in \a $text.
      The parameters \a $tpl, \a $resourceData, \a $rootNamespace and \a $currentNamespace
      are passed to the executed template compilation script.
-     \return true if a text result was created.
+     \return true if a text result was created, null if the file could not be included (it was removed meanwhile).
     */
     static function executeCompilationHelper( $phpScript, &$text,
                                        $tpl, $key, &$resourceData,
@@ -444,11 +488,15 @@ class eZTemplateCompiler
         $setArray = null;
         $namespaceStack = array();
 
+        eZTemplateCompiler::loadCommonCode();
         $tpl->createLocalVariablesList();
-        include( eZTemplateCompiler::TemplatePrefix() . $phpScript );
+        // include returns false only when the file cannot be opened; a compiled template that returns early gives null
+        $included = include( eZTemplateCompiler::TemplatePrefix() . $phpScript );
         $tpl->unsetLocalVariables();
         $tpl->destroyLocalVariablesList();
 
+        if ( $included === false && $setArray === null )
+            return null;
         if ( $setArray !== null )
         {
             return true;
@@ -633,6 +681,8 @@ class eZTemplateCompiler
         if ( !$resourceData['test-compile'] )
         {
             $php->store( true );
+            if ( class_exists( 'expRenderStats' ) )
+                expRenderStats::noteTemplateCompiled( $resourceData['template-filename'] );
         }
 
         return true;
@@ -812,20 +862,46 @@ class eZTemplateCompiler
         $tpl->appendElementText( $textElements, $lastNodeData, false, false );
         $tpl->appendElementText( $textElements, $newNodeData, false, false );
         $newData = implode( '', $textElements );
-        $newPlacement = $lastNode[3];
-        if ( !is_array( $newPlacement ) )
-        {
-            $newPlacement = $newNode[3];
-        }
-        else
-        {
-            if ( !is_bool( $newNode[3] ) )
-            {
-                $newPlacement[1][0] = $newNode[3][1][0]; // Line end
-                $newPlacement[1][1] = $newNode[3][1][1]; // Column end
-                $newPlacement[1][2] = $newNode[3][1][2]; // Position end
-            }
-        }
+// Create a normalized placement structure with two sub-arrays [start, end]
+$newPlacement = array(
+    0 => array(null, null, null),
+    1 => array(null, null, null)
+);
+
+// Prefer lastNode placement if valid
+if ( isset($lastNode[3]) && is_array($lastNode[3]) ) {
+    $newPlacement = $lastNode[3];
+}
+
+// If lastNode didn't provide usable placement, try newNode
+if ( (!isset($newPlacement[1]) || !is_array($newPlacement[1])) && isset($newNode[3]) && is_array($newNode[3]) ) {
+    $newPlacement = $newNode[3];
+}
+
+// Ensure both start(0) and end(1) arrays exist and have keys 0..2
+if ( !isset($newPlacement[0]) || !is_array($newPlacement[0]) ) {
+    $newPlacement[0] = array(null, null, null);
+} else {
+    $newPlacement[0][0] = $newPlacement[0][0] ?? null;
+    $newPlacement[0][1] = $newPlacement[0][1] ?? null;
+    $newPlacement[0][2] = $newPlacement[0][2] ?? null;
+}
+
+if ( !isset($newPlacement[1]) || !is_array($newPlacement[1]) ) {
+    $newPlacement[1] = array(null, null, null);
+} else {
+    $newPlacement[1][0] = $newPlacement[1][0] ?? null;
+    $newPlacement[1][1] = $newPlacement[1][1] ?? null;
+    $newPlacement[1][2] = $newPlacement[1][2] ?? null;
+}
+
+// Merge end values from $newNode if they exist (non-destructive)
+if ( isset($newNode[3]) && is_array($newNode[3]) && isset($newNode[3][1]) && is_array($newNode[3][1]) ) {
+    $newPlacement[1][0] = $newNode[3][1][0] ?? $newPlacement[1][0];
+    $newPlacement[1][1] = $newNode[3][1][1] ?? $newPlacement[1][1];
+    $newPlacement[1][2] = $newNode[3][1][2] ?? $newPlacement[1][2];
+}
+/* --- End: safer placement merge --- */
         $lastNode = false;
         $newNode = array( eZTemplate::NODE_TEXT,
                           false,
@@ -892,7 +968,10 @@ class eZTemplateCompiler
         else if ( $nodeType == eZTemplate::NODE_TEXT )
         {
             $text = $node[2];
+	    if( isset( $node[3] ) )
             $placement = $node[3];
+	    else
+	    $placement = array( array(), array(), null);
 
             $newNode[0] = $nodeType;
             $newNode[1] = false;
@@ -1718,7 +1797,9 @@ $lbracket
         $rbracket
         else if ( is_array( \$value ) )
         $lbracket
-            if ( isset( \$value[\$attributeValue] ) )
+            // a null key (an unset variable, or '' that Oracle returned as NULL)
+            // names no entry; as an array key it is deprecated
+            if ( \$attributeValue !== null and isset( \$value[\$attributeValue] ) )
             $lbracket
                 return \$value[\$attributeValue];
             $rbracket
@@ -2145,6 +2226,20 @@ $rbracket
 
                         }
 
+                        $templatePathText = $php->thisVariableText( $tmpResourceData['template-filename'], 0, 0, false );
+                        $templateSource = false;
+                        if ( isset( $tmpResourceData['template-source'] ) )
+                            $templateSource = $tmpResourceData['template-source'];
+                        if ( !is_string( $templateSource ) || $templateSource === '' )
+                        {
+                            $templateSource = eZTemplateDesignResource::sourceForMatchFile( $tmpResourceData['template-filename'] );
+                            if ( !is_string( $templateSource ) || $templateSource === '' )
+                            {
+                                $templateSource = isset( $tmpResourceData['template-name'] ) ? $tmpResourceData['template-name'] : $originalURI;
+                            }
+                        }
+                        $templateSourceText = $php->thisVariableText( $templateSource, 0, 0, false );
+
                         /* Generate code to do a namespace switch and includes the template */
                         $code = "\$resourceFound = true;\n\$namespaceStack[] = array( \$rootNamespace, \$currentNamespace );\n";
                         if ( $newRootNamespace )
@@ -2160,9 +2255,17 @@ $rbracket
                         $code .=
                             "\$tpl->createLocalVariablesList();\n" .
                             "\$tpl->appendTemplateFetch( $uriText );\n" . // Make sure the template file is recorded, like in loadURIRoot
-                            "include( '" . eZTemplateCompiler::TemplatePrefix() . "' . $phpScriptText );\n" .
+                            "if ( eZTemplate::showTemplatePathComments() && eZTemplate::templateAllowsDebugComments( $templatePathText ) )\n{\n    \$$textName .= eZTemplate::templatePathComment( 'START', $templatePathText, $templateSourceText );\n}\n" .
+                            ( $useFallbackCode ? "\$resourceIncluded = " : "" ) . "include( '" . eZTemplateCompiler::TemplatePrefix() . "' . $phpScriptText );\n" .
+                            "if ( eZTemplate::showTemplatePathComments() && eZTemplate::templateAllowsDebugComments( $templatePathText ) )\n{\n    \$$textName .= eZTemplate::templatePathComment( 'STOP', $templatePathText, $templateSourceText );\n}\n" .
                             "\$tpl->unsetLocalVariables();\n" .
                             "\$tpl->destroyLocalVariablesList();\n" .
+                            ( $useFallbackCode ?
+                              // include() gives false when the compiled file is gone (template cache cleared meanwhile):
+                              // render the template through processURI(), which compiles it again, instead of nothing
+                              "if ( \$resourceIncluded === false )\n{\n    \$textElements = array();\n    \$extraParameters = array();\n" .
+                              "    \$tpl->processURI( $uriText, true, \$extraParameters, \$textElements, \$rootNamespace, \$currentNamespace );\n" .
+                              "    \$$textName .= implode( '', \$textElements );\n}\nunset( \$resourceIncluded );\n" : "" ) .
                             "list( \$rootNamespace, \$currentNamespace ) = array_pop( \$namespaceStack );\n";
 
                         $php->addCodePiece( $code, array( 'spacing' => $spacing + 4 ) );
@@ -2412,9 +2515,10 @@ END;
                     }
                     else if ( $rememberSet )
                     {
+                        // Exists as eZTemplate::hasVariable() decides: a variable holding null exists.
                         if ( !$isStaticElement )
                             $unsetVariableText = "\n    unset( $variableText );";
-                        $php->addCodePiece( "if " . ( $resourceData['use-comments'] ? ( "/*TC:" . __LINE__ . "*/" ) : "" ) . "( !isset( \$vars[$namespaceText][$variableNameText] ) )\n".
+                        $php->addCodePiece( "if " . ( $resourceData['use-comments'] ? ( "/*TC:" . __LINE__ . "*/" ) : "" ) . "( !( isset( \$vars[$namespaceText] ) && array_key_exists( $variableNameText, \$vars[$namespaceText] ) ) )\n".
                                             "{\n".
                                             "    \$vars[$namespaceText][$variableNameText] = $variableText;$unsetVariableText\n".
                                             "    \$setArray[$namespaceText][$variableNameText] = true;\n".
@@ -2425,7 +2529,7 @@ END;
                     {
                         if ( !$isStaticElement )
                             $unsetVariableText = "\n    unset( $variableText );";
-                        $php->addCodePiece( "if " . ( $resourceData['use-comments'] ? ( "/*TC:" . __LINE__ . "*/" ) : "" ) . "( !isset( \$vars[$namespaceText][$variableNameText] ) )\n{\n    \$vars[$namespaceText][$variableNameText] = $variableText;$unsetVariableText\n}",
+                        $php->addCodePiece( "if " . ( $resourceData['use-comments'] ? ( "/*TC:" . __LINE__ . "*/" ) : "" ) . "( !( isset( \$vars[$namespaceText] ) && array_key_exists( $variableNameText, \$vars[$namespaceText] ) ) )\n{\n    \$vars[$namespaceText][$variableNameText] = $variableText;$unsetVariableText\n}",
                                             array( 'spacing' => $spacing ) );
                     }
                 }
@@ -2695,6 +2799,8 @@ else
     {
         $variableData = $node[2];
         $persistence = array();
+        if ( isset( $node[3] ) and is_array( $node[3] ) )
+            $parameters['node-placement'] = $node[3];
         eZTemplateCompiler::generateVariableDataCode( $php, $tpl, $variableData, $knownTypes, $dataInspection, $persistence, $parameters, $resourceData );
     }
 
@@ -2760,9 +2866,22 @@ else
                 $indexName = "'{$variableDataItem[1][0][1]}'";
 
                 // Add sanity checking
+                $uriText = addcslashes( $resourceData['uri'], '"\\$' );
+                $placementCode = 'false';
+                if ( isset( $parameters['node-placement'] ) and is_array( $parameters['node-placement'] ) and
+                     isset( $parameters['node-placement'][0][0] ) and
+                     isset( $parameters['node-placement'][0][1] ) and
+                     isset( $parameters['node-placement'][2] ) )
+                {
+                    $line = $parameters['node-placement'][0][0];
+                    $column = $parameters['node-placement'][0][1];
+                    $file = $parameters['node-placement'][2];
+                    $fileText = eZPHPCreator::variableText( $file, 0, 0, false );
+                    $placementCode = "array( array( $line, $column ), false, $fileText )";
+                }
                 $code .= ( "if ( !isset( {$phpVar}[{$indexName}] ) )\n" .
                            "{\n" .
-                           "    \$tpl->error( 'eZTemplateCompiler" . ( $resourceData['use-comments'] ? ( ":" . __LINE__ ) : "" ) . "', \"PHP variable \\$phpVar"."[{$indexName}] does not exist, cannot fetch the value.\" );\n" .
+                           "    \$tpl->warning( 'eZTemplateCompiler" . ( $resourceData['use-comments'] ? ( ":" . __LINE__ ) : "" ) . "', \"PHP variable \\$phpVar"."[{$indexName}] does not exist in template variable, using null.\", $placementCode );\n" .
                            "    $phpVar = null;\n" .
                            "}\n" .
                            "else\n    " );
@@ -2880,6 +2999,20 @@ END;
                 $operatorParameters = array_splice( $operatorParameters, 1 );
                 $operatorNameText = $php->thisVariableText( $operatorName, 0, 0, false );
                 $operatorParametersText = $php->thisVariableText( $operatorParameters, 23, 0, false );
+
+                // A parameter the template leaves out and the operator has no default value for: said once per
+                // operator and parameter when the template is compiled; the compiled code does not check it again.
+                foreach ( $tpl->operatorParametersWithoutDefault( $operatorName, $operatorParameters ) as $parameterName )
+                {
+                    $warningKey = $operatorName . "\0" . $parameterName;
+                    if ( isset( $resourceData['operator-default-warnings'][$warningKey] ) )
+                        continue;
+                    $resourceData['operator-default-warnings'][$warningKey] = true;
+                    $templateName = isset( $resourceData['template-name'] ) ? (string)$resourceData['template-name'] : '';
+                    $tpl->warning( 'eZTemplateOperatorElement',
+                                   eZTemplate::operatorParameterWithoutDefaultText( $operatorName, $parameterName ) .
+                                   ( $templateName !== '' ? " (compiling $templateName)" : '' ) );
+                }
 
                 $operatorHint = eZTemplateCompiler::operatorHint( $tpl, $operatorName );
                 if ( isset( $operatorHint['output'] ) and $operatorHint['output'] )

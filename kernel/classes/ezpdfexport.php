@@ -2,6 +2,7 @@
 /**
  * File containing the eZPDFExport class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -47,6 +48,19 @@ class eZPDFExport extends eZPersistentObject
                                                               'datatype' => 'text',
                                                               'default' => '',
                                                               'required' => false ),
+                                         // Whether the footer carries a line of
+                                         // text, and what it says. It used to be
+                                         // the words "Exponential PDF export",
+                                         // written into a template, on every page
+                                         // of every export anybody ever made.
+                                         'show_footer' => array( 'name' => 'ShowFooter',
+                                                                 'datatype' => 'integer',
+                                                                 'default' => 1,
+                                                                 'required' => true ),
+                                         'footer_text' => array( 'name' => 'FooterText',
+                                                                 'datatype' => 'string',
+                                                                 'default' => '',
+                                                                 'required' => false ),
                                          'source_node_id' => array( 'name' => 'SourceNodeID',
                                                                     'datatype' => 'int',
                                                                     'default' => '',
@@ -157,12 +171,22 @@ class eZPDFExport extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-        parent::store();
-        if ( $publish )
+        try
         {
-            $this->setAttribute( 'version', eZPDFExport::VERSION_DRAFT );
-            $this->remove();
-            $this->setAttribute( 'version', $originalVersion );
+            parent::store();
+            if ( $publish )
+            {
+                $this->setAttribute( 'version', eZPDFExport::VERSION_DRAFT );
+                $this->remove();
+                $this->setAttribute( 'version', $originalVersion );
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
     }
@@ -187,17 +211,12 @@ class eZPDFExport extends eZPersistentObject
     */
     function remove( $conditions = null, $extraConditions = null )
     {
+        // The stored file goes with the export. Only a file name that is safe as part of a path is used: an empty
+        // one, or one written by an older version, never reaches the storage directory itself (expPDFExportFile).
         if ( $this->attribute( 'version' ) == eZPDFExport::VERSION_VALID &&
              $this->attribute( 'status' ) != eZPDFExport::CREATE_ONFLY )
         {
-            $sys = eZSys::instance();
-            $storage_dir = $sys->storageDirectory();
-
-            $filename = $storage_dir . '/pdf/' . $this->attribute( 'pdf_filename' );
-            if ( file_exists( $filename ) )
-            {
-                unlink( $filename );
-            }
+            expPDFExportFile::remove( (string)$this->attribute( 'pdf_filename' ) );
         }
         parent::remove( $conditions, $extraConditions);
     }
@@ -236,11 +255,14 @@ class eZPDFExport extends eZPersistentObject
         return null;
     }
 
+    /*!
+     The path of the stored file, <storage directory>/pdf/<file name>; '' when the file name is not one that is
+     safe as part of a path (see expPDFExportFile::isSafeName()).
+    */
     function filepath()
     {
-        $sys = eZSys::instance();
-        $storage_dir = $sys->storageDirectory();
-        return $storage_dir . '/pdf/' . $this->attribute( 'pdf_filename' );
+        $path = expPDFExportFile::path( (string)$this->attribute( 'pdf_filename' ) );
+        return $path === false ? '' : $path;
     }
 
     function exportClassesArray()

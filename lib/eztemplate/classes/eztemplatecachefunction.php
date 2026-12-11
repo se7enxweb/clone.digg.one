@@ -2,6 +2,7 @@
 /**
  * File containing the eZTemplateCacheFunction class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -115,15 +116,23 @@ class eZTemplateCacheFunction
             $newNodes[] = eZTemplateNodeTool::createVariableNode( false, $keysData, false, array(), 'cacheKeys' );
             $newNodes[] = eZTemplateNodeTool::createVariableNode( false, $subtreeExpiryData, false, array(), 'subtreeExpiry' );
 
-            $code = "\$cacheKeys = array( \$cacheKeys, $placementKeyStringText, $accessNameText );\n";
+            // The access path (/site under URI matching) and the UI switch variant (expUISwitch, e.g. another
+            // interface language) are read at run time and only join the key when there is one, so the keys of
+            // everybody else stay as they were (eZTemplateCacheBlock::accessSuffix()).
+            $code = "\$cacheKeys = array( \$cacheKeys, $placementKeyStringText, $accessNameText . eZTemplateCacheBlock::accessSuffix() );\n";
             $cachePathText = "\$cachePath";
         }
         else
         {
             $nodeID = $subtreeValue ? eZTemplateCacheBlock::decodeNodeID( $subtreeValue ) : false;
             $cachePath = eZTemplateCacheBlock::cachePath( eZTemplateCacheBlock::keyString( array( $placementKeyString, $accessName ) ), $nodeID );
-            $code = "";
-            $cachePathText = eZPHPCreator::variableText( $cachePath, 0, 0, false );
+            $placementKeyStringText = eZPHPCreator::variableText( $placementKeyString, 0, 0, false );
+            $accessNameText = eZPHPCreator::variableText( $accessName, 0, 0, false );
+            $nodeIDText = var_export( $nodeID, true );
+            $code = "\$cacheBlockAccessSuffix = eZTemplateCacheBlock::accessSuffix();\n" .
+                    "\$cachePath = \$cacheBlockAccessSuffix === '' ? " . eZPHPCreator::variableText( $cachePath, 0, 0, false ) .
+                    " : eZTemplateCacheBlock::cachePath( eZTemplateCacheBlock::keyString( array( $placementKeyStringText, $accessNameText . \$cacheBlockAccessSuffix ) ), $nodeIDText );\n";
+            $cachePathText = "\$cachePath";
         }
 
         $newNodes[] = eZTemplateNodeTool::createCodePieceNode( $code );
@@ -138,7 +147,7 @@ class eZTemplateCacheFunction
         else
         {
             $nodeIDText = var_export( $nodeID, true );
-            $code .= "list(\$cacheHandler_{$codePlacementHash}, \$contentData) =\n  eZTemplateCacheBlock::handle( $cachePathText, $nodeIDText, $ttlCode, " . ($ignoreContentExpiry ? "false" : "true") . " );\n";
+            $code .= "list(\$cacheHandler_{$codePlacementHash}, \$contentData) =\n  eZTemplateCacheBlock::handle( $cachePathText, $nodeIDText, $ttlCode, " . ($ignoreContentExpiry ? "false" : "true") . ", $placementKeyStringText );\n";
         }
         $code .=
             "if ( !( \$contentData instanceof eZClusterFileFailure ) )\n" .
@@ -150,7 +159,10 @@ class eZTemplateCacheFunction
                                                                "}\n" .
                                                                "else\n" .
                                                                "{\n" .
-                                                               "    unset( \$contentData );" );
+                                                               "    unset( \$contentData );\n" .
+                                                               // A template that includes itself runs this block again in the same scope, which sets and
+                                                               // unsets the handler variable: the handler is kept on a stack until the block's text is stored.
+                                                               "    \$cacheBlockHandlerStack_{$codePlacementHash}[] = \$cacheHandler_{$codePlacementHash};" );
 
         $newNodes[] = eZTemplateNodeTool::createOutputVariableIncreaseNode( array( 'spacing' => 4 ) );
         $newNodes[] = eZTemplateNodeTool::createSpacingIncreaseNode( 4 );
@@ -159,12 +171,15 @@ class eZTemplateCacheFunction
         $newNodes[] = eZTemplateNodeTool::createAssignFromOutputVariableNode( 'cachedText', array( 'spacing' => 4 ) );
 
         $code =
-            "\$cacheHandler_{$codePlacementHash}->storeCache( array( 'scope' => 'template-block', 'binarydata' => \$cachedText ) );\n";
+            "\$cacheHandler_{$codePlacementHash} = array_pop( \$cacheBlockHandlerStack_{$codePlacementHash} );\n" .
+            "eZTemplateCacheBlock::store( \$cacheHandler_{$codePlacementHash}, \$cachedText );\n";
 
         $newNodes[] = eZTemplateNodeTool::createCodePieceNode( $code, array( 'spacing' => 4 ) );
         $newNodes[] = eZTemplateNodeTool::createOutputVariableDecreaseNode( array( 'spacing' => 4 ) );
         $newNodes[] = eZTemplateNodeTool::createWriteToOutputVariableNode( 'cachedText', array( 'spacing' => 4 ) );
-        $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "    unset( \$cachedText, \$cacheHandler_{$codePlacementHash} );\n}\n" );
+        $newNodes[] = eZTemplateNodeTool::createCodePieceNode( "    unset( \$cachedText, \$cacheHandler_{$codePlacementHash} );\n" .
+                                                               "    if ( !\$cacheBlockHandlerStack_{$codePlacementHash} )\n" .
+                                                               "        unset( \$cacheBlockHandlerStack_{$codePlacementHash} );\n}\n" );
 
         return $newNodes;
     }
@@ -236,10 +251,8 @@ class eZTemplateCacheFunction
     function processCached( $tpl, $functionChildren, $rootNamespace, $currentNamespace,
                             $placementString, $keys, $subtreeExpiry, $expiry, $ignoreContentExpiry )
     {
-        // Fetch the current siteaccess
-        $accessName = false;
-        if ( isset( $GLOBALS['eZCurrentAccess']['name'] ) )
-            $accessName = $GLOBALS['eZCurrentAccess']['name'];
+        // the current siteaccess, its access path and the UI switch variant, as in the compiled code
+        $accessName = eZTemplateCacheBlock::accessKey();
         if ( $keys === null )
         {
             $keyArray = array( $placementString, $accessName );
@@ -277,20 +290,47 @@ class eZTemplateCacheFunction
                        "functionChildren" => $functionChildren,
                        "rootNamespace" => $rootNamespace,
                        "currentNamespace" => $currentNamespace );
-        return $cacheFile->processCache( array( 'eZTemplateCacheBlock', 'retrieveContent' ),
-                                         array( $this, 'generateProcessedContent' ),
-                                         $ttl,
-                                         $globalExpiryTime,
-                                         $args );
+        $noted = ( !empty( $GLOBALS['eZDebugEnabled'] ) || !empty( $GLOBALS['eZDebugCollect'] ) ) && class_exists( 'expRenderStats' );
+        $start = microtime( true );
+        $this->generateMs = null;
+        $result = $cacheFile->processCache( array( 'eZTemplateCacheBlock', 'retrieveContent' ),
+                                            array( $this, 'generateProcessedContent' ),
+                                            $ttl,
+                                            $globalExpiryTime,
+                                            $args );
+        if ( $noted )
+        {
+            $total = ( microtime( true ) - $start ) * 1000;
+            $generated = $this->generateMs !== null;
+            expRenderStats::noteCacheBlock( spl_object_id( $cacheFile ), $phpPath, $placementString, $keys, $nodeID, $ttl, !$generated,
+                                            $generated ? max( 0.0, $total - $this->generateMs ) : $total, $this->generateMs,
+                                            is_string( $result ) ? strlen( $result ) : null );
+        }
+        return $result;
     }
 
     function generateProcessedContent( $fname, $args )
     {
         extract( $args );
-        $content = eZTemplateCacheFunction::processUncached( $tpl, $functionChildren, $rootNamespace, $currentNamespace );
-        return array( 'scope'      => 'template-block',
-                      'content'    => $content,
-                      'binarydata' => $content );
+        $noted = ( !empty( $GLOBALS['eZDebugEnabled'] ) || !empty( $GLOBALS['eZDebugCollect'] ) ) && class_exists( 'expRenderStats' );
+        if ( $noted )
+            expRenderStats::cacheBlockGenerationStarted();
+        $start = microtime( true );
+        // what {cache_until()} asks for in the block's body is the block's expiry as well (expCacheUntil)
+        $scope = class_exists( 'expCacheUntil' ) ? expCacheUntil::beginScope() : null;
+        try
+        {
+            $content = eZTemplateCacheFunction::processUncached( $tpl, $functionChildren, $rootNamespace, $currentNamespace );
+        }
+        finally
+        {
+            $cacheUntil = $scope !== null ? expCacheUntil::endScope( $scope ) : null;
+        }
+        $this->generateMs = ( microtime( true ) - $start ) * 1000;
+        if ( $noted )
+            expRenderStats::cacheBlockGenerationEnded();
+        return array( 'content' => $content ) +
+               eZTemplateCacheBlock::storeData( is_array( $cacheUntil ) ? $cacheUntil['expires'] : null, $content );
     }
 
     /*!
@@ -326,6 +366,9 @@ class eZTemplateCacheFunction
     /// \privatesection
     /// Name of the function
     public $BlockName;
+
+    /// Time the uncompiled path took to generate the last block, for the debug bar; null when it was read
+    public $generateMs = null;
 }
 
 ?>

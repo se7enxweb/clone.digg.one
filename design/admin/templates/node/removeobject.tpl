@@ -1,3 +1,8 @@
+{* The objects that point at what goes (content.ini [RemoveSettings] ReverseRelationCheck): listed with warn, and with
+   block the OK button stays disabled while there are any; the view refuses the removal itself as well. *}
+{def $rr_check = false()
+     $rr_blocked = false()}
+{if and( is_set( $reverse_relation_check ), $reverse_relation_check )}{set $rr_check = $reverse_relation_check}{set $rr_blocked = $reverse_relation_check.blocked}{/if}
 <form action={concat($module.functions.removeobject.uri)|ezurl} method="post" name="ObjectRemove">
 
 <div class="context-block">
@@ -25,11 +30,19 @@
         <p>{'Removal failed because there is pending sub object under the node. Please finish the relevant process then redo the removal.'|i18n( 'design/admin/node/removeobject' )}</p>
     </div>
 {else}
+{if and( is_set( $job_summary ), $job_summary )}
+{include uri='design:content/job_summary.tpl' job_summary=$job_summary operation='remove'}
+{/if}
+{if and( is_set( $job_mode ), $job_mode|not, is_set( $run_as_job ), $run_as_job )}
+<div class="message-feedback cj-job-notice">
+    <p>{'This is a large removal. It runs in the background, in batches: you see its progress and can leave the page while it works.'|i18n( 'design/admin/content/job' )}</p>
+</div>
+{/if}
 {if $total_child_count|gt( 0 )}
 <div class="block">
     <p>{'Some of the items that are about to be removed contain sub items.'|i18n( 'design/admin/node/removeobject' )}</p>
 
-    {if $reverse_related}
+    {if and( $reverse_related, $rr_check|not )}
         <p>{'Some of the subtrees or objects selected for removal are used by other objects. Select the menu from the content tree, and'|i18n( 'design/admin/node/removeobject' )}
            <strong>{'Advanced'|i18n( 'design/admin/node/removeobject' )}</strong>-&gt;
            <strong>{'Reverse related for subtree'|i18n( 'design/admin/node/removeobject' )}</strong>
@@ -38,7 +51,7 @@
 
     {if eq( $exceeded_limit, true() )}
         <hr />
-    <h4>Warnings:</h4>
+    <h4>{'Warnings:'|i18n( 'design/admin/node/removeobject' )}</h4>
         <p>{'The lines marked with red contain more than the maximum possible nodes for subtree removal and will not be deleted. You can remove this subtree using the ezsubtreeremove.php script.'|i18n( 'design/admin/node/removeobject' )}</p>
     <hr />
     {/if}
@@ -52,7 +65,7 @@
     {/if}
 </div>
 {else}
-   {if $reverse_related}
+   {if and( $reverse_related, $rr_check|not )}
    <div class="block">
         <p>{'Some of the objects selected for removal are used by other objects. Select the menu from the content tree, and'|i18n( 'design/admin/node/removeobject' )}
            <strong>{'Advanced'|i18n( 'design/admin/node/removeobject' )}</strong>-&gt;
@@ -62,6 +75,8 @@
    {/if}
 {/if}
 {/if}
+
+{if $rr_check}{include uri='design:content/reverse_relation_check.tpl' check=$rr_check operation='remove'}{/if}
 
 <table class="list" cellspacing="0">
 <tr>
@@ -123,6 +138,10 @@
             - {'Objects containing ezuser attributes can not be sent to trash'|i18n('design/admin/node/removeobject')}
         {/if}
     </p>
+    {if and( is_set( $job_mode ), $job_mode )}
+    <p class="cj-trash-help">{'Moved to the trash, the items can be restored from the trash later. Without it they are deleted for good. Items you may not remove are marked in red above; then nothing is removed.'|i18n( 'design/admin/content/job' )}</p>
+    {include uri='design:content/job_mode_choice.tpl' job_mode=$job_mode}
+    {/if}
 
 {/if}
 </div>
@@ -135,8 +154,10 @@
 
 <div class="block">
 
-    {if and( $remove_info.can_remove_all, eq( $delete_items_exist, true() ), not( $remove_info.has_pending_object ) )}
+    {if and( $remove_info.can_remove_all, eq( $delete_items_exist, true() ), not( $remove_info.has_pending_object ), $rr_blocked|not )}
         <input class="button" type="submit" name="ConfirmButton" value="{'OK'|i18n( 'design/admin/node/removeobject' )}" />
+    {elseif $rr_blocked}
+        <input class="button-disabled" type="submit" name="ConfirmButton" value="{'OK'|i18n( 'design/admin/node/removeobject' )}" title="{'You cannot continue while other objects use the items (see the list above).'|i18n( 'design/admin/content/reverserelations' )}" disabled="disabled" aria-describedby="reverse-relation-check" />
     {else}
         <input class="button-disabled" type="submit" name="ConfirmButton" value="{'OK'|i18n( 'design/admin/node/removeobject' )}" title="{'You cannot continue because you do not have permission to remove some of the selected locations.'|i18n( 'design/admin/node/removeobject' )}" disabled="disabled" />
     {/if}
@@ -151,3 +172,4 @@
 </div>
 
 </form>
+{undef $rr_check $rr_blocked}

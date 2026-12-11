@@ -1,12 +1,11 @@
 {def $search_node_id = first_set( $search_subtree_array[0], $module_result.path[0].node_id, 1 )
      $search_title = "Search in all content"|i18n( 'design/admin/pagelayout' )
-     $section_id = -1}
-{if ezhttp_hasvariable( 'SectionID', 'get' )}
-    {set $section_id = ezhttp( 'SectionID', 'get' )}
-{/if}
+     $section_id = first_set( $search_section_id, -1 )|int
+     $search_suggest = and( ezini( 'SearchSuggestSettings', 'Enabled', 'admininterface.ini' )|eq( 'true' ), $ui_context|ne( 'browse' ), fetch( 'user', 'can_open', hash( 'uri', 'content/suggest' ) ) )}
 <div class="searchblock">
-<form action={'/content/search/'|ezurl} method="get">
+<form action={'/content/search/'|ezurl} method="post">
     {if $ui_context_edit}
+        <label for="searchtext" class="a4-sr-only">{$search_title|wash}</label>
         <input id="searchtext" name="SearchText" class="disabled" type="text" size="20" value="{if is_set( $search_text )}{$search_text|wash}{/if}" disabled="disabled" title="{$search_title|wash}" />
         <input id="searchbutton" class="button-disabled hide" name="SearchButton" type="submit" value="{'Search'|i18n( 'design/admin/pagelayout' )}" disabled="disabled" />
         <p class="advanced hide"><span class="disabled">{'Advanced'|i18n( 'design/admin/pagelayout' )}</span></p>
@@ -15,22 +14,24 @@
             {set $search_title = "Search in '%node'"|i18n( 'design/admin/pagelayout',, hash( '%node', fetch( 'content', 'node', hash( 'node_id', $search_node_id ) ).name ) )}
         {/if}
         <div id="searchtextwrapper">
-            <input id="searchtext" name="SearchText" type="text" size="20" value="{if is_set( $search_text )}{$search_text|wash}{/if}" title="{$search_title|wash}" />
+            <label for="searchtext" class="a4-sr-only">{$search_title|wash}</label>
+            <input id="searchtext" name="SearchText" type="text" size="20" value="{if is_set( $search_text )}{$search_text|wash}{/if}" title="{$search_title|wash}"{if $search_suggest} role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchsuggest-list" aria-keyshortcuts="Control+/ Meta+/" autocomplete="off" data-suggest-url={'content/suggest'|ezurl} data-suggest-min="{ezini( 'SearchSuggestSettings', 'MinLength', 'admininterface.ini' )|int}"{/if} />
         </div>
+        {if $search_suggest}{include uri='design:parts/search_suggest.tpl' suggest_id='searchsuggest'}{/if}
         <input id="searchbutton" class="button hide" name="SearchButton" type="submit" value="{'Search'|i18n( 'design/admin/pagelayout' )}" />
         {if eq( $ui_context, 'browse' ) }
             <input name="Mode" type="hidden" value="browse" />
             <input name="BrowsePageLimit" type="hidden" value="{min( ezpreference( 'admin_list_limit' ), 3)|choose( 10, 10, 25, 50 )}" />
             <p class="advanced hide"><span class="disabled">{'Advanced'|i18n( 'design/admin/pagelayout' )}</span></p>
         {else}
-            <p class="advanced hide"><a href={'/content/advancedsearch'|ezurl} title="{'Advanced search.'|i18n( 'design/admin/pagelayout' )}">{'Advanced'|i18n( 'design/admin/pagelayout' )}</a></p>
+            <p class="advanced hide"><a href="{'/content/search'|ezurl( 'no' )}#search-filters" title="{'Advanced search.'|i18n( 'design/admin/pagelayout' )}">{'Advanced'|i18n( 'design/admin/pagelayout' )}</a></p>
         {/if}
         <div class="searchbuttonfield" id="searchbuttonfield"></div>
         <div class="searchscope" id="searchscope"></div>
 
         <div class="searchscope-menu-container">
             <div class="searchscope-pane" id="searchscope-pane">
-                <a href="javascript:;" class="close" id="searchscope-pane-close"><span class="mini-icon mini-icon-remove-close"></span></a>
+                <a href="#searchscope-pane" class="close" id="searchscope-pane-close" role="button" title="{'Close'|i18n( 'design/admin/pagelayout' )}"><span class="mini-icon mini-icon-remove-close"></span><span class="a4-sr-only">{'Close'|i18n( 'design/admin/pagelayout' )}</span></a>
                 <div class="searchscope-title">{'Search scope'|i18n( 'design/admin/pagelayout' )}</div>
                 <div class="searchscope-body">
                     {def $disabled = false()
@@ -87,21 +88,26 @@
 (function($){
     if ( !document.getElementById('searchbuttonfield') )return;
 
-    $('#searchbuttonfield').click(function(){
+    $('#searchbuttonfield').on('click', function(){
         if ( $('#searchtext').val() === $('#searchtext').attr('title') )return;
-          $('#searchbutton').click();
+          $('#searchbutton').trigger('click');
     });
-    $('#searchscope').click(function(){
+    $('#searchscope').on('click', function(){
         $('#searchscope-pane').addClass('active');
     });
-    $('#searchscope-pane-close').click(function(){
+    $('#searchscope-pane-close').on('click', function( e ){
+        e.preventDefault();
         $('#searchscope-pane').removeClass('active');
     });
-    $('input:radio[name=SubTreeArray]').change( function() {
+    $('input:radio[name=SubTreeArray]').on( 'change', function() {
         $('#searchtext').attr('value', $(this).attr('title'));
         $('#searchtext').attr('title', $(this).attr('title'));
     } );
 })( jQuery );
 {/literal}
 </script>
-{undef $search_node_id $section_id}
+{* the suggestions while typing (parts/search_suggest.tpl, content/suggest; admininterface.ini [SearchSuggestSettings]) *}
+{if $search_suggest}
+{ezscript( array( 'page/search_suggest.js' ) )}
+{/if}
+{undef $search_node_id $section_id $search_suggest}

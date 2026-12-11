@@ -3,12 +3,13 @@
          is_editable=true()
 	 is_standalone=true()}
 
-{default content_object=$node.object}
+{default content_object=$node.object
+         view_mode='full'}
 
 {if $assignment}
-   {node_view_gui view=full with_children=false() versionview_mode=true() is_editable=false() is_standalone=false() content_object=$object node_name=$object.name content_node=$assignment.temp_node node=$node}
+   {node_view_gui view=$view_mode with_children=false() versionview_mode=true() is_editable=false() is_standalone=false() content_object=$object node_name=$object.name content_node=$assignment.temp_node node=$node}
 {else}
-  {node_view_gui view=full with_children=false() versionview_mode=true() is_editable=false() is_standalone=false() content_object=$object node_name=$object.name content_node=$node node=$node}
+  {node_view_gui view=$view_mode with_children=false() versionview_mode=true() is_editable=false() is_standalone=false() content_object=$object node_name=$object.name content_node=$node node=$node}
 {/if}
 
 <form method="post" action={concat("content/versionview/",$object.id,"/",$object_version,"/",$language)|ezurl}>
@@ -79,6 +80,9 @@
 <div class="buttonblock">
 {if and(eq($version.status,0),$is_creator,$object.can_edit)}
 <input class="button" type="submit" name="PreviewPublishButton" value="{'Publish'|i18n('design/standard/content/view')}" />
+{if and( ezini( 'NotificationSettings', 'PublishWithoutNotification', 'notification.ini' )|eq( 'enabled' ), fetch( 'user', 'has_access_to', hash( 'module', 'content', 'function', 'publish_without_notification' ) ) )}
+<input class="button" type="submit" name="PreviewPublishNotNotifyButton" value="{'Publish without notification'|i18n( 'design/standard/content/view' )}" />
+{/if}
 <input class="button" type="submit" name="EditButton" value="{'Edit'|i18n('design/standard/content/view')}" />
 {/if}
 

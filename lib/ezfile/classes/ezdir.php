@@ -2,6 +2,7 @@
 /**
  * File containing the eZDir class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -81,10 +82,39 @@ class eZDir
         }
         $dir = eZDir::cleanPath( $dir, self::SEPARATOR_UNIX );
 
-        $oldumask = umask( 0 );
-        $success = @mkdir( $dir, $perm, $recursive );
-        umask( $oldumask );
-        return $success;
+        return self::doMkdir( $dir, $perm, $recursive );
+    }
+
+    /**
+     * The upper limit for the mode of the directories the installation creates: the constant EZP_DIR_MODE_MAX
+     * (config.php); with only EZP_FILE_MODE_MAX set, that limit with the search bits where it allows reading (0640
+     * gives 0750); null without either. A constant that is no usable limit counts as not set. See
+     * eZFile::fileModeLimit().
+     *
+     * @return int|null
+     */
+    static function dirModeLimit()
+    {
+        $limit = eZFile::limitFromConstant( 'EZP_DIR_MODE_MAX', 0700 );
+        if ( $limit !== null )
+        {
+            return $limit;
+        }
+        $fileLimit = eZFile::limitFromConstant( 'EZP_FILE_MODE_MAX', 0600 );
+        // with only EZP_FILE_MODE_MAX: the search bit wherever reading is allowed (0640 gives 0750)
+        return $fileLimit === null ? null : ( $fileLimit | ( ( $fileLimit & 0444 ) >> 2 ) );
+    }
+
+    /**
+     * The mode $mode limited to EZP_DIR_MODE_MAX: never wider than the limit, a narrower mode stays as it is.
+     *
+     * @param int $mode
+     * @return int
+     */
+    static function dirMode( $mode )
+    {
+        $limit = self::dirModeLimit();
+        return $limit === null ? (int)$mode : ( (int)$mode & $limit );
     }
 
     /*!
@@ -141,7 +171,7 @@ class eZDir
     */
     static function directoryPermission()
     {
-        return octdec( eZINI::instance()->variable( 'FileSettings', 'StorageDirPermissions' ) );
+        return self::dirMode( octdec( eZINI::instance()->variable( 'FileSettings', 'StorageDirPermissions' ) ) );
     }
 
     /*!
@@ -151,8 +181,9 @@ class eZDir
     */
     static function doMkdir( $dir, $perm, $recursive = false )
     {
-        $oldumask = umask( 0 );
-        $success = @mkdir( $dir, $perm, $recursive );
+        // The mode asked for, within EZP_DIR_MODE_MAX; the parents a recursive mkdir() makes get it too
+        $oldumask = umask( eZFile::creationUmask() );
+        $success = @mkdir( $dir, self::dirMode( $perm ), $recursive );
         umask( $oldumask );
         return $success;
     }
@@ -215,12 +246,22 @@ class eZDir
                 continue;
             if ( $pathElement === '..' and
                  count( $newPathElements ) > 0 )
-                array_pop( $newPathElements );
+            {
+                $last = end( $newPathElements );
+                // ".." after ".." climbs further; ".." at the root of an absolute path stays at the root
+                if ( $last === '..' )
+                    $newPathElements[] = $pathElement;
+                else if ( !( $last === '' and count( $newPathElements ) == 1 ) )
+                    array_pop( $newPathElements );
+            }
             else
                 $newPathElements[] = $pathElement;
         }
         if ( !isset( $newPathElements[0] )  )
             $newPathElements[] = '.';
+        // the root alone: implode() of the one empty element would give an empty path
+        if ( $newPathElements === array( '' ) and $path !== '' )
+            return $separator;
         $path = implode( $separator, $newPathElements );
         return $path;
     }
@@ -252,9 +293,158 @@ class eZDir
         return $path;
     }
 
+    /**
+     * Whether $path is an absolute file system path, rather than one relative to the working directory.
+     *
+     * A path beginning with "/" is absolute everywhere. On Windows a path with a drive ("C:\dir", "C:/dir") and a
+     * path beginning with a backslash ("\dir", "\\server\share") are absolute too. Elsewhere they are names like
+     * any other: "C:" is a valid directory name on Linux.
+     *
+     * The kernel tested "$path[0] === '/'" in many places, which on Windows took D:\site\var for a relative path
+     * and put it below the installation: var/storage/sqlite3/D:/site/... for an SQLite file, var/C:/... for a
+     * cache directory.
+     *
+     * @param string $path
+     * @param bool|null $windows the rules of Windows (true) or of the other systems (false); null: of this system
+     * @return bool
+     */
+    static function isAbsolutePath( $path, $windows = null )
+    {
+        $path = (string)$path;
+        if ( $path === '' )
+            return false;
+        if ( $path[0] === '/' )
+            return true;
+        if ( $windows === null )
+            $windows = self::isWindows();
+        if ( !$windows )
+            return false;
+        return $path[0] === '\\' || preg_match( '#^[A-Za-z]:[\\\\/]#', $path ) === 1;
+    }
+
+    /**
+     * Whether this PHP runs on Windows.
+     *
+     * @return bool
+     */
+    static function isWindows()
+    {
+        return DIRECTORY_SEPARATOR === '\\';
+    }
+
+    /**
+     * Whether $path is $directory or inside it, comparing them as paths: "/" and "\" are the same separator on
+     * Windows, and so are the upper and lower case of a drive letter. /srv/cache holds /srv/cache/x, never
+     * /srv/cache-other/x.
+     *
+     * Both are taken as they are given: use realpath() first where links or ".." may be involved.
+     *
+     * @param string $path
+     * @param string $directory
+     * @param bool|null $windows see isAbsolutePath()
+     * @return bool
+     */
+    static function isInside( $path, $directory, $windows = null )
+    {
+        if ( $windows === null )
+            $windows = self::isWindows();
+        $path = (string)$path;
+        $directory = (string)$directory;
+        if ( $directory === '' )
+            return false;
+        if ( $windows )
+        {
+            $path = self::normalizeWindowsPath( $path );
+            $directory = self::normalizeWindowsPath( $directory );
+        }
+        $directory = rtrim( $directory, '/' );
+        // the root itself: "/" or "C:/"
+        if ( $directory === '' || ( $windows && preg_match( '#^[A-Z]:$#', $directory ) ) )
+            return strpos( $path, $directory . '/' ) === 0;
+        return $path === $directory || strpos( $path, $directory . '/' ) === 0;
+    }
+
+    /**
+     * $path with "/" for every "\" and an upper case drive letter, for comparing Windows paths.
+     *
+     * @param string $path
+     * @return string
+     */
+    protected static function normalizeWindowsPath( $path )
+    {
+        $path = str_replace( '\\', '/', (string)$path );
+        if ( preg_match( '#^[a-z]:#', $path ) )
+            $path = strtoupper( $path[0] ) . substr( $path, 1 );
+        return $path;
+    }
+
+    /**
+     * The directories the current site writes its caches and logs to, as site.ini [FileSettings] configures them:
+     * the cache directory, the log directory, eZDebug's log directory, the directory of expiry.php and the INI cache
+     * directory, as real paths. recursiveDelete() may delete inside them also when they are outside the root.
+     * A file system root is never one of them, nor the root of the installation or a directory that contains it:
+     * a LogDir of /var/www would otherwise allow deleting the installation itself.
+     *
+     * @return string[]
+     */
+    protected static function siteDirectories()
+    {
+        $dirs = array();
+        try
+        {
+            $dirs[] = eZSys::cacheDirectory();
+            $dirs[] = eZSys::logDirectory();
+            if ( class_exists( 'eZExpiryHandler' ) )
+                $dirs[] = dirname( eZExpiryHandler::filePath() );
+            if ( class_exists( 'eZDebug' ) )
+                $dirs[] = eZDebug::instance()->logDirectory();
+            if ( isset( $GLOBALS['eZINI_CONFIG_CACHE_DIR'] ) && is_string( $GLOBALS['eZINI_CONFIG_CACHE_DIR'] ) )
+                $dirs[] = $GLOBALS['eZINI_CONFIG_CACHE_DIR'];
+        }
+        catch ( Throwable $e )
+        {
+        }
+        $root = realpath( eZSys::rootDir() );
+        $out = array();
+        foreach ( $dirs as $dir )
+        {
+            $real = is_string( $dir ) && $dir !== '' ? realpath( $dir ) : false;
+            if ( $real === false || $real === dirname( $real ) )
+                continue;
+            if ( $root !== false && strpos( $root . DIRECTORY_SEPARATOR, rtrim( $real, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR ) === 0 )
+                continue;
+            $out[] = $real;
+        }
+        return array_values( array_unique( $out ) );
+    }
+
+    /**
+     * The cache directory of the current site as a real path, when recursiveDelete() may remove it as a whole: it
+     * exists and is no file system root, nor the root of the installation or a directory that contains it. Inside the
+     * root the cache directory is removed like any directory there; this allows the same for one that site.ini
+     * [FileSettings] CacheDir or CacheVarDir puts outside the root, or a link to a memory file system.
+     *
+     * @return string|false
+     */
+    protected static function siteCacheDirectory()
+    {
+        try
+        {
+            $real = realpath( eZSys::cacheDirectory() );
+        }
+        catch ( Throwable $e )
+        {
+            return false;
+        }
+        return $real !== false && in_array( $real, self::siteDirectories(), true ) ? $real : false;
+    }
 
     /**
      * Removes a directory and all it's contents, recursively.
+     *
+     * With $rootCheck only a directory inside the root, inside a directory of site.ini [FileSettings]
+     * AllowedDeletionDirs or inside a cache or log directory of the site (siteDirectories()) is removed, or the
+     * cache directory of the site itself (siteCacheDirectory()).
      *
      * @param string $dir Directory to remove
      * @param bool $rootCheck Check whether $dir is supposed to be contained in
@@ -263,6 +453,10 @@ class eZDir
      */
     static function recursiveDelete( $dir, $rootCheck = true )
     {
+        // Nothing there: nothing to delete (a cache not created yet)
+        if ( !file_exists( $dir ) && !is_link( $dir ) )
+            return true;
+
         // RecursiveDelete fails if ...
         // $dir is not a directory
         if ( !is_dir( $dir ) )
@@ -275,15 +469,33 @@ class eZDir
         {
             // rootCheck is enabled, check if $dir is part of authorized directories
             $allowedDirs = eZINI::instance()->variable( 'FileSettings', 'AllowedDeletionDirs' );
+            if ( !is_array( $allowedDirs ) )
+                $allowedDirs = $allowedDirs ? [ $allowedDirs ] : [];
             // Also adding eZ Publish root dir.
             $rootDir = eZSys::rootDir() . DIRECTORY_SEPARATOR;
             array_unshift( $allowedDirs, $rootDir );
+            // And the directories the site writes its caches and logs to, which site.ini [FileSettings] CacheDir,
+            // LogDir, CacheVarDir, LogVarDir and ExpiryDir may put outside the root (multi-site hosting): what is
+            // inside them may be deleted, and the cache directory as a whole, nothing beside them.
+            foreach ( self::siteDirectories() as $siteDir )
+            {
+                $allowedDirs[] = $siteDir;
+            }
 
             $dirRealPath = dirname( realpath( $dir ) ) . DIRECTORY_SEPARATOR;
-            $canDelete = false;
+            // The cache directory itself, wherever it is (inside the root that is already so)
+            $canDelete = realpath( $dir ) !== false && realpath( $dir ) === self::siteCacheDirectory();
             foreach ( $allowedDirs as $allowedDir )
             {
-                if ( strpos( $dirRealPath, realpath( $allowedDir ) ) === 0 )
+                // A directory that does not exist allows nothing (realpath() false would match every path), and
+                // /srv/cache allows /srv/cache/x, never /srv/cache-other/x
+                $allowedRealPath = is_string( $allowedDir ) && $allowedDir !== '' ? realpath( $allowedDir ) : false;
+                if ( $allowedRealPath === false )
+                {
+                    continue;
+                }
+                $allowedRealPath = rtrim( $allowedRealPath, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR;
+                if ( strpos( $dirRealPath, $allowedRealPath ) === 0 )
                 {
                     $canDelete = true;
                     break;
@@ -293,7 +505,7 @@ class eZDir
             if ( !$canDelete )
             {
                 eZDebug::writeError(
-                    "Recursive delete denied for '$dir' as its realpath '$dirRealPath' is outside eZ Publish root and not registered in AllowedDeletionDirs."
+                    "Recursive delete denied for '$dir' as its realpath '$dirRealPath' is outside the Exponential root and not registered in AllowedDeletionDirs."
                 );
                 return false;
             }
@@ -318,6 +530,9 @@ class eZDir
             }
             else
             {
+                // Windows refuses to unlink a read-only file (git writes its objects read-only): make it writable
+                if ( self::isWindows() && !is_writable( $dir . '/' . $file ) )
+                    @chmod( $dir . '/' . $file, eZFile::fileMode( 0666 ) );
                 unlink( $dir . '/' . $file );
             }
         }

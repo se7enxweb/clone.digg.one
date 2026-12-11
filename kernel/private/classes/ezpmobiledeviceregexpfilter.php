@@ -2,6 +2,7 @@
 /**
  * File containing the ezpMobileDeviceRegexpFilter class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -72,8 +73,8 @@ class ezpMobileDeviceRegexpFilter implements ezpMobileDeviceDetectFilterInterfac
 
         if ( isset( $_SERVER['HTTP_X_WAP_PROFILE'] )
                 || isset( $_SERVER['HTTP_PROFILE'] )
-                    || strpos( $this->httpAccept, 'text/vnd.wap.wml' ) > 0
-                        || strpos( $this->httpAccept, 'application/vnd.wap.xhtml+xml' ) > 0)
+                    || strpos( $this->httpAccept, 'text/vnd.wap.wml' ) !== false
+                        || strpos( $this->httpAccept, 'application/vnd.wap.xhtml+xml' ) !== false )
         {
             $this->isMobileDevice = true;
         }

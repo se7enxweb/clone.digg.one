@@ -2,6 +2,7 @@
 /**
  * File containing the eZExpiryHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -19,9 +20,33 @@ class eZExpiryHandler
         $this->Timestamps = array();
         $this->IsModified = false;
 
-        $cacheDirectory = eZSys::cacheDirectory();
-        $this->CacheFile = eZClusterFileHandler::instance( $cacheDirectory . '/' . 'expiry.php' );
+        $this->CacheFile = eZClusterFileHandler::instance( self::filePath() );
         $this->restore();
+    }
+
+    /**
+     * The expiry.php of the current site: in its cache directory, or in site.ini [FileSettings] ExpiryDir when that
+     * is set, inside VarDir or as an absolute path.
+     *
+     * The timestamps in it decide whether the image aliases and caches kept elsewhere are still valid. A cache
+     * directory on a file system that is emptied at a restart (memory) lost them with it; ExpiryDir keeps them
+     * where the storage is.
+     *
+     * @return string
+     */
+    static function filePath()
+    {
+        $ini = eZINI::instance();
+        $expiryDir = $ini->hasVariable( 'FileSettings', 'ExpiryDir' ) ? trim( (string)$ini->variable( 'FileSettings', 'ExpiryDir' ) ) : '';
+        if ( $expiryDir === '' )
+        {
+            return eZSys::cacheDirectory() . '/' . 'expiry.php';
+        }
+        if ( eZDir::isAbsolutePath( $expiryDir ) )
+        {
+            return eZDir::path( array( $expiryDir, 'expiry.php' ) );
+        }
+        return eZDir::path( array( eZSys::varDirectory(), $expiryDir, 'expiry.php' ) );
     }
 
     /**
@@ -36,7 +61,7 @@ class eZExpiryHandler
         {
             $errMsg = 'Fatal error - could not restore expiry.php file.';
             eZDebug::writeError( $errMsg, __METHOD__ );
-            trigger_error( $errMsg, E_USER_ERROR );
+            eZFatalUserError::raise( $errMsg );
         }
 
         $this->Timestamps = $Timestamps;
@@ -166,6 +191,33 @@ class eZExpiryHandler
     static function hasInstance()
     {
         return isset( $GLOBALS['eZExpiryHandlerInstance'] ) && $GLOBALS['eZExpiryHandlerInstance'] instanceof eZExpiryHandler;
+    }
+
+    /**
+     * Stores and drops the shared instance when it reads another expiry file than the one of the current site
+     * (filePath(): its cache directory or ExpiryDir), so that the next instance() reads the right one.
+     *
+     * The instance can be created before the siteaccess is known, with the expiry.php of the default VarDir. A
+     * siteaccess with a VarDir of its own (multi-site hosting) has its own expiry.php; without the reset, clearing a
+     * cache of one site wrote the shared file and expired the caches of every site. Timestamps set before the reset
+     * are stored into the file they were set for.
+     *
+     * @return bool true if the instance was dropped
+     */
+    static function resetForCurrentCacheDirectory()
+    {
+        if ( !self::hasInstance() )
+        {
+            return false;
+        }
+        $instance = $GLOBALS['eZExpiryHandlerInstance'];
+        if ( $instance->CacheFile->name() === self::filePath() )
+        {
+            return false;
+        }
+        $instance->store();
+        unset( $GLOBALS['eZExpiryHandlerInstance'] );
+        return true;
     }
 
     /**

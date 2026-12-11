@@ -2,6 +2,7 @@
 /**
  * File containing the eZCodePage class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -362,7 +363,7 @@ class eZCodePage
         return $cache;
     }
 
-    function fileModification( $charset_code )
+    static function fileModification( $charset_code )
     {
         $file = eZCodePage::fileName( $charset_code );
         if ( !file_exists( $file ) )
@@ -472,10 +473,10 @@ class eZCodePage
         if ( file_exists( $filename ) )
         {
             // Store the old umask and set a new one.
-            $oldPermissionSetting = umask( 0 );
+            $oldPermissionSetting = umask( eZFile::creationUmask() );
 
             // Change the permission setting.
-            @chmod( $filename, $permissionArray['file_permission'] );
+            @chmod( $filename, eZFile::fileMode( $permissionArray['file_permission'] ) );
 
             // Restore the old umask.
             umask( $oldPermissionSetting );

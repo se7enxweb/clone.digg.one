@@ -2,6 +2,7 @@
 /**
  * File containing the eZTemplateExecuteOperator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -123,8 +124,9 @@ class eZTemplateExecuteOperator
                     {
                         foreach ( array_keys( $constantParameterArray ) as $constKey )
                         {
+                            // split as the interpreted fetch_alias does (escaped semicolons, no empty items)
                             if ( $moduleFunctionInfo->isParameterArray( $functionName, $constKey ) )
-                                $constParameters[$constKey] = explode( ';', $constantParameterArray[$constKey] );
+                                $constParameters[$constKey] = eZFunctionHandler::constantList( $constantParameterArray[$constKey] );
                             else
                                 $constParameters[$constKey] = $constantParameterArray[$constKey];
                         }
@@ -192,6 +194,7 @@ class eZTemplateExecuteOperator
                 ++$paramCount;
 
                 $parameterName = $parameterDefinition['name'];
+                $constantKey = $parameterName;
 
                 if ( $parameterTranslation )
                 {
@@ -206,7 +209,18 @@ class eZTemplateExecuteOperator
                     $defaultValue = eZPHPCreator::variableText( $parameterDefinition['default'], 0, 0, false );
 
                 $parametersSelection = '%1%[\'' . $parameterName . '\']';
-                $parametersCode .= '( isset( ' . $parametersSelection . ' ) ? ' . $parametersSelection . " : $defaultValue )";
+                if ( $constParameters && isset( $constParameters[$constantKey] ) && $constParameters[$constantKey] !== array() )
+                {
+                    // As eZFunctionHandler::executeAlias(): a key present in the hash decides (null gives the
+                    // default), a missing key takes the constant, which is looked up by the untranslated name.
+                    $constantValue = eZPHPCreator::variableText( $constParameters[$constantKey], 0, 0, false );
+                    $constantSelection = '%1%[\'' . $constantKey . '\']';
+                    $parametersCode .= '( ( is_array( %1% ) && array_key_exists( \'' . $constantKey . '\', %1% ) ) ? ( isset( ' . $constantSelection . ' ) ? ' . $constantSelection . " : $defaultValue ) : $constantValue )";
+                }
+                else
+                {
+                    $parametersCode .= '( isset( ' . $parametersSelection . ' ) ? ' . $parametersSelection . " : $defaultValue )";
+                }
             }
 
             $parametersCode .= ' )';
@@ -226,6 +240,7 @@ class eZTemplateExecuteOperator
                     ++$paramCount;
 
                     $parameterName = $parameterDefinition['name'];
+                    $constantKey = $parameterName;
 
                     if ( $parameterTranslation )
                     {
@@ -237,29 +252,34 @@ class eZTemplateExecuteOperator
 
                     $parametersCode .= '    \'' . $parameterName . '\' => ';
 
-                    if ( in_array( $parameterName, $functionKeys ) )
+                    // As eZFunctionHandler::executeAlias(): a constant is looked up by the untranslated name, an empty
+                    // one counts as none, and it wins over a value under the translated name; only a value given under
+                    // the untranslated name overrides it.
+                    $hasConstant = $constParameters && isset( $constParameters[$constantKey] ) && $constParameters[$constantKey] !== array();
+                    $valueKey = $hasConstant ? $constantKey : $parameterName;
+
+                    if ( in_array( $valueKey, $functionKeys ) )
                     {
                         if ( $isDynamic )
                         {
-                            if ( eZTemplateNodeTool::isConstantElement( $dynamicParameters[$parameterName] ) )
+                            if ( eZTemplateNodeTool::isConstantElement( $dynamicParameters[$valueKey] ) )
                             {
-                                $parametersCode .= eZPHPCreator::variableText( eZTemplateNodeTool::elementConstantValue( $dynamicParameters[$parameterName] ), 0, 0, false );
+                                $parametersCode .= eZPHPCreator::variableText( eZTemplateNodeTool::elementConstantValue( $dynamicParameters[$valueKey] ), 0, 0, false );
                             }
                             else
                             {
-                                $values[] = $dynamicParameters[$parameterName];
+                                $values[] = $dynamicParameters[$valueKey];
                                 $parametersCode .= '%' . count( $values ) . '%';
                             }
                         }
                         else
                         {
-                            $parametersCode .= eZPHPCreator::variableText( $staticParameters[$parameterName], 0, 0, false );
+                            $parametersCode .= eZPHPCreator::variableText( $staticParameters[$valueKey], 0, 0, false );
                         }
                     }
-                    else if( $constParameters &&
-                             isset( $constParameters[$parameterName] ) )
+                    else if ( $hasConstant )
                     {
-                        $parametersCode .= eZPHPCreator::variableText( $constParameters[$parameterName], 0, 0, false );
+                        $parametersCode .= eZPHPCreator::variableText( $constParameters[$constantKey], 0, 0, false );
                     }
                     else
                     {
@@ -282,8 +302,19 @@ class eZTemplateExecuteOperator
             $parametersCode .= ' )';
         }
 
-        $code = '%output% = call_user_func_array( array( new ' . $functionDefinition['call_method']['class'] . '(), \'' . $functionDefinition['call_method']['method'] . '\' ),' . "\n" .
-                 '  array_values( ' . $parametersCode . ' ) );';
+        // Guarded like eZModuleFunctionInfo::executeClassMethod(): a class or method this process cannot load yet (a
+        // new kernel class whose autoload a running PHP-FPM or Velocity worker has not read) gives no result and an
+        // error in the debug output, never a fatal error on the page.
+        $className = $functionDefinition['call_method']['class'];
+        $methodName = $functionDefinition['call_method']['method'];
+        $code = 'if ( class_exists( ' . var_export( $className, true ) . ' ) && method_exists( ' . var_export( $className, true ) . ', ' . var_export( $methodName, true ) . ' ) )' . "\n" .
+                '    %output% = call_user_func_array( array( new ' . $className . '(), ' . var_export( $methodName, true ) . ' ),' . "\n" .
+                '      array_values( ' . $parametersCode . ' ) );' . "\n" .
+                'else' . "\n" .
+                '{' . "\n" .
+                '    eZDebug::writeError( ' . var_export( "fetch() needs $className::$methodName(), which this process cannot load", true ) . ', \'eZTemplateExecuteOperator\' );' . "\n" .
+                '    %output% = null;' . "\n" .
+                '}';
         $code .= "\n";
 
         $code .= '%output% = isset( %output%[\'result\'] ) ? %output%[\'result\'] : null;' . "\n";

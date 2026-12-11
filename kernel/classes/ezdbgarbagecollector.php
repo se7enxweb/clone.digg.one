@@ -2,6 +2,7 @@
 /**
  * File containing the eZDBGarbageCollector class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -57,7 +58,7 @@ class eZDBGarbageCollector
      \note Transaction unsafe. If you call several transaction unsafe methods you must enclose
      the calls within a db transaction; thus within db->begin and db->commit.
     */
-    function collectBaskets( $maxTime = false, $sleepTime = false, $limit = false )
+    static function collectBaskets( $maxTime = false, $sleepTime = false, $limit = false )
     {
         $db = eZDB::instance();
 
@@ -88,9 +89,11 @@ WHERE ezbasket.session_id = ezsession.session_key (+) AND
         }
         else
         {
-            $sql = "SELECT id, productcollection_id
-FROM ezsession
-     RIGHT JOIN ezbasket
+            // A LEFT JOIN from the baskets: the same rows as the former RIGHT JOIN from the sessions, which SQLite
+            // before 3.39 refuses ("RIGHT and FULL OUTER JOINs are not currently supported")
+            $sql = "SELECT ezbasket.id AS id, ezbasket.productcollection_id AS productcollection_id
+FROM ezbasket
+     LEFT JOIN ezsession
        ON ezbasket.session_id = ezsession.session_key
 WHERE ezsession.session_key IS NULL";
         }
@@ -102,7 +105,22 @@ WHERE ezsession.session_key IS NULL";
 
         do
         {
-            $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                // Baskets with no matching session: find basket.session_id values not in ezsession
+                $sessionKeys = array_column( $db->aggregate( 'ezsession', [
+                    [ '$project' => [ '_id' => 0, 'session_key' => 1 ] ],
+                ] ), 'session_key' );
+                $rows = $db->aggregate( 'ezbasket', [
+                    [ '$match'  => [ 'session_id' => [ '$nin' => $sessionKeys ] ] ],
+                    [ '$limit'  => $limit ],
+                    [ '$project' => [ '_id' => 0, 'id' => 1, 'productcollection_id' => 1 ] ],
+                ] );
+            }
+            else
+            {
+                $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
+            }
             if ( count( $rows ) == 0 )
                 break;
 
@@ -115,8 +133,15 @@ WHERE ezsession.session_key IS NULL";
             }
             eZProductCollection::cleanupList( $productCollectionIDList );
 
-            $ids = implode( ', ', $idList );
-            $db->query( "DELETE FROM ezbasket WHERE id IN ( $ids )" );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $db->deleteWhere( 'ezbasket', [ 'id' => [ '$in' => $idList ] ] );
+            }
+            else
+            {
+                $ids = implode( ', ', $idList );
+                $db->query( "DELETE FROM ezbasket WHERE id IN ( $ids )" );
+            }
 
             // Stop when we used up our time
             if ( $end !== false and time() > $end )
@@ -150,7 +175,7 @@ WHERE ezsession.session_key IS NULL";
      \note Transaction unsafe. If you call several transaction unsafe methods you must enclose
      the calls within a db transaction; thus within db->begin and db->commit.
     */
-    function collectProductCollections( $maxTime = false, $sleepTime = false, $limit = false )
+    static function collectProductCollections( $maxTime = false, $sleepTime = false, $limit = false )
     {
         $db = eZDB::instance();
 
@@ -216,7 +241,25 @@ WHERE ezproductcollection_used.id IS NULL";
 
         do
         {
-            $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                // Product collections not referenced by orders, wishlists, or baskets
+                $usedIDs = array_merge(
+                    array_column( $db->aggregate( 'ezorder',    [ [ '$project' => [ '_id' => 0, 'productcollection_id' => 1 ] ] ] ), 'productcollection_id' ),
+                    array_column( $db->aggregate( 'ezwishlist', [ [ '$project' => [ '_id' => 0, 'productcollection_id' => 1 ] ] ] ), 'productcollection_id' ),
+                    array_column( $db->aggregate( 'ezbasket',   [ [ '$project' => [ '_id' => 0, 'productcollection_id' => 1 ] ] ] ), 'productcollection_id' )
+                );
+                $usedIDs = array_values( array_unique( array_map( 'intval', $usedIDs ) ) );
+                $rows = $db->aggregate( 'ezproductcollection', [
+                    [ '$match'  => [ 'id' => [ '$nin' => $usedIDs ] ] ],
+                    [ '$limit'  => $limit ],
+                    [ '$project' => [ '_id' => 0, 'id' => 1 ] ],
+                ] );
+            }
+            else
+            {
+                $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
+            }
             if ( count( $rows ) == 0 )
                 break;
 
@@ -227,9 +270,16 @@ WHERE ezproductcollection_used.id IS NULL";
             }
             eZProductCollectionItem::cleanupList( $idList );
 
-            $ids = implode( ', ', $idList );
-            $db->query( "DELETE FROM ezproductcollection WHERE id IN ( $ids )" );
-            $db->query( "DELETE FROM ezproductcollection_used WHERE id IN ( $ids )" );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $db->deleteWhere( 'ezproductcollection', [ 'id' => [ '$in' => $idList ] ] );
+            }
+            else
+            {
+                $ids = implode( ', ', $idList );
+                $db->query( "DELETE FROM ezproductcollection WHERE id IN ( $ids )" );
+                $db->query( "DELETE FROM ezproductcollection_used WHERE id IN ( $ids )" );
+            }
 
             // Stop when we used up our time
             if ( $end !== false and time() > $end )
@@ -265,7 +315,7 @@ WHERE ezproductcollection_used.id IS NULL";
      \note Transaction unsafe. If you call several transaction unsafe methods you must enclose
      the calls within a db transaction; thus within db->begin and db->commit.
     */
-    function collectProductCollectionItems( $maxTime = false, $sleepTime = false, $limit = false )
+    static function collectProductCollectionItems( $maxTime = false, $sleepTime = false, $limit = false )
     {
         $db = eZDB::instance();
 
@@ -307,7 +357,23 @@ WHERE ezproductcollection.id IS NULL";
 
         do
         {
-            $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                // Items with no matching parent collection
+                $collectionIDs = array_column( $db->aggregate( 'ezproductcollection', [
+                    [ '$project' => [ '_id' => 0, 'id' => 1 ] ],
+                ] ), 'id' );
+                $collectionIDs = array_map( 'intval', $collectionIDs );
+                $rows = $db->aggregate( 'ezproductcollection_item', [
+                    [ '$match'  => [ 'productcollection_id' => [ '$nin' => $collectionIDs ] ] ],
+                    [ '$limit'  => $limit ],
+                    [ '$project' => [ '_id' => 0, 'productcollection_id' => 1 ] ],
+                ] );
+            }
+            else
+            {
+                $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
+            }
             if ( count( $rows ) == 0 )
                 break;
 
@@ -318,8 +384,15 @@ WHERE ezproductcollection.id IS NULL";
             }
             eZProductCollectionItemOption::cleanupList( $idList );
 
-            $ids = implode( ', ', $idList );
-            $db->query( "DELETE FROM ezproductcollection_item WHERE productcollection_id IN ( $ids )" );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $db->deleteWhere( 'ezproductcollection_item', [ 'productcollection_id' => [ '$in' => $idList ] ] );
+            }
+            else
+            {
+                $ids = implode( ', ', $idList );
+                $db->query( "DELETE FROM ezproductcollection_item WHERE productcollection_id IN ( $ids )" );
+            }
 
             // Stop when we used up our time
             if ( $end !== false and time() > $end )
@@ -350,7 +423,7 @@ WHERE ezproductcollection.id IS NULL";
      \note Transaction unsafe. If you call several transaction unsafe methods you must enclose
      the calls within a db transaction; thus within db->begin and db->commit.
     */
-    function collectProductCollectionItemOptions( $maxTime = false, $sleepTime = false, $limit = false )
+    static function collectProductCollectionItemOptions( $maxTime = false, $sleepTime = false, $limit = false )
     {
         $db = eZDB::instance();
 
@@ -390,7 +463,23 @@ WHERE ezproductcollection_item.id IS NULL";
 
         do
         {
-            $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                // Item options with no matching parent item
+                $itemIDs = array_column( $db->aggregate( 'ezproductcollection_item', [
+                    [ '$project' => [ '_id' => 0, 'id' => 1 ] ],
+                ] ), 'id' );
+                $itemIDs = array_map( 'intval', $itemIDs );
+                $rows = $db->aggregate( 'ezproductcollection_item_opt', [
+                    [ '$match'  => [ 'item_id' => [ '$nin' => $itemIDs ] ] ],
+                    [ '$limit'  => $limit ],
+                    [ '$project' => [ '_id' => 0, 'item_id' => 1 ] ],
+                ] );
+            }
+            else
+            {
+                $rows = $db->arrayQuery( $sql, array( 'offset' => 0, 'limit' => $limit ) );
+            }
             if ( count( $rows ) == 0 )
                 break;
 
@@ -400,8 +489,15 @@ WHERE ezproductcollection_item.id IS NULL";
                 $idList[] = (int)$row['item_id'];
             }
 
-            $ids = implode( ', ', $idList );
-            $db->query( "DELETE FROM ezproductcollection_item_opt WHERE item_id IN ( $ids )" );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $db->deleteWhere( 'ezproductcollection_item_opt', [ 'item_id' => [ '$in' => $idList ] ] );
+            }
+            else
+            {
+                $ids = implode( ', ', $idList );
+                $db->query( "DELETE FROM ezproductcollection_item_opt WHERE item_id IN ( $ids )" );
+            }
 
             // Stop when we used up our time
             if ( $end !== false and time() > $end )

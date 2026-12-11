@@ -2,6 +2,7 @@
 /**
  * File containing the eZXMLText class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -90,8 +91,13 @@ class eZXMLText
                 {
                     return $isEmpty;
                 }
-                $success = $dom->loadXML( $this->XMLData );
-                if ( $success )
+                // Stored XML that does not parse (a truncated import, an old
+                // hand edit) counts as empty; it must not print libxml warnings
+                $useInternalErrors = libxml_use_internal_errors( true );
+                $success = is_string( $this->XMLData ) && $dom->loadXML( $this->XMLData );
+                libxml_clear_errors();
+                libxml_use_internal_errors( $useInternalErrors );
+                if ( $success && $dom->documentElement )
                 {
                     $sectionNode = $dom->documentElement;
 

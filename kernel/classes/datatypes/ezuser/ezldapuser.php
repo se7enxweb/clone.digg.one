@@ -2,10 +2,13 @@
 /**
  * File containing the eZLDAPUser class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
+ *
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 826e1d4647), Copyright (C) Mugo Web, GPL v2
  */
 
 /*!
@@ -30,7 +33,6 @@ class eZLDAPUser extends eZUser
             $authenticationMatch = eZUser::authenticationMatch();
 
         $loginEscaped = $db->escapeString( $login );
-        $passwordEscaped = $db->escapeString( $password );
 
         $loginLdapEscaped = self::ldap_escape( $login );
 
@@ -47,49 +49,29 @@ class eZLDAPUser extends eZUser
 
         $ini = eZINI::instance();
         $LDAPIni = eZINI::instance( 'ldap.ini' );
-        $databaseName = $db->databaseName();
-        // if mysql
-        if ( $databaseName === 'mysql' )
-        {
-            $query = "SELECT contentobject_id, password_hash, password_hash_type, email, login
-                      FROM ezuser, ezcontentobject
-                      WHERE ( $loginText ) AND
-                            ezcontentobject.status='$contentObjectStatus' AND
-                            ( ezcontentobject.id=contentobject_id OR ( password_hash_type=4 AND ( $loginText ) AND password_hash=PASSWORD('$passwordEscaped') ) )";
-        }
-        else
-        {
-            $query = "SELECT contentobject_id, password_hash, password_hash_type, email, login
-                      FROM ezuser, ezcontentobject
-                      WHERE ( $loginText ) AND
-                            ezcontentobject.status='$contentObjectStatus' AND
-                            ezcontentobject.id=contentobject_id";
-        }
+        $query = "SELECT contentobject_id, password_hash, password_hash_type, email, login
+                  FROM ezuser, ezcontentobject
+                  WHERE ( $loginText ) AND
+                        ezcontentobject.status='$contentObjectStatus' AND
+                        ezcontentobject.id=contentobject_id";
 
         $users = $db->arrayQuery( $query );
         $exists = false;
-        if ( count( $users ) >= 1 )
+        if ( is_array( $users ) and count( $users ) >= 1 )
         {
             foreach ( $users as $userRow )
             {
                 $userID = $userRow['contentobject_id'];
                 $hashType = $userRow['password_hash_type'];
                 $hash = $userRow['password_hash'];
+                // A legacy MySQL hash can only be checked by sending the typed password
+                // to the database; such an account is decided by the directory or text
+                // file only.
+                if ( $hashType == eZUser::PASSWORD_HASH_MYSQL )
+                    continue;
                 $exists = eZUser::authenticateHash( $userRow['login'], $password, eZUser::site(),
                                                     $hashType,
                                                     $hash );
-
-                // If hash type is MySql
-                if ( $hashType == eZUser::PASSWORD_HASH_MYSQL and $databaseName === 'mysql' )
-                {
-                    $queryMysqlUser = "SELECT contentobject_id, password_hash, password_hash_type, email, login
-                                       FROM ezuser, ezcontentobject
-                                       WHERE ezcontentobject.status='$contentObjectStatus' AND
-                                             password_hash_type=4 AND ( $loginText ) AND password_hash=PASSWORD('$passwordEscaped') ";
-                    $mysqlUsers = $db->arrayQuery( $queryMysqlUser );
-                    if ( count( $mysqlUsers ) >= 1 )
-                        $exists = true;
-                }
 
                  // If current user has been disabled after a few failed login attempts.
                 $canLogin = eZUser::isEnabledAfterFailedLogin( $userID );
@@ -104,7 +86,8 @@ class eZLDAPUser extends eZUser
                     $GLOBALS['eZFailedLoginAttemptUserID'] = $userID;
 
                     $userSetting = eZUserSetting::fetch( $userID );
-                    $isEnabled = $userSetting->attribute( "is_enabled" );
+                    // A missing settings row is "not enabled", as in the standard handler
+                    $isEnabled = $userSetting ? (bool) $userSetting->attribute( "is_enabled" ) : false;
                     if ( $hashType != eZUser::hashType() and
                          strtolower( $ini->variable( 'UserSettings', 'UpdateHash' ) ) == 'true' )
                     {
@@ -296,7 +279,8 @@ class eZLDAPUser extends eZUser
 
                 if( !$password )
                 {
-                    $password = crypt( microtime() );
+                    // a random password, so that an empty one never makes an anonymous bind
+                    $password = bin2hex( random_bytes( 16 ) );
                 }
 
                 // is it real authenticated LDAP user?
@@ -309,6 +293,14 @@ class eZLDAPUser extends eZUser
                     eZDebug::writeWarning( "User $userID failed to login!", __METHOD__ );
                     $user = false;
                     return $user;
+                }
+
+                // A disabled, locked or incomplete account is refused like in the standard handler, and is not
+                // updated from the directory
+                $knownUser = eZUser::fetchByName( $login );
+                if ( is_object( $knownUser ) and !self::accountCanSignIn( $knownUser->attribute( 'contentobject_id' ) ) )
+                {
+                    return self::refuseAccount( $ds, $knownUser->attribute( 'contentobject_id' ) );
                 }
 
                 $extraNodeAssignments = array();
@@ -461,7 +453,7 @@ class eZLDAPUser extends eZUser
 
                     $groupsTree = array();
                     $stack = array();
-                    $newfilter = '(&(objectClass=' . $LDAPGroupClass . ')(' . $LDAPGroupMemberAttribute . '=' . $userData['dn'] . '))';
+                    $newfilter = self::groupMemberFilter( $LDAPGroupClass, $LDAPGroupMemberAttribute, $userData['dn'] );
 
                     $groupsTree[ $userData['dn'] ] = array( 'data' => & $userData,
                                                                 'parents' => array(),
@@ -536,7 +528,7 @@ class eZLDAPUser extends eZUser
                             {
                                 if ( $isUtf8Encoding )
                                 {
-                                    $groupName = utf8_decode( $info[0][$LDAPUserGroupAttribute][$i] );
+                                    $groupName = mb_convert_encoding( $info[0][$LDAPUserGroupAttribute][$i], 'ISO-8859-1', 'UTF-8' );
                                 }
                                 else
                                 {
@@ -554,7 +546,7 @@ class eZLDAPUser extends eZUser
                             {
                                 if ( $isUtf8Encoding )
                                 {
-                                    $groupID = utf8_decode( $info[0][$LDAPUserGroupAttribute][$i] );
+                                    $groupID = mb_convert_encoding( $info[0][$LDAPUserGroupAttribute][$i], 'ISO-8859-1', 'UTF-8' );
                                 }
                                 else
                                 {
@@ -624,6 +616,13 @@ class eZLDAPUser extends eZUser
                 $oldUser = clone eZUser::currentUser();
                 $existingUser = eZLDAPUser::publishUpdateUser( $extraNodeAssignments, $defaultUserPlacement, $userAttributes, $isUtf8Encoding );
 
+                // A new account signs in only if its publish left it usable
+                if ( !is_object( $knownUser ) and is_object( $existingUser ) and
+                     !self::accountCanSignIn( $existingUser->attribute( 'contentobject_id' ) ) )
+                {
+                    return self::refuseAccount( $ds, $existingUser->attribute( 'contentobject_id' ) );
+                }
+
                 if ( is_object( $existingUser ) )
                 {
                     eZUser::setCurrentlyLoggedInUser( $existingUser, $existingUser->attribute( 'contentobject_id' ) );
@@ -653,6 +652,23 @@ class eZLDAPUser extends eZUser
             $user = false;
             return $user;
         }
+    }
+
+    /**
+     * Refuses a sign-in the directory accepted, the way a refused standard sign-in is handled: the login view
+     * warns about the account, the failed attempt counts, and the session stays as it is.
+     *
+     * @param resource|\LDAP\Connection $ds
+     * @param int $userID
+     * @return false
+     */
+    private static function refuseAccount( $ds, $userID )
+    {
+        $GLOBALS['eZFailedLoginAttemptUserID'] = $userID;
+        eZUser::setFailedLoginAttempts( $userID );
+        eZDebug::writeWarning( "User $userID is disabled, locked or has no account settings; LDAP sign-in refused", __METHOD__ );
+        ldap_close( $ds );
+        return false;
     }
 
     /*
@@ -687,8 +703,8 @@ class eZLDAPUser extends eZUser
 
         if ( $isUtf8Encoding )
         {
-            $first_name = utf8_decode( $first_name );
-            $last_name = utf8_decode( $last_name );
+            $first_name = mb_convert_encoding( $first_name, 'ISO-8859-1', 'UTF-8' );
+            $last_name = mb_convert_encoding( $last_name, 'ISO-8859-1', 'UTF-8' );
         }
 
         $user = eZUser::fetchByName( $login );
@@ -823,7 +839,24 @@ class eZLDAPUser extends eZUser
 
         $user->setAttribute( 'password_hash', "" );
         $user->setAttribute( 'password_hash_type', self::PASSWORD_HASH_EMPTY );
-        $user->store();
+        if ( $createNewUser && class_exists( 'expUserLoginIntegrity' ) )
+        {
+            // Two first sign-ins with the same LDAP login at once both find no account and both create one; the
+            // second is refused (the check of storeUser(), or the unique index on ezuser.login) instead of
+            // making a second account with the login or stopping the request with a failed query. Its new
+            // object goes again, and the sign-in continues with the account the other request created
+            if ( !expUserLoginIntegrity::storeUser( $user ) )
+            {
+                $contentObject->purge();
+                $existing = eZUser::fetchByName( $login );
+                eZDebug::writeWarning( 'Another request created the account of this LDAP login at the same time; using it', __METHOD__ );
+                return $existing instanceof eZUser ? $existing : false;
+            }
+        }
+        else
+        {
+            $user->store();
+        }
 
         $debugArray = array( 'Updating user data',
                              'createNewUser' => $createNewUser,
@@ -881,56 +914,66 @@ class eZLDAPUser extends eZUser
 
                 $db = eZDB::instance();
                 $db->begin();
-
-                // First check existing assignments, remove any that should not exist
-                $assignedNodesList = $contentObject->assignedNodes();
-                $existingParentNodeIDs = array();
-                foreach ( $assignedNodesList as $node )
+                try
                 {
-                    $parentNodeID = $node->attribute( 'parent_node_id' );
-                    if ( !in_array( $parentNodeID, $parentNodeIDs ) )
-                    {
-                        $node->removeThis();
-                        $objectIsChanged = true;
-                    }
-                    else
-                    {
-                        $existingParentNodeIDs[] = $parentNodeID;
-                    }
-                }
 
-                // Then check assignments that should exist, add them if they are missing
-                foreach( $parentNodeIDs as $parentNodeID )
+                    // First check existing assignments, remove any that should not exist
+                    $assignedNodesList = $contentObject->assignedNodes();
+                    $existingParentNodeIDs = array();
+                    foreach ( $assignedNodesList as $node )
+                    {
+                        $parentNodeID = $node->attribute( 'parent_node_id' );
+                        if ( !in_array( $parentNodeID, $parentNodeIDs ) )
+                        {
+                            $node->removeThis();
+                            $objectIsChanged = true;
+                        }
+                        else
+                        {
+                            $existingParentNodeIDs[] = $parentNodeID;
+                        }
+                    }
+
+                    // Then check assignments that should exist, add them if they are missing
+                    foreach( $parentNodeIDs as $parentNodeID )
+                    {
+                        if ( !in_array( $parentNodeID, $existingParentNodeIDs ) )
+                        {
+                            $newNode = $contentObject->addLocation( $parentNodeID, true );
+                            $newNode->updateSubTreePath();
+                            $newNode->setAttribute( 'contentobject_is_published', 1 );
+                            $newNode->sync();
+                            $existingParentNodeIDs[] = $parentNodeID;
+                            $objectIsChanged = true;
+                        }
+                    }
+
+                    // Then ensure that the main node is correct
+                    $currentMainParentNodeID = $contentObject->attribute( 'main_parent_node_id' );
+                    if ( $currentMainParentNodeID != $defaultUserPlacement )
+                    {
+                        $existingNode = eZContentObjectTreeNode::fetchNode( $contentObjectID, $defaultUserPlacement );
+                        if ( !is_object( $existingNode ) )
+                        {
+                            eZDebug::writeError( "Cannot find assigned node as $defaultUserPlacement's child.", __METHOD__ );
+                        }
+                        else
+                        {
+                            $existingNodeID = $existingNode->attribute( 'node_id' );
+                            $versionNum = $version->attribute( 'version' );
+                            eZContentObjectTreeNode::updateMainNodeID( $existingNodeID, $contentObjectID, $versionNum, $defaultUserPlacement );
+                            $objectIsChanged = true;
+                        }
+                    }
+
+                }
+                catch ( Throwable $e )
                 {
-                    if ( !in_array( $parentNodeID, $existingParentNodeIDs ) )
-                    {
-                        $newNode = $contentObject->addLocation( $parentNodeID, true );
-                        $newNode->updateSubTreePath();
-                        $newNode->setAttribute( 'contentobject_is_published', 1 );
-                        $newNode->sync();
-                        $existingParentNodeIDs[] = $parentNodeID;
-                        $objectIsChanged = true;
-                    }
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
                 }
-
-                // Then ensure that the main node is correct
-                $currentMainParentNodeID = $contentObject->attribute( 'main_parent_node_id' );
-                if ( $currentMainParentNodeID != $defaultUserPlacement )
-                {
-                    $existingNode = eZContentObjectTreeNode::fetchNode( $contentObjectID, $defaultUserPlacement );
-                    if ( !is_object( $existingNode ) )
-                    {
-                        eZDebug::writeError( "Cannot find assigned node as $defaultUserPlacement's child.", __METHOD__ );
-                    }
-                    else
-                    {
-                        $existingNodeID = $existingNode->attribute( 'node_id' );
-                        $versionNum = $version->attribute( 'version' );
-                        eZContentObjectTreeNode::updateMainNodeID( $existingNodeID, $contentObjectID, $versionNum, $defaultUserPlacement );
-                        $objectIsChanged = true;
-                    }
-                }
-
                 $db->commit();
 
                 // Finally, clear object view cache if something was changed
@@ -1035,7 +1078,7 @@ class eZLDAPUser extends eZUser
         if ( $nameContentAttribute )
         {
             if ( $isUtf8Encoding )
-                $newGroupAttributes[ 'name' ] = utf8_decode( $newGroupAttributes[ 'name' ] );
+                $newGroupAttributes[ 'name' ] = mb_convert_encoding( $newGroupAttributes[ 'name' ], 'ISO-8859-1', 'UTF-8' );
             $nameContentAttribute->setAttribute( 'data_text', $newGroupAttributes[ 'name' ] );
             $nameContentAttribute->store();
         }
@@ -1043,7 +1086,7 @@ class eZLDAPUser extends eZUser
              isset( $newGroupAttributes[ 'description' ] ) )
         {
             if ( $isUtf8Encoding )
-                $newGroupAttributes[ 'description' ] = utf8_decode( $newGroupAttributes[ 'description' ] );
+                $newGroupAttributes[ 'description' ] = mb_convert_encoding( $newGroupAttributes[ 'description' ], 'ISO-8859-1', 'UTF-8' );
             $descContentAttribute->setAttribute( 'data_text', $newGroupAttributes[ 'description' ] );
             $descContentAttribute->store();
         }
@@ -1260,8 +1303,6 @@ class eZLDAPUser extends eZUser
         if ( is_array( $entries ) and
              isset( $entries[ 'count' ] ) and $entries[ 'count' ] > 0 )
         {
-            $newfilter = '(&(objectClass=' . $LDAPGroupClass . ')';
-
             for ( $i = 0; $i < $entries[ 'count' ]; $i++ )
             {
                 $parent =& $entries[ $i ];
@@ -1286,7 +1327,7 @@ class eZLDAPUser extends eZUser
                 }
                 $groupsTree[ $parentDN ][ 'children' ][ $curDN ] =& $current;
                 $current[ 'parents' ][ $parentDN ] =& $groupsTree[ $parentDN ];
-                $newfilter1 = $newfilter . '(' . $LDAPGroupMemberAttribute . '=' . $parentDN . '))';
+                $newfilter1 = self::groupMemberFilter( $LDAPGroupClass, $LDAPGroupMemberAttribute, $parentDN );
                 $ret = eZLDAPUser::getUserGroupsTree( $requiredParams,
                                                       $newfilter1,
                                                       $parentDN,
@@ -1424,18 +1465,36 @@ class eZLDAPUser extends eZUser
         // http://msdn.microsoft.com/en-us/library/ms675768(VS.85).aspx
         // http://www-03.ibm.com/systems/i/software/ldap/underdn.html
 
+        // One pass (strtr): str_replace() replaced the characters one after the other, so the backslash of
+        // every escape made before it was escaped again ("(" became "\5c28", a search for "\28" that never
+        // matched the login it was made from)
         if ( $for_dn )
         {
-            $metaChars = array( ',', '=', '+', '<', '>', ';', '\\', '"', '#' );
-            $quotedMetaChars = array( '\2c', '\3d', '\2b', '\3c', '\3e', '\3b', '\5c', '\22', '\23' );
+            $map = array( ',' => '\2c', '=' => '\3d', '+' => '\2b', '<' => '\3c', '>' => '\3e', ';' => '\3b',
+                          '\\' => '\5c', '"' => '\22', '#' => '\23' );
         }
         else
         {
-            $metaChars = array( '*', '(', ')', '\\', chr(0) );
-            $quotedMetaChars = array( '\2a', '\28', '\29', '\5c', '\00' );
+            $map = array( '*' => '\2a', '(' => '\28', ')' => '\29', '\\' => '\5c', chr( 0 ) => '\00' );
         }
 
-        return str_replace( $metaChars, $quotedMetaChars, $str );
+        return strtr( (string)$str, $map );
+    }
+
+    /**
+     * The LDAP filter that finds the groups of class $groupClass whose member attribute $memberAttribute holds the
+     * DN $memberDN. The DN is a value of the filter and is escaped as one (RFC 4515): a DN is written by whoever
+     * may name an entry in the directory, and "(", ")" or "*" in it (cn=x)(objectClass=*) changed the filter, so
+     * the user was mapped to groups that do not list them.
+     *
+     * @param string $groupClass ldap.ini LDAPGroupClass
+     * @param string $memberAttribute ldap.ini LDAPGroupMemberAttribute
+     * @param string $memberDN the DN of the user or of a group, as the directory returned it
+     * @return string
+     */
+    static function groupMemberFilter( $groupClass, $memberAttribute, $memberDN )
+    {
+        return '(&(objectClass=' . $groupClass . ')(' . $memberAttribute . '=' . self::ldap_escape( (string)$memberDN ) . '))';
     }
 
 }

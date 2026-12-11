@@ -2,10 +2,15 @@
 /**
  * File containing the eZURI class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package lib
+ *
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit f2284944b2), Copyright (C) Mugo Web, GPL v2
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit f435c2f91e), Copyright (C) Mugo Web, GPL v2
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 4065ed16b3), Copyright (C) Mugo Web, GPL v2
  */
 
 /**
@@ -71,11 +76,46 @@ class eZURI
      * Initializes with the URI string $uri. The URI string is split on / into an array.
      *
      * @param string $uri the URI to use
+     * @param bool|null $decode true: $uri is URL encoded and is decoded; false: $uri is decoded text already;
+     *                          null (default): decoded unless site.ini [URLTranslator] DecodeOnce is enabled
+     *                          (see decodeOnce())
      * @return void
     */
-    public function __construct( $uri )
+    public function __construct( $uri, $decode = null )
     {
-        $this->setURIString( $uri );
+        $this->setURIString( $uri, true, $decode );
+    }
+
+    /**
+     * Whether site.ini [URLTranslator] DecodeOnce is enabled. eZSys::requestURI() is URL decoded already, and by
+     * default every eZURI decodes its string again, so "/(foo)/bar%2Bbar" arrives as "bar bar" instead of
+     * "bar+bar". With DecodeOnce=enabled an eZURI takes its string as decoded text unless it is made with
+     * $decode = true, and the request URI is decoded once. Off (the shipped value): today's double decoding.
+     *
+     * The value is read on every call (the request URI is set up before the siteaccess is known, so the setting
+     * belongs in settings/override, not in a siteaccess).
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit f435c2f91e), Copyright (C) Mugo Web, GPL v2
+     *
+     * @return bool
+     */
+    public static function decodeOnce()
+    {
+        $ini = eZINI::instance();
+        return $ini->hasVariable( 'URLTranslator', 'DecodeOnce' )
+            && $ini->variable( 'URLTranslator', 'DecodeOnce' ) === 'enabled';
+    }
+
+    /**
+     * Converts a decoded path string from UTF-8 to the internal encoding, as decodeIRI() does after decoding.
+     *
+     * @param string $str
+     * @return string
+     */
+    protected static function convertIRI( $str )
+    {
+        $codec = eZTextCodec::instance( 'utf-8' );
+        return $codec->convertString( $str );
     }
 
     /**
@@ -215,15 +255,22 @@ class eZURI
      *
      * @param string $uri
      * @param boolean $fullInitialize
+     * @param bool|null $decode true: $uri is URL encoded; false: decoded already; null: see __construct()
      * @return void
      */
-    public function setURIString( $uri, $fullInitialize = true )
+    public function setURIString( $uri, $fullInitialize = true, $decode = null )
     {
+        // No request URI yet (the command line before eZSys is set up): an empty one
+        if ( $uri === null )
+            $uri = '';
+
         if ( strlen( $uri ) > 0 and
              $uri[0] == '/' )
             $uri = substr( $uri, 1 );
 
-        $uri = eZURI::decodeIRI( $uri );
+        if ( $decode === null )
+            $decode = !self::decodeOnce();
+        $uri = $decode ? eZURI::decodeIRI( $uri ) : eZURI::convertIRI( $uri );
 
         $this->URI = $uri;
         $this->URIArray = explode( '/', $uri );
@@ -272,8 +319,9 @@ class eZURI
         {
             $this->UserArray = array();
         }
-        // Convert filter string to current locale
-        $this->convertFilterString();
+        // No convertFilterString() here: the whole URI, the namefilter with it, is decoded into the internal
+        // charset already (decodeIRI() above, or eZSys::requestURI() with DecodeOnce). Decoding the namefilter again would turn an encoded "+" or "%" in it
+        // into something else.
     }
 
     /**
@@ -359,22 +407,24 @@ class eZURI
      * url like: "/content/view/full/2/(namefilter)/a" 'a' letter should be
      * urldecoded and converted from utf-8 to current locale.
      *
-     * @return string converted string
+     * The converted value replaces the namefilter user parameter. For user parameters
+     * set with setURIString() this has been done already, together with the rest of
+     * the URI; call it only for a namefilter value that is still encoded.
+     *
+     * @return string|null converted string, or null when there is no namefilter
      */
     public function convertFilterString()
     {
-        foreach ( array_keys( $this->UserArray ) as $paramKey )
-        {
-            if ( $paramKey == 'namefilter' )
-            {
-                $char = $this->UserArray[$paramKey];
-                $char = urldecode( $char );
+        if ( !is_array( $this->UserArray ) || !isset( $this->UserArray['namefilter'] ) )
+            return null;
 
-                $codec = eZTextCodec::instance( 'utf-8', false );
-                if ( $codec )
-                    $char = $codec->convertString( $char );
-            }
-        }
+        $char = urldecode( $this->UserArray['namefilter'] );
+        $codec = eZTextCodec::instance( 'utf-8', false );
+        if ( $codec )
+            $char = $codec->convertString( $char );
+
+        $this->UserArray['namefilter'] = $char;
+        return $char;
     }
 
     /**
@@ -488,9 +538,16 @@ class eZURI
         {
             return false;
         }
-        for ( $i = 0; $i < count( $this->URIArray ); ++$i )
+        // every element of this URI must start the other one; the arrays may have gaps where user parameters were
+        $own = array_values( $this->URIArray );
+        $other = array_values( $uri->URIArray );
+        if ( count( $other ) < count( $own ) )
         {
-            if ( $this->URIArray[$i] != $uri->URIArray[$i] )
+            return false;
+        }
+        for ( $i = 0; $i < count( $own ); ++$i )
+        {
+            if ( $own[$i] != $other[$i] )
             {
                 return false;
             }
@@ -587,6 +644,27 @@ class eZURI
     }
 
     /**
+     * Builds a link to $url within the site, as the ezurl template operator does: the index
+     * directory and the siteaccess of the current request (URI access) are put in front, and
+     * with $full the scheme and host as well. $url itself is not changed.
+     *
+     * A link with a scheme (https:, mailto:) or a protocol-relative one (//host) is given back
+     * as it is, as ezurl does. The result is escaped for HTML like ezurl's; pass
+     * $htmlEscape = false for a URL that goes into a header (a redirect) or a JSON answer.
+     *
+     * @param string $url a path within the site, with or without the leading slash
+     * @param bool $full true for an absolute URL (scheme and host), false for a path
+     * @param bool $htmlEscape false to get the URL without HTML escaping
+     * @return string
+     */
+    public static function build( string $url, bool $full = false, bool $htmlEscape = true ): string
+    {
+        $href = $url;
+        self::transformURI( $href, false, $full ? 'full' : 'relative', $htmlEscape );
+        return (string)$href;
+    }
+
+    /**
      * Implementation of an 'ezurl' template operator
      * Makes valid eZ Publish urls to use in links
      *
@@ -603,7 +681,7 @@ class eZURI
         {
             // The initial / needs to be removed as it is not expected by the cluster handler,
             // but we must use a temp variable since $href is required later
-            $trimmedHref = ltrim( $href, '/' );
+            $trimmedHref = ltrim( (string)$href, '/' );
             $modifiedHref = eZClusterFileHandler::instance()->applyServerUri( $trimmedHref );
             if ( $modifiedHref != $trimmedHref )
             {
@@ -618,6 +696,16 @@ class eZURI
             $serverURL = self::$transformURIMode;
         }
 
+        if ( $href === null )
+        {
+            $href = '';
+        }
+        else if ( is_scalar( $href ) )
+        {
+            // A number (ezurl of a node id) is read character by character below
+            $href = (string)$href;
+        }
+
         if ( preg_match( "#^[a-zA-Z0-9]+:#", $href ) || substr( $href, 0, 2 ) == '//' )
             return false;
 
@@ -625,7 +713,7 @@ class eZURI
             $href = '/';
         else if ( $href[0] == '#' )
         {
-            $href = $htmlEscape ? htmlspecialchars( $href ) : $href;
+            $href = $htmlEscape ? htmlspecialchars( $href, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) : $href;
             return true;
         }
         else if ( $href[0] != '/' )
@@ -660,7 +748,7 @@ class eZURI
      */
     private static function escapeHtmlTransformUri( $href )
     {
-        return str_replace( '&amp;amp;', '&amp;', htmlspecialchars( $href ) );
+        return str_replace( '&amp;amp;', '&amp;', htmlspecialchars( $href, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) );
     }
 
     /**

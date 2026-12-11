@@ -2,6 +2,7 @@
 /**
  * File containing the ezpTestDatabaseHelper class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -26,11 +27,18 @@ class ezpTestDatabaseHelper
      */
     public static function create( ezpDsn $dsn )
     {
+        // create() empties an existing database (for Oracle: the schema of the account); only a test database
+        $name = $dsn->parts['phptype'] === 'oracle' ? $dsn->user : $dsn->database;
+        if ( !self::isSetUpDatabaseName( $name ) )
+            throw new RuntimeException( "refusing to set up the database '" . $name . "' for tests: \"test\" is not a word of its name" );
+
         //oracle unit test doesn't support creating database, just use database string
         if ( $dsn->parts['phptype'] === 'oracle' )
         {
+            // every relation of the account, not only the ez* ones eZDBTool::cleanup() removes: the exp_* tables
+            // (exp_migration ...) would keep the rows of an earlier test
             $db = ezpDatabaseHelper::useDatabase( $dsn );
-            eZDBTool::cleanup( $db );
+            self::clean( $db );
             return $db;
         }
 
@@ -65,6 +73,21 @@ class ezpTestDatabaseHelper
     }
 
     /**
+     * Whether create() and clean() may empty the database $name: a plain identifier with "test", "tests" or
+     * "testdb" (optionally numbered) as one of its "_"-separated words, as the database jobs of CI name theirs
+     * (testdb) and as the throwaway databases are named (exp_test_<pid>_<random>). A substring is not enough: "test"
+     * is part of latest, contest or pkgtest, words the databases of real installations carry.
+     *
+     * @param mixed $name
+     * @return bool
+     */
+    public static function isSetUpDatabaseName( $name )
+    {
+        return is_string( $name ) && preg_match( '/^[A-Za-z0-9_]{1,64}$/D', $name ) === 1
+            && preg_match( '/(^|_)test(s|db)?[0-9]*(_|$)/iD', $name ) === 1;
+    }
+
+    /**
      * Removes everything inside a database
      *
      * @param eZDBInterface $db
@@ -72,6 +95,11 @@ class ezpTestDatabaseHelper
      */
     public static function clean( eZDBInterface $db )
     {
+        // removes every table; only in a test database (on Oracle the account's schema: its database is a connect string)
+        $name = $db->databaseName() === 'oracle' ? $db->User : $db->DB;
+        if ( !self::isSetUpDatabaseName( $name ) )
+            throw new RuntimeException( "refusing to empty the database '" . $name . "': \"test\" is not a word of its name" );
+
         $supportedRelationTypes = $db->supportedRelationTypes();
         foreach( $supportedRelationTypes as $type )
         {

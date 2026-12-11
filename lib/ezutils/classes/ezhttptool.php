@@ -2,8 +2,10 @@
 /**
  * File containing the eZHTTPTool class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 75cbb1daa2), Copyright (C) Mugo Web, GPL v2
  * @version //autogentag//
  * @package lib
  */
@@ -211,7 +213,7 @@ class eZHTTPTool
      * @return string|false String if http request, or false if an error occurs.
      *         If $passthrough = true, program will end here and send result directly to client.
     */
-    static function sendHTTPRequest( $uri, $port = false, $postParameters = false, $userAgent = 'eZ Publish', $passthrough = true, array $cookies = array() )
+    static function sendHTTPRequest( $uri, $port = false, $postParameters = false, $userAgent = 'Exponential', $passthrough = true, array $cookies = array() )
     {
         preg_match( "/^((http[s]?:\/\/)([a-zA-Z0-9_.-]+)(\:(d+))?)?([\/]?[~]?(\.?[^.]+[~]?)*)/i", $uri, $matches );
         $protocol = $matches[2];
@@ -412,6 +414,21 @@ class eZHTTPTool
         return false;
     }
 
+    /**
+     * The user name and password of HTTP Basic credentials (the base64 text after "Basic "): user-id ":" password,
+     * where the password may contain colons itself (RFC 7617). Credentials without a colon have no password (false).
+     *
+     * @param string $encoded
+     * @return array array( user name, password )
+     */
+    static function basicCredentials( $encoded )
+    {
+        $decoded = base64_decode( (string)$encoded, true );
+        if ( $decoded === false )
+            return array( false, false );
+        return array_pad( explode( ':', $decoded, 2 ), 2, false );
+    }
+
     /*!
      \static
 
@@ -431,7 +448,7 @@ class eZHTTPTool
                  array_key_exists( $AUTHKey, $_SERVER ) and
                  preg_match('/Basic\s+(.*)$/i', $_SERVER[$AUTHKey], $matches ) )
         {
-            list( $name, $password ) = explode( ':', base64_decode( $matches[1] ) );
+            list( $name, $password ) = eZHTTPTool::basicCredentials( $matches[1] );
             return $name;
         }
         return false;
@@ -456,7 +473,7 @@ class eZHTTPTool
                  array_key_exists( $AUTHKey, $_SERVER ) and
                  preg_match('/Basic\s+(.*)$/i', $_SERVER[$AUTHKey], $matches ) )
         {
-            list( $name, $password ) = explode( ':', base64_decode( $matches[1] ) );
+            list( $name, $password ) = eZHTTPTool::basicCredentials( $matches[1] );
             return $password;
         }
         return false;
@@ -593,7 +610,8 @@ class eZHTTPTool
     static function redirect( $path, $parameters = array(), $status = false, $encodeURL = true, $returnRedirectObject = false )
     {
         $url = eZHTTPTool::createRedirectUrl( $path, $parameters );
-        if ( strlen( $status ) > 0 )
+        // null, false and '' mean no status; strlen() of null is deprecated
+        if ( (string)$status !== '' )
         {
             header( $_SERVER['SERVER_PROTOCOL'] .  " " . $status );
             eZHTTPTool::headerVariable( "Status", $status );
@@ -606,7 +624,7 @@ class eZHTTPTool
 
         eZHTTPTool::headerVariable( 'Location', $url );
         /* Fix for redirecting using workflows and apache 2 */
-        $escapedUrl = htmlspecialchars( $url );
+        $escapedUrl = htmlspecialchars( $url, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
         $content = <<<EOT
 <HTML><HEAD>
 <META HTTP-EQUIV="Refresh" Content="0;URL=$escapedUrl">
@@ -634,7 +652,8 @@ EOT;
 
     function createPostVarsFromImageButtons()
     {
-        foreach ( array_keys( $_POST ) as $key )
+        // $_POST is null when something emptied it that way; array_keys( null ) is a TypeError from PHP 8
+        foreach ( array_keys( is_array( $_POST ) ? $_POST : array() ) as $key )
         {
             if ( substr( $key, -2 ) == '_x' )
             {
@@ -734,10 +753,19 @@ EOT;
      * @param bool $justCheckURL    if true, we should check url only not downloading data.
      * @param string $userAgent     override userAgent request header
      * @param bool $forceGetRequest if true, force curl to perform a 'GET' request even if just checking url.
-     * @return string|bool          data from $url, false if invalid URL.
+     * @return string|bool          data from $url, false if invalid URL, not http(s) or answered with a status >= 400.
      */
     static function getDataByURL( $url, $justCheckURL = false, $userAgent = false, $forceGetRequest = false )
     {
+        // curl and fopen() both read file://, php://, ftp:// and the like, so a configured or posted address
+        // could return local files; only http and https with a host are fetched. An address without a scheme
+        // (www.example.com/feed, as RSS sources are entered) is read as http, as curl did before
+        $url = self::withDefaultScheme( $url );
+        if ( !self::isHTTPURL( $url ) )
+        {
+            return false;
+        }
+
         // First try CURL
         if ( extension_loaded( 'curl' ) )
         {
@@ -750,6 +778,8 @@ EOT;
                     CURLOPT_FOLLOWLOCATION => true,
                 )
             );
+            // a redirect to file:// or gopher:// was followed as well; http and https only, also after redirects
+            self::limitCurlToHTTP( $ch );
             $ini = eZINI::instance();
             if ( $justCheckURL )
             {
@@ -784,7 +814,7 @@ EOT;
             }
 
             $result = curl_exec( $ch );
-            curl_close( $ch );
+            $responseCode = (int)curl_getinfo( $ch, CURLINFO_RESPONSE_CODE );
 
             // If we should check url without downloading data from it.
             if ( $justCheckURL )
@@ -805,6 +835,12 @@ EOT;
                 return false;
             }
 
+            // a 404 or 500 returned the error page's body as the data (RSS import, static cache)
+            if ( $responseCode >= 400 )
+            {
+                return false;
+            }
+
             return $result;
         }
 
@@ -817,6 +853,15 @@ EOT;
         $fid = fopen( $url, 'r' );
         if ( $fid === false )
         {
+            return false;
+        }
+
+        // with ignore_errors in the default stream context a status >= 400 opened, the error page was the data
+        // (the stream's wrapper_data: $http_response_header is deprecated since PHP 8.5, already where it is written)
+        $metaData = stream_get_meta_data( $fid );
+        if ( self::responseStatus( isset( $metaData['wrapper_data'] ) ? $metaData['wrapper_data'] : null ) >= 400 )
+        {
+            fclose( $fid );
             return false;
         }
 
@@ -839,6 +884,97 @@ EOT;
 
         fclose( $fid );
         return $data;
+    }
+
+    /**
+     * Limits the curl handle $ch to http and https, for the address itself and for every redirect it follows
+     * (CURLOPT_PROTOCOLS_STR/CURLOPT_REDIR_PROTOCOLS_STR, or CURLOPT_PROTOCOLS/CURLOPT_REDIR_PROTOCOLS on an older
+     * libcurl). With CURLOPT_FOLLOWLOCATION and no limit, a redirect to file:// or gopher:// was followed by libcurl
+     * versions that allow it.
+     *
+     * @param resource|\CurlHandle $ch
+     * @return bool whether the limit was set
+     */
+    static function limitCurlToHTTP( $ch )
+    {
+        if ( defined( 'CURLOPT_PROTOCOLS_STR' ) && defined( 'CURLOPT_REDIR_PROTOCOLS_STR' ) &&
+             curl_setopt( $ch, CURLOPT_PROTOCOLS_STR, 'http,https' ) &&
+             curl_setopt( $ch, CURLOPT_REDIR_PROTOCOLS_STR, 'http,https' ) )
+        {
+            return true;
+        }
+        return curl_setopt( $ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS ) &&
+               curl_setopt( $ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS );
+    }
+
+    /**
+     * $url with http as its scheme when it has none: "www.example.com/feed" and "host:8080/x" get "http://",
+     * "//host/x" gets "http:". An address with a scheme, a path ("/x", "\\x") and anything not a string are returned
+     * unchanged; isHTTPURL() decides about them. A name followed by a colon and digits is a host with a port, not a
+     * scheme.
+     *
+     * @param mixed $url
+     * @return mixed
+     */
+    static function withDefaultScheme( $url )
+    {
+        if ( !is_string( $url ) || $url === '' )
+        {
+            return $url;
+        }
+        if ( substr( $url, 0, 2 ) === '//' )
+        {
+            return 'http:' . $url;
+        }
+        if ( $url[0] === '/' || $url[0] === '\\' )
+        {
+            return $url;
+        }
+        if ( preg_match( '#^[a-z][a-z0-9+.-]*:(?!\d+(?:[/?\#]|$))#i', $url ) )
+        {
+            return $url;
+        }
+        return 'http://' . $url;
+    }
+
+    /**
+     * Whether $url is an absolute http or https URL with a host, the only addresses getDataByURL() fetches.
+     *
+     * @param mixed $url
+     * @return bool
+     */
+    static function isHTTPURL( $url )
+    {
+        if ( !is_string( $url ) || preg_match( '/[\x00-\x1F\x7F]/', $url ) )
+        {
+            return false;
+        }
+        $parts = parse_url( $url );
+        if ( !is_array( $parts ) || !isset( $parts['scheme'], $parts['host'] ) || $parts['host'] === '' )
+        {
+            return false;
+        }
+        return in_array( strtolower( $parts['scheme'] ), array( 'http', 'https' ), true );
+    }
+
+    /**
+     * The status of the last response in $headers, the response headers of an http stream after all redirects,
+     * or 0 when there is none.
+     *
+     * @param array|null $headers
+     * @return int
+     */
+    static function responseStatus( $headers )
+    {
+        $status = 0;
+        foreach ( is_array( $headers ) ? $headers : array() as $header )
+        {
+            if ( is_string( $header ) && preg_match( '#^HTTP/\S+\s+(\d{3})#i', $header, $match ) )
+            {
+                $status = (int)$match[1];
+            }
+        }
+        return $status;
     }
 }
 

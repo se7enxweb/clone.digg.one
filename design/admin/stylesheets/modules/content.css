@@ -1,0 +1,906 @@
+/*
+ * Module stylesheet: the content module (content/*).
+ *
+ * Only what the shared components (stylesheets/components.css) cannot do, as .a4-<module>-* classes, with
+ * colours, radius, spacing and fonts from the --a4-* tokens only (no hard-coded values, no local aliases).
+ * Registered in design.ini [StylesheetSettings] AdminComponentCSSFileList; rules: doc/eng-us/bc/6.0/admin4-styling.md
+ */
+
+/* ---- history ---- content/history, content/draft, content/pendinglist: versions as cards, the diff ----------- */
+
+.a4-content-history .a4-content-history-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--a4-space-2) var(--a4-space-2);
+  margin: var(--a4-space-3) 0 0;
+  padding: var(--a4-space-2) var(--a4-space-3);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-soft);
+}
+.a4-content-history .a4-content-history-copy-language { font-size: var(--a4-text-s); }
+.a4-content-history .a4-content-history-why { margin: var(--a4-space-2) 0 0; padding: 0; list-style: none; color: var(--a4-muted); font-size: var(--a4-text-s); }
+.a4-content-history .a4-content-history-why li { position: relative; padding-inline-start: var(--a4-space-4); }
+.a4-content-history .a4-content-history-why li::before { content: "\2013"; position: absolute; inset-inline-start: 2px; }
+.a4-content-history .a4-content-history-why-page { flex: 1 1 100%; margin: 2px 0 0; }
+.a4-content-history .a4-content-history-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  align-items: end;
+  gap: var(--a4-space-3) var(--a4-space-3);
+  margin-top: var(--a4-space-3);
+}
+.a4-content-history .a4-content-history-diff .a4-tabs { margin: 0 0 var(--a4-space-3); }
+.a4-content-history .a4-content-history-diff .a4-card h3 { margin-bottom: var(--a4-space-1); }
+.a4-content-history .a4-toolbar.is-bottom .a4-check { flex: 1 1 100%; }
+.a4-content-history .attribute-view-diff { overflow-wrap: anywhere; }
+.a4-content-history .attribute-view-diff .block { margin: 0; }
+/* the changes, in colours that read on the card (the admin's own are lighter) */
+.a4-content-history #diffview ins { border-bottom: 1px solid var(--a4-ok); color: var(--a4-ok); text-decoration: none; }
+.a4-content-history #diffview del { color: var(--a4-bad); text-decoration: line-through; }
+.a4-content-history #diffview.blockchanges ins,
+.a4-content-history #diffview.blockchanges del { display: block; padding-inline-start: var(--a4-space-2); border-bottom: 0; color: var(--a4-ink); text-decoration: none; }
+.a4-content-history #diffview.blockchanges ins { border-inline-start: .5em solid var(--a4-ok); background-color: var(--a4-ok-bg); }
+.a4-content-history #diffview.blockchanges del { border-inline-start: .5em solid var(--a4-bad); background-color: var(--a4-bad-bg); }
+.a4-content-history #diffview.previous ins,
+.a4-content-history #diffview.latest del { display: none; }
+.a4-content-history #diffview.previous del,
+.a4-content-history #diffview.latest ins { border-bottom: 0; background-color: var(--a4-warn-bg); color: var(--a4-ink); text-decoration: none; }
+@media (max-width: 600px) {
+  .a4-content-history .a4-content-history-copy { flex-direction: column; align-items: stretch; }
+  .a4-content-history .a4-content-history-copy .a4-btn { width: 100%; }
+}
+/* drafts and pending versions: a confirmation inside a card's actions, the facts of a pending version */
+.a4-content-drafts details.a4-content-history-confirm-inline { flex: 0 1 auto; border-color: var(--a4-line-strong); }
+.a4-content-drafts details.a4-content-history-confirm-inline > summary { min-height: 30px; padding: var(--a4-space-1) var(--a4-space-2); font-size: var(--a4-text-xs); }
+.a4-content-drafts details.a4-content-history-confirm-inline[open] { flex: 1 1 100%; }
+.a4-content-drafts details.a4-content-history-confirm-inline > div { padding: 0 var(--a4-space-2) var(--a4-space-2); }
+.a4-content-drafts .a4-card-title h3 img { vertical-align: -2px; }
+.a4-content-drafts .a4-content-history-holds { margin: var(--a4-space-2) 0 0; padding: var(--a4-space-2) var(--a4-space-3); border-radius: var(--a4-radius-s); background-color: var(--a4-soft); font-size: var(--a4-text-s); }
+.a4-content-drafts .a4-content-history-holds p + p { margin-top: var(--a4-space-1); }
+@media (max-width: 600px) {
+  .a4-content-drafts details.a4-content-history-confirm-inline { flex: 1 1 100%; }
+}
+
+/* ---- bookmark ---- content/bookmark: folders beside the list (above it in less than about 690 px) ------------ */
+
+.a4-content-bookmark .a4-content-bookmark-actions-tight { gap: var(--a4-space-1); }
+.a4-content-bookmark .a4-content-bookmark-inline-form { display: grid; gap: var(--a4-space-2); margin: 0; }
+.a4-content-bookmark .a4-content-bookmark-inline-form .a4-actions { justify-content: flex-start; }
+.a4-content-bookmark .a4-content-bookmark-layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--a4-space-4); }
+.a4-content-bookmark .a4-content-bookmark-side { display: grid; flex: 1 1 250px; gap: var(--a4-space-3); min-width: 0; }
+.a4-content-bookmark .a4-content-bookmark-main { flex: 999 1 440px; min-width: 0; }
+.a4-content-bookmark .a4-content-bookmark-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--a4-space-1) var(--a4-space-2); margin: 0 0 var(--a4-space-2); }
+.a4-content-bookmark .a4-fold > div { padding: 0 var(--a4-space-3) var(--a4-space-3); }
+.a4-content-bookmark .a4-fold.is-danger > summary { color: var(--a4-bad); }
+
+/* the folder tree; dropping a bookmark on a folder moves it there, the entry is outlined and says so */
+.a4-content-bookmark .a4-content-bookmark-nav { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.a4-content-bookmark .a4-content-bookmark-nav li { position: relative; display: flex; align-items: center; gap: var(--a4-space-1); min-width: 0; }
+.a4-content-bookmark .a4-content-bookmark-nav a,
+.a4-content-bookmark .a4-content-bookmark-nav span.current {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--a4-space-2);
+  min-width: 0;
+  min-height: 34px;
+  padding: var(--a4-space-1) var(--a4-space-2);
+  border-radius: var(--a4-radius-s);
+  color: var(--a4-ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.a4-content-bookmark .a4-content-bookmark-nav a:hover { background-color: var(--a4-soft); color: var(--a4-accent-text); }
+.a4-content-bookmark .a4-content-bookmark-nav span.current { background-color: var(--a4-accent-soft); box-shadow: inset 3px 0 0 var(--a4-accent-text); font-weight: var(--a4-weight-heading); }
+:where([dir="rtl"]) .a4-content-bookmark .a4-content-bookmark-nav span.current { box-shadow: inset -3px 0 0 var(--a4-accent-text); }
+.a4-content-bookmark .a4-content-bookmark-navname { flex: 1 1 auto; min-width: 0; }
+.a4-content-bookmark .a4-content-bookmark-nav .a4-count {
+  flex: 0 0 auto;
+  min-width: 26px;
+  padding: 0 var(--a4-space-2);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-soft);
+  color: var(--a4-muted);
+  font-size: var(--a4-text-xs);
+  font-weight: var(--a4-weight-heading);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.a4-content-bookmark .a4-content-bookmark-nav span.current .a4-count { background-color: var(--a4-card); color: var(--a4-ink); }
+.a4-content-bookmark .a4-content-bookmark-nav .a4-icon { flex: 0 0 auto; color: var(--a4-muted); }
+.a4-content-bookmark .a4-content-bookmark-nav .is-sep { height: 1px; margin: var(--a4-space-1) var(--a4-space-1); background-color: var(--a4-line); }
+.a4-content-bookmark .a4-content-bookmark-nav li.d1 { padding-inline-start: var(--a4-space-3); }
+.a4-content-bookmark .a4-content-bookmark-nav li.d2 { padding-inline-start: var(--a4-space-5); }
+.a4-content-bookmark .a4-content-bookmark-nav li.d3 { padding-inline-start: calc(var(--a4-space-6) + var(--a4-space-2)); }
+.a4-content-bookmark .a4-content-bookmark-nav li.d4 { padding-inline-start: calc(var(--a4-space-6) + var(--a4-space-5)); }
+.a4-content-bookmark .a4-content-bookmark-nav li.is-drop > a,
+.a4-content-bookmark .a4-content-bookmark-nav li.is-drop > span.current { outline: 2px dashed var(--a4-accent); outline-offset: -2px; background-color: var(--a4-accent-soft); }
+.a4-content-bookmark .a4-content-bookmark-nav li.is-drop::after {
+  content: attr(data-drop-label);
+  position: absolute;
+  top: -10px;
+  inset-inline-end: 6px;
+  z-index: var(--a4-z-raised);
+  padding: 1px var(--a4-space-2);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-accent-strong);
+  color: var(--a4-on-accent);
+  font-size: var(--a4-text-xs);
+  font-weight: var(--a4-weight-heading);
+  pointer-events: none;
+}
+.a4-content-bookmark .a4-content-bookmark-nav li.is-before { box-shadow: inset 0 3px 0 var(--a4-accent); }
+.a4-content-bookmark .a4-content-bookmark-nav li.is-after { box-shadow: inset 0 -3px 0 var(--a4-accent); }
+.a4-content-bookmark .a4-content-bookmark-nav li.is-dragged,
+.a4-content-bookmark .a4-card.is-dragged { opacity: .5; }
+.a4-content-bookmark .a4-content-bookmark-nav li.is-moved > a,
+.a4-content-bookmark .a4-content-bookmark-nav li.is-moved > span.current { background-color: var(--a4-accent-soft); box-shadow: inset 3px 0 0 var(--a4-accent-text); }
+:where([dir="rtl"]) .a4-content-bookmark .a4-content-bookmark-nav li.is-moved > a, :where([dir="rtl"]) .a4-content-bookmark .a4-content-bookmark-nav li.is-moved > span.current { box-shadow: inset -3px 0 0 var(--a4-accent-text); }
+.a4-content-bookmark .a4-content-bookmark-nav .a4-grip { width: 22px; min-height: 26px; font-size: var(--a4-text-s); }
+
+/* arranging the list */
+.a4-content-bookmark .a4-cards.is-arranging { border-radius: var(--a4-radius-s); outline: 2px dashed var(--a4-line-strong); outline-offset: var(--a4-space-1); }
+.a4-content-bookmark .a4-card.is-moved { border-color: var(--a4-accent); background-color: var(--a4-accent-soft); }
+.a4-content-bookmark .a4-content-bookmark-arrange { margin: 0 0 var(--a4-space-3); }
+.a4-content-bookmark .a4-content-bookmark-cardfoot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--a4-space-2) var(--a4-space-4); margin: var(--a4-space-2) 0 0; padding-inline-start: var(--a4-space-6); }
+.a4-content-bookmark .a4-content-bookmark-cardfoot > .a4-facts,
+.a4-content-bookmark .a4-content-bookmark-cardfoot > .a4-content-bookmark-note { flex: 1 1 320px; margin: 0; padding-inline-start: 0; }
+.a4-content-bookmark .a4-content-bookmark-position { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a4-space-1) var(--a4-space-2); margin: 0; font-size: var(--a4-text-s); }
+.a4-content-bookmark .a4-content-bookmark-position label { color: var(--a4-ink); font-weight: var(--a4-weight-heading); }
+.a4-content-bookmark .a4-content-bookmark-position .a4-input { width: 4.6em; min-height: 30px; padding: 2px var(--a4-space-1); }
+
+/* a folder's head, its actions and the move form */
+.a4-content-bookmark .a4-content-bookmark-folderhead { margin: 0 0 var(--a4-space-4); }
+.a4-content-bookmark .a4-content-bookmark-crumbs { display: flex; flex-wrap: wrap; gap: 2px var(--a4-space-1); margin: 0 0 var(--a4-space-1); padding: 0; list-style: none; color: var(--a4-muted); font-size: var(--a4-text-s); }
+.a4-content-bookmark .a4-content-bookmark-crumbs li + li::before { content: "/"; margin-inline-end: var(--a4-space-1); color: var(--a4-muted); }
+.a4-content-bookmark .a4-content-bookmark-folderacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: start; gap: var(--a4-space-2); margin-top: var(--a4-space-3); }
+.a4-content-bookmark .a4-content-bookmark-folderacts > form { margin: 0; }
+.a4-content-bookmark .a4-content-bookmark-folderacts > details[open] { grid-column: 1 / -1; }
+.a4-content-bookmark .a4-content-bookmark-folderfacts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); padding-inline-start: 0; }
+.a4-content-bookmark .a4-content-bookmark-choice { display: grid; gap: var(--a4-space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.a4-content-bookmark .a4-content-bookmark-choice legend { margin: 0 0 var(--a4-space-1); padding: 0; font-weight: var(--a4-weight-heading); }
+.a4-content-bookmark .a4-section-head .a4-content-bookmark-selectall { display: inline-flex; align-items: center; gap: var(--a4-space-1); margin-inline-start: auto; }
+.a4-content-bookmark .a4-section-head .a4-content-bookmark-selectall input { width: 18px; height: 18px; margin: 0; }
+.a4-content-bookmark .a4-section-head .a4-content-bookmark-addtop { margin-inline-start: var(--a4-space-1); }
+.a4-content-bookmark .a4-content-bookmark-group { margin: 0 0 var(--a4-space-4); }
+.a4-content-bookmark .a4-content-bookmark-grouphead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a4-space-1) var(--a4-space-2); margin: 0 0 var(--a4-space-2); padding: 0 2px; }
+.a4-content-bookmark .a4-content-bookmark-grouphead .a4-icon { flex: 0 0 auto; color: var(--a4-muted); }
+.a4-content-bookmark .a4-content-bookmark-grouppath { flex: 1 1 100%; margin: 0; padding-inline-start: var(--a4-space-5); color: var(--a4-muted); font-size: var(--a4-text-s); overflow-wrap: anywhere; }
+.a4-content-bookmark .a4-content-bookmark-note { margin: var(--a4-space-2) 0 0; padding-inline-start: var(--a4-space-6); color: var(--a4-muted); font-size: var(--a4-text-s); }
+.a4-content-bookmark .a4-content-bookmark-movegroup { display: flex; flex: 1 1 340px; flex-wrap: wrap; align-items: flex-end; gap: var(--a4-space-2); min-width: 0; }
+.a4-content-bookmark .a4-content-bookmark-movegroup .a4-field { flex: 1 1 200px; }
+@media (max-width: 600px) {
+  .a4-content-bookmark .a4-content-bookmark-note,
+  .a4-content-bookmark .a4-content-bookmark-cardfoot { padding-inline-start: 0; }
+}
+
+/* a bookmark of a system page (a module view): its gear icon, its address, Rename on its card */
+.a4-content-bookmark .a4-content-bookmark-kind { flex: 0 0 auto; color: var(--a4-muted); }
+.a4-content-bookmark .a4-content-bookmark-uri { font-family: var(--a4-mono); font-size: var(--a4-text-s); overflow-wrap: anywhere; }
+.a4-content-bookmark .a4-content-bookmark-rename { margin-top: var(--a4-space-2); }
+.a4-content-bookmark .a4-content-bookmark-rename > summary { min-height: 32px; padding: var(--a4-space-1) var(--a4-space-3); font-size: var(--a4-text-s); }
+.a4-content-bookmark .a4-content-bookmark-viewhint { display: flex; align-items: center; gap: var(--a4-space-2); margin: 0 0 var(--a4-space-3); }
+.a4-content-bookmark .a4-content-bookmark-viewhint .a4-icon { flex: 0 0 auto; color: var(--a4-accent-text); }
+
+/* "Bookmark this page" (design:content/bookmark_view_action.tpl): a button above the breadcrumb on the end side of the
+   page, and in the Bookmarks box; it opens a small form in place */
+.a4-content-bookmark-pageaction { position: relative; margin: 0; }
+.a4-content-bookmark-pageaction.is-toolbar { float: inline-end; margin-inline-start: var(--a4-space-3); margin-bottom: var(--a4-space-1); z-index: var(--a4-z-raised); }
+/* The float sits beside the breadcrumb only. What follows the breadcrumb starts below the button: a block that is its
+   own formatting context (the dashboard's grid, a card) placed beside a float is narrowed by the float's width for its
+   whole height, which left an empty column down the page. #fix holds the clear, so it never waits for the left menu. */
+#fix:has(> .a4-content-bookmark-pageaction.is-toolbar) { display: flow-root; }
+#fix > .a4-content-bookmark-pageaction.is-toolbar ~ #path ~ * { clear: inline-end; }
+.a4-content-bookmark-pageaction.is-box { margin-top: var(--a4-space-1); max-width: 100%; }
+.a4-content-bookmark-pageaction.is-box > summary { max-width: 100%; white-space: normal; text-align: start; }
+.a4-content-bookmark-pageaction > summary { display: inline-flex; align-items: center; gap: var(--a4-space-1); list-style: none; cursor: pointer; }
+.a4-content-bookmark-pageaction > summary::-webkit-details-marker { display: none; }
+.a4-content-bookmark-pageaction.is-bookmarked > summary { border-color: var(--a4-accent); background-color: var(--a4-accent-soft); color: var(--a4-accent-text); }
+.a4-content-bookmark-pageaction.is-bookmarked > summary .a4-icon { color: var(--a4-accent-text); }
+.a4-content-bookmark-pageaction[open] > summary { box-shadow: 0 0 0 2px var(--a4-ring); }
+.a4-content-bookmark-pageform {
+  display: grid;
+  gap: var(--a4-space-2);
+  margin: var(--a4-space-1) 0 0;
+  padding: var(--a4-space-3);
+  border: 1px solid var(--a4-line);
+  border-radius: var(--a4-radius);
+  background-color: var(--a4-card);
+  color: var(--a4-ink);
+  box-shadow: var(--a4-shadow-m);
+}
+.a4-content-bookmark-pageaction.is-toolbar .a4-content-bookmark-pageform {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 100%;
+  z-index: var(--a4-z-popover);
+  width: min(24rem, calc(100vw - var(--a4-space-6)));
+}
+.a4-content-bookmark-pageform .a4-field input[type="text"],
+.a4-content-bookmark-pageform .a4-field select { width: 100%; box-sizing: border-box; }
+.a4-content-bookmark-pageform .a4-help { margin: 0; overflow-wrap: anywhere; }
+.a4-content-bookmark-pageform .a4-actions { justify-content: flex-start; flex-wrap: wrap; gap: var(--a4-space-2); }
+@media (max-width: 600px) {
+  .a4-content-bookmark-pageaction.is-toolbar { float: none; margin: 0 0 var(--a4-space-2); }
+  .a4-content-bookmark-pageaction.is-toolbar .a4-content-bookmark-pageform { position: static; width: auto; }
+}
+
+/* ---- languages ---- content/translations, its language page and the add form ------------------------------ */
+
+.a4-content-languages h1.context-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a4-space-1) var(--a4-space-3); }
+.a4-content-languages h1 .a4-content-languages-title-text { color: var(--a4-ink); text-decoration: none; }
+.a4-content-languages .a4-figure.is-wide { grid-column: 1 / -1; }
+.a4-content-languages .a4-figure.is-wide strong { font-size: var(--a4-text-l); line-height: var(--a4-leading-tight); }
+.a4-content-languages .a4-content-languages-title img { flex: 0 0 auto; border-radius: 0; box-shadow: 0 0 0 1px var(--a4-line-strong); }
+.a4-content-languages .a4-pick.is-disabled { cursor: not-allowed; }
+.a4-content-languages .a4-facts > .a4-content-languages-fact-wide { grid-column: 1 / -1; }
+.a4-content-languages .a4-content-languages-fact-wide .a4-badges { margin: var(--a4-space-1) 0 var(--a4-space-1); }
+.a4-content-languages .a4-content-languages-hint { margin: var(--a4-space-3) 0 0; padding: var(--a4-space-2) var(--a4-space-3); border-radius: var(--a4-radius-s); background-color: var(--a4-warn-bg); color: var(--a4-ink); }
+.a4-content-languages .a4-content-languages-hint.is-quiet { background-color: var(--a4-soft); }
+.a4-content-languages .a4-content-languages-hint strong { color: var(--a4-warn); }
+.a4-content-languages .a4-content-languages-hint.is-quiet strong { color: var(--a4-ink); }
+.a4-content-languages .a4-content-languages-why { margin: var(--a4-space-2) 0 0; color: var(--a4-muted); font-size: var(--a4-text-s); }
+.a4-content-languages .a4-content-languages-state { margin: 0 0 var(--a4-space-3); }
+.a4-content-languages .a4-content-languages-legend { margin-top: var(--a4-space-1); }
+.a4-content-languages .a4-content-languages-steps { margin: var(--a4-space-1) 0 0; padding-inline-start: var(--a4-space-4); }
+.a4-content-languages .a4-content-languages-steps li { margin: 0 0 var(--a4-space-1); }
+.a4-content-languages .a4-content-languages-locale-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--a4-space-2) var(--a4-space-5); margin: 0; }
+.a4-content-languages .a4-content-languages-locale-grid > div { min-width: 0; padding: var(--a4-space-1) 0; border-bottom: 1px dashed var(--a4-line); }
+.a4-content-languages .a4-content-languages-locale-grid dt { margin: 0; color: var(--a4-muted); font-size: var(--a4-text-xs); font-weight: var(--a4-weight-heading); }
+.a4-content-languages .a4-content-languages-locale-grid dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.a4-content-languages .a4-content-languages-field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0 var(--a4-space-4); }
+
+/* ---- jobs ---- content/jobs, content/job, the run-mode choice and the summary of a subtree operation -------- */
+
+.a4-content-job .a4-content-job-state { text-transform: uppercase; }
+.a4-content-job .a4-content-job-state.running,
+.a4-content-job .a4-content-job-state.queued { background-color: var(--a4-accent-soft); color: var(--a4-accent-text); }
+.a4-content-job .a4-content-job-state.done { background-color: var(--a4-ok-bg); color: var(--a4-ok); }
+.a4-content-job .a4-content-job-state.failed { background-color: var(--a4-bad-bg); color: var(--a4-bad); }
+.a4-content-job .a4-content-job-bar { min-width: 4em; margin-bottom: var(--a4-space-1); }
+.a4-content-job .a4-content-job-bar > span { transition: width .4s; }   /* a bar grows in steps of real progress: slower than a hover, not a token */
+.a4-content-job .a4-content-job-bar.done > span { background-color: var(--a4-ok); }
+.a4-content-job .a4-content-job-bar.failed > span { background-color: var(--a4-bad); }
+.a4-content-job .a4-content-job-table { width: 100%; overflow-x: auto; }
+.a4-content-job td { overflow-wrap: anywhere; vertical-align: top; }
+.a4-content-job td.a4-content-job-actions,
+.a4-content-job td.a4-content-job-user,
+.a4-content-job th a { color: inherit; white-space: nowrap; }
+.a4-content-job .a4-content-job-scope { margin: 0 0 var(--a4-space-2); }
+.a4-content-job .a4-content-job-scope .current { font-weight: var(--a4-weight-bold); }
+.a4-content-job .a4-content-job-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--a4-space-2) var(--a4-space-3); margin: var(--a4-space-1) 0 var(--a4-space-3); }
+.a4-content-job .a4-content-job-filters label { display: flex; flex-direction: column; font-size: var(--a4-text-s); }
+.a4-content-job .a4-content-job-totals { display: flex; flex-wrap: wrap; gap: var(--a4-space-1) var(--a4-space-3); margin: 0 0 var(--a4-space-3); padding: 0; list-style: none; }
+.a4-content-job .a4-content-job-totals a { text-decoration: none; }
+/* the job page */
+.a4-content-job .a4-content-job-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--a4-space-1) var(--a4-space-3); margin: var(--a4-space-1) 0 var(--a4-space-1); }
+.a4-content-job .a4-content-job-counts { font-weight: var(--a4-weight-bold); }
+.a4-content-job .a4-content-job-elapsed { color: var(--a4-muted); }
+.a4-content-job .a4-content-job-head + .a4-content-job-bar { max-width: 46em; height: 14px; margin: var(--a4-space-2) 0 var(--a4-space-1); }
+.a4-content-job .a4-content-job-message { margin: var(--a4-space-1) 0 var(--a4-space-3); overflow-wrap: anywhere; }
+.a4-content-job .a4-content-job-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(22em, 1fr)); gap: 0 var(--a4-space-5); }
+.a4-content-job .a4-content-job-group h2 { margin: var(--a4-space-2) 0 var(--a4-space-1); font-size: var(--a4-text-l); }
+.a4-content-job .a4-content-job-download { margin-inline-start: var(--a4-space-3); font-size: var(--a4-text-xs); font-weight: normal; }
+.a4-content-job table.a4-content-job-details { width: 100%; margin-bottom: var(--a4-space-3); }
+.a4-content-job table.a4-content-job-details th { padding-inline-end: var(--a4-space-5); background-color: transparent; color: var(--a4-muted); font-weight: normal; text-align: start; white-space: nowrap; }
+.a4-content-job table.a4-content-job-details td { overflow-wrap: anywhere; }
+.a4-content-job .a4-content-job-log { max-height: 18em; margin: var(--a4-space-1) 0 0; }
+.a4-content-job .a4-content-job-error pre { margin: var(--a4-space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* "run now or in the background", on a confirmation page */
+.a4-content-job-mode { margin: var(--a4-space-3) 0; padding: var(--a4-space-2) var(--a4-space-3) var(--a4-space-1); border: 1px solid var(--a4-line); border-radius: var(--a4-radius-s); }
+.a4-content-job-mode legend { padding: 0 var(--a4-space-1); font-weight: var(--a4-weight-heading); }
+.a4-content-job-mode label { display: block; margin: var(--a4-space-1) 0; }
+.a4-content-job-mode label.disabled { color: var(--a4-disabled); }
+.a4-content-job-mode .a4-content-job-why { display: block; margin-inline-start: var(--a4-space-5); }
+/* what an operation on a subtree touches */
+.a4-content-job-summary { margin: var(--a4-space-2) 0 var(--a4-space-3); }
+.a4-content-job-summary dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--a4-space-1) var(--a4-space-4); margin: var(--a4-space-1) 0; }
+.a4-content-job-summary dt { color: var(--a4-muted); }
+.a4-content-job-summary dd { margin: 0; overflow-wrap: anywhere; }
+.a4-content-job-summary ul { margin: var(--a4-space-1) 0; padding-inline-start: var(--a4-space-4); }
+
+/* ---- trash ---- content/trash: filters, where an item was and what restoring it does ------------------------- */
+
+.a4-content-trash .content-navigation-childlist { overflow-x: auto; }
+.a4-content-trash table.list td { max-width: 500px; overflow-wrap: anywhere; }
+.a4-content-trash table.list td.a4-content-trash-narrow { max-width: 280px; }
+.a4-content-trash td.a4-content-trash-name { min-width: 14em; }
+.a4-content-trash .a4-content-trash-foot { margin-top: var(--a4-space-4); }
+.a4-content-trash .a4-content-trash-summary { margin: 0 0 var(--a4-space-2); }
+.a4-content-trash .a4-content-trash-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--a4-space-1) var(--a4-space-3); margin: 0 0 var(--a4-space-3); }
+.a4-content-trash .a4-content-trash-filter label { display: block; font-size: var(--a4-text-s); font-weight: var(--a4-weight-heading); }
+.a4-content-trash .a4-content-trash-filter select,
+.a4-content-trash .a4-content-trash-filter input.a4-content-trash-date { max-width: 14em; }
+.a4-content-trash .a4-content-trash-meta { margin-top: var(--a4-space-1); color: var(--a4-muted); font-size: var(--a4-text-s); }
+.a4-content-trash .a4-content-trash-state { margin-top: var(--a4-space-1); font-size: var(--a4-text-s); }
+.a4-content-trash .a4-content-trash-path-trash,
+.a4-content-trash .a4-content-trash-path-gone { font-style: italic; }
+.a4-content-trash details.a4-content-trash-details { margin-top: var(--a4-space-1); font-size: var(--a4-text-s); }
+.a4-content-trash details.a4-content-trash-details summary { cursor: pointer; }
+.a4-content-trash details.a4-content-trash-details dl { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--a4-space-2); margin: var(--a4-space-1) 0 0; }
+.a4-content-trash details.a4-content-trash-details dt { margin: 0; font-weight: var(--a4-weight-heading); }
+.a4-content-trash details.a4-content-trash-details dd { margin: 0; }
+
+/* ---- multiedit ---- content/multiedit, in the frame of the content/action pages (box header, box, control bar).
+   The panels are .a4-fold, the groups .a4-section, the toolbar .a4-toolbar, the result table.list; here only
+   what those cannot do. */
+
+.a4-content-multiedit-create { max-width: 640px; margin-bottom: var(--a4-space-4); }
+.a4-content-multiedit-group { margin-bottom: var(--a4-space-5); }
+.a4-content-multiedit-group .a4-section-head { margin-bottom: var(--a4-space-3); }
+.a4-content-multiedit-group .a4-section-head .a4-meta { font-weight: normal; }
+.a4-content-multiedit-object + .a4-content-multiedit-object { margin-top: var(--a4-space-3); }
+.a4-content-multiedit-object > summary .a4-meta { font-weight: normal; }
+.a4-content-multiedit-name { min-width: 0; overflow-wrap: anywhere; }
+.a4-content-multiedit-object[open] > summary { margin-bottom: var(--a4-space-3); border-bottom: 1px solid var(--a4-line); }
+.a4-content-multiedit-invalid > summary { background-color: var(--a4-bad-bg); color: var(--a4-bad); }
+.a4-content-multiedit-report { margin-bottom: var(--a4-space-4); }
+.a4-content-multiedit-autosave { color: var(--a4-muted); font-size: var(--a4-text-s); font-style: normal; }
+.a4-content-multiedit-autosave.as-saving { color: var(--a4-warn); }
+.a4-content-multiedit-autosave.as-success { color: var(--a4-ok); }
+.a4-content-multiedit-autosave.as-error { color: var(--a4-bad); }
+@media (max-width: 700px) {
+  .a4-content-multiedit-body .block label { display: block; }
+}
+
+/* ---- dashboard ---- content/dashboard: a column's height per day, from its .a4-pct-N class ------------------ */
+
+.a4-dash-bars .a4-dash-bar-fill { height: calc(var(--a4-pct, 0) * 1%); }
+
+/* ---- edit ---- the date and date-and-time fields: the calendar icon and the picker's place (shown by its script) */
+
+.a4-content-datepicker-icon { cursor: pointer; }
+.a4-content-datepicker { display: none; position: absolute; }
+
+/* ---- edit ---- an attribute is a named group (role="group", id ezcca-attr-<id>, the summary's link target); one
+   with a validation error carries a bad edge, its message under the label, and its controls are aria-invalid */
+
+/* a summary link scrolls its field below the fixed header, not behind it (WCAG 2.4.11) */
+.a4-content-attr, #a4-error-summary { scroll-margin-top: calc(var(--header-height, 6.25rem) + var(--a4-space-3)); }
+div.block.a4-content-attr.is-invalid { border-color: var(--a4-bad); border-inline-start-width: 3px; padding-inline-start: calc(var(--a4-space-4) - 2px); }
+.a4-content-attr-error { display: flex; gap: var(--a4-space-1); align-items: baseline; margin: var(--a4-space-1) 0 var(--a4-space-2); }
+/* the controls' invalid edge: see "the attribute forms" below, after the field look it overrides */
+
+/* ---- edit ---- the attribute forms (content/edit, translate, multiedit, register): the datatype templates of
+   design/standard still write input.box, input.button, input.button-disabled, bare checkboxes, labels and fieldsets
+   of the classic admin. Inside an attribute (.a4-content-attr) and the edit form (.a4-content-edit: the left column,
+   the relations) they are drawn as the components: a field as .a4-input, a button as .a4-btn, a checkbox or radio as
+   in .a4-check, a part's label as .a4-label. The classes stay, because scripts look for them (the AJAX uploader and
+   the relation list swap button and button-disabled). Selectors are element plus scope class, so they win over
+   core.css (input.box, label, fieldset) by loading later, and an attribute's invalid state, a bar of the frame
+   (#controlbar-top) or an extension's own class still wins. doc/eng-us/bc/6.0/admin4-styling.md, "Edit forms". */
+
+/* the attribute's name: label or legend, the group's heading; its parts take .a4-label */
+.a4-content-attr-label {
+  display: block;
+  margin: 0 0 var(--a4-space-1);
+  padding: 0;
+  background: none;
+  color: var(--a4-ink);
+  font-size: var(--a4-text-s);
+  font-weight: var(--a4-weight-heading);
+  white-space: normal;
+}
+.a4-content-attr-label .classattribute-description,
+.a4-content-attr-label .nontranslatable,
+.a4-content-attr-label .collector {
+  margin-inline-start: var(--a4-space-1);
+  color: var(--a4-muted);
+  font-size: var(--a4-text-xs);
+  font-weight: normal;
+}
+/* ---- edit ---- each attribute is a card: its edge shows where one datatype's controls end and the next
+   begin, a rich text editor's toolbar included. Its corner names the kind of input (.a4-content-attr-kind, from
+   admininterface.ini [ContentEditAttributeSettings]); the name keeps room for it. The cards of a group stand in
+   .a4-content-attrs; two short ones next to each other (.is-compact, CompactDatatypes) share a row on a wide
+   window, a third one alone takes the row again */
+.a4-content-attrs { display: flex; flex-wrap: wrap; gap: var(--a4-space-4); margin: 0 0 var(--a4-space-5); }
+div.block.a4-content-attr {
+  position: relative;
+  box-sizing: border-box;
+  margin: 0 0 var(--a4-space-4);   /* .box-content div.block adds 1em */
+  padding: var(--a4-space-4);
+  border: 1px solid var(--a4-line);
+  border-radius: var(--a4-radius);
+  background-color: var(--a4-card);
+}
+.a4-content-attrs > div.block.a4-content-attr { flex: 1 1 100%; min-width: 0; margin: 0; }
+@media (min-width: 64em) {
+  .a4-content-attrs > div.block.a4-content-attr.is-compact:has(+ .a4-content-attr.is-compact),
+  .a4-content-attrs > div.block.a4-content-attr.is-compact + div.block.a4-content-attr.is-compact { flex-basis: calc(50% - var(--a4-space-4) / 2); }
+}
+.a4-content-attr > :is(.a4-content-attr-label, fieldset > legend.a4-content-attr-label) { margin-bottom: var(--a4-space-3); padding-inline-end: calc(4 * var(--a4-space-7)); }
+.a4-content-attr-kind {
+  position: absolute;
+  top: var(--a4-space-3);
+  inset-inline-end: var(--a4-space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--a4-space-1);
+  max-width: 12em;
+  padding: 2px var(--a4-space-2);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-soft);
+  color: var(--a4-muted);
+  font-size: var(--a4-text-xs);
+  font-weight: var(--a4-weight-strong);
+  line-height: var(--a4-leading);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.a4-content-attr-kind .a4-icon { flex: 0 0 auto; }
+/* a phone: the kind stands above the name, which keeps the full width */
+@media (max-width: 40em) {
+  .a4-content-attr-kind { position: static; margin: 0 0 var(--a4-space-2); }
+  .a4-content-attr > :is(.a4-content-attr-label, fieldset > legend.a4-content-attr-label) { padding-inline-end: 0; }
+}
+
+/* the fields of a long form above it, each a link to its card: a row of chips that wraps */
+.a4-content-attr-nav { margin: 0 0 var(--a4-space-4); }
+.a4-content-attr-nav ul { display: flex; flex-wrap: wrap; gap: var(--a4-space-1) var(--a4-space-2); margin: 0; padding: 0; list-style: none; }
+.a4-content-attr-nav li { margin: 0; padding: 0; }
+.a4-content-attr-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--a4-space-1);
+  padding: 2px var(--a4-space-2);
+  border: 1px solid var(--a4-line);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-card);
+  color: var(--a4-ink);
+  font-size: var(--a4-text-xs);
+  text-decoration: none;
+}
+.a4-content-attr-nav a .a4-icon { color: var(--a4-muted); }
+.a4-content-attr-nav a:hover { border-color: var(--a4-accent); color: var(--a4-accent-text); }
+.a4-content-attr-nav a:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 1px; }
+.a4-content-attr-nav a.is-invalid { border-color: var(--a4-bad); color: var(--a4-bad); }
+@media (forced-colors: active) {
+  div.block.a4-content-attr, .a4-content-attr-kind, .a4-content-attr-nav a { border: 1px solid CanvasText; }
+}
+
+/* a grouped input (author, matrix, date and time, image ...) is a fieldset whose legend is the name: no box of its
+   own, the parts stand on the card like the other fields (#page: the phone rule #maincontent fieldset pads it) */
+#page fieldset.a4-content-attr-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#page fieldset.a4-content-attr-group > legend { float: left; width: 100%; }
+:where([dir="rtl"]) #page fieldset.a4-content-attr-group > legend { float: right; }
+#page fieldset.a4-content-attr-group > legend + * { clear: both; }
+
+/* the parts of an attribute: a label above its control, several parts in a row (date, time, user account) */
+.a4-content-attr label:not(.a4-content-attr-label, .a4-check, .a4-inline-label):not(:has(> input:is([type=checkbox], [type=radio]))),
+.a4-content-attr .a4-label {
+  display: block;
+  margin: 0 0 var(--a4-space-1);
+  padding: 0;
+  color: var(--a4-ink);
+  font-size: var(--a4-text-xs);
+  font-weight: var(--a4-weight-heading);
+  white-space: normal;
+}
+.a4-content-attr div.block { margin: 0; padding: 0; }
+.a4-content-attr div.block + div.block { margin-top: var(--a4-space-3); }
+.a4-content-parts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--a4-space-2) var(--a4-space-3); }
+.a4-content-parts > div { display: flex; flex-direction: column; min-width: 0; }
+.a4-content-datetime { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--a4-space-2) var(--a4-space-5); }
+/* a datatype template that still floats its parts (div.block div.element) */
+.a4-content-attr div.block div.element { float: none; display: inline-flex; flex-direction: column; margin: 0 var(--a4-space-3) var(--a4-space-2) 0; padding: 0; vertical-align: bottom; }
+:where([dir="rtl"]) .a4-content-attr div.block div.element { margin: 0 0 var(--a4-space-2) var(--a4-space-3); }
+.a4-content-attr div.block div.break { display: none; }
+
+/* fields: the .a4-input look; one with a size attribute (a year, an hour) keeps its width */
+.a4-content-attr :is(input, select, textarea):where(:not([type]), [type=text], [type=password], [type=email], [type=number],
+    [type=url], [type=tel], [type=search], [type=date], [type=time], [type=datetime-local], select, textarea) {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--a4-control-h);
+  margin: 0;
+  padding: var(--a4-space-1) var(--a4-space-3);
+  border: 1px solid var(--a4-field-line);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-field);
+  color: var(--a4-ink);
+  font-family: var(--a4-font);
+  font-size: var(--a4-text-m);
+  line-height: var(--a4-leading-tight);
+  box-shadow: none;
+  vertical-align: middle;
+}
+.a4-content-attr :is(input, textarea).box { width: 100%; }   /* .halfbox keeps core.css's half width */
+.a4-content-attr textarea { min-height: 96px; line-height: var(--a4-leading); }
+.a4-content-attr :is(input, select, textarea):where(:not([type]), [type=text], [type=password], [type=email], [type=number],
+    [type=url], [type=tel], [type=search], [type=date], [type=time], [type=datetime-local], select, textarea):focus {
+  border-color: var(--a4-accent);
+  outline: 3px solid var(--a4-ring);
+  outline-offset: 0;
+  box-shadow: none;
+}
+.a4-content-attr :is(input, select, textarea):disabled { background-color: var(--a4-soft); color: var(--a4-disabled); cursor: not-allowed; }
+.a4-content-attr :is(input, textarea)[readonly] { background-color: var(--a4-soft); }
+.a4-content-attr :is(input, textarea)::placeholder { color: var(--a4-muted); }
+/* a one-line select: the field's edge and the chevron of admin4.css's legacy selects */
+.a4-content-attr select:where(:not([multiple]):not([size]), [size="1"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-inline-end: var(--a4-space-6);
+  background-image: linear-gradient(45deg, transparent 50%, var(--a4-muted) 50%),
+                    linear-gradient(135deg, var(--a4-muted) 50%, transparent 50%);
+  background-position: calc(100% - var(--a4-space-4) - 1px) 55%, calc(100% - var(--a4-space-3)) 55%;
+  background-size: calc(var(--a4-space-1) + 1px) calc(var(--a4-space-1) + 1px);
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+:where([dir="rtl"]) .a4-content-attr select:where(:not([multiple]):not([size]), [size="1"]) { background-position: var(--a4-space-3) 55%, calc(var(--a4-space-4) + 1px) 55%; }
+.a4-content-attr select:is([multiple], [size]:not([size="1"])) { min-height: 150px; padding: var(--a4-space-1); }
+/* an invalid control keeps its bad edge over the field look above */
+.a4-content-attr input[aria-invalid="true"],
+.a4-content-attr select[aria-invalid="true"],
+.a4-content-attr textarea[aria-invalid="true"] { border-color: var(--a4-bad); box-shadow: inset 0 0 0 1px var(--a4-bad); }
+
+/* checkboxes and radios: as in .a4-check, 18px in the accent; a label around one and its text is an .a4-check row */
+.a4-content-attr input:is([type=checkbox], [type=radio]) {
+  width: 18px;
+  height: 18px;
+  margin: 0 var(--a4-space-2) 0 0;
+  accent-color: var(--a4-accent-strong);
+  vertical-align: middle;
+}
+:where([dir="rtl"]) .a4-content-attr input:is([type=checkbox], [type=radio]) { margin: 0 0 0 var(--a4-space-2); }
+.a4-content-attr td > input:is([type=checkbox], [type=radio]) { margin: 0; }
+.a4-content-attr label:has(> input:is([type=checkbox], [type=radio])) {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--a4-space-2);
+  margin: 0 0 var(--a4-space-1);
+  padding: 0;
+  font-size: var(--a4-text-s);
+  font-weight: normal;
+  white-space: normal;
+}
+.a4-content-attr label:has(> input:is([type=checkbox], [type=radio])) > input { flex: 0 0 auto; margin: 2px 0 0; }
+
+/* buttons: the .a4-btn look (outlined, the main action filled, disabled faded), at the one control height */
+:is(.a4-content-attr, .a4-content-edit) :is(input.button, input.button-disabled, button.button, input.defaultbutton) {
+  box-sizing: border-box;
+  min-height: var(--a4-control-h);
+  margin: 0 var(--a4-space-2) var(--a4-space-2) 0;
+  padding: var(--a4-space-1) var(--a4-space-3);
+  border: 1px solid var(--a4-line-strong);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-card);
+  background-image: none;
+  color: var(--a4-ink);
+  font-family: var(--a4-font);
+  font-size: var(--a4-text-s);
+  font-weight: var(--a4-weight-strong);
+  line-height: var(--a4-leading-tight);
+  text-shadow: none;
+  vertical-align: middle;
+  cursor: pointer;
+}
+:where([dir="rtl"]) :is(.a4-content-attr, .a4-content-edit) :is(input.button, input.button-disabled, button.button, input.defaultbutton) { margin: 0 0 var(--a4-space-2) var(--a4-space-2); }
+:is(.a4-content-attr, .a4-content-edit) :is(input.button, button.button):hover:not(:disabled) {
+  border-color: var(--a4-accent);
+  background-color: var(--a4-card);
+  color: var(--a4-accent-text);
+}
+:is(.a4-content-attr, .a4-content-edit) input.defaultbutton {
+  border-color: var(--a4-accent-strong);
+  background-color: var(--a4-accent-strong);
+  color: var(--a4-on-accent);
+}
+:is(.a4-content-attr, .a4-content-edit) input.defaultbutton:hover:not(:disabled) {
+  border-color: var(--a4-accent-press);
+  background-color: var(--a4-accent-press);
+  color: var(--a4-on-accent-hover);
+}
+:is(.a4-content-attr, .a4-content-edit) :is(input.button-disabled, input.button, button.button, input.defaultbutton):disabled {
+  background-color: var(--a4-card);
+  background-image: none;
+  color: var(--a4-ink);
+  opacity: .55;
+  cursor: not-allowed;
+}
+/* the editor engine switch below a rich text field (ezoe's ezxmltext_ezoe_engine_switch.tpl, EngineSwitch=enabled):
+   the label "Editor" and the engines. The engines are the shared segmented pill (their span carries
+   .a4-tabs.is-segmented, components.css draws it: the track, each engine round inside it, the engine in use, the
+   pressed toggle aria-pressed="true", tinted in the accent with an accent edge, the focus ring, forced colors), so
+   the switch looks like the left menu's width switch. Left-aligned under the field like its other controls, 8px
+   below the editor's status bar; on a narrow screen the pill moves under the label as one piece. What is left here
+   is what the legacy button look of this file (:is(.a4-content-attr, ...) button.button:hover) would otherwise
+   paint over the pill on hover. */
+.a4-content-attr .ezoe-engine-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--a4-space-1) var(--a4-space-2);
+  margin: var(--a4-space-2) 0 0;
+}
+.a4-content-attr .ezoe-engine-switch .ezoe-engine-switch-label { color: var(--a4-muted); font-size: var(--a4-text-xs); font-weight: var(--a4-weight-heading); }
+.a4-content-attr .ezoe-engine-switch .a4-tabs.is-segmented > button.ezoe-engine-switch-option:hover:not(:disabled) {
+  border-color: var(--a4-line-strong);
+  background-color: var(--a4-card);
+  color: var(--a4-accent-text);
+}
+.a4-content-attr .ezoe-engine-switch .a4-tabs.is-segmented > button.ezoe-engine-switch-option.current,
+.a4-content-attr .ezoe-engine-switch .a4-tabs.is-segmented > button.ezoe-engine-switch-option.current:hover:not(:disabled) {
+  border-color: var(--a4-accent-text);
+  cursor: default;
+}
+
+/* the file field: its button is an .a4-btn, its text the field's */
+.a4-content-attr input[type=file] {
+  max-width: 100%;
+  min-height: var(--a4-control-h);
+  color: var(--a4-muted);
+  font-family: var(--a4-font);
+  font-size: var(--a4-text-s);
+}
+.a4-content-attr input[type=file]::file-selector-button {
+  min-height: var(--a4-control-h);
+  margin: 0 var(--a4-space-3) 0 0;
+  padding: var(--a4-space-1) var(--a4-space-3);
+  border: 1px solid var(--a4-line-strong);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-card);
+  color: var(--a4-ink);
+  font-family: var(--a4-font);
+  font-size: var(--a4-text-s);
+  font-weight: var(--a4-weight-strong);
+  cursor: pointer;
+}
+:where([dir="rtl"]) .a4-content-attr input[type=file]::file-selector-button { margin: 0 0 0 var(--a4-space-3); }
+.a4-content-attr input[type=file]:hover::file-selector-button { border-color: var(--a4-accent); color: var(--a4-accent-text); }
+.a4-content-attr input[type=file]:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+
+/* the lists of a datatype (authors, matrix rows, options, relations): cells hold full-width fields */
+.a4-content-attr table.list { width: 100%; margin: 0 0 var(--a4-space-2); }
+.a4-content-attr table.list td :is(input, select):where(:not([type]), [type=text], [type=email], [type=number], select) { width: 100%; }
+.a4-content-attr table.list td :is(input, select)[size]:where(:not(.box, .halfbox)) { width: auto; }
+:where(.a4-content-attr) h4 { margin: var(--a4-space-3) 0 var(--a4-space-2); font-size: var(--a4-text-s); font-weight: var(--a4-weight-heading); }
+:where(.a4-content-attr) p { margin: 0 0 var(--a4-space-2); }
+
+/* the calendar of a date field: an icon button beside the day */
+.a4-content-datepicker-icon.a4-btn { align-self: flex-end; }
+
+/* touch screens: fields at 16px, so a phone does not zoom in on focus (as .a4-input) */
+@media (pointer: coarse) {
+  .a4-content-attr :is(input, select, textarea):where(:not([type]), [type=text], [type=password], [type=email], [type=number],
+      [type=url], [type=tel], [type=search], [type=date], [type=time], [type=datetime-local], select, textarea) { font-size: var(--a4-text-l); }
+}
+
+/* ---- sub items: reordering the rows by drag and drop (javascript/subitems_priority_drag.js) -----------------
+   The column of grips (.a4-content-drag, hidden by the script while the table is not sorted as the parent sorts),
+   the moved row as its own placeholder, the ghost with the name that follows the pointer (fixed, placed through
+   --a4-content-drag-x/-y/-w set by the script), and the table while the order is being saved. */
+
+.a4-content-drag-on td.a4-content-drag { width: 1%; padding-inline-end: 0; white-space: nowrap; }
+.a4-content-drag-on .a4-content-drag-grip { width: var(--a4-space-6); min-height: var(--a4-space-6); font-size: var(--a4-text-m); }
+.a4-content-drag-grip:focus-visible { outline: 3px solid var(--a4-ring); outline-offset: 2px; }
+.a4-content-drag-grip[aria-pressed="true"] { border-style: solid; border-color: var(--a4-accent); background-color: var(--a4-accent-soft); color: var(--a4-accent-text); cursor: grabbing; }
+.a4-content-drag-moving, .a4-content-drag-moving * { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.a4-content-drag-on tr.a4-content-drag-placeholder > td { background-color: var(--a4-accent-soft); }
+.a4-content-drag-on tr.a4-content-drag-placeholder > td:not(.a4-content-drag) { opacity: .6; }
+.a4-content-drag-on tr.a4-content-drag-placeholder > td:first-child { box-shadow: inset 3px 0 0 var(--a4-accent); }
+:where([dir="rtl"]) .a4-content-drag-on tr.a4-content-drag-placeholder > td:first-child { box-shadow: inset -3px 0 0 var(--a4-accent); }
+.a4-content-drag-on tr.a4-content-drag-placeholder { outline: 2px dashed var(--a4-accent); outline-offset: -2px; }
+.a4-content-drag-saving .exp-dt-body { opacity: .7; transition: opacity var(--a4-duration) ease-out; }
+.a4-content-drag-ghost {
+  position: fixed;
+  top: var(--a4-content-drag-y, 0);
+  inset-inline-start: var(--a4-content-drag-x, 0);
+  z-index: var(--a4-z-drag);
+  display: flex;
+  align-items: center;
+  gap: var(--a4-space-2);
+  box-sizing: border-box;
+  width: var(--a4-content-drag-w, auto);
+  max-width: calc(100vw - 2 * var(--a4-space-4));
+  padding: var(--a4-space-2) var(--a4-space-3);
+  border: 1px solid var(--a4-accent);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-card);
+  box-shadow: var(--a4-shadow-m);
+  color: var(--a4-ink);
+  font-size: var(--a4-text-m);
+  pointer-events: none;
+  transform: rotate(-.6deg);
+}
+.a4-content-drag-ghost .a4-icon { color: var(--a4-accent-text); }
+.a4-content-drag-ghost-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--a4-weight-heading); }
+@media (pointer: coarse) {
+  .a4-content-drag-on .a4-content-drag-grip { width: var(--a4-space-7); min-height: var(--a4-space-7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .a4-content-drag-ghost { transform: none; }
+  .a4-content-drag-saving .exp-dt-body { transition: none; }
+}
+@media (forced-colors: active) {
+  .a4-content-drag-on tr.a4-content-drag-placeholder { outline-color: Highlight; }
+  .a4-content-drag-on tr.a4-content-drag-placeholder > td:not(.a4-content-drag) { opacity: 1; }
+  .a4-content-drag-grip[aria-pressed="true"] { border-color: Highlight; outline: 2px solid Highlight; }
+  .a4-content-drag-ghost { border: 2px solid CanvasText; }
+  .a4-content-drag-ghost .a4-icon { forced-color-adjust: none; background-color: CanvasText; }
+}
+@media print {
+  .a4-content-drag-on .a4-content-drag { display: none; }
+}
+
+/* Forced colors (Windows high contrast) drop backgrounds and box-shadows and repaint borders in one colour: a state
+   that differs only by them (current, selected, moved, pressed, changed) gets a Highlight outline. */
+@media (forced-colors: active) {
+  .a4-content-bookmark .a4-content-bookmark-nav li.is-moved > a,
+  .a4-content-bookmark .a4-content-bookmark-nav li.is-moved > span.current,
+  .a4-content-bookmark .a4-card.is-moved { outline: 2px solid Highlight; outline-offset: -2px; }
+  /* the edit form: the native select comes back (the drawn chevron would vanish), the form's main action keeps a
+     thicker edge, a disabled button its GrayText */
+  .a4-content-attr select:where(:not([multiple]):not([size]), [size="1"]) { -webkit-appearance: auto; appearance: auto; padding-inline-end: var(--a4-space-2); background-image: none; }
+  :is(.a4-content-attr, .a4-content-edit) input.defaultbutton { border-width: 2px; }
+  :is(.a4-content-attr, .a4-content-edit) :is(input.button-disabled, input.button, button.button, input.defaultbutton):disabled { border-color: GrayText; color: GrayText; opacity: 1; }
+}
+
+/* ---- preview ---- content/versionview: the version in the width of a device ------------------------------------ */
+
+/* The bar above the preview: the device switch (iPhone | iPad | Desktop | Large Desktop, a segmented pill), the
+   landscape switch and the size it is drawn at. In a narrow column the switches show their icons only; their names
+   stay for screen readers and in their titles. */
+.a4-content-preview-bar {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--a4-space-2) var(--a4-space-3);
+  margin: 0 0 var(--a4-space-3);
+}
+.a4-content-preview-bar[hidden] { display: none; }
+/* with the frame's scripts (html.a4-js, set before the first paint) the bar is there from the first paint, so the
+   preview below it does not move down when admin4.js takes it on */
+html.a4-js .a4-content-preview-bar[hidden] { display: flex; }
+.a4-content-preview-bar .a4-content-preview-size {
+  margin: 0;
+  color: var(--a4-muted);
+  font-size: var(--a4-text-s);
+  font-variant-numeric: tabular-nums;
+}
+/* landscape is for phone and tablet: disabled for the desktops, in the disabled colour, no hover */
+.a4-content-preview-bar .a4-tabs.is-segmented > button:disabled,
+.a4-content-preview-bar .a4-tabs.is-segmented > button:disabled:hover {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--a4-disabled);
+  cursor: not-allowed;
+}
+@container (max-width: 640px) {
+  .a4-content-preview-bar .a4-content-preview-device-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .a4-content-preview-bar .a4-tabs.is-segmented > button {
+    min-width: calc(var(--a4-control-h) + 2px);
+    padding: 0 var(--a4-space-2);
+    font-size: var(--a4-text-l);
+  }
+}
+/* The stage: the device's frame centred on the soft surface; the script sets the frame's size and the iframe's
+   scale. Without the script the iframe fills the column as before. With it (html.a4-js) the stage is drawn as a
+   device from the first paint: the frame has the saved device's size (the eZPreferences admin_preview_device and
+   admin_preview_landscape on <html>, parts/a4_preference_attributes.tpl; empty: desktop), narrowed to the column
+   with the device's proportions, as the script draws it, so nothing below the preview moves when the script runs. */
+.a4-content-preview-stage.is-device,
+html.a4-js .a4-content-preview-stage {
+  display: flex;
+  justify-content: center;
+  padding: var(--a4-space-3);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-soft);
+  overflow: hidden;
+}
+.a4-content-preview-stage.is-device .a4-content-preview-device,
+html.a4-js .a4-content-preview-stage .a4-content-preview-device {
+  box-sizing: content-box;   /* the script sets the size of the scaled page; the edge comes on top */
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--a4-line-strong);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-card);
+  box-shadow: var(--a4-shadow-s);
+}
+.a4-content-preview-stage.is-device .a4-content-preview-device iframe,
+html.a4-js .a4-content-preview-stage .a4-content-preview-device iframe {
+  display: block;
+  max-width: none;
+  border: 0;
+  transform-origin: 0 0;
+}
+/* the device sizes of versionview.tpl (CSS pixels) until the script sets the frame's own size */
+html.a4-js .a4-content-preview-stage .a4-content-preview-device { width: min(1280px, calc(100% - 2px)); aspect-ratio: 1280 / 800; }
+html.a4-js[data-a4-pref-admin-preview-device="phone"] .a4-content-preview-stage .a4-content-preview-device { width: min(390px, calc(100% - 2px)); aspect-ratio: 390 / 844; }
+html.a4-js[data-a4-pref-admin-preview-device="tablet"] .a4-content-preview-stage .a4-content-preview-device { width: min(820px, calc(100% - 2px)); aspect-ratio: 820 / 1180; }
+html.a4-js[data-a4-pref-admin-preview-device="large"] .a4-content-preview-stage .a4-content-preview-device { width: min(1920px, calc(100% - 2px)); aspect-ratio: 1920 / 1080; }
+html.a4-js[data-a4-pref-admin-preview-device="phone"][data-a4-pref-admin-preview-landscape="1"] .a4-content-preview-stage .a4-content-preview-device { width: min(844px, calc(100% - 2px)); aspect-ratio: 844 / 390; }
+html.a4-js[data-a4-pref-admin-preview-device="tablet"][data-a4-pref-admin-preview-landscape="1"] .a4-content-preview-stage .a4-content-preview-device { width: min(1180px, calc(100% - 2px)); aspect-ratio: 1180 / 820; }
+html.a4-js .a4-content-preview-stage .a4-content-preview-device iframe { width: 100%; height: 100%; }
+@media (forced-colors: active) {
+  .a4-content-preview-stage.is-device .a4-content-preview-device,
+  html.a4-js .a4-content-preview-stage .a4-content-preview-device { border-color: CanvasText; }
+}
+
+/* ---- node view ---- the Upload link (node/view/upload_button.tpl, an .a4-btn) in the classic action bar of
+   design/admin: as high as the legacy buttons beside it, on their line (admin4's .a4-node-actions sizes it in
+   admin4.css) ------------------------------------------------------------------------------------------------ */
+
+.controlbar:not(.a4-node-actions) .block .a4-node-upload {
+  min-height: 0;
+  padding: 0 var(--a4-space-2);
+  font-weight: normal;
+  vertical-align: middle;
+}
+
+/* ---- locations ---- content/edit, the Locations table (content/edit_locations.tpl) --------------------------- */
+
+/* Eight columns with long headings: kept on one line (core.css) they made the table wider than its column, the last
+   column was cut off and the location's path broke after every word. The headings wrap, the path keeps a readable
+   width, and a table still too wide for a narrow window scrolls sideways inside its column. */
+.a4-content-locations-scroll { max-width: 100%; overflow-x: auto; }
+.a4-content-locations th { white-space: normal; }
+.a4-content-locations td:nth-child(2) { min-width: 16em; }
+
+/* ---- image field: "Choose an existing image" (content/datatype/edit/ezimage.tpl), the search results ----------- */
+
+.a4-content-imagepick { margin: var(--a4-space-4) 0; padding: var(--a4-space-3) var(--a4-space-4); border: 1px solid var(--a4-line); border-radius: var(--a4-radius-s); }
+.a4-content-imagepick .a4-content-imagepick-legend { padding: 0 var(--a4-space-1); font-weight: var(--a4-weight-heading); }
+.a4-content-imagepick .a4-help { margin: 0 0 var(--a4-space-3); }
+.a4-content-imagepick .a4-searchrow + label { display: block; margin-top: var(--a4-space-3); }
+.a4-content-imagepick .a4-content-imagepick-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  gap: var(--a4-space-3);
+  margin: var(--a4-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.a4-content-imagepick .a4-content-imagepick-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--a4-space-1);
+  min-width: 0;
+  padding: var(--a4-space-2);
+  border: 1px solid var(--a4-line);
+  border-radius: var(--a4-radius-s);
+  background-color: var(--a4-surface);
+}
+.a4-content-imagepick .a4-content-imagepick-thumb { display: block; max-width: 100%; }
+.a4-content-imagepick .a4-content-imagepick-thumb img { display: block; max-width: 100%; height: auto; }
+.a4-content-imagepick .a4-content-imagepick-thumb .attribute-image,
+.a4-content-imagepick .a4-content-imagepick-thumb p { margin: 0; }
+.a4-content-imagepick .a4-content-imagepick-name { font-weight: var(--a4-weight-medium); overflow-wrap: anywhere; }
+.a4-content-imagepick .a4-content-imagepick-class { font-size: var(--a4-text-s); }
+.a4-content-imagepick .a4-content-imagepick-result .button { margin-top: auto; }
+.a4-content-imagepick .a4-empty { margin-top: var(--a4-space-3); }
+
+/* URL maps (content/urlimport, content/urlimporthistory, content/urlexport, content/urlredirects; since 6.0.15):
+   long addresses wrap anywhere instead of widening the table, the notes of a row are a small list */
+.a4-content-urlmap .a4-content-urlmap-addr { min-width: 12ch; overflow-wrap: anywhere; }
+.a4-content-urlmap .a4-content-urlmap-addr code { overflow-wrap: anywhere; word-break: break-word; }
+.a4-content-urlmap .a4-content-urlmap-notes { margin: 0; padding-inline-start: var(--a4-space-3); color: var(--a4-muted); font-size: var(--a4-text-s); }
+.a4-content-urlmap .a4-content-urlmap-notes li + li { margin-top: var(--a4-space-1); }
+.a4-content-urlmap .a4-content-urlmap-table td { overflow-wrap: anywhere; }
+.a4-content-urlmap .a4-content-urlmap-table.is-names td:first-child { overflow-wrap: normal; white-space: nowrap; }   /* the column and kind names of Formats and examples */

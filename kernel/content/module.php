@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -10,6 +11,26 @@ $Module = array( 'name' => 'eZContentObject',
                  'variable_params' => true );
 
 $ViewList = array();
+
+// Editing several objects at once, in one form.
+//
+// A separate view rather than a mode of 'edit': that one is a single object
+// state machine - language choice, version conflicts, placement, browse for
+// nodes - and threading a list through every one of its branches would put the
+// thing everybody uses all day at risk for the sake of a thing they use
+// occasionally. What is shared is everything that matters: the datatype edit
+// templates, fetchInput/validateInput/storeInput, and the publish operation.
+$ViewList['multiedit'] = array(
+    'functions' => array( 'edit' ),
+    'default_navigation_part' => 'ezcontentnavigationpart',
+    'ui_context' => 'edit',
+    'single_post_actions' => array( 'MultiPublishButton' => 'MultiPublish',
+                                    'MultiEditCreateButton' => 'MultiCreate',
+                                    'MultiStoreButton'   => 'MultiStore',
+                                    'MultiDiscardButton' => 'MultiDiscard' ),
+    'script' => 'multiedit.php',
+    'params' => array(),
+    'unordered_params' => array( 'language' => 'Language' ) );
 $ViewList['edit'] = array(
     'functions' => array( 'edit or create' ),
     'default_navigation_part' => 'ezcontentnavigationpart',
@@ -18,6 +39,7 @@ $ViewList['edit'] = array(
                                     'TranslateButton' => 'Translate',
                                     'VersionsButton' => 'VersionEdit',
                                     'PublishButton' => 'Publish',
+                                    'PublishNotNotifyButton' => 'Publish',
                                     'DiscardButton' => 'Discard',
                                     'BrowseNodeButton' => 'BrowseForNodes',
                                     'RemoveAssignmentButton' => 'RemoveAssignments',
@@ -121,14 +143,36 @@ $ViewList['versionview'] = array(
     'single_post_actions' => array( 'ChangeSettingsButton' => 'ChangeSettings',
                                     'EditButton' => 'Edit',
                                     'VersionsButton' => 'Versions',
-                                    'PreviewPublishButton' => 'Publish' ),
+                                    'PreviewPublishButton' => 'Publish',
+                                    'PreviewPublishNotNotifyButton' => 'Publish' ),
     'post_action_parameters' => array( 'ChangeSettings' => array( 'Language' => 'SelectedLanguage',
                                                                   'PlacementID' => 'SelectedPlacement',
-                                                                  'SiteAccess' => 'SelectedSiteAccess' ) ),
+                                                                  'SiteAccess' => 'SelectedSiteAccess',
+                                                                  'ViewMode' => 'SelectedViewMode' ) ),
     'params' => array( 'ObjectID', 'EditVersion', 'LanguageCode', 'FromLanguage' ),
     'unordered_params' => array( 'language' => 'Language',
                                  'offset' => 'Offset',
-                                 'site_access' => 'SiteAccess' ) );
+                                 'site_access' => 'SiteAccess',
+                                 'view_mode' => 'ViewMode' ) );
+
+// The preview of a draft through a signed, expiring share link (expContentPreviewLink), for a reviewer without an
+// account: no policy (site.ini [RoleSettings] PolicyOmitList[]), the token is the permission
+$ViewList['sharedpreview'] = array(
+    'functions' => array( 'read' ),
+    'default_navigation_part' => 'ezcontentnavigationpart',
+    'ui_context' => 'view',
+    'script' => 'sharedpreview.php',
+    'params' => array( 'Token' ) );
+
+// The preview of a version on the host of its siteaccess (expContentHostPreview): content/versionview in the
+// administration sends its preview frame here with a signed one-time token when that siteaccess is served on another
+// host. No policy (site.ini [RoleSettings] PolicyOmitList[]): the token is the permission, for that one version
+$ViewList['hostpreview'] = array(
+    'functions' => array( 'read' ),
+    'default_navigation_part' => 'ezcontentnavigationpart',
+    'ui_context' => 'view',
+    'script' => 'hostpreview.php',
+    'params' => array( 'Token' ) );
 
 $ViewList['restore'] = array(
     'functions' => array( 'restore' ),
@@ -147,6 +191,30 @@ $ViewList['search'] = array(
     'script' => 'search.php',
     'params' => array( ),
     'unordered_params' => array( 'offset' => 'Offset' ) );
+
+// The suggestions of the administration's header search field as JSON, asked for while the user types
+// (content/suggest/(text)/<text>, javascript/page/search_suggest.js): content, PDF pages, users, classes and the
+// administration's pages, each only as far as the user may see it (expSearchSuggest). Read only; ajax, so the
+// address is not kept as the last page seen. Settings: admininterface.ini [SearchSuggestSettings].
+$ViewList['suggest'] = array(
+    'functions' => array( 'read' ),
+    'default_navigation_part' => 'ezcontentnavigationpart',
+    'ui_context' => 'ajax',
+    'script' => 'suggest.php',
+    'params' => array( ),
+    'unordered_params' => array( 'text' => 'Text' ) );
+
+// The suggestions of a site's header search field as JSON (content/sitesuggest/(text)/<text>, the include
+// parts/front_search_suggest.tpl): content only, as far as the user may read it, never users, classes or the
+// administration's pages; rate-limited, an anonymous answer kept briefly and public (expSearchSuggest::siteSuggest()).
+// Settings: site.ini [SiteSearchSuggestSettings].
+$ViewList['sitesuggest'] = array(
+    'functions' => array( 'read' ),
+    'default_navigation_part' => 'ezcontentnavigationpart',
+    'ui_context' => 'ajax',
+    'script' => 'sitesuggest.php',
+    'params' => array( ),
+    'unordered_params' => array( 'text' => 'Text' ) );
 
 $ViewList['urlalias'] = array(
     'functions' => array( 'edit' ),
@@ -180,7 +248,7 @@ $ViewList['urltranslator'] = array(
                                     'RemoveURLAliasButton' => 'RemoveURLAlias',
                                     'StoreURLAliasButton' => 'StoreURLAlias' ),*/
     'params' => array( ),
-    'unordered_params' => array( 'offset' => 'Offset' ) );
+    'unordered_params' => array( 'offset' => 'Offset', 'q' => 'Query' ) );
 
 $ViewList['urlwildcards'] = array(
     'functions' => array( 'urltranslator' ),
@@ -197,7 +265,41 @@ $ViewList['urlwildcards'] = array(
                                                                'WildcardDestinationText' => 'WildcardDestinationText',
                                                                'Offset' => 'Offset' ) ),
     'params' => array( ),
-    'unordered_params' => array( 'offset' => 'Offset' ) );
+    'unordered_params' => array( 'offset' => 'Offset', 'q' => 'Query' ) );
+
+// URL maps (since 6.0.15): importing a file of old addresses into the URL translator, the wildcards and the redirects
+// (preview, dry run, import as one batch), the imports with their undo, the export, and the redirects checked on the
+// full request. Importing and undoing need content/urltranslator_import and ask "Verify it's you".
+$ViewList['urlimport'] = array(
+    'functions' => array( 'urltranslator_import' ),
+    'default_navigation_part' => 'ezsetupnavigationpart',
+    'script' => 'urlimport.php',
+    'ui_context' => 'administration',
+    'params' => array( ),
+    'unordered_params' => array( 'plan' => 'Plan', 'state' => 'State', 'offset' => 'Offset', 'report' => 'Report', 'source' => 'Source', 'example' => 'Example', 'use' => 'Use' ) );
+
+$ViewList['urlimporthistory'] = array(
+    'functions' => array( 'urltranslator_import' ),
+    'default_navigation_part' => 'ezsetupnavigationpart',
+    'script' => 'urlimporthistory.php',
+    'ui_context' => 'administration',
+    'params' => array( 'BatchID' ),
+    'unordered_params' => array( 'offset' => 'Offset', 'done' => 'Done' ) );
+
+$ViewList['urlexport'] = array(
+    'functions' => array( 'urltranslator' ),
+    'default_navigation_part' => 'ezsetupnavigationpart',
+    'script' => 'urlexport.php',
+    'ui_context' => 'administration',
+    'params' => array( ) );
+
+$ViewList['urlredirects'] = array(
+    'functions' => array( 'urltranslator' ),
+    'default_navigation_part' => 'ezsetupnavigationpart',
+    'script' => 'urlredirects.php',
+    'ui_context' => 'administration',
+    'params' => array( ),
+    'unordered_params' => array( 'offset' => 'Offset', 'removed' => 'Removed' ) );
 
 $ViewList['advancedsearch'] = array(
     'functions' => array( 'read' ),
@@ -256,6 +358,15 @@ $ViewList['download'] = array(
     'params' => array( 'ContentObjectID', 'ContentObjectAttributeID' ),
     'unordered_params' => array( 'version' => 'Version' ) );
 
+// An image alias made on demand (image.ini [AliasSettings] AliasGeneration=on-demand): the URL forms of
+// expImageAliasUrl, as module view parameters only. A signed URL is the permission (site.ini PolicyOmitList[] and
+// AnonymousAccessList[] list content/image); no session is started for it.
+$ViewList['image'] = array(
+    'functions' => array( 'read' ),
+    'default_navigation_part' => 'ezcontentnavigationpart',
+    'script' => 'image.php',
+    'params' => array( 'Part1', 'Part2', 'Part3', 'Part4', 'Part5', 'Part6' ) );
+
 $ViewList['action'] = array(
     'functions' => array( 'read' ),
     'default_navigation_part' => 'ezcontentnavigationpart',
@@ -312,6 +423,10 @@ $ViewList['action'] = array(
                                                             'ViewMode' => 'ViewMode',
                                                             'NewParentNode' => 'NewParentNode',
                                                             'LanguageCode' => 'ContentObjectLanguageCode' ),
+                                       'CopyNode' => array( 'NodeID' => 'ContentNodeID',
+                                                            'ViewMode' => 'ViewMode',
+                                                            'NewParentNode' => 'NewParentNode',
+                                                            'LanguageCode' => 'ContentObjectLanguageCode' ),
                                        'SwapNodeRequest' => array( 'NodeID' => 'ContentNodeID',
                                                                    'ViewMode' => 'ViewMode',
                                                                    'LanguageCode' => 'ContentObjectLanguageCode' ),
@@ -339,10 +454,11 @@ $ViewList['draft'] = array(
     'script' => 'draft.php',
     'default_navigation_part' => 'ezmynavigationpart',
     'params' => array( ),
-    'unordered_params' => array( 'offset' => 'Offset' ) );
+    'unordered_params' => array( 'offset' => 'Offset', 'q' => 'Query' ) );
 
 $ViewList['history'] = array(
-    'functions' => array( 'read', 'edit' ),
+    // The view decides for the object (History::canOpen()): who may edit it, or read it with an edit policy elsewhere
+    'functions' => array( 'read or edit' ),
     'default_navigation_part' => 'ezcontentnavigationpart',
     'ui_context' => 'edit',
     'script' => 'history.php',
@@ -407,7 +523,7 @@ $ViewList['bookmark'] = array(
                                     'RemoveButton' => 'Remove' ),
     'post_actions' => array( 'BrowseActionName' ),
     'post_action_parameters' => array( 'Remove' => array( 'DeleteIDArray' => 'DeleteIDArray' ) ),
-    'unordered_params' => array( 'offset' => 'Offset' ) );
+    'unordered_params' => array( 'offset' => 'Offset', 'q' => 'Query' ) );
 
 $ViewList['pendinglist'] = array(
     'functions' => array( 'pendinglist' ),
@@ -425,6 +541,8 @@ $ViewList['new'] = array(
 $ViewList['hide'] = array(
     'functions' => array( 'hide' ),
     'default_navigation_part' => 'ezcontentnavigationpart',
+    // its confirmation page is no page to return to: after the POST the view returns to the page before it
+    'ui_context' => 'administration',
     'script' => 'hide.php',
     'params' => array( 'NodeID' ) );
 
@@ -477,6 +595,14 @@ $ViewList['treemenu'] = array(
     'default_navigation_part' => 'ezmynavigationpart',
     'params' => array( 'NodeID', 'Modified', 'Expiry', 'Perm' ) );
 
+// CSV of the admin subitems list: content/subitemsexport/<NodeID>/(columns)/a,b/(sort)/<key>/(order)/0|1
+$ViewList['subitemsexport'] = array(
+    'functions' => array( 'read' ),
+    'script' => 'subitemsexport.php',
+    'default_navigation_part' => 'ezcontentnavigationpart',
+    'params' => array( 'NodeID' ),
+    'unordered_params' => array( 'columns' => 'Columns', 'sort' => 'Sort', 'order' => 'Order' ) );
+
 $ViewList['dashboard'] = array(
     'functions' => array( 'dashboard' ),
     'script' => 'dashboard.php',
@@ -489,6 +615,26 @@ $ViewList['queued'] = array(
     'default_navigation_part' => 'ezmynavigationpart',
     'script' => 'queued.php',
     'params' => array( 'ContentObjectID', 'version' ) );
+
+// Content jobs: large subtree removes and copies in the background (doc/eng-us/bc/6.0/content-jobs.md).
+// content/job/<id> is the progress page ((json)/1 its status, (log)/1 the whole log), content/jobs the list. Both check
+// themselves: the job's owner, content/jobs (everybody's jobs), or unlimited content/remove|create.
+$ViewList['job'] = array(
+    'functions' => array( 'read' ),
+    'default_navigation_part' => 'ezcontentnavigationpart',
+    'ui_context' => 'administration',
+    'script' => 'job.php',
+    'params' => array( 'JobID' ),
+    'unordered_params' => array( 'json' => 'Json', 'log' => 'Log' ) );
+
+$ViewList['jobs'] = array(
+    'functions' => array( 'read' ),
+    'default_navigation_part' => 'ezcontentnavigationpart',
+    'ui_context' => 'administration',
+    'script' => 'jobs.php',
+    'params' => array( ),
+    'unordered_params' => array( 'all' => 'All', 'state' => 'State', 'type' => 'Type', 'user' => 'User',
+                                 'sort' => 'Sort', 'order' => 'Order', 'offset' => 'Offset' ) );
 
 $ClassID = array(
     'name'=> 'Class',
@@ -702,10 +848,23 @@ $FunctionList['pdf'] = array( 'Class' => $ClassID,
 
 $FunctionList['translations'] = array();
 $FunctionList['urltranslator'] = array();
+// Importing URL maps into the URL translator, the wildcards and the redirects, and undoing an import (content/urlimport,
+// content/urlimporthistory; since 6.0.15). Exporting stays under urltranslator. No limitations of its own.
+$FunctionList['urltranslator_import'] = array();
 $FunctionList['pendinglist'] = array();
 $FunctionList['restore'] = array();
 $FunctionList['cleantrash'] = array();
 $FunctionList['tipafriend'] = array();
 $FunctionList['dashboard'] = array();
+// Opening content by its system URL (content/view/full/<node>) where a request
+// rule asks for it (requestrules.ini, Conditions[policy]=!content/view_system_url).
+// The function is checked by no view; doc/eng-us/bc/6.0/view_full_security.md
+$FunctionList['view_system_url'] = array();
+// Seeing and acting on everybody's content jobs (content/jobs/(all)/1, content/job/<id>).
+$FunctionList['jobs'] = array();
+// "Publish without notification" in content/edit and the version preview, where notification.ini
+// [NotificationSettings] PublishWithoutNotification is enabled. Without the function the button is hidden and a
+// posted one publishes with notification. No limitations of its own: a content/* policy grants it.
+$FunctionList['publish_without_notification'] = array();
 
 ?>

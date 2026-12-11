@@ -2,10 +2,13 @@
 /**
  * File containing DB session handler
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package lib
+ *
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 13ace6c9c8), Copyright (C) Mugo Web, GPL v2
  */
 
 /** DB session handler class
@@ -56,7 +59,10 @@ class ezpSessionHandlerDB extends ezpSessionHandler
         $db = eZDB::instance();
         if ( !$db->isConnected() )
         {
-            return false;
+            // PHP 8: session read handler must return '' (empty string) on failure, not false.
+            // Returning false causes PHP to mark session_start() as failed and attempt a
+            // recursive restart, producing "Cannot call session save handler in a recursive manner".
+            return '';
         }
 
         $escKey = $db->escapeString( $sessionId );
@@ -77,7 +83,8 @@ class ezpSessionHandlerDB extends ezpSessionHandler
         }
         else
         {
-            return false;
+            // PHP 8: must return '' not false when no session record found.
+            return '';
         }
     }
 
@@ -143,6 +150,12 @@ class ezpSessionHandlerDB extends ezpSessionHandler
         $db->query( "DELETE FROM ezsession WHERE session_key='$escKey'" );
         eZSession::triggerCallback( 'destroy_post', array( $db, $sessionId, $escKey ) );
 
+        // The session of this request (a logout): the browser drops the cookie too
+        if ( $sessionId !== '' && $sessionId === session_id() )
+        {
+            eZSession::expireCookie();
+        }
+
         return true;
     }
 
@@ -206,17 +219,28 @@ class ezpSessionHandlerDB extends ezpSessionHandler
                     $maxExecutionTime = self::GC_MAX_EXECUTION_TIME;
             }
 
+            // Bug3 fix: capture GC start time before the loop so the timeout guard
+            // measures actual elapsed time rather than misusing $maxLifeTime as a timestamp.
+            $gcStartTime = time();
+
             do
             {
                 $startTime = time();
-                $rows = $db->arrayQuery( 'SELECT session_key FROM ezsession WHERE expiration_time < ' . $maxLifeTime ,  array( 'offset' => 0, 'limit' => $this->gcSessionsPrIteration, 'column' => 'session_key' ) );
+                // Bug2 fix: ezsession.expiration_time is an absolute Unix timestamp
+                // (stored as time() + SessionTimeout). PHP's automatic GC passes $maxLifeTime
+                // as a duration in seconds (e.g. 1440), so 'expiration_time < $maxLifeTime'
+                // would never match any real session. Use time() to expire sessions whose
+                // absolute expiration timestamp is in the past.
+                $rows = $db->arrayQuery( 'SELECT session_key FROM ezsession WHERE expiration_time < ' . time() ,  array( 'offset' => 0, 'limit' => $this->gcSessionsPrIteration, 'column' => 'session_key' ) );
                 if ( $rows )
                 {
-                    $keyINString = '\'' . implode( '\', \'', $rows ) . '\'';// generateSQLINStatement does not add quotes when casting to string
+                    $keyINString = '\'' . implode( '\', \'', $rows ) . '\'';
                     $db->query( "DELETE FROM ezsession WHERE session_key IN ( $keyINString )" );
 
                     $stopTime = time();
-                    $remaningTime = $maxExecutionTime - self::GC_TIMEOUT_MARGIN - ( $stopTime - $maxLifeTime );
+                    // Bug3 fix: use $gcStartTime (captured before the loop) not $maxLifeTime
+                    // to measure elapsed time. $maxLifeTime is not a start timestamp.
+                    $remaningTime = $maxExecutionTime - self::GC_TIMEOUT_MARGIN - ( $stopTime - $gcStartTime );
                     if ( $remaningTime < ( $stopTime - $startTime ) )
                     {
                         $timedOut = true;
@@ -228,7 +252,8 @@ class ezpSessionHandlerDB extends ezpSessionHandler
         }
         else
         {
-            $db->query( 'DELETE FROM ezsession WHERE expiration_time < ' . $maxLifeTime );
+            // Bug2 fix: use time() -- sessions are stored with absolute expiration timestamps.
+            $db->query( 'DELETE FROM ezsession WHERE expiration_time < ' . time() );
         }
 
         eZSession::triggerCallback( 'gc_post', array( $db, $maxLifeTime ) );
@@ -260,13 +285,42 @@ class ezpSessionHandlerDB extends ezpSessionHandler
     public function deleteByUserIDs( array $userIDArray )
     {
         // re use destroy to make sure it works with callbacks
-        $db = eZDB::instance();
-        $userINString = $db->generateSQLINStatement( $userIDArray, 'user_id', false, false, 'int' );
-        $rows = $db->arrayQuery( "SELECT session_key FROM ezsession WHERE $userINString" );
+        // any number of users (a bulk removal): asked in IN lists of expDBInList::chunkSize()
+        $rows = expDBInList::rows( eZDB::instance(), 'SELECT session_key FROM ezsession WHERE', $userIDArray, 'user_id' );
+        if ( $rows === false )
+        {
+            eZDebug::writeError( 'The sessions of the users could not be read', __METHOD__ );
+            return;
+        }
         foreach ( $rows as $row )
         {
             $this->destroy( $row['session_key'] );
         }
+    }
+
+    /**
+     * Ends every session of a user except $keepSessionKey, through destroy() so the callbacks run.
+     *
+     * @param int $userID
+     * @param string $keepSessionKey
+     * @return int the number of sessions ended
+     */
+    public function deleteOtherSessionsOfUser( $userID, $keepSessionKey )
+    {
+        $userID = (int)$userID;
+        if ( $userID <= 0 )
+            return 0;
+        $db = eZDB::instance();
+        $rows = $db->arrayQuery( "SELECT session_key FROM ezsession WHERE user_id=$userID" );
+        $ended = 0;
+        foreach ( is_array( $rows ) ? $rows : array() as $row )
+        {
+            if ( (string)$row['session_key'] === (string)$keepSessionKey )
+                continue;
+            $this->destroy( $row['session_key'] );
+            $ended++;
+        }
+        return $ended;
     }
 
     /**

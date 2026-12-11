@@ -1,30 +1,13 @@
 <?php
 /**
+ * @description Remove abandoned shopping baskets older than the configured threshold
+ *
  * File containing the basket_cleanup.php cronjob
  *
- * @copyright Copyright (C) eZ Systems AS. All rights reserved.
- * @license For full copyright and license information view LICENSE file distributed with this source code.
- * @version //autogentag//
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
  * @package kernel
  */
 
-$ini = eZINI::instance();
-
-// Check if this should be run in a cronjob
-$useCronjob = $ini->variable( 'Session', 'BasketCleanup' ) == 'cronjob';
-if ( !$useCronjob )
-    return;
-
-// Only do basket cleanup once in a while
-$freq = $ini->variable( 'Session', 'BasketCleanupAverageFrequency' );
-if ( mt_rand( 1, max( $freq, 1 ) ) != 1 )
-    return;
-
-$maxTime = $ini->variable( 'Session', 'BasketCleanupTime' );
-$idleTime = $ini->variable( 'Session', 'BasketCleanupIdleTime' );
-$fetchLimit = $ini->variable( 'Session', 'BasketCleanupFetchLimit' );
-
-$cli->output( "Cleaning up expired baskets" );
-eZDBGarbageCollector::collectBaskets( $maxTime, $idleTime, $fetchLimit );
-
-?>
+// The code is in kernel/private/classes/cronjobs/basket_cleanup.php (#207); this file is the entry point.
+return \Exponential\Cronjob\Kernel\BasketCleanup::main( __FILE__, get_defined_vars() );

@@ -23,15 +23,15 @@ tinyMCEPopup.onInit.add( eZOEPopupUtils.BIND( eZOEPopupUtils.init, window, {
         var td = jQuery('#table_cell_size_grid td div'), table = jQuery('#table_cell_size_grid');
         td.each( function(i, el){
             var o = jQuery( el );
-            o.mouseover( eZOEPopupUtils.BIND( tableSizeGridMouse, td, o, i, false ) );
-            o.click( eZOEPopupUtils.BIND( tableSizeGridMouse, td, o, i, true ) );
+            o.on( 'mouseover', eZOEPopupUtils.BIND( tableSizeGridMouse, td, o, i, false ) );
+            o.on( 'click', eZOEPopupUtils.BIND( tableSizeGridMouse, td, o, i, true ) );
         });
-        table.mouseout( eZOEPopupUtils.BIND( tableSizeGridMouse, td, 0, -1, false ) );
+        table.on( 'mouseout', eZOEPopupUtils.BIND( tableSizeGridMouse, td, 0, -1, false ) );
         jQuery('#table_cell_size').show();
         tableSizeGrid['cols'] = jQuery('#table_cell_size_grid_cols');
         tableSizeGrid['rows'] = jQuery('#table_cell_size_grid_rows');
-        tableSizeGrid['cols'].keyup( eZOEPopupUtils.BIND( tableSizeGridInput, td, true ) );
-        tableSizeGrid['rows'].keyup( eZOEPopupUtils.BIND( tableSizeGridInput, td, true ) );
+        tableSizeGrid['cols'].on( 'keyup', eZOEPopupUtils.BIND( tableSizeGridInput, td, true ) );
+        tableSizeGrid['rows'].on( 'keyup', eZOEPopupUtils.BIND( tableSizeGridInput, td, true ) );
         tableSizeGridInput.call( td, true );
     },
     tagGenerator: function( tag, customTag )
@@ -58,7 +58,7 @@ tinyMCEPopup.onInit.add( eZOEPopupUtils.BIND( eZOEPopupUtils.init, window, {
     },
     tagAttributeEditor: function( ed, el, args )
     {
-        args['class'] = jQuery.trim( args['class'] + ( args['border'] == 0 ? ' mceItemTable' : ''))
+        args['class'] = String( ( args['class'] + ( args['border'] == 0 ? ' mceItemTable' : '') ) ?? '' ).trim()
         ed.dom.setAttribs( el, args );
         return el;
     }
@@ -123,7 +123,7 @@ function tableSizeGridShowChange( rows, cols, save )
             <h2 style="padding: 0 0 4px 0;" id="tag-edit-title">{'New %tag_name tag'|i18n('design/standard/ezoe', '', hash( '%tag_name', concat('&lt;', $tag_name_alias, '&gt;') ))}</h2>
         </div>
 
-        <table class="properties" id="table_cell_size" summary="Click to select table size" style="display: none">
+        <table class="properties" id="table_cell_size" summary="{'Click to select table size'|i18n( 'design/standard/ezoe' )}" style="display: none">
         <tr>
             <td class="column1">{'Size'|i18n('design/standard/ezoe')}:</td>
             <td>

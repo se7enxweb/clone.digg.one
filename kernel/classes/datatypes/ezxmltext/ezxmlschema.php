@@ -2,6 +2,7 @@
 /**
  * File containing the eZXMLSchema class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -155,7 +156,7 @@ class eZXMLSchema
         if ( !is_array( $this->Schema['custom']['tagList'] ) )
             $this->Schema['custom']['tagList'] = array();
 
-        $eZPublishVersion = eZPublishSDK::majorVersion() + eZPublishSDK::minorVersion() * 0.1;
+        $eZPublishVersion = ExponentialSDK::majorVersion() + ExponentialSDK::minorVersion() * 0.1;
 
         // Get all tags available classes list
         foreach( array_keys( $this->Schema ) as $tagName )
@@ -238,7 +239,8 @@ class eZXMLSchema
         else
             $elementName = $element->nodeName;
 
-        $isInline = $this->Schema[$elementName]['isInline'];
+        // Unknown elements (foreign or imported XML) read as undefined, not as a warning
+        $isInline = $this->Schema[$elementName]['isInline'] ?? null;
 
         // Special workaround for custom tags.
         if ( is_array( $isInline ) && !is_string( $element ) )
@@ -284,7 +286,7 @@ class eZXMLSchema
 
             if ( $isInline === true )
             {
-                $allowed = $this->Schema[$parentName]['inlineChildrenAllowed'];
+                $allowed = $this->Schema[$parentName]['inlineChildrenAllowed'] ?? false;
             }
             elseif ( $isInline === false )
             {
@@ -295,7 +297,7 @@ class eZXMLSchema
                     $allowed = true;
                 }
                 else
-                    $allowed = $this->Schema[$parentName]['blockChildrenAllowed'];
+                    $allowed = $this->Schema[$parentName]['blockChildrenAllowed'] ?? false;
             }
             else
                 return true;
@@ -318,7 +320,7 @@ class eZXMLSchema
         //if ( !isset( $this->Schema[$element->nodeName] ) )
         //    return false;
 
-        return $this->Schema[$element->nodeName]['childrenRequired'];
+        return $this->Schema[$element->nodeName]['childrenRequired'] ?? false;
     }
 
     function hasAttributes( $element )
@@ -326,19 +328,19 @@ class eZXMLSchema
         //if ( !isset( $this->Schema[$element->nodeName] ) )
         //    return false;
 
-        return ( $this->Schema[$element->nodeName]['attributes'] != false );
+        return ( ( $this->Schema[$element->nodeName]['attributes'] ?? false ) != false );
     }
 
     function attributes( $element )
     {
-        return $this->Schema[$element->nodeName]['attributes'];
+        return $this->Schema[$element->nodeName]['attributes'] ?? false;
     }
 
     function customAttributes( $element )
     {
         if ( is_string( $element ) )
         {
-            return $this->Schema[$element]['customAttributes'];
+            return $this->Schema[$element]['customAttributes'] ?? array();
         }
         else
         {
@@ -346,11 +348,11 @@ class eZXMLSchema
             {
                 $name = $element->getAttribute( 'name' );
                 if ( $name )
-                    return $this->Schema['custom']['customAttributes'][$name];
+                    return $this->Schema['custom']['customAttributes'][$name] ?? array();
             }
             else
             {
-                return $this->Schema[$element->nodeName]['customAttributes'];
+                return $this->Schema[$element->nodeName]['customAttributes'] ?? array();
             }
         }
         return array();
@@ -366,7 +368,7 @@ class eZXMLSchema
 
     function attrDefaultValues( $tagName )
     {
-        if ( isset( $this->Schema[$tagName]['attributesDefaults'] ) )
+        if ( $tagName !== null && isset( $this->Schema[$tagName]['attributesDefaults'] ) )
             return $this->Schema[$tagName]['attributesDefaults'];
         else
             return array();

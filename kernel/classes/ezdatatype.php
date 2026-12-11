@@ -2,6 +2,7 @@
 /**
  * File containing the eZDataType class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -163,12 +164,50 @@ class eZDataType
             if ( !isset( $GLOBALS["eZDataTypeObjects"][$dataTypeString] ) ||
                  get_class( $GLOBALS["eZDataTypeObjects"][$dataTypeString] ) != $className )
             {
-                $GLOBALS["eZDataTypeObjects"][$dataTypeString] = new $className();
+                $GLOBALS["eZDataTypeObjects"][$dataTypeString] = self::instantiate( $className );
             }
             return $GLOBALS["eZDataTypeObjects"][$dataTypeString];
         }
 
         return null;
+    }
+
+    /**
+     * Creates the datatype object of class \a $className.
+     *
+     * A datatype written for PHP 4 and 5 has its constructor as a method named after its class
+     * (function MyDatatypeType() { $this->eZDataType( ... ); }). PHP 8 no longer calls such a
+     * method as the constructor, so "new" would run eZDataType::__construct() without arguments
+     * and fail. Such a class is created without a constructor and its old style constructor is
+     * called instead, which is exactly what PHP 5 did. Every other class is created with "new".
+     *
+     * @param string $className
+     * @return eZDataType
+     */
+    protected static function instantiate( $className )
+    {
+        $class = new ReflectionClass( $className );
+        $constructor = $class->getConstructor();
+        if ( $constructor && $constructor->getDeclaringClass()->getName() === 'eZDataType' )
+        {
+            // Look for an old style constructor from the class itself up to (not including) eZDataType
+            for ( $current = $class; $current && $current->getName() !== 'eZDataType'; $current = $current->getParentClass() )
+            {
+                $name = $current->getShortName();
+                if ( $current->hasMethod( $name ) )
+                {
+                    $method = $current->getMethod( $name );
+                    if ( !$method->isStatic() && $method->getNumberOfRequiredParameters() == 0 &&
+                         strcasecmp( $method->getDeclaringClass()->getName(), $current->getName() ) == 0 )
+                    {
+                        $object = $class->newInstanceWithoutConstructor();
+                        $method->invoke( $object );
+                        return $object;
+                    }
+                }
+            }
+        }
+        return new $className();
     }
 
     /*!
@@ -1243,6 +1282,11 @@ class eZDataType
                     if ( $elements->length !== 0 )
                     {
                         $value = $elements->item( 0 )->textContent;
+                        // serializeContentObjectAttribute() writes no value of a number
+                        // field (an integer or float left empty) as an empty element; it
+                        // is no value again, not the 0 the column would make of ''
+                        if ( $value === '' && ( $attributeName === 'data_int' || $attributeName === 'data_float' ) )
+                            $value = null;
                         $objectAttribute->setAttribute( $attributeName, $value );
                     }
                     else
@@ -1258,9 +1302,27 @@ class eZDataType
         }
         else
         {
-            $objectAttribute->setAttribute( 'data_int', (int)$attributeNode->getElementsByTagName( 'data-int' )->item( 0 )->textContent );
-            $objectAttribute->setAttribute( 'data_float', (float)$attributeNode->getElementsByTagName( 'data-float' )->item( 0 )->textContent );
-            $objectAttribute->setAttribute( 'data_text', $attributeNode->getElementsByTagName( 'data-text' )->item( 0 )->textContent );
+            // A package that leaves one of the three elements out (hand-edited,
+            // produced by another tool, or by an old version) used to end the
+            // whole import with "Attempt to read property textContent on null".
+            // A missing element now leaves that field as it is, and is logged
+            // like a missing element of the object_serialize_map branch above.
+            $fields = array( 'data_int' => 'data-int', 'data_float' => 'data-float', 'data_text' => 'data-text' );
+            foreach ( $fields as $attributeName => $xmlName )
+            {
+                $element = $attributeNode->getElementsByTagName( $xmlName )->item( 0 );
+                if ( $element === null )
+                {
+                    eZDebug::writeError( "The xml element '$xmlName' does not exist for contentobject attribute " . $objectAttribute->attribute( 'id' ), __METHOD__ );
+                    continue;
+                }
+                $value = $element->textContent;
+                if ( $attributeName === 'data_int' )
+                    $value = (int)$value;
+                else if ( $attributeName === 'data_float' )
+                    $value = (float)$value;
+                $objectAttribute->setAttribute( $attributeName, $value );
+            }
         }
     }
 
@@ -1302,7 +1364,6 @@ class eZDataType
             return false;
         }
 
-        $baseDirectory = eZExtension::baseDirectory();
         $contentINI = eZINI::instance( 'content.ini' );
 
         $extensionDirectories = $contentINI->variable( 'DataTypeSettings', 'ExtensionDirectories' );
@@ -1312,7 +1373,11 @@ class eZDataType
 
         foreach ( $extensionDirectories as $extensionDirectory )
         {
-            $extensionPath = $baseDirectory . '/' . $extensionDirectory . '/datatypes';
+            $extensionBase = eZExtension::extensionPath( $extensionDirectory );
+            if ( $extensionBase === false )
+                continue;
+
+            $extensionPath = $extensionBase . '/datatypes';
             $triedDirectories[] = $extensionPath;
             if ( file_exists( $extensionPath ) )
             {
@@ -1430,8 +1495,11 @@ class eZDataType
         $fileName = false;
         foreach ( $activeExtensions as $activeExtension )
         {
-            $extesionFileName = eZExtension::baseDirectory() . '/' . $activeExtension .
-                                '/datatypes/' . $dataTypeString . '/' . $dbaFileName;
+            $extensionPath = eZExtension::extensionPath( $activeExtension );
+            if ( $extensionPath === false )
+                continue;
+
+            $extesionFileName = $extensionPath . '/datatypes/' . $dataTypeString . '/' . $dbaFileName;
             if ( file_exists( $extesionFileName ) )
             {
                 $fileName = $extesionFileName;
@@ -1482,11 +1550,9 @@ class eZDataType
                     }
                 }
             }
+            // File exists but is empty or has no data rows — treat as success (nothing to import).
         }
-        else
-        {
-            $result = false;
-        }
+        // No DBA file for this datatype — nothing to import, return true (success).
         return $result;
     }
 

@@ -2,6 +2,7 @@
 /**
  * File containing the ezpTestSuite class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -25,7 +26,7 @@ class ezpTestSuite extends PHPUnit_Framework_TestSuite
         {
             self::$script = eZScript::instance(
                 array(
-                    'description' => "eZ Publish Test Runner\n\nsets up an eZ Publish testing environment\n",
+                    'description' => "Exponential Test Runner\n\nsets up an Exponential testing environment\n",
                     'use-session' => false,
                     'use-modules' => true,
                     'use-extensions' => true

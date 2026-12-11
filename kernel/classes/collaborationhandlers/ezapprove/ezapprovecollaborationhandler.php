@@ -2,6 +2,7 @@
 /**
  * File containing the eZApproveCollaborationHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -202,9 +203,23 @@ class eZApproveCollaborationHandler extends eZCollaborationItemHandler
         $redirectParameters = array( 'full', $collaborationItem->attribute( 'id' ) );
         $addComment = false;
 
+        $title = expCollaborationInbox::approvalTitle( (int)$collaborationItem->attribute( 'data_int1' ), (int)$collaborationItem->attribute( 'data_int2' ) );
+        $notice = false;
+
         if ( $this->isCustomAction( 'Comment' ) )
         {
             $addComment = true;
+            if ( (int)$collaborationItem->attribute( 'data_int3' ) !== self::STATUS_WAITING )
+            {
+                expCollaborationGroupManager::setNotice( 'warning', ezpI18n::tr( 'kernel/collaboration', 'This approval is closed: comments can no longer be added.' ) );
+                return $module->redirectToView( $redirectView, $redirectParameters );
+            }
+            if ( trim( $this->customInput( 'ApproveComment' ) ) == '' )
+            {
+                expCollaborationGroupManager::setNotice( 'warning', ezpI18n::tr( 'kernel/collaboration', 'Write a comment first.' ) );
+                return $module->redirectToView( $redirectView, $redirectParameters );
+            }
+            $notice = array( 'success', ezpI18n::tr( 'kernel/collaboration', 'Your comment was added.' ) );
         }
         else if ( $this->isCustomAction( 'Accept' ) or
                   $this->isCustomAction( 'Deny' ) or
@@ -227,6 +242,7 @@ class eZApproveCollaborationHandler extends eZCollaborationItemHandler
             }
             if ( !$approveAllowed )
             {
+                expCollaborationGroupManager::setNotice( 'error', ezpI18n::tr( 'kernel/collaboration', 'Only an approver of this item can approve or deny it.' ) );
                 return $module->redirectToView( $redirectView, $redirectParameters );
             }
 
@@ -241,6 +257,14 @@ class eZApproveCollaborationHandler extends eZCollaborationItemHandler
             else if ( $this->isCustomAction( 'Defer' ) or
                       $this->isCustomAction( 'Deny' ) )
                 $status = self::STATUS_DENIED;
+            if ( (int)$collaborationItem->attribute( 'data_int3' ) !== self::STATUS_WAITING )
+            {
+                expCollaborationGroupManager::setNotice( 'warning', ezpI18n::tr( 'kernel/collaboration', 'This approval was decided already.' ) );
+                return $module->redirectToView( $redirectView, $redirectParameters );
+            }
+            $notice = $status == self::STATUS_ACCEPTED
+                ? array( 'success', ezpI18n::tr( 'kernel/collaboration', '"%1" was approved. It is published when the publishing workflow continues.', null, array( $title ) ) )
+                : array( 'success', ezpI18n::tr( 'kernel/collaboration', '"%1" was denied. It is a draft for the author again.', null, array( $title ) ) );
             $collaborationItem->setAttribute( 'data_int3', $status );
             $collaborationItem->setAttribute( 'status', eZCollaborationItem::STATUS_INACTIVE );
             $timestamp = time();
@@ -261,6 +285,18 @@ class eZApproveCollaborationHandler extends eZCollaborationItemHandler
             }
         }
         $collaborationItem->sync();
+        // An item of the event "Approve user accounts": recorded, and the workflow continues now instead of at the
+        // next run of the workflow cronjob (doc/eng-us/bc/6.0/user-account-approval.md)
+        if ( isset( $status ) && class_exists( 'expUserApproval' ) )
+        {
+            $resumed = expUserApproval::decided( $collaborationItem, $status == self::STATUS_ACCEPTED );
+            if ( $resumed === 'done' && $status == self::STATUS_ACCEPTED )
+                $notice = array( 'success', ezpI18n::tr( 'kernel/collaboration', 'The account "%1" was approved and published: it can sign in now.', null, array( $title ) ) );
+            else if ( $resumed !== null && $status != self::STATUS_ACCEPTED )
+                $notice = array( 'success', ezpI18n::tr( 'kernel/collaboration', 'The account "%1" was denied. It is not published and cannot sign in; it is a draft of its author again.', null, array( $title ) ) );
+        }
+        if ( $notice )
+            expCollaborationGroupManager::setNotice( $notice[0], $notice[1] );
         return $module->redirectToView( $redirectView, $redirectParameters );
     }
 

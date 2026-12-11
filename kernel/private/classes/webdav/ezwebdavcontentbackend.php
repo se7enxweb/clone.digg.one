@@ -2,6 +2,7 @@
 /**
  * File containing the eZWebDAVContentBackend class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -103,6 +104,17 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
      * @var array(string=>array())
      */
     protected $cachedProperties = array();
+
+    /**
+     * Paths of write operations that the content layer refused in this request.
+     *
+     * ezcWebdavSimpleBackend::put() and ::makeCollection() drop the result of setResourceContents() and
+     * createCollection(), so a refused write (no content/edit or content/create) was answered with 201/204 and
+     * the change was lost. The paths are collected here and put() and makeCollection() answer 403.
+     *
+     * @var array(string)
+     */
+    protected $refusedWrites = array();
 
     /**
      * Specifies weather to log with appendLogEntry().
@@ -235,7 +247,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
             $source = $recurseCollections[$i];
 
             // add the slash at the end of the path if it is missing
-            if ( $source{strlen( $source ) - 1} !== '/' )
+            if ( $source[strlen( $source ) - 1] !== '/' )
             {
                 $source .= '/';
             }
@@ -275,7 +287,8 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         $target = $this->splitFirstPathElement( $fullPath, $currentSite );
 
         $data = $this->getVirtualFolderData( $result, $currentSite, $target, $fullPath );
-        if ( $data['file'] )
+        // false: not found, or a node the user may not read (getContentNodeData())
+        if ( is_array( $data ) && $data['file'] )
         {
             $file = eZClusterFileHandler::instance( $data['file'] );
             //$this->cachedProperties[ $data['file'] ]['size'] = $file->size();
@@ -429,8 +442,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         // Handle dead propreties
         if ( $namespace !== 'DAV:' )
         {
-            $properties = $storage->getAllProperties();
-            return $properties[$namespace][$name];
+            return $storage->get( $propertyName, $namespace );
         }
 
         if ( !isset( $this->cachedProperties[$path] ) )
@@ -498,13 +510,17 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
                 break;
 
             case 'lockdiscovery':
-                $property = new ezcWebdavLockDiscoveryProperty();
+                // the locks the lock plugin stored (PROPPATCH), else none
+                $property = $storage->get( 'lockdiscovery', 'DAV:' );
+                if ( $property === null )
+                {
+                    $property = new ezcWebdavLockDiscoveryProperty();
+                }
                 break;
 
             default:
                 // Handle all other live properties like dead properties
-                $properties = $storage->getAllProperties();
-                $property = $properties['DAV:'][$name]; // @as (need to figure $namespace)
+                $property = $storage->get( $propertyName, 'DAV:' );
                 break;
         }
 
@@ -548,8 +564,102 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
     {
         $storage = new ezcWebdavBasicPropertyStorage();
 
-        // @todo implement property storage
+        $file = self::propertyStorageFile( $path );
+        if ( !is_file( $file ) )
+        {
+            return $storage;
+        }
+
+        $xml = new ezcWebdavXmlTool();
+        $handler = new ezcWebdavPropertyHandler( $xml );
+        try
+        {
+            $doc = $xml->createDom( (string)file_get_contents( $file ) );
+        }
+        catch ( ezcWebdavInvalidXmlException $e )
+        {
+            eZDebug::writeWarning( "Unreadable WebDAV property storage $file for '$path', ignored", __METHOD__ );
+            return $storage;
+        }
+        if ( $doc === false || !( $properties = $doc->getElementsByTagName( 'properties' )->item( 0 ) ) )
+        {
+            return $storage;
+        }
+        $handler->extractProperties( $properties->childNodes, $storage );
+
         return $storage;
+    }
+
+    /**
+     * The path of a resource as the property storage keys it: one leading and no trailing slash.
+     *
+     * @param string $path
+     * @return string
+     */
+    public static function propertyStoragePath( $path )
+    {
+        return '/' . trim( (string)$path, '/' );
+    }
+
+    /**
+     * The file that holds the stored (dead) properties of the resource at $path, the lock plugin's lock
+     * discovery and lock information among them: var/<site>/webdav/properties/<sha1 of the path>.xml.
+     *
+     * @param string $path
+     * @return string
+     */
+    protected static function propertyStorageFile( $path )
+    {
+        return eZSys::varDirectory() . '/webdav/properties/' . sha1( self::propertyStoragePath( $path ) ) . '.xml';
+    }
+
+    /**
+     * Removes the stored properties of $path and, for a collection, of everything below it.
+     *
+     * @param string $path
+     */
+    protected function removeStoredProperties( $path )
+    {
+        $key = self::propertyStoragePath( $path );
+        $dir = eZSys::varDirectory() . '/webdav/properties';
+        foreach ( glob( $dir . '/*.xml' ) ?: array() as $file )
+        {
+            $doc = new DOMDocument();
+            if ( !@$doc->load( $file ) || !$doc->documentElement )
+            {
+                continue;
+            }
+            $stored = $doc->documentElement->getAttribute( 'path' );
+            if ( $stored === $key || strpos( $stored, rtrim( $key, '/' ) . '/' ) === 0 )
+            {
+                unlink( $file );
+            }
+        }
+    }
+
+    /**
+     * Makes every client configuration of $server use expWebDAVPathFactory: paths stay plain text inside the
+     * server, URIs in responses are encoded.
+     *
+     * @param ezcWebdavServer $server
+     */
+    public static function usePathFactory( ezcWebdavServer $server )
+    {
+        foreach ( $server->configurations as $configuration )
+        {
+            $configuration->pathFactory = new expWebDAVPathFactory();
+        }
+    }
+
+    /**
+     * Forgets what nodeExists(), isCollection() and getProperty() found so far: a PUT, DELETE, COPY, MOVE or MKCOL
+     * changed the tree, and a request handled after it in the same process (the lock plugin locks a resource it
+     * has just created with a PUT) must see the change.
+     */
+    protected function forgetCachedNodes()
+    {
+        $this->cachedNodes = array();
+        $this->cachedProperties = array();
     }
 
     /**
@@ -657,46 +767,18 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
      * {@link ezcWebdavSimpleBackend} to perform the operation and releases the
      * lock afterwards.
      *
-     * This method is an overwrite of the propFind method from
-     * ezcWebdavSimpleBackend, a hack necessary to permit correct
-     * output of eZ Publish nodes. The array of ezcWebdavPropFindResponse
-     * objects returned by ezcWebdavSimpleBackend::propFind is iterated and
-     * the paths of the nodes in the ezcWebdavPropFindResponse objects
-     * are encoded properly, in order to be displayed correctly in WebDAV
-     * clients. The encoding is from the ini setting Charset in
-     * [CharacterSettings] in i18n.ini.
+     * The paths of the responses stay plain (decoded) text: the lock plugin
+     * compares them with request paths and sends its own requests to them.
+     * The URIs written for the client are encoded by expWebDAVPathFactory,
+     * which index_webdav.php sets as the server's path factory.
      *
      * @param ezcWebdavPropFindRequest $request
      * @return ezcWebdavResponse
      */
     public function propFind( ezcWebdavPropFindRequest $request )
     {
-        $ini = eZINI::instance( 'i18n.ini' );
-        $dataCharset = $ini->variable( 'CharacterSettings', 'Charset' );
-        $xmlCharset = 'utf-8';
-
         $this->acquireLock( true );
         $return = parent::propFind( $request );
-        if ( isset( $return->responses ) && is_array( $return->responses ) )
-        {
-            foreach ( $return->responses as $response )
-            {
-                $href = $response->node->path;
-                $pathArray = explode( '/', self::recode( $href, $dataCharset, $xmlCharset ) );
-                $encodedPath = '/';
-
-                foreach ( $pathArray as $pathElement )
-                {
-                    if ( $pathElement != '' )
-                    {
-                        $encodedPath .= rawurlencode( $pathElement );
-                        $encodedPath .= '/';
-                    }
-                }
-                $encodedPath = rtrim( $encodedPath, '/' );
-                $response->node->path = $encodedPath;
-            }
-        }
         $this->freeLock();
 
         return $return;
@@ -741,7 +823,52 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
      */
     protected function storeProperties( $path, ezcWebdavBasicPropertyStorage $storage )
     {
-        // @as @todo implement storing properties
+        // Live properties are computed on each request, only the lock discovery of the lock plugin is stored
+        $stored = new ezcWebdavBasicPropertyStorage();
+        foreach ( $storage->getAllProperties() as $namespace => $properties )
+        {
+            foreach ( $properties as $name => $property )
+            {
+                if ( $namespace === 'DAV:' && in_array( $name, $this->handledLiveProperties, true ) && $name !== 'lockdiscovery' )
+                {
+                    continue;
+                }
+                if ( $name === 'lockdiscovery' && $namespace === 'DAV:' && count( $property->activeLock ) === 0 )
+                {
+                    continue;
+                }
+                $stored->attach( $property );
+            }
+        }
+
+        $file = self::propertyStorageFile( $path );
+        if ( count( $stored ) === 0 )
+        {
+            if ( is_file( $file ) )
+            {
+                unlink( $file );
+            }
+            return true;
+        }
+
+        $doc = new DOMDocument( '1.0', 'utf-8' );
+        $properties = $doc->createElement( 'properties' );
+        $properties->setAttribute( 'path', self::propertyStoragePath( $path ) );
+        $doc->appendChild( $properties );
+        $handler = new ezcWebdavPropertyHandler( new ezcWebdavXmlTool() );
+        $handler->serializeProperties( $stored, $properties );
+
+        if ( !is_dir( dirname( $file ) ) )
+        {
+            eZDir::mkdir( dirname( $file ), eZDir::directoryPermission(), true );
+        }
+        // written to a temporary file and renamed, so a reader never sees half a file
+        $temp = $file . '.' . getmypid() . '.tmp';
+        if ( file_put_contents( $temp, $doc->saveXML() ) === false || !rename( $temp, $file ) )
+        {
+            eZDebug::writeError( "Could not store the WebDAV properties of '$path' in $file", __METHOD__ );
+            return false;
+        }
         return true;
     }
 
@@ -756,34 +883,19 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
      */
     public function setProperty( $path, ezcWebdavProperty $property )
     {
-        if ( !in_array( $property->name, $this->handledLiveProperties, true ) )
+        // Live properties are computed from the content and cannot be set, except the lock discovery, which the
+        // lock plugin keeps up to date on LOCK and UNLOCK
+        if ( $property->namespace === 'DAV:' &&
+             in_array( $property->name, $this->handledLiveProperties, true ) &&
+             $property->name !== 'lockdiscovery' )
         {
             return false;
         }
 
-        // @as @todo implement setting properties
-        // @todo implement locking and unlocking based on the code
-        // lock:
-        // replace 30607 with your object ID
-        // $object = eZContentObject::fetch( 30607 );
-        // $stateGroup = eZContentObjectStateGroup::fetchByIdentifier( 'ez_lock' );
-        // $state = eZContentObjectState::fetchByIdentifier( 'locked', $stateGroup->attribute( 'id' ) );
-        // $object->assignState( $state );
-
-        // unlock:
-        // $state = eZContentObjectState::fetchByIdentifier( 'not_locked', $stateGroup->attribute( 'id' ) );
-        // $object->assignState( $state );
-
-        // Get namespace property storage
-        $storage = new ezcWebdavBasicPropertyStorage();
-
-        // Attach property to store
+        $storage = $this->getPropertyStorage( $path );
         $storage->attach( $property );
 
-        // Store document back
-        $this->storeProperties( $path, $storage );
-
-        return true;
+        return $this->storeProperties( $path, $storage );
     }
 
     /**
@@ -797,8 +909,16 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
      */
     public function removeProperty( $path, ezcWebdavProperty $property )
     {
-        // @as @todo implement removing properties
-        return true;
+        // Live properties may not be removed
+        if ( $property instanceof ezcWebdavLiveProperty && $property->name !== 'lockdiscovery' )
+        {
+            return false;
+        }
+
+        $storage = $this->getPropertyStorage( $path );
+        $storage->detach( $property->name, $property->namespace );
+
+        return $this->storeProperties( $path, $storage );
     }
 
     /**
@@ -813,7 +933,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
      */
     public function resetProperties( $path, ezcWebdavPropertyStorage $storage )
     {
-        $this->storeProperties( $path, $storage );
+        return $this->storeProperties( $path, $storage );
     }
 
     /**
@@ -834,8 +954,16 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
     public function put( ezcWebdavPutRequest $request )
     {
         $this->acquireLock();
+        $this->refusedWrites = array();
         $return = parent::put( $request );
+        $this->forgetCachedNodes();
         $this->freeLock();
+
+        // see $refusedWrites
+        if ( $this->refusedWrites !== array() )
+        {
+            return new ezcWebdavErrorResponse( ezcWebdavResponse::STATUS_403, $request->requestUri );
+        }
 
         return $return;
     }
@@ -872,6 +1000,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         // If there was an actual file:
         if ( !$tempFile )
         {
+            $this->refusedWrites[] = $path;
             return false; // @as self::FAILED_FORBIDDEN;
         }
 
@@ -881,6 +1010,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
 
         if ( !$currentSite )
         {
+            $this->refusedWrites[] = $fullPath;
             return false; // @as self::FAILED_FORBIDDEN;
         }
 
@@ -888,6 +1018,11 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
 
         unlink( $tempFile );
         eZDir::cleanupEmptyDirectories( dirname( $tempFile ) );
+
+        if ( $result === false )
+        {
+            $this->refusedWrites[] = $fullPath;
+        }
 
         return $result;
     }
@@ -911,6 +1046,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
     {
         $this->acquireLock();
         $return = parent::delete( $request );
+        $this->forgetCachedNodes();
         $this->freeLock();
 
         return $return;
@@ -982,8 +1118,9 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
                 // do not delete anything, because the move() function in
                 // ezcWebdavSimpleBackend first calls performDelete(), which
                 // deletes the destination if the source and destination
-                // are the same in URL alias terms
-                return null;
+                // are the same in URL alias terms.
+                // ezcWebdavSimpleBackend::move() counts the result (count( null ) is a TypeError in PHP 8)
+                return array();
 
             default:
                 $errors = $this->checkDeleteRecursive( $target );
@@ -1003,10 +1140,20 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         $target = $this->splitFirstPathElement( $target, $currentSite );
 
         $status = $this->deleteVirtualFolder( $currentSite, $target );
-        // @as @todo return based on $status
+
+        // the result was ignored (@todo), so a refused delete (no content/remove) answered 204 and
+        // nothing was removed. DELETE takes an error response, COPY and MOVE count the result as a list.
+        if ( $status === false )
+        {
+            $error = new ezcWebdavErrorResponse( ezcWebdavResponse::STATUS_403, $fullPath );
+            return $_SERVER['REQUEST_METHOD'] === 'DELETE' ? $error : array( $error );
+        }
+
+        // The stored properties (locks) of the deleted resources go with them
+        $this->removeStoredProperties( $fullPath );
 
         // Return success
-        return null;
+        return $_SERVER['REQUEST_METHOD'] === 'DELETE' ? null : array();
     }
 
     /**
@@ -1029,6 +1176,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
     {
         $this->acquireLock();
         $return = parent::copy( $request );
+        $this->forgetCachedNodes();
         $this->freeLock();
 
         return $return;
@@ -1082,8 +1230,9 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         // Transform errors
         foreach ( $errors as $nr => $error )
         {
+            // 403 (refused), was 423 (locked)
             $errors[$nr] = new ezcWebdavErrorResponse(
-                ezcWebdavResponse::STATUS_423,
+                ezcWebdavResponse::STATUS_403,
                 $error
             );
         }
@@ -1131,7 +1280,8 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
             //       if so allow the copy as a simple object copy
             //       If not we will have to do an object export from
             //       $sourceSite and import it in $destinationSite
-            return array(); // @as self::FAILED_FORBIDDEN;
+            // this answered "no errors" and nothing was copied
+            return array( $fullSource ); // @as self::FAILED_FORBIDDEN;
         }
 
         if ( !$sourceSite or
@@ -1141,8 +1291,12 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
             return array( $fullSource ); // @as self::FAILED_FORBIDDEN;
         }
 
-        $this->copyVirtualFolder( $sourceSite, $destinationSite,
-                                  $source, $destination );
+        // the result was ignored, a refused copy answered 201/204
+        if ( $this->copyVirtualFolder( $sourceSite, $destinationSite,
+                                       $source, $destination ) === false )
+        {
+            return array( $fullSource );
+        }
 
         if ( $depth === ezcWebdavRequest::DEPTH_ZERO || !$this->isCollection( $fullSource ) )
         {
@@ -1203,7 +1357,8 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
             //       if so allow the copy as a simple object copy
             //       If not we will have to do an object export from
             //       $sourceSite and import it in $destinationSite
-            return array(); // @as self::FAILED_FORBIDDEN;
+            // this answered "no errors" and nothing was moved
+            return array( $fullSource ); // @as self::FAILED_FORBIDDEN;
         }
 
         if ( !$sourceSite or
@@ -1213,9 +1368,13 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
             return array( $fullSource ); // @as self::FAILED_FORBIDDEN;
         }
 
-        $this->moveVirtualFolder( $sourceSite, $destinationSite,
-                                  $source, $destination,
-                                  $fullSource, $fullDestination );
+        // the result was ignored, a refused move answered 201/204
+        if ( $this->moveVirtualFolder( $sourceSite, $destinationSite,
+                                       $source, $destination,
+                                       $fullSource, $fullDestination ) === false )
+        {
+            return array( $fullSource );
+        }
 
         if ( $depth === ezcWebdavRequest::DEPTH_ZERO || !$this->isCollection( $fullSource ) )
         {
@@ -1264,6 +1423,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
     {
         $this->acquireLock();
         $return = parent::move( $request );
+        $this->forgetCachedNodes();
         $this->freeLock();
 
         return $return;
@@ -1287,8 +1447,16 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
     public function makeCollection( ezcWebdavMakeCollectionRequest $request )
     {
         $this->acquireLock();
+        $this->refusedWrites = array();
         $return = parent::makeCollection( $request );
+        $this->forgetCachedNodes();
         $this->freeLock();
+
+        // see $refusedWrites
+        if ( $this->refusedWrites !== array() )
+        {
+            return new ezcWebdavErrorResponse( ezcWebdavResponse::STATUS_403, $request->requestUri );
+        }
 
         return $return;
     }
@@ -1392,7 +1560,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         foreach ( $this->availableSites as $site )
         {
             // Check if given path starts with this site-name, if so: return it.
-            if ( preg_match( "#^/" . preg_quote( $site ) . "(.*)$#", $path, $matches ) )
+            if ( preg_match( "#^/" . preg_quote( $site, '#' ) . "(/|$)#", $path, $matches ) )
             {
                 return $site;
             }
@@ -1652,10 +1820,11 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         $nodePath = $this->internalNodePath( $virtualFolder, $target );
         eZWebDAVContentBackend::appendLogEntry( __FUNCTION__ . " Path:" . $nodePath );
         $node = $this->fetchNodeByTranslation( $nodePath );
-        $info = $this->fetchNodeInfo( $fullPath, $node );
 
-        // Proceed only if the node is valid:
-        if ( $node === null )
+        // Proceed only if the node is valid. fetchNodeByTranslation() answers false for a path without a node, and
+        // fetchNodeInfo() was called before this check: a call on false. Nothing about a node the user may not read
+        // is read either.
+        if ( !$node instanceof eZContentObjectTreeNode )
         {
             return $result;
         }
@@ -1665,6 +1834,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         {
             return false; // @as self::FAILED_FORBIDDEN;
         }
+        $info = $this->fetchNodeInfo( $fullPath, $node );
 
         $object = $node->attribute( 'object' );
 
@@ -1783,7 +1953,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         // Always add the current collection
         $contentEntry = array();
         $scriptURL = $requestUri;
-        if ( $scriptURL{strlen( $scriptURL ) - 1} !== '/' )
+        if ( $scriptURL[strlen( $scriptURL ) - 1] !== '/' )
         {
             $scriptURL .= "/";
         }
@@ -1801,7 +1971,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         if ( $depth > 0 )
         {
             $scriptURL = $requestUri;
-            if ( $scriptURL{strlen( $scriptURL ) - 1} !== '/' )
+            if ( $scriptURL[strlen( $scriptURL ) - 1] !== '/' )
             {
                 $scriptURL .= "/";
             }
@@ -1861,40 +2031,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
             return false; // self::FAILED_NOT_FOUND;
         }
 
-        // added by @ds 2008-12-07 to fix problems with IE6 SP2
-        $ini = eZINI::instance();
-        $prefixAdded = false;
-        $prefix = $ini->hasVariable( 'SiteAccessSettings', 'PathPrefix' ) &&
-                      $ini->variable( 'SiteAccessSettings', 'PathPrefix' ) != '' ? eZURLAliasML::cleanURL( $ini->variable( 'SiteAccessSettings', 'PathPrefix' ) ) : false;
-
-        if ( $prefix )
-        {
-            $escapedPrefix = preg_quote( $prefix, '#' );
-            // Only prepend the path prefix if it's not already the first element of the url.
-            if ( !preg_match( "#^$escapedPrefix(/.*)?$#i", $collection )  )
-            {
-                $exclude = $ini->hasVariable( 'SiteAccessSettings', 'PathPrefixExclude' )
-                           ? $ini->variable( 'SiteAccessSettings', 'PathPrefixExclude' )
-                           : false;
-                $breakInternalURI = false;
-                foreach ( $exclude as $item )
-                {
-                    $escapedItem = preg_quote( $item, '#' );
-                    if ( preg_match( "#^$escapedItem(/.*)?$#i", $collection )  )
-                    {
-                        $breakInternalURI = true;
-                        break;
-                    }
-                }
-
-                if ( !$breakInternalURI )
-                {
-                    $collection = $prefix . '/' . $collection;
-                    $prefixAdded = true;
-                }
-            }
-        }
-
+        // The siteaccess's PathPrefix is applied by internalNodePath(), for every operation alike
         return $this->getContentTreeCollection( $currentSite, $virtualFolder, $collection, $fullPath, $depth, $properties );
     }
 
@@ -1988,7 +2125,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         $thisNodeInfo = $this->fetchNodeInfo( $fullPath, $node );
 
         $scriptURL = $fullPath;
-        if ( $scriptURL{strlen( $scriptURL ) - 1} !== '/' )
+        if ( $scriptURL[strlen( $scriptURL ) - 1] !== '/' )
         {
             $scriptURL .= "/";
         }
@@ -2029,7 +2166,7 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
 
         // add a slash at the end of the path, if it is missing
         $scriptURL = $target;
-        if ( $scriptURL{strlen( $scriptURL ) - 1} !== '/' )
+        if ( $scriptURL[strlen( $scriptURL ) - 1] !== '/' )
         {
             $scriptURL .= "/";
         }
@@ -2194,15 +2331,22 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
      */
     protected function createCollection( $target )
     {
+        $fullTarget = $target;
         $target = $this->splitFirstPathElement( $target, $currentSite );
 
         if ( !$currentSite )
         {
             // Site list cannot get new entries
+            $this->refusedWrites[] = $fullTarget;
             return false; // @as self::FAILED_FORBIDDEN;
         }
 
-        return $this->mkcolVirtualFolder( $currentSite, $target );
+        $result = $this->mkcolVirtualFolder( $currentSite, $target );
+        if ( $result === false )
+        {
+            $this->refusedWrites[] = $fullTarget;
+        }
+        return $result;
     }
 
     /**
@@ -2295,16 +2439,26 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         {
             $db = eZDB::instance();
             $db->begin();
-            $version = $contentObject->version( 1 );
-            $version->setAttribute( 'status', eZContentObjectVersion::STATUS_DRAFT );
-            $version->store();
+            try
+            {
+                $version = $contentObject->version( 1 );
+                $version->setAttribute( 'status', eZContentObjectVersion::STATUS_DRAFT );
+                $version->store();
 
-            $contentObjectID = $contentObject->attribute( 'id' );
-            $contentObjectAttributes = $version->contentObjectAttributes();
+                $contentObjectID = $contentObject->attribute( 'id' );
+                $contentObjectAttributes = $version->contentObjectAttributes();
 
-            // @todo @as avoid using [0] (could be another index in some classes)
-            $contentObjectAttributes[0]->setAttribute( 'data_text', basename( $target ) );
-            $contentObjectAttributes[0]->store();
+                // @todo @as avoid using [0] (could be another index in some classes)
+                $contentObjectAttributes[0]->setAttribute( 'data_text', basename( $target ) );
+                $contentObjectAttributes[0]->store();
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
 
             $operationResult = eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $contentObjectID,
@@ -2380,6 +2534,20 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
             return false; // @as self::FAILED_FORBIDDEN;
         }
 
+        // content.ini [RemoveSettings] ReverseRelationCheck=block: no removal while other objects point at what goes
+        // (doc/eng-us/features/6.0/reverse-relation-check.md); a process that started before the class existed skips it
+        if ( class_exists( 'Exponential\\Service\\ReverseRelationCheck' ) )
+        {
+            $relationMode = \Exponential\Service\ReverseRelationCheck::removeMode();
+            if ( $relationMode === \Exponential\Service\ReverseRelationCheck::BLOCK
+                 && \Exponential\Service\ReverseRelationCheck::refusesRemoval( $relationMode,
+                        \Exponential\Service\ReverseRelationCheck::forNodes( array( (int) $node->attribute( 'node_id' ) ) ) ) )
+            {
+                eZDebug::writeNotice( 'Removal refused: other objects point at ' . $node->attribute( 'node_id' ), __METHOD__ );
+                return false; // @as self::FAILED_FORBIDDEN;
+            }
+        }
+
         // added by @as: use the content.ini setting for handling delete: 'delete' or 'trash'
         // default is 'trash'
         $contentINI = eZINI::instance( 'content.ini' );
@@ -2394,8 +2562,22 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
 
         $moveToTrash = ( $removeAction === 'trash' ) ? true : false;
 
-        $node->removeNodeFromTree( $moveToTrash );
-        return true; // @as self::OK;
+        // Remove through the subtree path: it checks the remove right of every node and trashes the objects below
+        $nodeID = (int) $node->attribute( 'node_id' );
+        try
+        {
+            eZContentObjectTreeNode::removeSubtrees( array( $nodeID ), $moveToTrash );
+        }
+        catch ( Throwable $e )
+        {
+            // a refused or failed removal (the removal rolled back) answers like a refused one
+            eZDebug::writeError( "WebDAV DELETE of node $nodeID failed: " . $e->getMessage(), __METHOD__ );
+            return false;
+        }
+
+        // Answer by what is left: an entry that was skipped or refused leaves its tree row behind
+        $rows = eZDB::instance()->arrayQuery( 'SELECT node_id FROM ezcontentobject_tree WHERE node_id = ' . $nodeID );
+        return is_array( $rows ) && count( $rows ) === 0; // @as self::OK;
     }
 
     /**
@@ -2640,40 +2822,50 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
 
         $db = eZDB::instance();
         $db->begin();
-        $newObject = $object->copy( true );
-
-        // We should reset section that will be updated in updateSectionID().
-        // If sectionID is 0 than the object has been newly created
-        $newObject->setAttribute( 'section_id', 0 );
-        $newObject->store();
-
-        $curVersion        = $newObject->attribute( 'current_version' );
-        $curVersionObject  = $newObject->attribute( 'current' );
-        $newObjAssignments = $curVersionObject->attribute( 'node_assignments' );
-        unset( $curVersionObject );
-
-        // remove old node assignments
-        foreach ( $newObjAssignments as $assignment )
+        try
         {
-            $assignment->purge();
+            $newObject = $object->copy( true );
+
+            // We should reset section that will be updated in updateSectionID().
+            // If sectionID is 0 than the object has been newly created
+            $newObject->setAttribute( 'section_id', 0 );
+            $newObject->store();
+
+            $curVersion        = $newObject->attribute( 'current_version' );
+            $curVersionObject  = $newObject->attribute( 'current' );
+            $newObjAssignments = $curVersionObject->attribute( 'node_assignments' );
+            unset( $curVersionObject );
+
+            // remove old node assignments
+            foreach ( $newObjAssignments as $assignment )
+            {
+                $assignment->purge();
+            }
+
+            // and create a new one
+            $nodeAssignment = eZNodeAssignment::create( array(
+                                                             'contentobject_id' => $newObject->attribute( 'id' ),
+                                                             'contentobject_version' => $curVersion,
+                                                             'parent_node' => $newParentNodeID,
+                                                             'is_main' => 1
+                                                             ) );
+            $nodeAssignment->store();
+
+            // publish the newly created object
+            eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $newObject->attribute( 'id' ),
+                                                                      'version'   => $curVersion ) );
+            // Update "is_invisible" attribute for the newly created node.
+            $newNode = $newObject->attribute( 'main_node' );
+            eZContentObjectTreeNode::updateNodeVisibility( $newNode, $newParentNode );
+
         }
-
-        // and create a new one
-        $nodeAssignment = eZNodeAssignment::create( array(
-                                                         'contentobject_id' => $newObject->attribute( 'id' ),
-                                                         'contentobject_version' => $curVersion,
-                                                         'parent_node' => $newParentNodeID,
-                                                         'is_main' => 1
-                                                         ) );
-        $nodeAssignment->store();
-
-        // publish the newly created object
-        eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $newObject->attribute( 'id' ),
-                                                                  'version'   => $curVersion ) );
-        // Update "is_invisible" attribute for the newly created node.
-        $newNode = $newObject->attribute( 'main_node' );
-        eZContentObjectTreeNode::updateNodeVisibility( $newNode, $newParentNode );
-
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
         return true;
     }
@@ -2700,55 +2892,65 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
 
         $db = eZDB::instance();
         $db->begin();
-        $newObject = $object->copy( true );
-
-        // We should reset section that will be updated in updateSectionID().
-        // If sectionID is 0 than the object has been newly created
-        $newObject->setAttribute( 'section_id', 0 );
-
-        // @as 2009-01-08 - Added check for destination name the same as the source name
-        // (this was causing problems with nodes disappearing after renaming)
-        $newName = $destinationName;
-        if ( $destinationName === null
-             || strtolower( $destinationName ) === strtolower( $object->attribute( 'name' ) ) )
+        try
         {
-            $newName = 'Copy of ' . $object->attribute( 'name' );
+            $newObject = $object->copy( true );
+
+            // We should reset section that will be updated in updateSectionID().
+            // If sectionID is 0 than the object has been newly created
+            $newObject->setAttribute( 'section_id', 0 );
+
+            // @as 2009-01-08 - Added check for destination name the same as the source name
+            // (this was causing problems with nodes disappearing after renaming)
+            $newName = $destinationName;
+            if ( $destinationName === null
+                 || strtolower( $destinationName ) === strtolower( $object->attribute( 'name' ) ) )
+            {
+                $newName = 'Copy of ' . $object->attribute( 'name' );
+            }
+
+            // @todo @as avoid using [0] (could be another index in some classes)
+            $contentObjectAttributes = $newObject->contentObjectAttributes();
+            $contentObjectAttributes[0]->setAttribute( 'data_text', $newName );
+            $contentObjectAttributes[0]->store();
+
+            $newObject->store();
+
+            $curVersion        = $newObject->attribute( 'current_version' );
+            $curVersionObject  = $newObject->attribute( 'current' );
+            $newObjAssignments = $curVersionObject->attribute( 'node_assignments' );
+            unset( $curVersionObject );
+
+            // remove old node assignments
+            foreach ( $newObjAssignments as $assignment )
+            {
+                $assignment->purge();
+            }
+
+            // and create a new one
+            $nodeAssignment = eZNodeAssignment::create( array(
+                                                             'contentobject_id' => $newObject->attribute( 'id' ),
+                                                             'contentobject_version' => $curVersion,
+                                                             'parent_node' => $newParentNodeID,
+                                                             'is_main' => 1
+                                                             ) );
+            $nodeAssignment->store();
+
+            // publish the newly created object
+            eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $newObject->attribute( 'id' ),
+                                                                      'version'   => $curVersion ) );
+            // Update "is_invisible" attribute for the newly created node.
+            $newNode = $newObject->attribute( 'main_node' );
+            eZContentObjectTreeNode::updateNodeVisibility( $newNode, $newParentNode );
+
         }
-
-        // @todo @as avoid using [0] (could be another index in some classes)
-        $contentObjectAttributes = $newObject->contentObjectAttributes();
-        $contentObjectAttributes[0]->setAttribute( 'data_text', $newName );
-        $contentObjectAttributes[0]->store();
-
-        $newObject->store();
-
-        $curVersion        = $newObject->attribute( 'current_version' );
-        $curVersionObject  = $newObject->attribute( 'current' );
-        $newObjAssignments = $curVersionObject->attribute( 'node_assignments' );
-        unset( $curVersionObject );
-
-        // remove old node assignments
-        foreach ( $newObjAssignments as $assignment )
+        catch ( Throwable $e )
         {
-            $assignment->purge();
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
-
-        // and create a new one
-        $nodeAssignment = eZNodeAssignment::create( array(
-                                                         'contentobject_id' => $newObject->attribute( 'id' ),
-                                                         'contentobject_version' => $curVersion,
-                                                         'parent_node' => $newParentNodeID,
-                                                         'is_main' => 1
-                                                         ) );
-        $nodeAssignment->store();
-
-        // publish the newly created object
-        eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $newObject->attribute( 'id' ),
-                                                                  'version'   => $curVersion ) );
-        // Update "is_invisible" attribute for the newly created node.
-        $newNode = $newObject->attribute( 'main_node' );
-        eZContentObjectTreeNode::updateNodeVisibility( $newNode, $newParentNode );
-
         $db->commit();
         return true;
     }
@@ -2992,9 +3194,64 @@ class eZWebDAVContentBackend extends ezcWebdavSimpleBackend implements ezcWebdav
         }
         else
         {
-            $nodePath = $collection;
+            $nodePath = self::withPathPrefix( $collection );
         }
         return $nodePath;
+    }
+
+    /**
+     * Returns the path $collection below the Content folder as a URL alias path of the current siteaccess:
+     * with its [SiteAccessSettings] PathPrefix in front (unless the path starts with the prefix already or with
+     * one of PathPrefixExclude), as the site's own URLs are. Listing, reading, writing, copying, moving and
+     * deleting all resolve their paths with it, so a file written to /<siteaccess>/Content/name is read back
+     * from the same place on a siteaccess with a PathPrefix.
+     *
+     * @param string $collection Eg. 'Folder1/file1'
+     * @return string Eg. 'site-root/Folder1/file1'
+     */
+    public static function withPathPrefix( $collection )
+    {
+        $ini = eZINI::instance();
+        $prefix = $ini->hasVariable( 'SiteAccessSettings', 'PathPrefix' ) &&
+                  $ini->variable( 'SiteAccessSettings', 'PathPrefix' ) != ''
+                  ? eZURLAliasML::cleanURL( $ini->variable( 'SiteAccessSettings', 'PathPrefix' ) )
+                  : '';
+        $exclude = $ini->hasVariable( 'SiteAccessSettings', 'PathPrefixExclude' )
+                   ? (array)$ini->variable( 'SiteAccessSettings', 'PathPrefixExclude' )
+                   : array();
+        return self::pathWithPrefix( $collection, $prefix, $exclude );
+    }
+
+    /**
+     * withPathPrefix() for a given (cleaned) $prefix and PathPrefixExclude list. Pure.
+     *
+     * @param string $collection Eg. 'Folder1/file1'
+     * @param string $prefix Eg. 'site-root', '' for none
+     * @param array(string) $exclude Eg. array( 'media' )
+     * @return string
+     */
+    public static function pathWithPrefix( $collection, $prefix, array $exclude = array() )
+    {
+        if ( (string)$prefix === '' )
+        {
+            return $collection;
+        }
+
+        $collection = trim( (string)$collection, '/' );
+        // Only prepend the path prefix if it's not already the first element of the url.
+        if ( preg_match( '#^' . preg_quote( $prefix, '#' ) . '(/.*)?$#i', $collection ) )
+        {
+            return $collection;
+        }
+        foreach ( $exclude as $item )
+        {
+            if ( $item !== '' && preg_match( '#^' . preg_quote( $item, '#' ) . '(/.*)?$#i', $collection ) )
+            {
+                return $collection;
+            }
+        }
+
+        return $collection === '' ? $prefix : $prefix . '/' . $collection;
     }
 
     /**

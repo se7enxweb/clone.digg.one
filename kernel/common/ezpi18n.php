@@ -2,6 +2,7 @@
 /**
  * File containing the ezpI18n class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -109,9 +110,11 @@ class ezpI18n
     protected static function translateText( $context, $source, $comment = null, $arguments = null )
     {
         $localeCode = eZLocale::instance()->localeFullCode();
+        // eng-GB is the source locale and has no translation file, so its lookups are
+        // skipped (and with them the missing-translation debug noise). eng-US has its
+        // own translation (US spelling and wording) and is looked up like any locale.
         if ( $localeCode == 'eng-GB' )
         {
-            // we don't have ts-file for 'eng-GB'.
             return self::insertArguments( $source, $arguments );
         }
 
@@ -133,6 +136,12 @@ class ezpI18n
         if ( $trans !== null ) {
             return self::insertArguments( $trans, $arguments );
         }
+
+        // The source texts are American English, so a text the eng-US file does not reword is shown as it is
+        // written: not a missing translation. Logging every one of them wrote a debug.log line per text per page
+        // on every eng-US siteaccess (the file rotated about once a minute with debug output on).
+        if ( $localeCode == 'eng-US' )
+            return self::insertArguments( $source, $arguments );
 
         if ( $comment != null and strlen( $comment ) > 0 )
             eZDebug::writeDebug( "Missing translation for message in context: '$context' with comment: '$comment'. The untranslated message is: '$source'", __METHOD__ );

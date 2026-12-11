@@ -2,10 +2,13 @@
 /**
  * File containing abstract session handler
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package lib
+ *
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 13ace6c9c8), Copyright (C) Mugo Web, GPL v2
  */
 
 /** Abstract session handler class to extend
@@ -50,15 +53,12 @@ abstract class ezpSessionHandler
      */
     public function setSaveHandler()
     {
-        session_module_name( 'user' );
-        session_set_save_handler(
-            array( $this, 'open' ),
-            array( $this, 'close' ),
-            array( $this, 'read' ),
-            array( $this, 'write' ),
-            array( $this, 'destroy' ),
-            array( $this, 'gc' )
-            );
+        // No session_module_name( 'user' ): PHP 8 throws a ValueError for it, and
+        // session_set_save_handler() selects the user module by itself.
+        // The handler is given as an object (ezpSessionHandlerAdapter): six separate callbacks are deprecated
+        // since PHP 8.4. No shutdown function is registered (false), as with the callbacks before: eZSession
+        // and the persistent workers of Exponential Velocity write and close the session themselves.
+        session_set_save_handler( new ezpSessionHandlerAdapter( $this ), false );
         return true;
     }
 
@@ -108,6 +108,11 @@ abstract class ezpSessionHandler
      *           string $sessionId
      *           string $escKey
      *
+     * When $sessionId is the session of this request (a logout, eZSession::remove()), the handler also tells the
+     * browser to drop the session cookie: eZSession::expireCookie(), which sends it expired with the path, domain,
+     * Secure, HttpOnly and SameSite eZSession::start() set it with. eZSession::remove() does it as well for a
+     * handler that does not, and makes sure nothing of the session is written back afterwards.
+     *
      * @param string $sessionId
      * @return bool
      */
@@ -152,6 +157,22 @@ abstract class ezpSessionHandler
      * @param array(int) $userIDArray
      */
     abstract public function deleteByUserIDs( array $userIDArray );
+
+    /**
+     * Ends every session of a user except one (after a password change: the user stays signed in where the change
+     * was made and is signed out everywhere else).
+     *
+     * A handler that cannot find the sessions of a user returns null, which is what this default does; handlers
+     * with a backend override it (ezpSessionHandlerDB).
+     *
+     * @param int $userID
+     * @param string $keepSessionKey the session key to keep ('' keeps none)
+     * @return int|null the number of sessions ended, null when the handler cannot
+     */
+    public function deleteOtherSessionsOfUser( $userID, $keepSessionKey )
+    {
+        return null;
+    }
 
     /**
      * Counts the number of session and returns it.

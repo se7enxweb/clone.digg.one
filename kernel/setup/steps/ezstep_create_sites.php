@@ -2,6 +2,7 @@
 /**
  * File containing the eZStepCreateSites class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -35,6 +36,10 @@
 
   EZSW-070: Could not create ezpreference for <user_id>
 
+  EZSW-080: The site package post-install stopped before its last step
+  EZSW-081: The editor siteaccess could not be made from the admin siteaccess
+  EZSW-082: The adminui siteaccess could not be made from the admin siteaccess
+
 */
 
 
@@ -46,6 +51,50 @@
 
 class eZStepCreateSites extends eZStepInstaller
 {
+    /**
+     * Modules the editor siteaccess refuses (404): site administration and developer tools, not editing.
+     */
+    const EDITOR_DISABLED_MODULES = array( 'setup', 'visual', 'explayouts_ui', 'explayouts_ui_api', 'git_manager',
+                                           'xrowextract', 'bccie', 'syndication', 'audit', 'oauthadmin', 'class', 'role',
+                                           'section', 'state', 'workflow', 'trigger', 'package', 'rss' );
+
+    /**
+     * Top menu tabs the editor siteaccess hides; each one's module is also in EDITOR_DISABLED_MODULES, or is a
+     * kernel module (setup, design) that the rules above or the policies already keep away.
+     */
+    const EDITOR_HIDDEN_TABS = array( 'explayouts_ui_dashboard', 'setup', 'design', 'gitmanager', 'xrowextract',
+                                      'bccie_overview', 'syndication' );
+
+    /**
+     * Node view tabs of the editor siteaccess before its access extensions' tabs (see editorAdditionalTabs()).
+     */
+    const EDITOR_ADDITIONAL_TABS = array( 'roles', 'policies', 'eztags', 'authors' );
+
+    /**
+     * The Admin UI siteaccess (extension exp_adminui, design adminui): made from the admin siteaccess whenever the
+     * extension is in the installation, reached by URI only (/adminui), never given a host or port of its own.
+     */
+    const ADMINUI_SITEACCESS = 'adminui';
+    const ADMINUI_EXTENSION = 'exp_adminui';
+    const ADMINUI_SITE_DESIGN = 'adminui';
+    const ADMINUI_ADDITIONAL_SITE_DESIGNS = array( 'admin4l', 'admin4', 'admin3', 'admin2', 'admin' );
+
+    /**
+     * Admin siteaccess files the adminui siteaccess does not take over: they would win over the icon set and the
+     * editor settings exp_adminui ships for the siteaccess (settings/siteaccess outranks an extension's own
+     * siteaccess settings). They are written as files without settings instead, so a copy left from an earlier
+     * installation is emptied too.
+     */
+    const ADMINUI_EMPTIED_FILES = array( 'icon.ini.append.php', 'ezoe.ini.append.php' );
+
+    /**
+     * Admin UI siteaccesses made in this request, so the setup does not make one a second time after a site
+     * package's post-install has made it.
+     *
+     * @var array
+     */
+    static $AdminUISiteAccessesMade = array();
+
     public $Error;
     /**
      * Constructor
@@ -164,9 +213,15 @@ class eZStepCreateSites extends eZStepInstaller
             $accessType = $siteType['access_type'];
             $resultArray = array( 'errors' => array() );
 
-            $result = $this->initializePackage( $siteType, $accessMap, $charset,
-                                                $allLanguageCodes, $allLanguages, $primaryLanguage, $this->PersistenceList['admin'],
-                                                $resultArray );
+            // In demo mode (EXP_DEMO_MODE=1) eZUser::store() keeps an administrator's stored password; the
+            // installation sets the administrator password inside expDemoMode::installing(), so it goes through
+            $initialize = function () use ( $siteType, &$accessMap, $charset, &$allLanguageCodes, &$allLanguages, &$primaryLanguage, &$resultArray )
+            {
+                return $this->initializePackage( $siteType, $accessMap, $charset,
+                                                 $allLanguageCodes, $allLanguages, $primaryLanguage, $this->PersistenceList['admin'],
+                                                 $resultArray );
+            };
+            $result = class_exists( 'expDemoMode' ) ? expDemoMode::installing( $initialize ) : $initialize();
             if ( !$result )
             {
                 $this->Error['errors'] = array_merge( $this->Error['errors'], $resultArray['errors'] );
@@ -233,6 +288,10 @@ class eZStepCreateSites extends eZStepInstaller
         // Ignore site.ini[eZINISettings].ReadonlySettingList[] settings when saving ini variables.
         $imageINI->setReadOnlySettingsCheck( false );
 
+        // Only the ImageMagick fallback is configured here. The converter
+        // order (GD first, ImageMagick second) comes from settings/image.ini
+        // and is deliberately not written to the override, so a later change
+        // of the default still reaches this installation.
         $imageINI->setVariable( 'ImageMagick', 'IsEnabled', 'false' );
         if ( $this->PersistenceList['imagemagick_program']['result'] )
         {
@@ -288,6 +347,9 @@ class eZStepCreateSites extends eZStepInstaller
         {
             $portMatchMapItems[$port] = $siteAccessName;
         }
+        // the adminui siteaccess is matched by URI only, whatever the others are matched by
+        if ( in_array( self::ADMINUI_SITEACCESS, (array)$accessMap['accesses'], true ) && !in_array( 'uri', explode( ';', $matchOrder ), true ) )
+            $matchOrder = 'uri;' . $matchOrder;
         $ini->setVariable( 'SiteAccessSettings', 'MatchOrder', $matchOrder );
         $ini->setVariable( 'SiteAccessSettings', 'HostMatchMapItems', $hostMatchMapItems );
         foreach ( $portMatchMapItems as $port => $siteAccessName )
@@ -297,6 +359,34 @@ class eZStepCreateSites extends eZStepInstaller
         $ini->setVariable( 'SiteSettings', 'SiteList', $accessMap['sites'] );
         $ini->setVariable( 'SiteAccessSettings', 'AvailableSiteAccessList', $accessMap['accesses'] );
         $ini->setVariable( "SiteAccessSettings", "CheckValidity", "false" );
+        // Clean urls (no /index.php in any generated link) whenever the web
+        // server rewrites them, which Velocity and the shipped .htaccess both do.
+        // It has to be in settings/override: eZSys decides before a siteaccess
+        // is matched. A site package may still write its own value afterwards.
+        if ( $this->serverRewritesUrls() )
+            $ini->setVariable( 'SiteAccessSettings', 'ForceVirtualHost', 'true' );
+        // SQL Server: the encryption of the connection in settings/override as well, not only in the siteaccesses.
+        // The cluster file handler (DFS on SQL Server) connects before a siteaccess is matched, and reads it there.
+        if ( !empty( $this->PersistenceList['database_info']['sqlserver'] ) && is_array( $this->PersistenceList['database_info']['sqlserver'] ) )
+            foreach ( $this->PersistenceList['database_info']['sqlserver'] as $name => $value )
+                $ini->setVariable( 'SQLServerSettings', $name, $value );
+        // A database over ODBC: [ODBCSettings] in settings/override as well (the cluster file handler and the
+        // command line tools open the database before a siteaccess is matched)
+        if ( eZSetupODBCParameters( $this->PersistenceList['database_info'] ) )
+            foreach ( eZSetupODBCParameters( $this->PersistenceList['database_info'] ) as $name => $value )
+                $ini->setVariable( 'ODBCSettings', $name, $value );
+        // A MySQL-wire database (TiDB, Vitess, SingleStore, Xpand, Aurora): its TLS the same way
+        if ( !empty( $this->PersistenceList['database_info']['mysqlwire'] ) && is_array( $this->PersistenceList['database_info']['mysqlwire'] ) )
+            foreach ( $this->PersistenceList['database_info']['mysqlwire'] as $name => $value )
+                $ini->setVariable( 'MySQLWireSettings', $name, $value );
+        // The databases of the PostgreSQL wire protocol the same: TLS and the pooler, for the cluster file handler too
+        if ( !empty( $this->PersistenceList['database_info']['postgresql_wire'] ) && is_array( $this->PersistenceList['database_info']['postgresql_wire'] ) )
+            foreach ( $this->PersistenceList['database_info']['postgresql_wire'] as $name => $value )
+                $ini->setVariable( 'PostgreSQLWireSettings', $name, $value );
+        // libSQL and Turso the same: the server's URL and TLS
+        if ( !empty( $this->PersistenceList['database_info']['libsql'] ) && is_array( $this->PersistenceList['database_info']['libsql'] ) )
+            foreach ( $this->PersistenceList['database_info']['libsql'] as $name => $value )
+                $ini->setVariable( 'LibSQLSettings', $name, $value );
         // With this following line commented out, php default session management is used
         // $ini->setVariable( 'Session', 'SessionNameHandler', 'custom' );
         $ini->setVariable( 'MailSettings', 'AdminEmail', $this->PersistenceList['admin']['email'] );
@@ -322,6 +412,16 @@ class eZStepCreateSites extends eZStepInstaller
         // Enable design location cache
         $ini->setVariable( 'DesignSettings', 'DesignLocationCache', 'enabled' );
 
+        // The site's time zone: kickstart.ini [language_options] TimeZone (exp:install --timezone), else the zone of
+        // the primary language's country, else PHP's date.timezone, else UTC (expInstallTimeZone::choose()). Left
+        // empty, dates, timed publishing and {cache_until( 'tomorrow' )} followed whatever zone the server's PHP
+        // happened to have (a container image's America/Los_Angeles: "today" began at 09:00 in Germany). A site
+        // package may still write its own value afterwards.
+        $timeZone = expInstallTimeZone::choose( isset( $this->PersistenceList['regional_info']['timezone'] ) ? $this->PersistenceList['regional_info']['timezone'] : '',
+                                                isset( $this->PersistenceList['regional_info']['primary_language'] ) ? $this->PersistenceList['regional_info']['primary_language'] : '',
+                                                (string)ini_get( 'date.timezone' ) );
+        $ini->setVariable( 'TimeZoneSettings', 'TimeZone', $timeZone['zone'] );
+
         if ( $saveData )
         {
             foreach ( $siteINISettings as $siteINISetting )
@@ -333,6 +433,28 @@ class eZStepCreateSites extends eZStepInstaller
         if ( $saveData )
         {
             $saveResult = $ini->save( false, '.php', 'append', true, true, true );
+            $this->setUpMailPreferences( $siteType );
+        }
+
+        // Audit (doc/eng-us/bc/6.0/audit.md, system.install.run): an installation made (the wizard, the kickstarter,
+        // exp:install); never the database or mail passwords
+        if ( class_exists( 'expAuditHook' ) )
+        {
+            $persistence = $this->PersistenceList;
+            expAuditHook::emit( 'system.install.run', function () use ( $accessMap, $persistence ) {
+                $packages = array();
+                foreach ( array( 'site_packages', 'chosen_package_list' ) as $key )
+                {
+                    if ( isset( $persistence[$key] ) && is_array( $persistence[$key] ) )
+                        foreach ( $persistence[$key] as $p )
+                            $packages[] = is_array( $p ) ? (string)( isset( $p['name'] ) ? $p['name'] : json_encode( $p ) ) : (string)$p;
+                }
+                return array( 'object' => array( 'type' => 'installation', 'id' => isset( $accessMap['sites'][0] ) ? (string)$accessMap['sites'][0] : 'site' ),
+                              'verb' => 'install',
+                              'after' => array( 'siteaccesses' => isset( $accessMap['accesses'] ) ? array_values( (array)$accessMap['accesses'] ) : array(),
+                                                'packages' => array_values( array_unique( $packages ) ),
+                                                'database_engine' => isset( $persistence['database_info']['type'] ) ? (string)$persistence['database_info']['type'] : null ) );
+            } );
         }
 
         return true; // Never show, generate sites
@@ -357,6 +479,491 @@ class eZStepCreateSites extends eZStepInstaller
         return $result;
     }
 
+    /**
+     * settings/siteaccess/<editor> from the installed admin siteaccess: the
+     * admin for content editing only. Its own design (editor, falling back to
+     * admin4l, admin4, admin3, admin2, admin), the extensions' admin settings, no Layouts,
+     * Setup, Design, Git, Export or CIE tab and the modules behind them off.
+     *
+     * @return bool
+     */
+    /**
+     * The e-mail preferences of the new installation (settings/override/mailpreferences.ini.append.php, never
+     * committed): the site secret of the links in mail is generated now, and the sender details the site details
+     * step asked for are written. An empty postal address is allowed; the status page warns until it is entered.
+     *
+     * @param array $siteType
+     */
+    function setUpMailPreferences( array $siteType )
+    {
+        if ( !class_exists( 'expMailSecret' ) || !class_exists( 'expMailSenderDetails' ) )
+            return;
+        try
+        {
+            expMailSecret::reset();
+            expMailSecret::get();
+            $name = isset( $siteType['organisation_name'] ) ? trim( (string)$siteType['organisation_name'] ) : '';
+            $address = isset( $siteType['organisation_address'] ) ? trim( (string)$siteType['organisation_address'] ) : '';
+            // the name the step prefilled with the title is the site name already: it is left to follow the site name
+            if ( $name !== '' && isset( $siteType['title'] ) && $name === trim( (string)$siteType['title'] ) )
+                $name = '';
+            if ( $name !== '' || $address !== '' )
+                expMailSenderDetails::save( $name, $address );
+        }
+        catch ( Throwable $e )
+        {
+            eZDebug::writeError( 'E-mail preferences: ' . $e->getMessage(), __METHOD__ );
+        }
+    }
+
+    /**
+     * The fallback languages of the site with the content's own languages added where they are needed: for every
+     * object in none of the chosen languages and none of the fallbacks so far, its initial language (the first of
+     * its list) is added after them. Content that has a chosen language adds nothing.
+     *
+     * @param string[] $chosen the chosen languages, the primary first
+     * @param string[] $fallback the fallback languages so far (the clean data's language)
+     * @param array[] $objectLanguages per content object its languages, the initial one first
+     *        (eZContentObjectPackageHandler::objectLanguageLists())
+     * @return string[] the fallback languages, each once
+     */
+    static function contentFallbackLanguages( array $chosen, array $fallback, array $objectLanguages )
+    {
+        $fallback = array_values( array_unique( $fallback ) );
+        foreach ( $objectLanguages as $languages )
+        {
+            $languages = array_values( array_filter( array_map( 'strval', (array)$languages ), 'strlen' ) );
+            if ( !$languages || array_intersect( $languages, $chosen ) || array_intersect( $languages, $fallback ) )
+                continue;
+            $fallback[] = $languages[0];
+        }
+        return $fallback;
+    }
+
+    /**
+     * The packages a site package requires, and the packages those require, down the whole chain: each once, a
+     * package's own requirements before it, in the order the package.xml files list them. Only "ezpackage"
+     * requirements; a required package that is not in the repository stays in the list, but its own requirements
+     * are unknown. contentObjectLanguageLists() reads the languages of the whole chain with it (from 6.0.15 on;
+     * before only the direct requirements' languages were compared). Installing follows the chain on its own:
+     * eZPackage::install() installs a package's requirements first.
+     *
+     * @param eZPackage|object $sitePackage anything with attribute( 'name' ) and attribute( 'dependencies' )
+     * @param callable|null $fetch name => package object or false (default: eZPackage::fetch())
+     * @return array[] the requirement entries (type, name, min-version ...), the site package itself not included
+     */
+    static function requirementsInInstallOrder( $sitePackage, $fetch = null )
+    {
+        if ( $fetch === null )
+        {
+            $fetch = function( $name ) { return eZPackage::fetch( $name, false, false, false ); };
+        }
+        $order = array();
+        $visiting = array( (string)$sitePackage->attribute( 'name' ) => true );
+        $walk = function( $package ) use ( &$walk, &$order, &$visiting, $fetch )
+        {
+            $dependencies = $package->attribute( 'dependencies' );
+            foreach ( isset( $dependencies['requires'] ) ? (array)$dependencies['requires'] : array() as $require )
+            {
+                if ( !isset( $require['type'] ) || $require['type'] != 'ezpackage' || !isset( $require['name'] ) )
+                    continue;
+                $name = (string)$require['name'];
+                // listed already, or on the way down (a cycle): once is enough
+                if ( isset( $order[$name] ) || isset( $visiting[$name] ) )
+                    continue;
+                $visiting[$name] = true;
+                $required = call_user_func( $fetch, $name );
+                if ( is_object( $required ) )
+                    $walk( $required );
+                $order[$name] = $require;
+                unset( $visiting[$name] );
+            }
+        };
+        $walk( $sitePackage );
+        return array_values( $order );
+    }
+
+    /**
+     * The languages of every content object the site package's required packages install (those of install type
+     * "install"), read from the packages: one list per object, its initial language first. Empty when the site
+     * package is not there.
+     *
+     * @param string $sitePackageName
+     * @return array[]
+     */
+    static function contentObjectLanguageLists( $sitePackageName )
+    {
+        $sitePackage = $sitePackageName ? eZPackage::fetch( $sitePackageName, false, false, false ) : false;
+        if ( !is_object( $sitePackage ) )
+            return array();
+        $dependencies = $sitePackage->attribute( 'dependencies' );
+        $handler = eZPackage::packageHandler( 'ezcontentobject' );
+        if ( !is_object( $handler ) || !method_exists( $handler, 'objectLanguageLists' ) )
+            return array();
+        $lists = array();
+        foreach ( self::requirementsInInstallOrder( $sitePackage ) as $require )
+        {
+            $package = eZPackage::fetch( $require['name'], false, false, false );
+            if ( !is_object( $package ) || $package->attribute( 'install_type' ) != 'install' )
+                continue;
+            // installItemsList( $type ) also returns the items of other types: filtered here
+            foreach ( $package->installItemsList() as $item )
+                if ( isset( $item['type'] ) && $item['type'] == 'ezcontentobject' )
+                    $lists = array_merge( $lists, $handler->objectLanguageLists( $package, $item ) );
+        }
+        return $lists;
+    }
+
+    /**
+     * The common settings (settings/override) of a new installation with ezoe.ini [EditorSettings]
+     * CustomTagControls=enabled: the Online Editor's controls on custom tags (move, edit, remove, labels).
+     * A site package that sets CustomTagControls itself keeps its value; its other ezoe.ini settings stay.
+     * The custom tag controls are rebuilt from LoveStack (mugoweb/ezpublish-legacy, commit 63334f1681).
+     *
+     * @param array $commonSettings list of array( 'name' => ini file, 'settings' => block => setting => value )
+     * @return array the list with the setting
+     */
+    static function withCustomTagControls( array $commonSettings )
+    {
+        foreach ( $commonSettings as $key => $setting )
+        {
+            if ( !is_array( $setting ) || !isset( $setting['name'] ) || $setting['name'] !== 'ezoe.ini' )
+                continue;
+            if ( !isset( $setting['settings']['EditorSettings']['CustomTagControls'] ) )
+                $commonSettings[$key]['settings']['EditorSettings']['CustomTagControls'] = 'enabled';
+            return $commonSettings;
+        }
+        $commonSettings[] = array( 'name' => 'ezoe.ini',
+                                   'settings' => array( 'EditorSettings' => array( 'CustomTagControls' => 'enabled' ) ) );
+        return $commonSettings;
+    }
+
+    /**
+     * The node view tabs of the editor siteaccess (admininterface.ini [WindowControlsSettings] AdditionalTabs[]): the
+     * editor's own list, then the tabs its access extensions declare in their own settings. The editor's list
+     * starts with an empty AdditionalTabs[], and an access extension's settings are read before the siteaccess's,
+     * so without this an access extension copied from the admin siteaccess (expai) would be switched on without
+     * its tabs. Global extensions are read after the siteaccess and add their tabs themselves.
+     *
+     * @param array $accessExtensions ActiveAccessExtensions[] of the editor siteaccess (a copy of the admin's)
+     * @param string $extensionRoot the extension directory of the installation
+     * @return array tab identifiers, each once, in order
+     */
+    static function editorAdditionalTabs( array $accessExtensions, $extensionRoot = 'extension' )
+    {
+        $tabs = self::EDITOR_ADDITIONAL_TABS;
+        foreach ( self::extensionAdditionalTabs( $accessExtensions, $extensionRoot ) as $tab )
+        {
+            if ( !in_array( $tab, $tabs, true ) )
+                $tabs[] = $tab;
+        }
+        return $tabs;
+    }
+
+    /**
+     * The AdditionalTabs[] that extensions declare in their own settings/admininterface.ini(.append.php), in the
+     * order of the extension list, each once. An extension without the file, or not in the installation, adds none.
+     *
+     * @param array $extensions extension names
+     * @param string $extensionRoot the extension directory of the installation
+     * @return array
+     */
+    static function extensionAdditionalTabs( array $extensions, $extensionRoot = 'extension' )
+    {
+        $tabs = array();
+        $root = rtrim( (string)$extensionRoot, '/' );
+        foreach ( $extensions as $extension )
+        {
+            $extension = trim( (string)$extension );
+            if ( $extension === '' || !preg_match( '#^[A-Za-z0-9_.-]+$#', $extension ) || strpos( $extension, '..' ) !== false )
+                continue;
+            $dir = $root . '/' . $extension . '/settings';
+            foreach ( array( 'admininterface.ini', 'admininterface.ini.append', 'admininterface.ini.append.php' ) as $file )
+            {
+                if ( !is_file( $dir . '/' . $file ) )
+                    continue;
+                $ini = new eZINI( $file, $dir, null, false, null, true );
+                if ( !$ini->hasVariable( 'WindowControlsSettings', 'AdditionalTabs' ) )
+                    continue;
+                foreach ( (array)$ini->variable( 'WindowControlsSettings', 'AdditionalTabs' ) as $tab )
+                {
+                    $tab = trim( (string)$tab );
+                    if ( $tab !== '' && !in_array( $tab, $tabs, true ) )
+                        $tabs[] = $tab;
+                }
+            }
+        }
+        return $tabs;
+    }
+
+    function createEditorSiteAccess( $adminSiteaccessName, $editorSiteaccessName )
+    {
+        $adminDir = "settings/siteaccess/$adminSiteaccessName";
+        $editorDir = "settings/siteaccess/$editorSiteaccessName";
+        $files = glob( $adminDir . '/*.ini.append.php' );
+        if ( !$files || !eZDir::mkdir( $editorDir, false, true ) && !is_dir( $editorDir ) )
+            return false;
+        foreach ( $files as $file )
+        {
+            if ( !copy( $file, $editorDir . '/' . basename( $file ) ) )
+                return false;
+        }
+
+        $site = new eZINI( 'site.ini.append.php', $editorDir, null, null, null, true, true );
+        $site->setReadOnlySettingsCheck( false );
+        $site->setVariable( 'DesignSettings', 'SiteDesign', 'editor' );
+        $site->setVariable( 'DesignSettings', 'AdditionalSiteDesignList', array( 'admin4l', 'admin4', 'admin3', 'admin2', 'admin' ) );
+        $site->setVariable( 'SiteAccessSettings', 'ExtensionSettingsSiteAccess', $adminSiteaccessName );
+        $site->setVariable( 'SiteSettings', 'SiteName', 'Editor' );
+        // exp_adminui once, as the admin has it (activateAdminUIAccessExtension()), so AdminUI is a design choice of
+        // the editor's UI switch as well
+        $editorAccessExtensions = self::withAdminUIAccessExtension(
+            $site->hasVariable( 'ExtensionSettings', 'ActiveAccessExtensions' )
+                ? (array)$site->variable( 'ExtensionSettings', 'ActiveAccessExtensions' ) : array(),
+            eZExtension::baseDirectory() );
+        // without the imports (sqliimport): they belong to the administration (expInstallDefaultExtensions::EDITOR_EXCLUDED)
+        if ( class_exists( 'expInstallDefaultExtensions' ) )
+            $editorAccessExtensions = expInstallDefaultExtensions::editorAccessExtensions( $editorAccessExtensions );
+        if ( $editorAccessExtensions || $site->hasVariable( 'ExtensionSettings', 'ActiveAccessExtensions' ) )
+            $site->setVariable( 'ExtensionSettings', 'ActiveAccessExtensions', $editorAccessExtensions );
+        // its own address, not the admin's (SiteURL is written without the scheme)
+        $urls = $this->siteaccessURLs();
+        $editorURL = preg_replace( '#^[a-zA-Z0-9]+://#', '', rtrim( (string)$urls['editor_url'], '/' ) );
+        if ( $editorURL !== '' )
+            $site->setVariable( 'SiteSettings', 'SiteURL', $editorURL );
+        $rules = array( 'access;enable', 'moduleall', 'access;disable' );
+        foreach ( self::EDITOR_DISABLED_MODULES as $module )
+            $rules[] = 'module;' . $module;
+        $site->setVariable( 'SiteAccessRules', 'Rules', $rules );
+        if ( !$site->save( false, false, false, false, true, true ) )
+            return false;
+
+        $menu = new eZINI( 'menu.ini.append.php', $editorDir, null, null, null, true, true );
+        $menu->setVariable( 'TopAdminMenu', 'Tabs', array( 'dashboard', 'content', 'media', 'users', 'shop', 'eztags', 'newsletter' ) );
+        $menu->setVariable( 'TopAdminMenu', 'HiddenTabs', self::EDITOR_HIDDEN_TABS );
+        $toolbar = new eZINI( 'toolbar.ini.append.php', $editorDir, null, null, null, true, true );
+        // Bookmarks first, then the interface choices (uiswitch); no Clear cache (the editor has no setup module)
+        $toolbar->setVariable( 'Toolbar_admin_right', 'Tool', array( 'admin_bookmarks', 'admin_ui_switch', 'admin_current_user', 'admin_preferences' ) );
+        $toolbar->setVariable( 'Toolbar_admin_developer', 'Tool', array() );
+        $interface = new eZINI( 'admininterface.ini.append.php', $editorDir, null, null, null, true, true );
+        $accessExtensions = $site->hasVariable( 'ExtensionSettings', 'ActiveAccessExtensions' )
+            ? (array)$site->variable( 'ExtensionSettings', 'ActiveAccessExtensions' ) : array();
+        $interface->setVariable( 'WindowControlsSettings', 'AdditionalTabs',
+                                 self::editorAdditionalTabs( $accessExtensions, eZExtension::baseDirectory() ) );
+        $interface->setVariable( 'WindowControlsSettings', 'HiddenTabs', array( 'layouts' ) );
+        return $menu->save( false, false, false, false, true, true )
+            && $toolbar->save( false, false, false, false, true, true )
+            && $interface->save( false, false, false, false, true, true );
+    }
+
+    /**
+     * Whether the installation has the exp_adminui extension, which the adminui siteaccess needs for its design.
+     *
+     * @param string $extensionRoot the extension directory of the installation
+     * @return bool
+     */
+    static function adminUIAvailable( $extensionRoot = 'extension' )
+    {
+        return is_dir( rtrim( (string)$extensionRoot, '/' ) . '/' . self::ADMINUI_EXTENSION );
+    }
+
+    /**
+     * The extension that serves the REST API of a new installation: ezprestapi, which answers the content reads at
+     * /api/ezp/v1/... and /api/ezp/v2/... and the writes at v2 from one route table, or, on a tree that does not
+     * have it, the deprecated v1 provider ezprestapiprovider. Never both: one extension, one activation.
+     *
+     * @param string $extensionRoot the extension directory of the installation
+     * @return string|null null when neither is on disk
+     */
+    static function restApiExtension( $extensionRoot = 'extension' )
+    {
+        foreach ( array( 'ezprestapi', 'ezprestapiprovider' ) as $extension )
+        {
+            if ( is_dir( rtrim( (string)$extensionRoot, '/' ) . '/' . $extension ) )
+                return $extension;
+        }
+        return null;
+    }
+
+    /**
+     * The ActiveAccessExtensions[] of the admin and editor siteaccesses with exp_adminui added once, at the end, when
+     * the installation has the extension. Why: the UI switch's design provider offers a design only when its
+     * directory is in an active design extension, so AdminUI is a choice of the design menu on the admin and the
+     * editor only with exp_adminui switched on there; its global settings (design.ini DesignExtensions[]) come
+     * along. It stays an access extension, never in ActiveExtensions[], and the siteaccesses keep their own
+     * SiteDesign. Without the extension the list is returned as it was (empty and repeated names left out).
+     *
+     * @param array $accessExtensions ActiveAccessExtensions[] of the siteaccess
+     * @param string $extensionRoot the extension directory of the installation
+     * @return array
+     */
+    static function withAdminUIAccessExtension( array $accessExtensions, $extensionRoot = 'extension' )
+    {
+        $list = array();
+        foreach ( $accessExtensions as $extension )
+        {
+            $extension = trim( (string)$extension );
+            if ( $extension !== '' && !in_array( $extension, $list, true ) )
+                $list[] = $extension;
+        }
+        if ( self::adminUIAvailable( $extensionRoot ) && !in_array( self::ADMINUI_EXTENSION, $list, true ) )
+            $list[] = self::ADMINUI_EXTENSION;
+        return $list;
+    }
+
+    /**
+     * Adds exp_adminui to ActiveAccessExtensions[] of a siteaccess's site.ini.append.php (withAdminUIAccessExtension()),
+     * once, when the installation has the extension. The file is written only when the list changes.
+     *
+     * @param string $siteaccessDir settings/siteaccess/<name>
+     * @param string $extensionRoot the extension directory of the installation
+     * @return bool|null true done (or nothing to do), null skipped (no exp_adminui), false failed
+     */
+    static function activateAdminUIAccessExtension( $siteaccessDir, $extensionRoot = 'extension' )
+    {
+        if ( !self::adminUIAvailable( $extensionRoot ) )
+            return null;
+        $siteaccessDir = rtrim( (string)$siteaccessDir, '/' );
+        if ( !file_exists( $siteaccessDir . '/site.ini.append.php' ) )
+            return false;
+        $site = new eZINI( 'site.ini.append.php', $siteaccessDir, null, null, null, true, true );
+        $site->setReadOnlySettingsCheck( false );
+        $current = $site->hasVariable( 'ExtensionSettings', 'ActiveAccessExtensions' )
+                 ? array_values( (array)$site->variable( 'ExtensionSettings', 'ActiveAccessExtensions' ) ) : array();
+        $list = self::withAdminUIAccessExtension( $current, $extensionRoot );
+        if ( $list === $current )
+            return true;
+        $site->setVariable( 'ExtensionSettings', 'ActiveAccessExtensions', $list );
+        return (bool)$site->save( false, false, false, false, true, true );
+    }
+
+    /**
+     * The address of the adminui siteaccess: the admin siteaccess's SiteURL with the siteaccess name as its path
+     * (example.com/admin -> example.com/adminui, admin.example.com -> admin.example.com/adminui). It is reached by
+     * URI matching only, so its address is a path on whatever host or port the admin siteaccess has.
+     *
+     * @param string $adminSiteURL the admin siteaccess's SiteURL, with or without a scheme
+     * @param string $adminSiteaccessName
+     * @param string $name the adminui siteaccess's name
+     * @return string without a scheme, '' when the admin siteaccess has no SiteURL
+     */
+    static function adminUISiteURL( $adminSiteURL, $adminSiteaccessName, $name = self::ADMINUI_SITEACCESS )
+    {
+        $url = preg_replace( '#^[a-zA-Z0-9]+://#', '', rtrim( trim( (string)$adminSiteURL ), '/' ) );
+        if ( $url === '' )
+            return '';
+        $suffix = '/' . $adminSiteaccessName;
+        if ( (string)$adminSiteaccessName !== '' && substr( $url, -strlen( $suffix ) ) === $suffix )
+            $url = substr( $url, 0, -strlen( $suffix ) );
+        return $url . '/' . $name;
+    }
+
+    /**
+     * What the adminui siteaccess's site.ini.append.php changes in the copy of the admin one: its name, address,
+     * design chain and the extension switched on for it alone. Everything else (database, languages, VarDir,
+     * RequireUserLogin, LoginPage, ShowHiddenNodes, RelatedSiteAccessList, access rules) stays as the admin has it.
+     *
+     * @param string $adminSiteURL
+     * @param string $adminSiteaccessName
+     * @param array $accessExtensions the ActiveAccessExtensions the admin siteaccess has
+     * @param string $name
+     * @return array [block][setting] => value
+     */
+    static function adminUISiteINIChanges( $adminSiteURL, $adminSiteaccessName, array $accessExtensions = array(), $name = self::ADMINUI_SITEACCESS )
+    {
+        $accessExtensions = array_values( array_unique( array_merge( array_values( array_filter( array_map( 'strval', $accessExtensions ), 'strlen' ) ),
+                                                                     array( self::ADMINUI_EXTENSION ) ) ) );
+        $changes = array( 'SiteSettings' => array( 'SiteName' => 'Admin UI' ),
+                          'ExtensionSettings' => array( 'ActiveAccessExtensions' => $accessExtensions ),
+                          'DesignSettings' => array( 'SiteDesign' => self::ADMINUI_SITE_DESIGN,
+                                                     'AdditionalSiteDesignList' => self::ADMINUI_ADDITIONAL_SITE_DESIGNS ),
+                          'SiteAccessSettings' => array( 'RequireUserLogin' => 'true' ) );
+        $url = self::adminUISiteURL( $adminSiteURL, $adminSiteaccessName, $name );
+        if ( $url !== '' )
+            $changes['SiteSettings']['SiteURL'] = $url;
+        return $changes;
+    }
+
+    /**
+     * settings/siteaccess/<adminui> from the admin siteaccess: a copy of every admin settings file, then the changes
+     * of adminUISiteINIChanges() in site.ini and the icon and editor settings files emptied (ADMINUI_EMPTIED_FILES).
+     * Writes files only; whether the siteaccess is wanted is createAdminUISiteAccess()'s question.
+     *
+     * @param string $adminDir settings/siteaccess/<admin>
+     * @param string $targetDir settings/siteaccess/<adminui>
+     * @param string $adminSiteaccessName
+     * @param string $name
+     * @return bool
+     */
+    static function writeAdminUISiteAccess( $adminDir, $targetDir, $adminSiteaccessName, $name = self::ADMINUI_SITEACCESS )
+    {
+        $files = glob( rtrim( $adminDir, '/' ) . '/*.ini.append.php' );
+        if ( !$files || !file_exists( rtrim( $adminDir, '/' ) . '/site.ini.append.php' ) )
+            return false;
+        if ( !is_dir( $targetDir ) && !eZDir::mkdir( $targetDir, false, true ) && !is_dir( $targetDir ) )
+            return false;
+        foreach ( $files as $file )
+        {
+            if ( in_array( basename( $file ), self::ADMINUI_EMPTIED_FILES, true ) )
+                continue;
+            if ( !copy( $file, $targetDir . '/' . basename( $file ) ) )
+                return false;
+        }
+        foreach ( self::ADMINUI_EMPTIED_FILES as $emptied )
+        {
+            $text = "<?php /* #?ini charset=\"utf-8\"?\n"
+                  . "# $name: the " . ( $emptied === 'icon.ini.append.php' ? 'icon set' : 'editor settings' )
+                  . " come from the " . self::ADMINUI_EXTENSION . " extension (its settings/siteaccess/" . self::ADMINUI_SITEACCESS . ")\n"
+                  . "*/ ?>\n";
+            if ( file_put_contents( $targetDir . '/' . $emptied, $text ) === false )
+                return false;
+        }
+
+        $site = new eZINI( 'site.ini.append.php', $targetDir, null, null, null, true, true );
+        $site->setReadOnlySettingsCheck( false );
+        $adminURL = $site->hasVariable( 'SiteSettings', 'SiteURL' ) ? (string)$site->variable( 'SiteSettings', 'SiteURL' ) : '';
+        $accessExtensions = $site->hasVariable( 'ExtensionSettings', 'ActiveAccessExtensions' )
+                          ? (array)$site->variable( 'ExtensionSettings', 'ActiveAccessExtensions' ) : array();
+        foreach ( self::adminUISiteINIChanges( $adminURL, $adminSiteaccessName, $accessExtensions, $name ) as $block => $settings )
+        {
+            foreach ( $settings as $setting => $value )
+                $site->setVariable( $block, $setting, $value );
+        }
+        return (bool)$site->save( false, false, false, false, true, true );
+    }
+
+    /**
+     * Makes the adminui siteaccess from the installed admin siteaccess when the exp_adminui extension is in the
+     * installation, and logs why not when it is not. Called by the multisite package's post-install
+     * (sevenx-multi-site-installer.php) and by the setup after the post-install, once per request.
+     *
+     * @param string $adminSiteaccessName
+     * @param string $siteaccessRoot settings/siteaccess of the installation
+     * @param string $extensionRoot extension of the installation
+     * @param bool $log write the outcome to var/log/setup.log
+     * @return bool|null true made, null skipped (no exp_adminui), false failed
+     */
+    static function createAdminUISiteAccess( $adminSiteaccessName, $siteaccessRoot = 'settings/siteaccess', $extensionRoot = 'extension', $log = true )
+    {
+        $name = self::ADMINUI_SITEACCESS;
+        $siteaccessRoot = rtrim( (string)$siteaccessRoot, '/' );
+        $targetDir = $siteaccessRoot . '/' . $name;
+        if ( !self::adminUIAvailable( $extensionRoot ) )
+        {
+            if ( $log )
+                eZLog::write( "eZStepCreateSites: no $name siteaccess, the " . self::ADMINUI_EXTENSION . " extension is not in $extensionRoot", 'setup.log' );
+            return null;
+        }
+        if ( isset( self::$AdminUISiteAccessesMade[$targetDir] ) )
+            return true;
+        $made = self::writeAdminUISiteAccess( $siteaccessRoot . '/' . $adminSiteaccessName, $targetDir, $adminSiteaccessName, $name );
+        if ( $made )
+            self::$AdminUISiteAccessesMade[$targetDir] = true;
+        if ( $log )
+            eZLog::write( "eZStepCreateSites: the $name siteaccess " . ( $made ? 'was made' : 'could not be made' ) . " from $siteaccessRoot/$adminSiteaccessName", 'setup.log' );
+        return $made;
+    }
+
     function initializePackage( // $package,
                                 $siteType,
                                 &$accessMap, $charset,
@@ -365,43 +972,49 @@ class eZStepCreateSites extends eZStepInstaller
                                 &$resultArray )
     {
         // Time limit #3:
-        // We set the time limit to 5 minutes to ensure we have enough time
-        // to initialize the site. However we only set if the current limit
-        // is too small
-        $maxTime = ini_get( 'max_execution_time' );
-        if ( $maxTime != 0 and
-             $maxTime < 5*60 )
-        {
-            @set_time_limit( 5*60 );
-        }
+        // For MongoDB installs the package importer does thousands of individual
+        // round-trip writes (one per attribute, word-index entry, url-alias …).
+        // Remove the PHP script execution limit entirely; PHP-FPM's
+        // request_terminate_timeout is the only remaining wall-clock cap.
+        @set_time_limit( 0 );
+
+        // The canonical public/admin siteaccess names for this installation.
+        $userSiteaccessName = 'site';
+        $adminSiteaccessName = 'admin';
 
         switch ( $siteType['access_type'] )
         {
             case 'port':
             {
-                $userSiteaccessName = $siteType['identifier'] . '_' . 'user';
-                $adminSiteaccessName = $siteType['identifier'] . '_' . 'admin';
                 $accessMap['port'][$siteType['access_type_value']] = $userSiteaccessName;
                 $accessMap['port'][$siteType['admin_access_type_value']] = $adminSiteaccessName;
             } break;
             case 'hostname':
             {
-                $userSiteaccessName = $siteType['identifier'] . '_' . 'user';
-                $adminSiteaccessName = $siteType['identifier'] . '_' . 'admin';
                 $accessMap['hostname'][$siteType['access_type_value']] = $userSiteaccessName;
                 $accessMap['hostname'][$siteType['admin_access_type_value']] = $adminSiteaccessName;
             } break;
             case 'url':
             default:
             {
-                $userSiteaccessName = $siteType['access_type_value'];
-                $adminSiteaccessName = $siteType['admin_access_type_value'];
                 $accessMap['url'][$siteType['access_type_value']] = $userSiteaccessName;
                 $accessMap['url'][$siteType['admin_access_type_value']] = $adminSiteaccessName;
             } break;
         }
         $accessMap['accesses'][] = $userSiteaccessName;
         $accessMap['accesses'][] = $adminSiteaccessName;
+        // the editor siteaccess (the admin for content editing only): always there, like the admin one
+        $editorSiteaccessName = 'editor';
+        $editorAccessValue = trim( (string)( isset( $siteType['editor_access_type_value'] ) ? $siteType['editor_access_type_value'] : '' ) );
+        if ( $editorAccessValue === '' ) // kickstart data or a wizard session from before the editor siteaccess
+            $editorAccessValue = (string)eZStepSiteAccess::editorAccessValueFor( $siteType );
+        $editorMap = in_array( $siteType['access_type'], array( 'port', 'hostname' ) ) ? $siteType['access_type'] : 'url';
+        $accessMap[$editorMap][$editorAccessValue] = $editorSiteaccessName;
+        $accessMap['accesses'][] = $editorSiteaccessName;
+        // the Admin UI siteaccess when exp_adminui is in the installation: by URI only (/adminui), so it is
+        // listed but given no host, port or path entry of the access map
+        if ( self::adminUIAvailable() )
+            $accessMap['accesses'][] = self::ADMINUI_SITEACCESS;
         $accessMap['sites'][] = $userSiteaccessName;
         $userDesignName = $siteType['identifier'];
 
@@ -414,14 +1027,29 @@ class eZStepCreateSites extends eZStepInstaller
 
         $dbServer = $databaseInfo['server'];
         $dbPort = $databaseInfo['port'];
-        $dbName = $databaseInfo['dbname'];
+        $dbName = $databaseInfo['dbname'] ?? $databaseInfo['database'] ?? '';
         $dbSocket = $databaseInfo['socket'];
         $dbUser = $databaseInfo['user'];
-        $dbPwd = $databaseInfo['password'];
+        // libSQL and Turso: the auth token the database page keeps sealed, written as the Password exp:install writes
+        $dbPwd = eZStepInstaller::databasePassword( $databaseInfo );
         $dbCharset = $charset;
         $dbDriver = $databaseInfo['info']['driver'];
+        // a driver kept in an extension (Oracle: ezoracle): its settings (schema
+        // handler, column translations) are needed from the first CREATE TABLE
+        eZSetupActivateDatabaseExtension( $databaseInfo['info'] );
 
         $dbName = $siteType['database'];
+        if ( $databaseInfo['type'] == 'sqlite3' || eZStepInstaller::libSQLEmbedded( $databaseInfo ) )
+        {
+            // A file, not a server: the siteaccesses get Server=, Port=, User=,
+            // Password=, Socket=disabled whatever kickstart.ini or an earlier
+            // MySQL choice left in the wizard's answers, and utf-8, the only
+            // encoding SQLite stores text in
+            $dbServer = $dbPort = $dbUser = $dbPwd = $dbSocket = '';
+            $dbCharset = 'utf-8';
+            if ( trim( (string)$dbName ) === '' )
+                $dbName = ( $databaseInfo['dbname'] ?? '' ) !== '' ? $databaseInfo['dbname'] : eZStepInstaller::SQLITE_DEFAULT_FILE_NAME;
+        }
         $dbParameters = array( 'server' => $dbServer,
                                'port' => $dbPort,
                                'user' => $dbUser,
@@ -429,12 +1057,35 @@ class eZStepCreateSites extends eZStepInstaller
                                'socket' => $dbSocket,
                                'database' => $dbName,
                                'charset' => $dbCharset );
-        $db = eZDB::instance( $dbDriver, $dbParameters, true );
+        if ( !empty( $databaseInfo['sqlserver'] ) )
+            $dbParameters['sqlserver'] = $databaseInfo['sqlserver'];
+        if ( !empty( $databaseInfo['mysqlwire'] ) )
+            $dbParameters['mysqlwire'] = $databaseInfo['mysqlwire'];
+        if ( !empty( $databaseInfo['libsql'] ) )
+            $dbParameters['libsql'] = $databaseInfo['libsql'];
+        if ( !empty( $databaseInfo['postgresql_wire'] ) )
+            $dbParameters['postgresql_wire'] = $databaseInfo['postgresql_wire'];
+        // a database over ODBC: its [ODBCSettings], the dialect first (expODBCDB::resolve())
+        if ( eZSetupODBCParameters( $databaseInfo ) )
+            $dbParameters['odbc'] = eZSetupODBCParameters( $databaseInfo );
+        try
+        {
+            $db = eZDB::instance( $dbDriver, $dbParameters, true );
+        }
+        catch ( Exception $e )
+        {
+            $resultArray['errors'][] = array( 'code' => 'EZSW-005',
+                                              'text' => ( "Failed connecting to database $dbName\n" .
+                                                          $e->getMessage() ) );
+            eZLog::write( "eZStepCreateSites: exception connecting to database '$dbName' on server '{$dbParameters['server']}', user '{$dbParameters['user']}': " . get_class( $e ) . ' - ' . $e->getMessage(), 'setup.log' );
+            return false;
+        }
         if ( !$db->isConnected() )
         {
             $resultArray['errors'][] = array( 'code' => 'EZSW-005',
                                               'text' => ( "Failed connecting to database $dbName\n" .
                                                           $db->errorMessage() ) );
+            eZLog::write( "eZStepCreateSites: not connected to database '$dbName' on server '{$dbParameters['server']}', user '{$dbParameters['user']}', error: " . $db->errorMessage(), 'setup.log' );
             return false;
         }
         eZDB::setInstance( $db );
@@ -450,6 +1101,35 @@ class eZStepCreateSites extends eZStepInstaller
         if ( $siteType['existing_database'] == eZStepInstaller::DB_DATA_REMOVE )
         {
             eZDBTool::cleanup( $db );
+            // cleanup() drops only the kernel's own tables (ez*); the tables of extensions
+            // (expaudit_*, explayouts_* ...) stayed and the schema load failed with "table
+            // already exists" on a second install. A SQLite database is a file that is
+            // emptied completely, as a removed MySQL or PostgreSQL database would be; a DuckDB file the same.
+            // A MonetDB schema the same: its tables, views and sequences are dropped.
+            if ( in_array( strtolower( $db->databaseName() ), array( 'sqlite', 'duckdb', 'monetdb' ), true ) && method_exists( $db, 'removeDatabase' ) )
+                $db->removeDatabase( $dbName );
+            // MongoDB and Oracle the same way: the collections and tables of extensions (expuser_session,
+            // expaudit_*, explayouts_* ...) kept the previous installation's rows, which the new one then read
+            // (the sessions of earlier installs listed as signed in, migrations seen as done). The database is
+            // dropped on MongoDB; on Oracle, Db2, Informix, SAP HANA and SAP ASE every table and sequence of the schema is.
+            else if ( strtolower( $db->databaseName() ) === 'mongo' && method_exists( $db, 'removeDatabase' ) )
+                $db->removeDatabase( $dbName );
+            else if ( in_array( strtolower( $db->databaseName() ), array( 'oracle', 'db2', 'informix', 'hana', 'ase' ), true ) )
+            {
+                foreach ( array( eZDBInterface::RELATION_TABLE, eZDBInterface::RELATION_SEQUENCE ) as $relationType )
+                {
+                    if ( !( $db->supportedRelationTypeMask() & ( 1 << $relationType ) ) )
+                        continue;
+                    foreach ( (array)$db->relationList( $relationType ) as $relation )
+                    {
+                        // Oracle Text's own tables (DR$<index>$...) and the recycle bin go with the table they
+                        // belong to; dropping one of them on its own fails
+                        if ( preg_match( '/^(dr\$|bin\$)/i', (string)$relation ) )
+                            continue;
+                        $db->removeRelation( $relation, $relationType );
+                    }
+                }
+            }
         }
 
         if ( $siteType['existing_database'] != eZStepInstaller::DB_DATA_KEEP )
@@ -520,6 +1200,14 @@ class eZStepCreateSites extends eZStepInstaller
                 }
             }
 
+            if ( $result && class_exists( 'expAuditIndexSchema' ) && expAuditIndexSchema::fullTextKind( $db ) === 'like' )
+            {
+                // The schema holds the audit index's tables; the full-text part of it (SQLite FTS5
+                // table, MySQL FULLTEXT index, ...) is not a table a .dba can declare. A database
+                // without it answers searches with LIKE, so a refused statement is no failure.
+                expAuditIndexSchema::installFullText( $db );
+            }
+
             if ( $result && $db->databaseName() != 'sqlite' )
             {
                 // Inserting data from the dba-data files of the datatypes
@@ -544,10 +1232,58 @@ class eZStepCreateSites extends eZStepInstaller
 
         // Database initialization done
 
+        // The content languages are cached in a file (ezcontentlanguage_cache.php)
+        // that outlives the database it was read from. A reinstall over an
+        // existing site (DatabaseAction=remove) left the previous database's
+        // languages in it: fetchByLocale() below found them, addLanguage() was
+        // skipped, the new database kept an empty ezcontentlanguage table, and
+        // every URL alias lookup then failed ("no row was chosen for action
+        // eznode:2", "The node 'users/partners' doesn't exist"). The languages
+        // are read from the new database from here on.
+        eZContentLanguage::expireCache();
+
         // Prepare languages
         $primaryLanguageLocaleCode = $primaryLanguage->localeCode();
         $primaryLanguageName = $primaryLanguage->languageName();
         $prioritizedLanguages = array_merge( array( $primaryLanguageLocaleCode ), $extraLanguageCodes );
+        // The clean data stays in its own language (see
+        // eZStepInstaller::CLEAN_DATA_LANGUAGE), so a site in any other
+        // language needs it as the last language it falls back to, or none
+        // of that content can be found. It is a fallback only: it does not
+        // count as a chosen language, so no translation siteaccess is made for it.
+        $cleanDataLanguageCode = eZStepInstaller::CLEAN_DATA_LANGUAGE;
+        $fallbackLanguageCodes = in_array( $cleanDataLanguageCode, $prioritizedLanguages )
+                                 ? array() : array( $cleanDataLanguageCode );
+        // The same for the content the site package installs, when no language map was chosen (the kickstarter
+        // and exp:install have no package language step, so the content comes in in its own languages): an
+        // object in none of the chosen languages needs its language as a fallback. The CJW starter content is
+        // in ger-DE, with eng-US translations of a fifth of it; installed with eng-US alone, every lookup of the
+        // rest missed: the image paths of the import logged "pathWithNames() failed to fetch path" (125 times),
+        // the site package's steps found the starter's nodes "not installed", and the site could not show them.
+        if ( !isset( $this->PersistenceList['package_info']['language_map'] ) )
+            $fallbackLanguageCodes = self::contentFallbackLanguages( $prioritizedLanguages, $fallbackLanguageCodes,
+                                                                     self::contentObjectLanguageLists( $this->chosenSitePackage() ) );
+        $siteLanguageList = array_merge( $prioritizedLanguages, $fallbackLanguageCodes );
+
+        // The clean data's language is the first one the database gets. Its
+        // rows carry language id 2 and masks built on it, and the first
+        // language added is id 2: with eng-GB chosen, the site package's
+        // pre-install named a class attribute in eng-GB, which added eng-GB
+        // first, and every base object whose attributes say eng-US claimed
+        // to be eng-GB.
+        if ( !eZContentLanguage::fetchByLocale( $cleanDataLanguageCode ) )
+        {
+            $cleanDataLocale = eZLocale::create( $cleanDataLanguageCode );
+            eZContentLanguage::addLanguage( $cleanDataLanguageCode,
+                                            $cleanDataLocale ? $cleanDataLocale->internationalLanguageName() : $cleanDataLanguageCode );
+            eZContentLanguage::expireCache();
+        }
+        // ... and the language everything done to that data works in until the
+        // packages are in. The default otherwise is the ContentObjectLocale of
+        // the setup's own settings, eng-GB: the site package's pre-install
+        // added attributes to the base objects in it, which created eng-GB
+        // as a language nobody chose, with rows for objects that do not have it.
+        $GLOBALS['eZContentObjectDefaultLanguage'] = $cleanDataLanguageCode;
 
         $installParameters = array( 'path' => '.' );
         $installParameters['ini'] = array();
@@ -569,8 +1305,21 @@ class eZStepCreateSites extends eZStepInstaller
                                                      'Database' => $dbName,
                                                      'User' => $dbUser,
                                                      'Password' => $dbPwd,
-                                                     'Charset' => false );
+                                                     // Empty meant the database server's default: latin1 on a stock
+                                                     // MySQL, which transliterates what it cannot store, silently
+                                                     'Charset' => ( $dbCharset ? $dbCharset : 'utf-8' ) );
         $siteINIChanges['FileSettings'] = array( 'VarDir' => 'var/' . $siteType['identifier'] );
+        // SQL Server: the encryption the installation connected with
+        if ( !empty( $databaseInfo['sqlserver'] ) )
+            $siteINIChanges['SQLServerSettings'] = $databaseInfo['sqlserver'];
+        if ( !empty( $databaseInfo['mysqlwire'] ) )
+            $siteINIChanges['MySQLWireSettings'] = $databaseInfo['mysqlwire'];
+        if ( !empty( $databaseInfo['postgresql_wire'] ) )
+            $siteINIChanges['PostgreSQLWireSettings'] = $databaseInfo['postgresql_wire'];
+        if ( !empty( $databaseInfo['libsql'] ) )
+            $siteINIChanges['LibSQLSettings'] = $databaseInfo['libsql'];
+        if ( eZSetupODBCParameters( $databaseInfo ) )
+            $siteINIChanges['ODBCSettings'] = eZSetupODBCParameters( $databaseInfo );
         if ( trim( $dbSocket ) != '' )
             $siteINIChanges['DatabaseSettings']['Socket'] = $dbSocket;
         else
@@ -584,7 +1333,7 @@ class eZStepCreateSites extends eZStepInstaller
         }
         $siteINIChanges['RegionalSettings'] = array( 'Locale' => $primaryLanguage->localeFullCode(),
                                                      'ContentObjectLocale' => $primaryLanguage->localeCode(),
-                                                     'SiteLanguageList' => $prioritizedLanguages );
+                                                     'SiteLanguageList' => $siteLanguageList );
         if ( $primaryLanguage->localeCode() == 'eng-GB' )
             $siteINIChanges['RegionalSettings']['TextTranslation'] = 'disabled';
         else
@@ -651,9 +1400,18 @@ class eZStepCreateSites extends eZStepInstaller
         if ( function_exists( 'eZSitePreInstall' ) )
             eZSitePreInstall( $siteType );
 
-        $engLanguageObj = eZContentLanguage::fetchByLocale( 'eng-GB' );
+        // Make sure objects use the selected main language instead of eng-GB.
+        //
+        // This relabels clean data written in eng-GB, which is what the
+        // upstream data was, as the primary language. The clean data here is
+        // in eng-US and is kept in it (see eZStepInstaller::CLEAN_DATA_LANGUAGE),
+        // so it only runs for eng-GB clean data. Run on any eng-GB row it found,
+        // it turned a language the pre-install had created, or one the user
+        // chose next to the primary one, into a second copy of the primary
+        // language: two eng-US rows, masks that stopped matching, and a
+        // post-install that could no longer find the users node.
+        $engLanguageObj = ( $cleanDataLanguageCode == 'eng-GB' ) ? eZContentLanguage::fetchByLocale( 'eng-GB' ) : false;
 
-        // Make sure objects use the selected main language instead of eng-GB
         if ( $engLanguageObj != false && $primaryLanguageLocaleCode != 'eng-GB' )
         {
             $engLanguageID = (int)$engLanguageObj->attribute( 'id' );
@@ -675,30 +1433,23 @@ id=$engLanguageID";
 
             $primaryLanguageID = (int)$primaryLanguageObj->attribute( 'id' );
 
-            // Find objects which are always available
-            if ( $db->databaseName() == 'oracle' )
-            {
-                $sql = "SELECT id
+            // Find objects which are always available. eZDB::bitAnd() writes the
+            // bit test in each database's dialect (BITAND on Oracle, & elsewhere).
+            $sql = "SELECT id
 FROM
 ezcontentobject
 WHERE
-bitand( language_mask, 1 ) = 1";
-            }
-            else
-            {
-                $sql = "SELECT id
-FROM
-ezcontentobject
-WHERE
-language_mask & 1 = 1";
-            }
+" . $db->bitAnd( 'language_mask', 1 ) . " = 1";
             $objectList = array();
             $list = $db->arrayQuery( $sql );
-            foreach ( $list as $row )
+            foreach ( (array)$list as $row )
             {
                 $objectList[] = (int)$row['id'];
             }
-            $inSql = 'IN ( ' . implode( ', ', $objectList ) . ')';
+            // this runs on the base data only (a few dozen objects), far below
+            // Oracle's 1000 items per IN list; IN ( 0 ) when there is none, as
+            // "IN ( )" is not SQL
+            $inSql = 'IN ( ' . ( $objectList ? implode( ', ', $objectList ) : '0' ) . ' )';
 
             // Updates databases that have eng-GB data to the new locale.
             $updateSql = "UPDATE ezcontentobject_name
@@ -799,16 +1550,39 @@ language_locale='eng-GB'";
             $contentClassList = eZContentClass::fetchList();
             foreach( $contentClassList as $contentClass )
             {
+                // Only carry a name across when there is one to carry.
+                //
+                // This block converts a base install seeded in eng-GB to the
+                // chosen primary language. When the base data is already seeded
+                // in that language there is no eng-GB entry at all, so name()
+                // returns an empty string - and that empty string was written
+                // straight over the real name. eZContentClass::store() then
+                // serialised it as a:2:{s:6:"eng-US";s:0:"";...}, which is what
+                // an initDefault() name list looks like, leaving every class the
+                // base data seeds - folder, article, user, user_group, image,
+                // file, link, comment, common_ini_settings, template_look - and
+                // all of their attributes with a blank label in every interface
+                // that prints one.
+                //
+                // The ezcontentclass_name rows escaped because the UPDATE above
+                // only rewrites rows whose locale is eng-GB, and because
+                // setHasDirtyData( false ) below deliberately skips rewriting
+                // them - which is why the names survived in that table while the
+                // serialized column was emptied.
                 $classAttributes = $contentClass->fetchAttributes();
                 foreach( $classAttributes as $classAttribute )
                 {
-                    $classAttribute->NameList->setName( $classAttribute->NameList->name( 'eng-GB' ), $primaryLanguageLocaleCode );
+                    $engName = $classAttribute->NameList->name( 'eng-GB' );
+                    if ( $engName !== false && trim( (string)$engName ) !== '' )
+                        $classAttribute->NameList->setName( $engName, $primaryLanguageLocaleCode );
                     $classAttribute->NameList->setAlwaysAvailableLanguage( $primaryLanguageLocaleCode );
                     $classAttribute->NameList->removeName( 'eng-GB' );
                     $classAttribute->store();
                 }
 
-                $contentClass->NameList->setName( $contentClass->NameList->name( 'eng-GB' ), $primaryLanguageLocaleCode );
+                $engName = $contentClass->NameList->name( 'eng-GB' );
+                if ( $engName !== false && trim( (string)$engName ) !== '' )
+                    $contentClass->NameList->setName( $engName, $primaryLanguageLocaleCode );
                 $contentClass->NameList->setAlwaysAvailableLanguage( $primaryLanguageLocaleCode );
                 $contentClass->NameList->removeName( 'eng-GB' );
                 $contentClass->NameList->setHasDirtyData( false ); // to not update 'ezcontentclass_name', because we've already updated it.
@@ -826,9 +1600,20 @@ language_locale='eng-GB'";
                 $primaryLanguageObj = eZContentLanguage::addLanguage( $languageObject->localeCode(), $languageObject->internationalLanguageName() );
             }
         }
+        // ... and the fallback languages: one the import would create only when it reaches the first object in
+        // it is not in the list set below, and every lookup of that content during the import still misses
+        foreach ( $fallbackLanguageCodes as $fallbackLanguageCode )
+        {
+            if ( !eZContentLanguage::fetchByLocale( $fallbackLanguageCode ) )
+            {
+                $fallbackLocale = eZLocale::create( $fallbackLanguageCode );
+                eZContentLanguage::addLanguage( $fallbackLanguageCode,
+                                                $fallbackLocale ? $fallbackLocale->internationalLanguageName() : $fallbackLanguageCode );
+            }
+        }
         eZContentLanguage::expireCache();
         // Make sure priority list is changed to the new chosen languages
-        eZContentLanguage::setPrioritizedLanguages( $prioritizedLanguages );
+        eZContentLanguage::setPrioritizedLanguages( $siteLanguageList );
 
         if ( $siteType['existing_database'] != eZStepInstaller::DB_DATA_KEEP )
         {
@@ -875,6 +1660,18 @@ language_locale='eng-GB'";
             }
 
 
+            // MongoDB: the built-in search engine indexes every word of every
+            // attribute for each published object (SELECT + INSERT per word per
+            // object). With ~200 demo objects × hundreds of words each, this
+            // alone accounts for tens of thousands of extra MongoDB round-trips.
+            // Disable the engine for the bulk import; re-enable it afterwards.
+            // Search can be rebuilt via the indexcontent cron job post-install.
+            $searchEngineGlobalKey = 'eZSearchPlugin_' . ( $GLOBALS['eZCurrentAccess']['name'] ?? '' );
+            $previousSearchEngineInstance = $GLOBALS[$searchEngineGlobalKey] ?? null;
+            $searchEngineWasSet = array_key_exists( $searchEngineGlobalKey, $GLOBALS );
+            if ( $db->databaseName() === 'mongo' )
+                $GLOBALS[$searchEngineGlobalKey] = false; // returning false makes all eZSearch calls no-ops
+
             foreach ( $requires as $require )
             {
                 if ( $require['type'] != 'ezpackage' )
@@ -911,6 +1708,12 @@ language_locale='eng-GB'";
                 }
                 else
                 {
+                    // Restore search engine before returning on error
+                    if ( $searchEngineWasSet )
+                        $GLOBALS[$searchEngineGlobalKey] = $previousSearchEngineInstance;
+                    else
+                        unset( $GLOBALS[$searchEngineGlobalKey] );
+
                     $resultArray['errors'][] = array( 'code' => 'EZSW-050',
                                                       'text' => "Could not fetch required package: '$packageName'" );
                     return false;
@@ -919,10 +1722,24 @@ language_locale='eng-GB'";
             }
         }
 
+        // Restore search engine instance now that bulk package import is done.
+        // The indexcontent cron job will rebuild the search index post-install.
+        if ( $searchEngineWasSet )
+            $GLOBALS[$searchEngineGlobalKey] = $previousSearchEngineInstance;
+        else
+            unset( $GLOBALS[$searchEngineGlobalKey] );
+
         $GLOBALS['eZContentObjectDefaultLanguage'] = $primaryLanguageLocaleCode;
 
         $nodeRemoteMap = array();
-        $rows = $db->arrayQuery( "SELECT node_id, remote_id FROM ezcontentobject_tree" );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->find( 'ezcontentobject_tree', [], ['node_id' => 1, 'remote_id' => 1] );
+        }
+        else
+        {
+            $rows = $db->arrayQuery( "SELECT node_id, remote_id FROM ezcontentobject_tree" );
+        }
         foreach ( $rows as $row )
         {
             $remoteID = $row['remote_id'];
@@ -931,7 +1748,14 @@ language_locale='eng-GB'";
         }
 
         $objectRemoteMap = array();
-        $rows = $db->arrayQuery( "SELECT id, remote_id FROM ezcontentobject" );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->find( 'ezcontentobject', [], ['id' => 1, 'remote_id' => 1] );
+        }
+        else
+        {
+            $rows = $db->arrayQuery( "SELECT id, remote_id FROM ezcontentobject" );
+        }
         foreach ( $rows as $row )
         {
             $remoteID = $row['remote_id'];
@@ -940,7 +1764,14 @@ language_locale='eng-GB'";
         }
 
         $classRemoteMap = array();
-        $rows = $db->arrayQuery( "SELECT id, identifier, remote_id FROM ezcontentclass" );
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->find( 'ezcontentclass', [], ['id' => 1, 'identifier' => 1, 'remote_id' => 1] );
+        }
+        else
+        {
+            $rows = $db->arrayQuery( "SELECT id, identifier, remote_id FROM ezcontentclass" );
+        }
         foreach ( $rows as $row )
         {
             $remoteID = $row['remote_id'];
@@ -984,7 +1815,24 @@ language_locale='eng-GB'";
                              'siteaccess_urls' => $this->siteaccessURLs(),
                              'access_map' => $accessMap,
                              'site_type' => $siteType,
-                             'all_language_codes' => $prioritizedLanguages );
+                             'all_language_codes' => $prioritizedLanguages,
+                             // Content languages the site falls back to without
+                             // having chosen them: SiteLanguageList ends with
+                             // them, and no siteaccess is made for them
+                             'fallback_language_codes' => $fallbackLanguageCodes,
+                             // What the siteaccesses got: a site package that
+                             // writes settings/override needs the chosen driver,
+                             // which the global site.ini does not know yet
+                             'database_settings' => $siteINIChanges['DatabaseSettings'] );
+
+        // The chosen languages by name, so a site package does not have to
+        // rely on the primary being the first of all_language_codes (every
+        // chosen language, the primary first), and the answer of the package
+        // language step (package language => site language, or 'skip'; true
+        // when the step was not needed)
+        $parameters['primary_language'] = $primaryLanguageLocaleCode;
+        $parameters['extra_language_codes'] = array_values( $extraLanguageCodes );
+        $parameters['language_map'] = isset( $languageMap ) ? $languageMap : true;
 
 
         $siteINIStored = false;
@@ -1026,18 +1874,51 @@ language_locale='eng-GB'";
         $extensionsToEnable = array();
         // Included in "fat" install, needs to override $extraCommonSettings extensions
         $extensionsPrepended = array( 'ezjscore', /*@EZP_BUILD_EXTENSION_ACTIVATE@*/ 'ezoe', 'ezformtoken' );
+        // The image editor: expimageeditor (admin4), not ezie. Both replace the same include of admin4's image edit
+        // template and only one wins, so the wizard activates one. ezie stays installed by composer.json: a site
+        // package that lists it (sevenx_multisite) still activates it for the classic admin designs.
         foreach (
             array(
-                'ezie', 'ezodf', 'ezprestapiprovider', 'ezmultiupload', 'eztags',
-                'ezautosave', 'ez_network', 'ez_network_demo'
+                'expimageeditor', 'ezodf', self::restApiExtension(), 'ezmultiupload', 'eztags',
+                'ezautosave', 'ezownerchange', 'ez_network', 'ez_network_demo'
             ) as $extension
         )
         {
-            if ( file_exists( "extension/$extension" ) )
+            if ( $extension !== null && file_exists( "extension/$extension" ) )
             {
                 $extensionsToEnable[] = $extension;
             }
         }
+        // two-step sign-in, whatever the site package (expInstallDefaultExtensions; its settings and field come below)
+        if ( class_exists( 'expInstallDefaultExtensions' ) )
+        {
+            foreach ( expInstallDefaultExtensions::globalExtensions( eZExtension::baseDirectory() ) as $extension )
+            {
+                if ( !in_array( $extension, $extensionsToEnable, true ) )
+                    $extensionsToEnable[] = $extension;
+            }
+        }
+        // the extension that carries the database driver (Oracle: ezoracle):
+        // without it the site cannot even connect
+        $databaseMapForSite = eZSetupDatabaseMap();
+        $databaseTypeForSite = $this->PersistenceList['database_info']['type'] ?? '';
+        if ( !empty( $databaseMapForSite[$databaseTypeForSite]['extension'] ) )
+        {
+            array_unshift( $extensionsPrepended, $databaseMapForSite[$databaseTypeForSite]['extension'] );
+        }
+
+        // The wizard's settings go over the site package's for the user and
+        // admin siteaccesses. Its SiteURL is the host of the request running
+        // the installation -- "localhost" for the kickstarter, which runs on
+        // the command line -- while a site package that sets one knows the
+        // siteaccess's real address, so the package's is kept.
+        $wizardSiteINIChanges = function ( array $packageSettings ) use ( $siteINIChanges )
+        {
+            $changes = $siteINIChanges;
+            if ( isset( $packageSettings['SiteSettings']['SiteURL'] ) && (string)$packageSettings['SiteSettings']['SiteURL'] !== '' )
+                $changes['SiteSettings']['SiteURL'] = (string)$packageSettings['SiteSettings']['SiteURL'];
+            return $changes;
+        };
 
         $settingAdded = false;
         foreach ( $extraCommonSettings as $key => $extraCommonSetting )
@@ -1046,8 +1927,12 @@ language_locale='eng-GB'";
                  isset( $extraCommonSettings[$key]['settings']['ExtensionSettings']['ActiveExtensions'] ) )
             {
                 $settingAdded = true;
+                // Each extension listed once, where it first appears: the site
+                // package's list already names several of the extensions
+                // prepended and enabled here, and a plain merge wrote eight of
+                // them twice into settings/override/site.ini.append.php.
                 $extraCommonSettings[$key]['settings']['ExtensionSettings']['ActiveExtensions'] =
-                    array_merge( $extensionsPrepended, $extraCommonSettings[$key]['settings']['ExtensionSettings']['ActiveExtensions'], $extensionsToEnable );
+                    array_values( array_unique( array_merge( $extensionsPrepended, $extraCommonSettings[$key]['settings']['ExtensionSettings']['ActiveExtensions'], $extensionsToEnable ) ) );
                 break;
             }
         }
@@ -1055,8 +1940,18 @@ language_locale='eng-GB'";
         if ( !$settingAdded )
         {
             $extraCommonSettings[] = array( 'name' => 'site.ini',
-                                            'settings' => array( 'ExtensionSettings' => array( 'ActiveExtensions' => array_merge( $extensionsPrepended, $extensionsToEnable ) ) ) );
+                                            'settings' => array( 'ExtensionSettings' => array( 'ActiveExtensions' => array_values( array_unique( array_merge( $extensionsPrepended, $extensionsToEnable ) ) ) ) ) );
         }
+
+        // A new installation closes open registration and the ezjscnode node data calls, which
+        // settings/site.ini and ezjscore.ini keep open for upgraded sites: registering needs the
+        // user/register policy (PolicyOmitListExclude[], read by expPolicyOmitList), the node data the
+        // ezjscore/call policy with the function list ezjscnode (doc/eng-us/guides/roles-and-policies.md, 8).
+        // Portions derived from LoveStack (mugoweb/ezpublish-legacy, commits 98854ab935 and aa307a7ff3), Copyright (C) Mugo Web, GPL v2
+        $extraCommonSettings[] = array( 'name' => 'site.ini',
+                                        'settings' => array( 'RoleSettings' => array( 'PolicyOmitListExclude' => array( 'user/register' ) ) ) );
+        $extraCommonSettings[] = array( 'name' => 'ezjscore.ini',
+                                        'settings' => array( 'ezjscServer_ezjscnode' => array( 'RequirePolicy' => 'enabled' ) ) );
 
         // Enable dynamic tree menu for the admin interface by default
         $enableDynamicTreeMenuAdded = false;
@@ -1082,6 +1977,25 @@ language_locale='eng-GB'";
                                            'settings' => array( 'TreeMenu' => array( 'Dynamic' => 'enabled' ) ) );
         }
 
+        // New installations show the Online Editor's custom tag controls (ezoe.ini [EditorSettings]
+        // CustomTagControls); the shipped default stays disabled, so an upgraded site keeps its editor as it was
+        $extraCommonSettings = self::withCustomTagControls( $extraCommonSettings );
+
+        // The extensions of the installation, for the access extensions and tables of the default extensions below
+        $installActiveExtensions = array();
+        foreach ( $extraCommonSettings as $extraCommonSetting )
+        {
+            if ( is_array( $extraCommonSetting ) && $extraCommonSetting['name'] == 'site.ini'
+                 && isset( $extraCommonSetting['settings']['ExtensionSettings']['ActiveExtensions'] ) )
+                $installActiveExtensions = array_merge( $installActiveExtensions, (array)$extraCommonSetting['settings']['ExtensionSettings']['ActiveExtensions'] );
+        }
+
+        // Two-step sign-in, required for Administrator users and Editors: its login handler and
+        // settings/override/sevenxauthentication2fa.ini.append.php where the site package wrote neither
+        // (expInstallDefaultExtensions::withTwoFactorSettings(); the maintained packages write both themselves)
+        if ( class_exists( 'expInstallDefaultExtensions' ) )
+            $extraCommonSettings = expInstallDefaultExtensions::withTwoFactorSettings( $extraCommonSettings, eZExtension::baseDirectory() );
+
         $resultArray['common_settings'] = $extraCommonSettings;
 
         foreach ( $extraSettings as $extraSetting )
@@ -1104,7 +2018,7 @@ language_locale='eng-GB'";
             if ( $iniName == 'site.ini' )
             {
                 $siteINIStored = true;
-                $tmpINI->setVariables( $siteINIChanges );
+                $tmpINI->setVariables( $wizardSiteINIChanges( $settings ) );
                 $tmpINI->setVariable( 'DesignSettings', 'SiteDesign', $userDesignName );
                 $tmpINI->setVariable( 'DesignSettings', 'AdditionalSiteDesignList', array( 'base' ) );
             }
@@ -1169,7 +2083,7 @@ language_locale='eng-GB'";
             if ( $iniName == 'site.ini' )
             {
                 $siteINIAdminStored = true;
-                $tmpINI->setVariables( $siteINIChanges );
+                $tmpINI->setVariables( $wizardSiteINIChanges( $settings ) );
                 $tmpINI->setVariable( 'SiteAccessSettings', 'RequireUserLogin', 'true' );
                 $tmpINI->setVariable( 'DesignSettings', 'SiteDesign', 'admin2' );
                 $tmpINI->setVariable( 'DesignSettings', 'AdditionalSiteDesignList', array( 'admin' ) );
@@ -1300,6 +2214,48 @@ language_locale='eng-GB'";
             }
         }
 
+        // A new installation takes user/register out of PolicyOmitList[] (PolicyOmitListExclude[], written above), so
+        // visitors can register only with the policy user/register. The base data has it from 6.0.15 on; no site
+        // package grants it itself, so it is checked here after the package's roles, whatever base data was loaded
+        // (doc/eng-us/bc/6.0/anonymous-public-policies.md).
+        if ( class_exists( 'expAnonymousPublicPolicies' ) )
+        {
+            eZDebug::writeNotice( expAnonymousPublicPolicies::ensure(), __METHOD__ );
+        }
+
+        // The site packages replace the Editor role's content/* with single functions and leave out hiding, the trash,
+        // the list of what uses an object and the multi-upload; plain_site gives the Editors group no role for the
+        // own account and keeps the base data's content/*, which is replaced by the same single functions first.
+        // Checked here after the package's roles, for every package and base data
+        // (doc/eng-us/bc/6.0/editor-role-policies.md).
+        if ( class_exists( 'expEditorPolicies' ) )
+        {
+            // an extension's policy only for an extension the new installation activates (ezie is installed everywhere,
+            // activated only by the site packages that keep it)
+            eZDebug::writeNotice( expEditorPolicies::ensure( eZExtension::baseDirectory(), $installActiveExtensions ), __METHOD__ );
+        }
+
+        // Member management (membermanagement.ini): by default the Editors group manages the accounts below Members
+        // through the role "Member management", never those of Administrator users or Editors
+        // (doc/eng-us/bc/6.0/member-management.md)
+        if ( class_exists( 'expMemberManagement' ) )
+        {
+            eZDebug::writeNotice( expMemberManagement::ensure(), __METHOD__ );
+        }
+        // Approval of new editor accounts: an editor who creates an account in Editors waits for the Administrator
+        // users (doc/eng-us/bc/6.0/user-account-approval.md). site.ini [UserSettings] AccountApprovalMode chooses how:
+        // group (the default, the event "Approve user accounts"), section (opt-in: the section Staff and the plain
+        // approval event, expUserApprovalSection) or none. Never both: an account would be asked for twice.
+        $approvalMode = class_exists( 'expUserApprovalSection' ) ? expUserApprovalSection::mode() : 'group';
+        if ( $approvalMode === 'section' )
+        {
+            eZDebug::writeNotice( expUserApprovalSection::ensure(), __METHOD__ );
+        }
+        else if ( $approvalMode === 'group' && class_exists( 'expUserApproval' ) )
+        {
+            eZDebug::writeNotice( expUserApproval::ensure(), __METHOD__ );
+        }
+
         // Setup user preferences based on the site chosen and addons
         if ( function_exists( 'eZSitePreferences' ) )
         {
@@ -1350,7 +2306,13 @@ language_locale='eng-GB'";
         $dataMap = $newUserObject->attribute( 'data_map' );
         $error = false;
 
-        if ( trim( $admin['email'] ) )
+        // The password is set even when no email was given: skipping the
+        // account then left the site data's own administrator password -
+        // the one printed in every guide - in place.
+        if ( !trim( (string)$admin['email'] ) && is_string( $admin['password'] ) && $admin['password'] !== '' )
+            $admin['email'] = $userAccount->attribute( 'email' );
+
+        if ( trim( (string)$admin['email'] ) )
         {
             if ( !isset( $dataMap['user_account'] ) )
             {
@@ -1359,7 +2321,14 @@ language_locale='eng-GB'";
                 return false;
             }
 
-            $userAccount->setInformation( 14, 'admin', $admin['email'], $admin['password'], $admin['password'] );
+            // demo mode (EXP_DEMO_MODE=1): the published demo password may be shorter than MinPasswordLength
+            $setAdminPassword = function () use ( $userAccount, $admin ) {
+                $userAccount->setInformation( 14, 'admin', $admin['email'], $admin['password'], $admin['password'] );
+            };
+            if ( class_exists( 'expDemoMode' ) )
+                expDemoMode::settingInstallationAdministratorPassword( $setAdminPassword );
+            else
+                $setAdminPassword();
             $dataMap['user_account']->setContent( $userAccount );
             $dataMap['user_account']->store();
             $publishAdmin = true;
@@ -1404,10 +2373,90 @@ language_locale='eng-GB'";
             }
         }
 
-        // Call user function for additional setup tasks.
-        if ( function_exists( 'eZSitePostInstall' ) )
-            eZSitePostInstall( $parameters );
+        // MongoDB: after admin user publish, ensure always-available bit (bit 0)
+        // is set on all canonical URL alias entries so that breadcrumb resolution
+        // works regardless of siteaccess language priority.
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $db->mongoUpdateMany( 'ezurlalias_ml',
+                [ 'is_original' => 1, 'is_alias' => 0 ],
+                [ '$bit' => [ 'lang_mask' => [ 'or' => 1 ] ] ]
+            );
+        }
 
+        // Call user function for additional setup tasks.
+        //
+        // It works on the bundled content, which is in the clean data's
+        // language, so that is the default language while it runs: in the
+        // primary language every dataMap() of an eng-US object came back
+        // empty, and the post-install aborted on the first attribute it set.
+        if ( function_exists( 'eZSitePostInstall' ) )
+        {
+            $GLOBALS['eZContentObjectDefaultLanguage'] = $cleanDataLanguageCode;
+            eZSiteInstaller::resetAbortedStep();
+            eZSitePostInstall( $parameters );
+            $GLOBALS['eZContentObjectDefaultLanguage'] = $primaryLanguageLocaleCode;
+
+            // A post-install that stopped half way left a site without the
+            // rest of its steps - roles, sections, settings, aliases - and
+            // must not end in an installation reported as installed
+            $abortedStep = eZSiteInstaller::abortedStep();
+            if ( $abortedStep )
+            {
+                $resultArray['errors'][] = array( 'code' => 'EZSW-080',
+                                                  'text' => sprintf( "The post-install of site package '%s' stopped at step %d of %d (%s): the steps after it did not run",
+                                                                     $sitePackageName, $abortedStep['number'], $abortedStep['count'], $abortedStep['function'] ) );
+                return false;
+            }
+        }
+
+
+        // The default extensions where the site package did not set them up (expInstallDefaultExtensions): sqliimport,
+        // with expui and expqueue when they are not global, in the admin siteaccess and its Imports tab; then their
+        // tables, the user class's two-step sign-in field and the user2fa policies of the roles that sign in. After
+        // the post-install, so a package's own settings and roles come first; the editor below is made from these files.
+        if ( class_exists( 'expInstallDefaultExtensions' ) )
+        {
+            $adminDefaults = expInstallDefaultExtensions::activateInAdminSiteAccess( "settings/siteaccess/$adminSiteaccessName",
+                                                                                   $installActiveExtensions, eZExtension::baseDirectory() );
+            eZLog::write( "eZStepCreateSites: default extensions in $adminSiteaccessName: $adminDefaults", 'setup.log' );
+            $adminSite = new eZINI( 'site.ini.append.php', "settings/siteaccess/$adminSiteaccessName", null, null, null, true, true );
+            $adminAccess = $adminSite->hasVariable( 'ExtensionSettings', 'ActiveAccessExtensions' )
+                         ? (array)$adminSite->variable( 'ExtensionSettings', 'ActiveAccessExtensions' ) : array();
+            foreach ( expInstallDefaultExtensions::ensureDatabase( array_merge( $installActiveExtensions, $adminAccess ),
+                                                                   $primaryLanguageLocaleCode, eZExtension::baseDirectory() ) as $line )
+                eZLog::write( "eZStepCreateSites: $line", 'setup.log' );
+            // Every other active extension with a share/db_schema.dba gets the tables it lacks (none dropped or
+            // changed): the legacy site packages (ezwebin_site, ezflow_site, ezdemo_site) switch on extensions such
+            // as eztags and xrowextract without creating their tables.
+            foreach ( array_unique( array_merge( $installActiveExtensions, $adminAccess, eZExtension::activeExtensions() ) ) as $extension )
+            {
+                if ( !is_string( $extension ) || $extension === '' || !file_exists( eZExtension::baseDirectory() . "/$extension/share/db_schema.dba" ) )
+                    continue;
+                $line = expInstallDefaultExtensions::ensureExtensionTables( $extension, eZExtension::baseDirectory() );
+                if ( substr( $line, -15 ) !== 'tables present' )
+                    eZLog::write( "eZStepCreateSites: $line", 'setup.log' );
+            }
+        }
+
+        // exp_adminui in the admin siteaccess when the installation has it (activateAdminUIAccessExtension()): AdminUI
+        // is then a choice of the UI switch's design menu. After the post-install, so a site package's settings
+        // cannot drop it; the editor and adminui siteaccesses below are made from these files.
+        if ( self::activateAdminUIAccessExtension( "settings/siteaccess/$adminSiteaccessName", eZExtension::baseDirectory() ) === false )
+            eZLog::write( "eZStepCreateSites: " . self::ADMINUI_EXTENSION . " could not be added to settings/siteaccess/$adminSiteaccessName", 'setup.log' );
+        if ( !$this->createEditorSiteAccess( $adminSiteaccessName, $editorSiteaccessName ) )
+        {
+            $resultArray['errors'][] = array( 'code' => 'EZSW-081',
+                                              'text' => "The editor siteaccess could not be made from settings/siteaccess/$adminSiteaccessName" );
+        }
+
+        // the Admin UI siteaccess, unless the site package's post-install has made it already (or there is no
+        // exp_adminui, which is logged)
+        if ( self::createAdminUISiteAccess( $adminSiteaccessName ) === false )
+        {
+            $resultArray['errors'][] = array( 'code' => 'EZSW-082',
+                                              'text' => "The adminui siteaccess could not be made from settings/siteaccess/$adminSiteaccessName" );
+        }
 
         // get all siteaccesses. do it via 'RelatedSiteAccessesList' settings.
         $adminSiteINI = eZINI::instance( 'site.ini' . '.append.php', "settings/siteaccess/$adminSiteaccessName" );
@@ -1444,6 +2493,29 @@ language_locale='eng-GB'";
         eZCache::clearByID( 'user_info_cache' );
 
         return true;
+    }
+
+    /*!
+     Whether the web server sends an address without index.php to the front
+     controller. A command line install (the kickstarter, under Velocity or
+     behind the shipped .htaccess) and a wizard reached without index.php in
+     its address both say yes; otherwise the site's login page is asked for
+     without index.php, and only an answer other than not found says yes.
+    */
+    private function serverRewritesUrls()
+    {
+        if ( PHP_SAPI === 'cli' )
+            return true;
+
+        $requestUri = isset( $_SERVER['REQUEST_URI'] ) ? (string)$_SERVER['REQUEST_URI'] : '';
+        if ( $requestUri !== '' && strpos( $requestUri, 'index.php' ) === false )
+            return true;
+
+        $hostname = eZSys::hostname();
+        if ( !$hostname )
+            return false;
+
+        return (bool)eZHTTPTool::getDataByURL( eZSys::serverProtocol() . '://' . $hostname . eZSys::wwwDir() . '/user/login', true );
     }
 
 }

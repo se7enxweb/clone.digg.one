@@ -2,6 +2,7 @@
 /**
  * File containing the eZSetupSummary class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -14,6 +15,8 @@
 
 */
 
+
+if ( !class_exists( 'eZSetupSummary', false ) ) {
 class eZSetupSummary
 {
     /**
@@ -62,13 +65,21 @@ class eZSetupSummary
         }
 
         // Image settings
-        if ( isset( $persistenceList['imagemagick_program'] ) && $persistenceList['imagemagick_program']['result'] )
+        // GD is the first converter in image.ini, ImageMagick the fallback,
+        // so the summary names them in that order.
+        $hasImageGD = isset( $persistenceList['imagegd_extension'] ) && $persistenceList['imagegd_extension']['result'];
+        $hasImageMagick = isset( $persistenceList['imagemagick_program'] ) && $persistenceList['imagemagick_program']['result'];
+        if ( $hasImageGD && $hasImageMagick )
         {
-            $this->Tpl->setVariable( 'image_processor', 'ImageMagick' );
+            $this->Tpl->setVariable( 'image_processor', 'ImageGD, ImageMagick as fallback' );
         }
-        else if ( isset( $persistenceList['imagegd_extension'] ) && $persistenceList['imagegd_extension']['result'] )
+        else if ( $hasImageGD )
         {
             $this->Tpl->setVariable( 'image_processor', 'ImageGD' );
+        }
+        else if ( $hasImageMagick )
+        {
+            $this->Tpl->setVariable( 'image_processor', 'ImageMagick' );
         }
         else
         {
@@ -124,5 +135,7 @@ class eZSetupSummary
     public $Tpl;
     public $PersistenceList;
 }
+}
+
 
 ?>

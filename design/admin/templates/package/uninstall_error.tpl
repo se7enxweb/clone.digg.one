@@ -3,7 +3,7 @@
 
 {* DESIGN: Header START *}<div class="box-header"><div class="box-ml">
 <h1 class="context-title">
-{'Uninstalling package'|i18n('design/standard/package')} '{$package.name}'.
+{'Uninstalling package \'%name\'.'|i18n( 'design/standard/package',, hash( '%name', $package.name|wash ) )}
 </h1>
 
 {* DESIGN: Mainline *}<div class="header-mainline"></div>
@@ -17,24 +17,25 @@
 {def $path=concat( 'package/uninstall/', $package.name )}
 <form method="post" action={$path|ezurl}>
 {if is_set($error.description)}
-    <h3>{$error.description}</h3>
+    <h3 class="a4-h3">{$error.description|wash}</h3>
     {if is_set($error.actions)}
         <h4>{'Please choose action:'|i18n('design/standard/package')|break}</h4>
         <div class="optionslist">
         {def $i=0}
         {foreach $error.actions as $action_id => $action}
-            <input class="radiobutton" id="{$action_id}" type="radio" name="ActionID" value="{$action_id}" {if eq($i, 0)}checked="checked"{/if} />{$action|wash}<br />
+            <input class="radiobutton" id="{$action_id|wash}" type="radio" name="ActionID" value="{$action_id|wash}" {if eq($i, 0)}checked="checked"{/if} />{$action|wash}<br />
             {set $i=inc($i)}
         {/foreach}
         </div>
         <br />
         <label for="RememberAction"><input class="checkbox" id="RememberAction" type="checkbox" name="RememberAction"/>{'Use this choice for all the items'|i18n('design/standard/package')}</label>
     {else}
-        <p>Element with ID '{$error.element_id}' will not be uninstalled.</p>
+        <p>{'Element with ID \'%element_id\' will not be uninstalled.'|i18n( 'design/standard/package',, hash( '%element_id', $error.element_id|wash ) )}</p>
     {/if}
 {else}
-    <h3>{'Unhandled uninstallation error has occurred.'|i18n('design/standard/package')}</h3>
+    <h3 class="a4-h3">{'Unhandled uninstallation error has occurred.'|i18n('design/standard/package')}</h3>
 {/if}
+</div>
 {* DESIGN: Content END *}</div></div></div>
 
 <div class="controlbar">

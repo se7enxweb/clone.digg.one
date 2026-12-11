@@ -1,5 +1,6 @@
 {let can_apply=false()}
-<form name="orderlist" method="post" action={concat( '/shop/orderlist', $view_parameters.offset|gt(0)|choose( '', concat( '/(offset)/', $view_parameters.offset ) ) )|ezurl}>
+{include uri='design:shop/siteaccessfilter.tpl' page_uri='/shop/orderlist' siteaccess_filter=$siteaccess_filter}
+<form name="orderlist" method="post" action={concat( '/shop/orderlist', $view_parameters.offset|gt(0)|choose( '', concat( '/(offset)/', $view_parameters.offset ) ), '/(sort)/', $order_sort.field, '/(dir)/', $order_sort.direction, $siteaccess_filter.suffix )|ezurl}>
 
 <div class="context-block">
 
@@ -14,46 +15,23 @@
 {* DESIGN: Content START *}<div class="box-ml"><div class="box-mr"><div class="box-content">
 
 {section show=$order_list}
-<div class="context-toolbar">
-<div class="button-left">
-<p class="table-preferences">
-{if eq( ezpreference( 'admin_orderlist_sortfield' ), 'user_name' )}
-    <a href={'/user/preferences/set/admin_orderlist_sortfield/time/shop/orderlist/'|ezurl}>{'Time'|i18n( 'design/admin/shop/orderlist' )}</a>
-    <span class="current">{'Customer'|i18n( 'design/admin/shop/orderlist' )}</span>
-{else}
-    <span class="current">{'Time'|i18n( 'design/admin/shop/orderlist' )}</span>
-    <a href={'/user/preferences/set/admin_orderlist_sortfield/user_name/shop/orderlist/'|ezurl}>{'Customer'|i18n( 'design/admin/shop/orderlist' )}</a>
-{/if}
-</p>
-</div>
-<div class="button-right">
-<p class="table-preferences">
-{if eq( ezpreference( 'admin_orderlist_sortorder' ), 'desc' )}
-    <a href={'/user/preferences/set/admin_orderlist_sortorder/asc/shop/orderlist/'|ezurl}>{'Ascending'|i18n( 'design/admin/shop/orderlist' )}</a>
-    <span class="current">{'Descending'|i18n( 'design/admin/shop/orderlist' )}</span>
-{else}
-    <span class="current">{'Ascending'|i18n( 'design/admin/shop/orderlist' )}</span>
-    <a href={'/user/preferences/set/admin_orderlist_sortorder/desc/shop/orderlist/'|ezurl}>{'Descending'|i18n( 'design/admin/shop/orderlist' )}</a>
-{/if}
-</p>
-</div>
-
-<div class="float-break"></div>
-</div>
-
 {def $currency = false()
      $locale = false()
      $symbol = false()}
 
+{* Every heading sorts the whole list, by the database (eZOrder::activeSorted()),
+   with the shared parts/sortheader.tpl, as the other admin lists do; the
+   column and direction are view parameters, so paging keeps them. *}
 <table class="list" cellspacing="0">
 <tr>
-    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/orderlist' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/orderlist' )}" onclick="ezjs_toggleCheckboxes( document.orderlist, 'OrderIDArray[]' ); return false;" /></th>
-    <th class="tight">{'ID'|i18n( 'design/admin/shop/orderlist' )}</th>
-    <th class="wide">{'Customer'|i18n( 'design/admin/shop/orderlist' )}</th>
-    <th class="tight">{'Total (ex. VAT)'|i18n( 'design/admin/shop/orderlist' )}</th>
-    <th class="tight">{'Total (inc. VAT)'|i18n( 'design/admin/shop/orderlist' )}</th>
-    <th class="wide">{'Time'|i18n( 'design/admin/shop/orderlist' )}</th>
-    <th class="wide">{'Status'|i18n( 'design/admin/shop/orderlist' )}</th>
+    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/orderlist' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/orderlist' )}" data-a4-toggle-checkboxes="OrderIDArray[]" data-a4-form="orderlist" /></th>
+    {include uri='design:parts/sortheader.tpl' key='id' label='ID'|i18n( 'design/admin/shop/orderlist' ) sort=$order_sort page_uri='/shop/orderlist' suffix=$siteaccess_filter.suffix cell_class='tight'}
+    {include uri='design:parts/sortheader.tpl' key='customer' label='Customer'|i18n( 'design/admin/shop/orderlist' ) sort=$order_sort page_uri='/shop/orderlist' suffix=$siteaccess_filter.suffix cell_class='wide'}
+    {include uri='design:parts/sortheader.tpl' key='total_ex_vat' label='Total (ex. VAT)'|i18n( 'design/admin/shop/orderlist' ) sort=$order_sort page_uri='/shop/orderlist' suffix=$siteaccess_filter.suffix cell_class='tight'}
+    {include uri='design:parts/sortheader.tpl' key='total_inc_vat' label='Total (inc. VAT)'|i18n( 'design/admin/shop/orderlist' ) sort=$order_sort page_uri='/shop/orderlist' suffix=$siteaccess_filter.suffix cell_class='tight'}
+    {include uri='design:parts/sortheader.tpl' key='created' label='Time'|i18n( 'design/admin/shop/orderlist' ) sort=$order_sort page_uri='/shop/orderlist' suffix=$siteaccess_filter.suffix cell_class='wide'}
+    {include uri='design:parts/sortheader.tpl' key='siteaccess' label='Siteaccess'|i18n( 'design/admin/content/job' ) sort=$order_sort page_uri='/shop/orderlist' suffix=$siteaccess_filter.suffix cell_class='wide'}
+    {include uri='design:parts/sortheader.tpl' key='status' label='Status'|i18n( 'design/admin/shop/orderlist' ) sort=$order_sort page_uri='/shop/orderlist' suffix=$siteaccess_filter.suffix cell_class='wide'}
 </tr>
 {section var=Orders loop=$order_list sequence=array( bglight, bgdark )}
 
@@ -73,7 +51,7 @@
     {if is_null($Orders.item.account_name)}
         <s><i>{'( removed )'|i18n( 'design/admin/shop/orderlist' )}</i></s>
     {else}
-        <a href={concat( '/shop/customerorderview/', $Orders.item.user_id, '/', $Orders.item.account_email )|ezurl}>{$Orders.item.account_name|wash}</a>
+        <a href={concat( '/shop/customerorderview/', $Orders.item.user_id, '/', $Orders.item.account_email|rawurlencode )|ezurl}>{$Orders.item.account_name|wash}</a> {* Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 5a17c08bfc), Copyright (C) Mugo Web, GPL v2 *}
     {/if}
     </td>
     
@@ -84,6 +62,7 @@
     <td class="number" align="right">{$Orders.item.total_inc_vat|l10n( 'currency', $locale, $symbol )}</td>
 
     <td>{$Orders.item.created|l10n( shortdatetime )}</td>
+    <td>{if $Orders.item.siteaccess_name}{$Orders.item.siteaccess_name|wash}{if ne( $Orders.item.store_name, $Orders.item.siteaccess_name )} ({$Orders.item.store_name|wash}){/if}{else}<span class="a4-muted">{'Unknown'|i18n( 'design/admin/settings' )}</span>{/if}</td>
     <td>
     {let order_status_list=$Orders.status_modification_list}
 

@@ -23,35 +23,25 @@
 <div class="context-toolbar">
 <div class="button-left">
     <p class="table-preferences">
-    {switch match=$limit}
-
-        {case match=25}
-        <a href={'/user/preferences/set/currencies_list_limit/1'|ezurl} title="{'Show 10 items per page.'|i18n( 'design/admin/shop/currencylist' )}">10</a>
-        <span class="current">25</span>
-        <a href={'/user/preferences/set/currencies_list_limit/3'|ezurl} title="{'Show 50 items per page.'|i18n( 'design/admin/shop/currencylist' )}">50</a>
-        {/case}
-
-        {case match=50}
-        <a href={'/user/preferences/set/currencies_list_limit/1'|ezurl} title="{'Show 10 items per page.'|i18n( 'design/admin/shop/currencylist' )}">10</a>
-        <a href={'/user/preferences/set/currencies_list_limit/2'|ezurl} title="{'Show 25 items per page.'|i18n( 'design/admin/shop/currencylist' )}">25</a>
-        <span class="current">50</span>
-        {/case}
-
-        {case}
-        <span class="current">10</span>
-        <a href={'/user/preferences/set/currencies_list_limit/2'|ezurl} title="{'Show 25 items per page.'|i18n( 'design/admin/shop/currencylist' )}">25</a>
-        <a href={'/user/preferences/set/currencies_list_limit/3'|ezurl} title="{'Show 50 items per page.'|i18n( 'design/admin/shop/currencylist' )}">50</a>
-        {/case}
-
-        {/switch}
-    </p>
+{* The sizes come from admininterface.ini [PaginationSettings] and the
+   preference stores the position in that list, so a site can offer the sizes
+   its own editors want. They used to be written out here as well as in the
+   module, which meant two lists that had to agree and no way to change either. *}
+{foreach $limit_choices as $limit_index => $limit_option}
+    {if eq( $limit_index|inc, $limit_choice )}
+        <span class="current">{$limit_option}</span>
+    {else}
+        <a href={concat( '/user/preferences/set/currencies_list_limit/', $limit_index|inc )|ezurl} title="{'Show %count items per page.'|i18n( 'design/admin/shop/currencylist',, hash( '%count', $limit_option ) )}">{$limit_option}</a>
+    {/if}
+{/foreach}
+</p>
 </div>
 <div class="float-break"></div>
 </div>
 
 <table class="list" cellspacing="0">
 <tr>
-    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/currencylist' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/currencylist' )}" onclick="ezjs_toggleCheckboxes( document.currencylist, 'DeleteCurrencyList[]' ); return false;" /></th>
+    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/currencylist' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/currencylist' )}" data-a4-toggle-checkboxes="DeleteCurrencyList[]" data-a4-form="currencylist" /></th>
     <th class="name">{'Name'|i18n( 'design/admin/shop/currencylist' )}</th>
     <th class="nowrap">{'Code'|i18n( 'design/admin/shop/currencylist' )}</th>
     <th class="nowrap">{'Symbol'|i18n( 'design/admin/shop/currencylist' )}</th>
@@ -72,7 +62,7 @@
 {def $auto_rate_value = ''}
 {foreach $currency_list as $currency sequence array( bglight, bgdark ) as $bg_class_style}
     <tr class="{if eq( $currency.status, 2 ) }object-cannot-remove{else}{$bg_class_style}{/if}">
-        <td><input type="checkbox" name="DeleteCurrencyList[]" value="{$currency.code}" title="{'Use these checkboxes to select items for removal. Click the "Remove selected" button to  remove the selected items.'|i18n( 'design/admin/shop/currencylist' )|wash()}" /></td>
+        <td><input type="checkbox" name="DeleteCurrencyList[]" value="{$currency.code|wash}" title="{'Use these checkboxes to select items for removal. Click the "Remove selected" button to  remove the selected items.'|i18n( 'design/admin/shop/currencylist' )|wash()}" /></td>
         <td>
             {if is_set( $currency_names[$currency.code] )}
                 {$currency_names[$currency.code]}
@@ -80,12 +70,12 @@
                 {'Unknown currency name'|i18n( 'design/admin/shop/currencylist' )}
             {/if}
         </td>
-        <td>{$currency.code}</td>
-        <td>{$currency.symbol}</td>
-        <td>{$currency.locale}</td>
-        <td><select name="CurrencyList[{$currency.code}][status]" title="{'Select status'|i18n( 'design/admin/shop/currencylist' )}">
-                <option value="active" {if eq($currency.status, 1)}selected = "selected"{/if} >Active</option>
-                <option value="inactive" {if eq($currency.status, 2)}selected = "selected"{/if}>Inactive</option>
+        <td>{$currency.code|wash}</td>
+        <td>{$currency.symbol|wash}</td>
+        <td>{$currency.locale|wash}</td>
+        <td><select name="CurrencyList[{$currency.code|wash}][status]" title="{'Select status'|i18n( 'design/admin/shop/currencylist' )}">
+                <option value="active" {if eq($currency.status, 1)}selected = "selected"{/if} >{'Active'|i18n( 'design/admin/shop/currencylist' )}</option>
+                <option value="inactive" {if eq($currency.status, 2)}selected = "selected"{/if}>{'Inactive'|i18n( 'design/admin/shop/currencylist' )}</option>
             </select>
         </td>
 
@@ -101,8 +91,8 @@
             <td class="number">{$auto_rate_value}</td>
         {/if}
 
-        <td class="number"><input type="text" size="10" name="CurrencyList[{$currency.code}][custom_rate_value]" value="{if gt($currency.custom_rate_value, 0)}{$currency.custom_rate_value}{else}{/if}" /></td>
-        <td class="number"><input type="text" size="10" name="CurrencyList[{$currency.code}][rate_factor]" value="{$currency.rate_factor}" /></td>
+        <td class="number"><input type="text" size="10" name="CurrencyList[{$currency.code|wash}][custom_rate_value]" value="{if gt($currency.custom_rate_value, 0)}{$currency.custom_rate_value}{else}{/if}" /></td>
+        <td class="number"><input type="text" size="10" name="CurrencyList[{$currency.code|wash}][rate_factor]" value="{$currency.rate_factor}" /></td>
         {if gt($currency.rate_value, 0)}
             <td class="number">{$currency.rate_value}</td>
         {else}
@@ -170,6 +160,6 @@
 </div>
 </div>
 
-<input type="hidden" name="Offset" value="{$view_parameters.offset}" />
+<input type="hidden" name="Offset" value="{$view_parameters.offset|int}" />
 
 </form>

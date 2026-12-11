@@ -2,6 +2,7 @@
 /**
  * File containing the eZSimplifiedXMLInput class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -60,6 +61,16 @@ class eZSimplifiedXMLInput extends eZXMLInputHandler
         {
             $data = $http->postVariable( $base . '_data_text_' . $contentObjectAttributeID );
 
+            // The editor posts one text; anything else (an array from a
+            // crafted form) is refused instead of reaching the parser
+            if ( !is_string( $data ) )
+            {
+                $GLOBALS['originalInput_' . $contentObjectAttributeID] = '';
+                $GLOBALS['isInputValid_' . $contentObjectAttributeID] = false;
+                $contentObjectAttribute->setValidationError( ezpI18n::tr( 'kernel/classes/datatypes', 'Invalid input.' ) );
+                return eZInputValidator::STATE_INVALID;
+            }
+
             // Set original input to a global variable
             $originalInput = 'originalInput_' . $contentObjectAttributeID;
             $GLOBALS[$originalInput] = $data;
@@ -73,8 +84,11 @@ class eZSimplifiedXMLInput extends eZXMLInputHandler
             $text = preg_replace('/\r/', '', $text);
             $text = preg_replace('/\t/', ' ', $text);
 
-            // first empty paragraph
-            $text = preg_replace('/^\n/', '<p></p>', $text );
+            // first empty paragraph, kept where empty paragraphs are allowed
+            // ([paragraph] AllowEmpty in content.ini); elsewhere it made the
+            // parser refuse the whole text as an empty <paragraph>
+            $schema = eZXMLSchema::instance();
+            $text = preg_replace( '/^\n/', $schema->Schema['paragraph']['childrenRequired'] ? '' : '<p></p>', $text );
 
             eZDebugSetting::writeDebug( 'kernel-datatype-ezxmltext', $text, 'eZSimplifiedXMLInput::validateInput text' );
 
@@ -137,8 +151,18 @@ class eZSimplifiedXMLInput extends eZXMLInputHandler
         }
         else
         {
+            // Stored XML that is empty or does not parse (loadXML( '' )
+            // throws, a broken document has no root) opens the editor with
+            // the text it still contains instead of a fatal error
             $dom = new DOMDocument( '1.0', 'utf-8' );
-            $success = $dom->loadXML( $this->XMLData );
+            $useInternalErrors = libxml_use_internal_errors( true );
+            $success = is_string( $this->XMLData ) && trim( $this->XMLData ) !== '' && $dom->loadXML( $this->XMLData );
+            libxml_clear_errors();
+            libxml_use_internal_errors( $useInternalErrors );
+            if ( !$success || !$dom->documentElement )
+            {
+                return is_string( $this->XMLData ) ? trim( strip_tags( $this->XMLData ) ) : '';
+            }
 
             $editOutput = new eZSimplifiedXMLEditOutput();
             $dom->formatOutput = true;

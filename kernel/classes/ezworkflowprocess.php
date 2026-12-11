@@ -2,6 +2,7 @@
 /**
  * File containing the eZWorkflowProcess class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -14,6 +15,7 @@
 
 */
 
+#[AllowDynamicProperties]
 class eZWorkflowProcess extends eZPersistentObject
 {
     /**
@@ -629,17 +631,37 @@ class eZWorkflowProcess extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-        if ( isset( $workflowParameters['cleanup_list'] ) && is_array( $workflowParameters['cleanup_list'] ) )
+        try
         {
-            $cleanupList = $workflowParameters['cleanup_list'];
-            foreach ( $cleanupList as $workflowEventID )
+            try
             {
-                $workflowEvent = eZWorkflowEvent::fetch( $workflowEventID );
-                $workflowType = $workflowEvent->eventType();
-                $workflowType->cleanup( $this, eZWorkflowEvent::fetch( $workflowEventID ) );
+                if ( isset( $workflowParameters['cleanup_list'] ) && is_array( $workflowParameters['cleanup_list'] ) )
+                {
+                    $cleanupList = $workflowParameters['cleanup_list'];
+                    foreach ( $cleanupList as $workflowEventID )
+                    {
+                        $workflowEvent = eZWorkflowEvent::fetch( $workflowEventID );
+                        $workflowType = $workflowEvent->eventType();
+                        $workflowType->cleanup( $this, eZWorkflowEvent::fetch( $workflowEventID ) );
+                    }
+                }
+                eZPersistentObject::removeObject( eZWorkflowProcess::definition(), array( 'id' => $this->attribute( 'id' ) ) );
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
         }
-        eZPersistentObject::removeObject( eZWorkflowProcess::definition(), array( 'id' => $this->attribute( 'id' ) ) );
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -649,7 +671,7 @@ class eZWorkflowProcess extends eZPersistentObject
      \note Transaction unsafe. If you call several transaction unsafe methods you must enclose
      the calls within a db transaction; thus within db->begin and db->commit.
     */
-    function cleanup()
+    static function cleanup()
     {
         $db = eZDB::instance();
         $db->query( "DELETE FROM ezworkflow_process" );

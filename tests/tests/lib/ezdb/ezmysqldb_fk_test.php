@@ -2,6 +2,7 @@
 /**
  * File containing the eZMySQLiDBFKTest class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -13,7 +14,7 @@
  */
 class eZMySQLiDBFKTest extends ezpDatabaseTestCase
 {
-    protected function setUp()
+    protected function setUp(): void
     {
         if ( !in_array( ezpTestRunner::dsn()->dbsyntax, array( 'mysql', 'mysqli' ) ) )
             self::markTestSkipped( "Not running MySQL nor MysQLi, skipping" );

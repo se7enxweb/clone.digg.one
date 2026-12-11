@@ -1,33 +1,13 @@
 <?php
 /**
+ * @description Purge expired cluster storage entries from the database backend
+ *
  * Cluster files purge cronjob
  *
- * @copyright Copyright (C) eZ Systems AS. All rights reserved.
- * @license For full copyright and license information view LICENSE file distributed with this source code.
- * @version //autogentag//
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
  * @package kernel
  */
 
-if ( !eZScriptClusterPurge::isRequired() )
-{
-    $cli->error( "Your current cluster handler does not require file purge" );
-    $script->shutdown( 1 );
-}
-
-$purgeHandler = new eZScriptClusterPurge();
-$purgeHandler->optScopes = array( 'classattridentifiers',
-                                  'classidentifiers',
-                                  'content',
-                                  'expirycache',
-                                  'statelimitations',
-                                  'template-block',
-                                  'user-info-cache',
-                                  'viewcache',
-                                  'wildcard-cache-index',
-                                  'image',
-                                  'media',
-                                  'binaryfile' );
-$purgeHandler->optExpiry = 30;
-$purgeHandler->run();
-
-?>
+// The code is in kernel/private/classes/cronjobs/clusterpurge.php (#207); this file is the entry point.
+return \Exponential\Cronjob\Kernel\Clusterpurge::main( __FILE__, get_defined_vars() );

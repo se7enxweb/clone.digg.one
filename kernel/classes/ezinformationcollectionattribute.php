@@ -2,6 +2,7 @@
 /**
  * File containing the eZInformationCollectionAttribute class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -173,6 +174,15 @@ class eZInformationCollectionAttribute extends eZPersistentObject
     function contentClassAttributeName()
     {
         $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentclass_attribute', [
+                [ '$match'   => [ 'id' => (int)$this->ContentClassAttributeID ] ],
+                [ '$project' => [ '_id' => 0, 'serialized_name_list' => 1 ] ],
+            ] );
+            $serialized = !empty( $rows ) ? $rows[0]['serialized_name_list'] : '';
+            return eZSerializedObjectNameList::nameFromSerializedString( $serialized );
+        }
         $nameArray = $db->arrayQuery( "SELECT serialized_name_list FROM ezcontentclass_attribute WHERE id='$this->ContentClassAttributeID'" );
 
         return eZSerializedObjectNameList::nameFromSerializedString( $nameArray[0]['serialized_name_list'] );

@@ -4,6 +4,7 @@
  *
  * Portions are modifications of patches by Andreas Böckler and Francis Nart
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -520,23 +521,124 @@ class eZSys
     }
 
     /**
-     * Returns the current cache directory.
+     * Returns the current cache directory: site.ini [FileSettings] CacheDir inside VarDir (or inside the tree
+     * CacheVarDir names, see relocatedVarDirectory()), or CacheDir itself when it is an absolute path.
      *
      * @return string
      */
     public static function cacheDirectory()
     {
         $ini = eZINI::instance();
-        $cacheDir = $ini->variable( 'FileSettings', 'CacheDir' );
+        return self::siteDirectory( $ini->variable( 'FileSettings', 'VarDir' ), $ini->variable( 'FileSettings', 'CacheDir' ),
+                                    self::fileSetting( $ini, 'CacheVarDir' ) );
+    }
 
-        if ( $cacheDir[0] == "/" )
+    /**
+     * Returns the cache directory of another siteaccess, from its own site.ini.append(.php) as
+     * eZINI::instance( 'site.ini.append', <its settings directory> ) reads it: its VarDir, CacheDir and CacheVarDir
+     * where it sets them, those of the current site.ini otherwise. It is derived as cacheDirectory() derives the
+     * current one, so code that clears a cache of another siteaccess clears the directory that siteaccess writes to
+     * (also below CacheVarDir).
+     *
+     * @param eZINI $siteINI
+     * @return string
+     */
+    public static function cacheDirectoryOf( eZINI $siteINI )
+    {
+        $ini = eZINI::instance();
+        $setting = function ( $name ) use ( $siteINI, $ini )
         {
-            return eZDir::path( array( $cacheDir ) );
-        }
-        else
+            return self::fileSetting( $siteINI->hasVariable( 'FileSettings', $name ) ? $siteINI : $ini, $name );
+        };
+        return self::siteDirectory( $setting( 'VarDir' ), $setting( 'CacheDir' ), $setting( 'CacheVarDir' ) );
+    }
+
+    /**
+     * VarDir, or VarDir with its first directory replaced by site.ini [FileSettings] $setting when that is set:
+     * with LogVarDir=var_log the logs of a site with VarDir=var/example go to var_log/example/log, with
+     * CacheVarDir=var_cache its cache to var_cache/example/cache. One setting moves the logs or caches of every site
+     * of a multi-site installation into a tree of their own, for instance on a memory file system.
+     *
+     * A VarDir that is an absolute path or starts with ".." is not relocated.
+     *
+     * @param string $setting 'LogVarDir' or 'CacheVarDir'
+     * @return string
+     */
+    public static function relocatedVarDirectory( $setting )
+    {
+        return self::relocateVarDirectory( self::varDirectory(), self::fileSetting( eZINI::instance(), $setting ) );
+    }
+
+    /**
+     * Returns the log directory of the site: site.ini [FileSettings] LogDir inside VarDir (or inside the tree
+     * LogVarDir names, see relocatedVarDirectory()), or LogDir itself when it is an absolute path, as CacheDir.
+     * An empty LogDir is "log".
+     *
+     * @return string
+     */
+    public static function logDirectory()
+    {
+        $ini = eZINI::instance();
+        $logDir = self::fileSetting( $ini, 'LogDir' );
+        return self::siteDirectory( $ini->variable( 'FileSettings', 'VarDir' ), $logDir !== '' ? $logDir : 'log',
+                                    self::fileSetting( $ini, 'LogVarDir' ) );
+    }
+
+    /**
+     * The one derivation behind cacheDirectory(), cacheDirectoryOf() and logDirectory(): $dir itself when it is an
+     * absolute path, else $dir inside $varDir, relocated into the tree $varRoot names when that is not empty.
+     *
+     * @param string $varDir VarDir
+     * @param string $dir CacheDir or LogDir
+     * @param string $varRoot CacheVarDir or LogVarDir, '' for none
+     * @return string
+     */
+    protected static function siteDirectory( $varDir, $dir, $varRoot )
+    {
+        $dir = (string)$dir;
+        // substr(), not $dir[0]: an empty setting raised a warning on PHP 8
+        if ( eZDir::isAbsolutePath( $dir ) )
         {
-            return eZDir::path( array( self::varDirectory(), $cacheDir ) );
+            return eZDir::path( array( $dir ) );
         }
+        return eZDir::path( array( self::relocateVarDirectory( $varDir, $varRoot ), $dir ) );
+    }
+
+    /**
+     * $varDir with its first directory replaced by $varRoot. $varDir itself when $varRoot is empty, or when $varDir
+     * is empty, an absolute path or starts with ".." (it has no directory of the installation to replace).
+     *
+     * @param string $varDir
+     * @param string $varRoot
+     * @return string
+     */
+    protected static function relocateVarDirectory( $varDir, $varRoot )
+    {
+        $varDir = eZDir::path( array( (string)$varDir ) );
+        $varRoot = rtrim( (string)$varRoot, '/' );
+        if ( $varRoot === '' || $varDir === '' || eZDir::isAbsolutePath( $varDir ) )
+        {
+            return $varDir;
+        }
+        $parts = explode( '/', $varDir );
+        if ( $parts[0] === '..' )
+        {
+            return $varDir;
+        }
+        $parts[0] = $varRoot;
+        return eZDir::path( $parts );
+    }
+
+    /**
+     * A [FileSettings] value of $ini as a trimmed string, '' when it is not set.
+     *
+     * @param eZINI $ini
+     * @param string $name
+     * @return string
+     */
+    protected static function fileSetting( eZINI $ini, $name )
+    {
+        return $ini->hasVariable( 'FileSettings', $name ) ? trim( (string)$ini->variable( 'FileSettings', $name ) ) : '';
     }
 
     /**
@@ -668,8 +770,12 @@ class eZSys
     /**
      * Returns the current hostname.
      *
-     * First tries to use X-Forward-Host before it goes on to use host in header, if none of them
+     * First tries to use X-Forwarded-Host before it goes on to use host in header, if none of them
      * exists fallback to use host part of site.ini\[SiteSettings]|SiteURL setting.
+     *
+     * X-Forwarded-Host is used only when the request comes from a trusted proxy
+     * (site.ini [HTTPHeaderSettings] TrustedProxies[]); from anyone else it is a
+     * header the visitor chose, see doc/eng-us/bc/6.0/trusted-proxies.md.
      *
      * @return string
     */
@@ -679,8 +785,7 @@ class eZSys
         $forwardedHostsString = self::serverVariable( 'HTTP_X_FORWARDED_HOST', true );
         if ( $forwardedHostsString )
         {
-            $forwardedHosts = explode( ',', $forwardedHostsString );
-            $hostName = trim( $forwardedHosts[0] );
+            $hostName = eZTrustedProxy::forwardedValue( $forwardedHostsString, self::trustedProxyHops() );
         }
 
         if ( !$hostName && self::serverVariable( 'HTTP_HOST', true ) )
@@ -703,6 +808,13 @@ class eZSys
      * Use [HTTPHeaderSettings].ClientIpByCustomHTTPHeader in site.ini if you want
      * to use a custom http header such as X-Forwarded-For
      *
+     * The header is read only when REMOTE_ADDR is a trusted proxy
+     * ([HTTPHeaderSettings] TrustedProxies[]), and then from the right: trusted
+     * proxies are skipped and the first address that is not one is the client.
+     * The left-most entries are whatever the client sent and are never used.
+     * In every other case the answer is REMOTE_ADDR.
+     * See doc/eng-us/bc/6.0/trusted-proxies.md.
+     *
      * Note: X-Forwarded-For is transformed by PHP
      *       into $_SERVER['HTTP_X_FORWARDED_FOR]
      *
@@ -713,6 +825,7 @@ class eZSys
      */
     public static function clientIP()
     {
+        $remoteAddr = self::serverVariable( 'REMOTE_ADDR', true );
         $customHTTPHeader = eZINI::instance()->variable( 'HTTPHeaderSettings', 'ClientIpByCustomHTTPHeader' );
         if( $customHTTPHeader && $customHTTPHeader != 'false' )
         {
@@ -722,18 +835,56 @@ class eZSys
 
             if ( $forwardedClientsString )
             {
-                // $forwardedClientsString (usually) contains a comma+space separated list of IPs
-                // where the left-most being the farthest downstream client. All the others are proxy servers.
-                // As X-Forwarded-For is not a standard header yet, we prefer to use a simple comma as the explode delimiter
-                $forwardedClients = explode( ',', $forwardedClientsString );
-                if( !empty( $forwardedClients ) )
-                {
-                    return trim( $forwardedClients[0] );
-                }
+                return eZTrustedProxy::clientAddress( $remoteAddr, $forwardedClientsString, self::trustedProxies() );
             }
         }
 
-        return self::serverVariable( 'REMOTE_ADDR', true );
+        return $remoteAddr;
+    }
+
+    /**
+     * The trusted proxies: site.ini [HTTPHeaderSettings] TrustedProxies[],
+     * addresses and address/prefix ranges, IPv4 and IPv6. Invalid entries are
+     * left out. When the setting does not exist at all, the loopback addresses
+     * (eZTrustedProxy::defaultList()).
+     *
+     * @return array
+     */
+    public static function trustedProxies()
+    {
+        $ini = eZINI::instance();
+        if ( !$ini->hasVariable( 'HTTPHeaderSettings', 'TrustedProxies' ) )
+            return eZTrustedProxy::defaultList();
+        return eZTrustedProxy::normaliseList( $ini->variable( 'HTTPHeaderSettings', 'TrustedProxies' ) );
+    }
+
+    /**
+     * Whether the peer of this request (REMOTE_ADDR) is a trusted proxy, so
+     * that its forwarded headers can be believed.
+     *
+     * @return bool
+     */
+    public static function isFromTrustedProxy()
+    {
+        return self::trustedProxyHops() > 0;
+    }
+
+    /**
+     * 0 when REMOTE_ADDR is not a trusted proxy, otherwise how many trusted
+     * proxies the request passed (see eZTrustedProxy::trustedHops()).
+     *
+     * @return int
+     */
+    private static function trustedProxyHops()
+    {
+        $remoteAddr = self::serverVariable( 'REMOTE_ADDR', true );
+        if ( $remoteAddr === null || $remoteAddr === '' )
+            return 0;
+        return eZTrustedProxy::trustedHops(
+            $remoteAddr,
+            self::serverVariable( 'HTTP_X_FORWARDED_FOR', true ),
+            self::trustedProxies()
+        );
     }
 
     /**
@@ -743,6 +894,27 @@ class eZSys
      */
     public static function isSSLNow()
     {
+        // The SAPI says so directly.
+        //
+        // Everything below infers TLS from the port number or from proxy
+        // headers, which cannot recognise TLS served on any port other than
+        // the configured SSLPort. A server listening on, say, 8080 with a
+        // certificate is then treated as plain HTTP, and every absolute URL
+        // built from here comes out as http:// -- including the redirect
+        // after a login or a publish. The browser follows that into a TLS
+        // listener with a plain request and the connection is reset, which
+        // presents as a certificate failure rather than as a wrong URL.
+        //
+        // HTTPS is the CGI variable for exactly this question and Apache,
+        // nginx and FPM all set it, so checking it first changes nothing for
+        // them and makes the answer right everywhere else.
+        if ( isset( $_SERVER['HTTPS'] )
+             && $_SERVER['HTTPS'] !== ''
+             && strtolower( $_SERVER['HTTPS'] ) !== 'off' )
+        {
+            return true;
+        }
+
         $ini = eZINI::instance();
         $sslPort = $ini->variable( 'SiteSettings', 'SSLPort' );
         if ( !$sslPort )
@@ -750,22 +922,37 @@ class eZSys
         // $nowSSl is true if current access mode is HTTPS.
         $nowSSL = ( self::serverPort() == $sslPort );
 
-        if ( !$nowSSL )
+        // Check if this request might be driven through a ssl proxy.
+        //
+        // Only a trusted proxy ([HTTPHeaderSettings] TrustedProxies[]) is
+        // asked. These are request headers, and from anyone else they say
+        // whatever the visitor wants: a plain HTTP request carrying
+        // X-Forwarded-Proto: https made the kernel believe it was secure.
+        if ( !$nowSSL
+             && ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] )
+                  || isset( $_SERVER['HTTP_X_FORWARDED_PORT'] )
+                  || isset( $_SERVER['HTTP_X_FORWARDED_SERVER'] ) ) )
         {
-            // Check if this request might be driven through a ssl proxy
-            if ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) )
+            $hops = self::trustedProxyHops();
+            if ( $hops > 0 )
             {
-                $nowSSL = ( $_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https' );
-            }
-            else if ( isset( $_SERVER['HTTP_X_FORWARDED_PORT'] ) )
-            {
-                $sslPort = $ini->variable( 'SiteSettings', 'SSLPort' );
-                $nowSSL = ( $_SERVER['HTTP_X_FORWARDED_PORT'] == $sslPort );
-            }
-            else if ( isset( $_SERVER['HTTP_X_FORWARDED_SERVER'] ) )
-            {
-                $sslProxyServerName = $ini->variable( 'SiteSettings', 'SSLProxyServerName' );
-                $nowSSL = ( $sslProxyServerName == $_SERVER['HTTP_X_FORWARDED_SERVER'] );
+                if ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) )
+                {
+                    $proto = eZTrustedProxy::forwardedValue( (string)$_SERVER['HTTP_X_FORWARDED_PROTO'], $hops );
+                    $nowSSL = ( $proto !== null && strtolower( $proto ) === 'https' );
+                }
+                else if ( isset( $_SERVER['HTTP_X_FORWARDED_PORT'] ) )
+                {
+                    $sslPort = $ini->variable( 'SiteSettings', 'SSLPort' );
+                    $forwardedPort = eZTrustedProxy::forwardedValue( (string)$_SERVER['HTTP_X_FORWARDED_PORT'], $hops );
+                    $nowSSL = ( $forwardedPort !== null && $forwardedPort == $sslPort );
+                }
+                else if ( isset( $_SERVER['HTTP_X_FORWARDED_SERVER'] ) )
+                {
+                    $sslProxyServerName = $ini->variable( 'SiteSettings', 'SSLProxyServerName' );
+                    $forwardedServer = eZTrustedProxy::forwardedValue( (string)$_SERVER['HTTP_X_FORWARDED_SERVER'], $hops );
+                    $nowSSL = ( $forwardedServer !== null && $sslProxyServerName == $forwardedServer );
+                }
             }
         }
         return $nowSSL;
@@ -798,13 +985,40 @@ class eZSys
             if ( self::isSSLNow() )
             {
                 // https case
+                //
+                // A port the request actually arrived on is kept. Only when the
+                // request carries none is SSLPort consulted.
+                //
+                // This used to discard the real port unconditionally and
+                // substitute the configured one, so an installation reachable
+                // on more than one port could only ever be right about one of
+                // them. Serving the same site through a front-end web server on
+                // 443 and directly on 8080, every absolute URL built while
+                // browsing 8080 -- a canonical link, an Open Graph url, the
+                // redirect a language switch performs -- pointed at 443, and
+                // switching language moved the visitor to the other deployment.
+                //
+                // SSLPort remains the answer when the request does not say,
+                // which is the case this was written for and is unchanged.
+                $requestPort = '';
+                if ( preg_match( '/:(\d+)$/', $host, $matches ) )
+                    $requestPort = $matches[1];
+
                 $host = preg_replace( '/:\d+$/', '', $host );
 
-                $ini = eZINI::instance();
-                $sslPort = $ini->variable( 'SiteSettings', 'SSLPort' );
+                if ( $requestPort !== '' )
+                {
+                    $portString = ( (int)$requestPort == eZSSLZone::DEFAULT_SSL_PORT )
+                                ? '' : ":$requestPort";
+                }
+                else
+                {
+                    $ini = eZINI::instance();
+                    $sslPort = $ini->variable( 'SiteSettings', 'SSLPort' );
+                    $portString = ( $sslPort == eZSSLZone::DEFAULT_SSL_PORT ) ? '' : ":$sslPort";
+                }
 
-                $sslPortString = ( $sslPort == eZSSLZone::DEFAULT_SSL_PORT ) ? '' : ":$sslPort";
-                $url = "https://" . $host  . $sslPortString;
+                $url = "https://" . $host  . $portString;
             }
             else
             {
@@ -1283,7 +1497,7 @@ class eZSys
      *
      * @param eZSys $instance
      */
-    public static function setInstance( eZSys $instance = null )
+    public static function setInstance( ?eZSys $instance = null )
     {
         self::$instance = $instance;
     }

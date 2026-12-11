@@ -2,6 +2,7 @@
 /**
  * File containing the eZImageManager class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -192,7 +193,7 @@ class eZImageManager
     function hasAlias( $aliasName )
     {
         $aliasList = $this->aliasList();
-        return array_key_exists( $aliasName, $aliasList );
+        return array_key_exists( $aliasName ?? '', $aliasList );
     }
 
     /*!
@@ -201,7 +202,7 @@ class eZImageManager
     function alias( $aliasName )
     {
         $aliasList = $this->aliasList();
-        if ( !array_key_exists( $aliasName, $aliasList ) )
+        if ( !array_key_exists( $aliasName ?? '', $aliasList ) )
             return false;
         return $aliasList[$aliasName];
     }
@@ -830,25 +831,50 @@ class eZImageManager
         if ( !$referenceAlias )
             $referenceAlias = 'original';
 
+        $context = '';
+        if ( isset( $parameters['contentobject_id'] ) )
+        {
+            $context = 'ContentObjectID: ' . $parameters['contentobject_id'];
+            if ( isset( $parameters['attribute_id'] ) )
+                $context .= ', AttributeID: ' . $parameters['attribute_id'];
+            $context .= '. ';
+        }
+
+        // Staging (expImageAliasStager): an alias file fetched from the source installation is recorded as one
+        // made here; neither the original nor the reference alias needs to be here for it
+        $adoptedPath = class_exists( 'expImageAliasStager' ) ? expImageAliasStager::adoptedFile( $aliasName ) : null;
+        if ( $adoptedPath !== null )
+        {
+            $alternativeText = isset( $existingAliasList['original']['alternative_text'] ) ? $existingAliasList['original']['alternative_text'] : '';
+            $existingAliasList[$aliasName] = $this->madeAliasData( eZMimeType::findByURL( $adoptedPath ), $aliasName, $alternativeText,
+                                                                   $currentAliasInfo['alias_key'] );
+            ezpEvent::getInstance()->notify( 'image/alias', array( $adoptedPath, $aliasName ) );
+            return true;
+        }
+
         // generate the reference alias if it hasn't been generated yet
         $hasReference = false;
         if ( array_key_exists( $referenceAlias, $existingAliasList ) )
         {
             $fileHandler = eZClusterFileHandler::instance();
-            if ( $fileHandler->fileExists( $existingAliasList[$referenceAlias]['url'] ) )
+            $referenceUrl = isset( $existingAliasList[$referenceAlias]['url'] ) ? $existingAliasList[$referenceAlias]['url'] : '<no url>';
+            $existingAliases = implode( ', ', array_keys( $existingAliasList ) );
+            if ( $fileHandler->fileExists( $referenceUrl ) )
             {
                 $hasReference = true;
             }
             else
             {
-                eZDebug::writeError( "The reference alias $referenceAlias file {$existingAliasList[$referenceAlias]['url']} does not exist", __METHOD__ );
+                eZDebug::writeNotice( $context . "The reference alias '$referenceAlias' (for alias '$aliasName') file '$referenceUrl' does not exist. Existing aliases: [$existingAliases]. URI: " . $_SERVER['REQUEST_URI'], __METHOD__ );
             }
         }
         if ( !$hasReference )
         {
             if ( $referenceAlias == 'original' )
             {
-                eZDebug::writeError( "Original alias does not exist, cannot create other aliases without it" );
+                $existingAliases = isset( $existingAliasList ) ? implode( ', ', array_keys( $existingAliasList ) ) : '<none>';
+                $originalUrl = isset( $existingAliasList['original']['url'] ) ? $existingAliasList['original']['url'] : '<no url>';
+                eZDebug::writeNotice( $context . "Original alias does not exist, cannot create other aliases without it. Target alias: '$aliasName'. Existing aliases: [$existingAliases]. Original url: '$originalUrl'. URI: " . $_SERVER['REQUEST_URI'], __METHOD__ );
                 return false;
             }
             if ( !$this->createImageAlias( $referenceAlias, $existingAliasList, $parameters ) )
@@ -866,6 +892,15 @@ class eZImageManager
 
         $sourceMimeData = eZMimeType::findByFileContents( $aliasFilePath );
 
+        // An SVG is never handed to GD or ImageMagick: its aliases are the
+        // original file (eZImageAliasHandler::imageAlias())
+        if ( ( isset( $sourceMimeData['name'] ) && $sourceMimeData['name'] === 'image/svg+xml' ) ||
+             ( isset( $aliasInfo['mime_type'] ) && $aliasInfo['mime_type'] === 'image/svg+xml' ) )
+        {
+            eZDebug::writeNotice( "The image $aliasFilePath is an SVG image, alias '$aliasName' is not generated", __METHOD__ );
+            return false;
+        }
+
         /**
          * at first, destinationMimeData (mimedata for the alias we're
          * generating) is the same as sourceMimeData. It will evolve as
@@ -879,133 +914,429 @@ class eZImageManager
         }
 
         /**
-         * Concurrency protection
-         * startCacheGeneration will return true if the file is not
-         * already being generated by another process. If it is, it will
-         * return the maximum time before the generating process enters
-         * generation timeout
+         * Concurrency protection: one lock per alias file (expImageAliasLock), so the aliases of one
+         * image are made in parallel and two requests for one alias make it once. The wait for another
+         * process is bounded by [ImageConverterSettings] LockTimeout (content/image: [AliasSettings]
+         * MaxWait); when it runs out no alias is made by this call.
          */
-        while ( true )
+        $planParameters = $parameters;
+        if ( isset( $parameters['focal'] ) && is_file( $aliasFilePath ) )
         {
-            $convertHandler = eZClusterFileHandler::instance( $sourceMimeData['url'] );
-            $startGeneration = $convertHandler->startCacheGeneration();
-            if ( $startGeneration === true )
+            $sourceSize = @getimagesize( $aliasFilePath );
+            if ( $sourceSize )
+                $planParameters['source_size'] = array( $sourceSize[0], $sourceSize[1] );
+        }
+        $plan = $this->aliasTargetPlan( $aliasName, $aliasFilePath, $planParameters );
+        $lockPath = $plan ? $plan['mime']['url'] : $destinationMimeData['dirpath'] . '/' . $destinationMimeData['basename'] . '_' . $aliasName;
+        $lock = new expImageAliasLock( $lockPath );
+        if ( !$lock->acquire() )
+        {
+            eZDebug::writeWarning( "Another process is making the alias '$aliasName' of $aliasFilePath and did not finish within " .
+                                   expImageAliasLock::waitLimit() . " seconds, the alias is not made now", __METHOD__ );
+            return false;
+        }
+
+        $destinationMimeData['is_valid'] = false;
+        $reused = false;
+        // Another process held the lock: it has made this alias meanwhile, the file is used as it is
+        if ( $lock->waited() && $plan && eZClusterFileHandler::instance()->fileExists( $plan['mime']['url'] ) )
+        {
+            if ( is_file( $aliasFilePath ) )
             {
-                $destinationMimeData['is_valid'] = false;
-                if ( $this->convert( $sourceMimeData, $destinationMimeData, $aliasName, $parameters ) )
+                $analyzedSource = eZMimeType::findByFileContents( $aliasFilePath );
+                $this->analyzeImage( $analyzedSource );
+                if ( isset( $analyzedSource['info'] ) )
                 {
-                    /**
-                     * At this point, we consider that the image exists and destinationMimeData
-                     * has been filled with the proper information
-                     *
-                     * If we were locked during alias generation, we need to recreate
-                     * this structure so that the image can actually be used, but ONLY
-                     * if it was the same alias... sounds like a HUGE mess.
-                     *
-                     * Can we reload the alias list somehow ?
-                     */
-                    $currentAliasData = array( 'url' => $destinationMimeData['url'],
-                                               'dirpath' => $destinationMimeData['dirpath'],
-                                               'filename' => $destinationMimeData['filename'],
-                                               'suffix' => $destinationMimeData['suffix'],
-                                               'basename' => $destinationMimeData['basename'],
-                                               'alternative_text' => $aliasInfo['alternative_text'],
-                                               'name' => $aliasName,
-                                               'sub_type' => false,
-                                               'timestamp' => time(),
-                                               'alias_key' => $aliasKey,
-                                               'mime_type' => $destinationMimeData['name'],
-                                               'override_mime_type' => false,
-                                               'info' => false,
-                                               'width' => false,
-                                               'height' => false,
-                                               'is_valid' => true,
-                                               'is_new' => true );
-
-                    if ( isset( $destinationMimeData['override_mime_type'] ) )
-                        $currentAliasData['override_mime_type'] = $destinationMimeData['override_mime_type'];
-                    if ( isset( $destinationMimeData['info'] ) )
-                        $currentAliasData['info'] = $destinationMimeData['info'];
-                    $currentAliasData['full_path'] = $currentAliasData['url'];
-
-                    if ( function_exists( 'getimagesize' ) )
-                    {
-                        /**
-                         * we may want to fetch a unique name here, since we won't use
-                         * the data for anything else
-                         */
-                        $fileHandler = eZClusterFileHandler::instance( $destinationMimeData['url'] );
-                        if ( $tempPath = $fileHandler->fetchUnique() )
-                        {
-                            $info = getimagesize( $tempPath );
-                            if ( $info )
-                            {
-                                list( $currentAliasData['width'], $currentAliasData['height'] ) = $info;
-                            }
-                            else
-                            {
-                                eZDebug::writeError("The size of the generated image {$destinationMimeData['url']} could not be read by getimagesize()", __METHOD__ );
-                            }
-                            $fileHandler->fileDeleteLocal( $tempPath );
-                        }
-                        else
-                        {
-                            eZDebug::writeError( "The destination image {$destinationMimeData['url']} does not exist, cannot figure out image size", __METHOD__ );
-                        }
-                    }
-                    else
-                    {
-                        eZDebug::writeError( "Unknown function 'getimagesize', cannot get image size", __METHOD__ );
-                    }
-                    $existingAliasList[$aliasName] = $currentAliasData;
-
-                    $convertHandler->endCacheGeneration( false );
-
-                    // Notify about image alias generation. Parameters are alias
-                    // url and alias name.
-                    ezpEvent::getInstance()->notify( 'image/alias', array( $currentAliasData['url'],
-                                                                           $currentAliasData['name'] ) );
-
-                    return true;
-                }
-                // conversion failed, we abort generation
-                else
-                {
-                    $sourceFile = $sourceMimeData['url'];
-                    $destinationDir = $destinationMimeData['dirpath'];
-                    eZDebug::writeError( "Failed converting $sourceFile to alias '$aliasName' in directory '$destinationDir'", __METHOD__ );
-                    $convertHandler->abortCacheGeneration();
-                    return false;
+                    $planParameters['source_info'] = $analyzedSource['info'];
+                    $plan = $this->aliasTargetPlan( $aliasName, $aliasFilePath, $planParameters );
                 }
             }
-            // we were not granted file generation (someone else is doing it)
-            // we wait for max. $remainingGenerationTime and check if the
-            // file has been generated in between
-            // Actually, we have no clue if the generated file was the one we were
-            // looking for, and it doesn't seem possible to RELOAD the alias list.
-            // We don't even know what attribute we're using... CRAP
+            if ( $plan )
+            {
+                $destinationMimeData = $plan['mime'];
+                $reused = true;
+            }
+        }
+        /**
+         * Throttling: a conversion runs only in one of the [AliasSettings] MaxParallel slots of this server
+         * (expImageAliasThrottle, on-demand mode), waited for as long as the lock above. None in time: no alias
+         * is made by this call (a request answers the placeholder and queues the work).
+         */
+        $slot = !$reused && class_exists( 'expImageAliasThrottle' );
+        if ( $slot && !expImageAliasThrottle::acquire() )
+        {
+            eZDebug::writeWarning( "No image conversion slot came free in time for the alias '$aliasName' of $aliasFilePath, the alias is not made now", __METHOD__ );
+            $lock->release();
+            return false;
+        }
+        try
+        {
+            $converted = $reused || $this->convert( $sourceMimeData, $destinationMimeData, $aliasName, $parameters );
+        }
+        finally
+        {
+            if ( $slot )
+                expImageAliasThrottle::release();
+        }
+        if ( $converted )
+        {
+            /**
+             * At this point, we consider that the image exists and destinationMimeData
+             * has been filled with the proper information
+             */
+            $currentAliasData = $this->madeAliasData( $destinationMimeData, $aliasName, $aliasInfo['alternative_text'], $aliasKey );
+            $existingAliasList[$aliasName] = $currentAliasData;
+
+            $lock->release();
+
+            // Notify about image alias generation. Parameters are alias
+            // url and alias name. A file another process made was announced by that process.
+            if ( !$reused )
+            {
+                ezpEvent::getInstance()->notify( 'image/alias', array( $currentAliasData['url'],
+                                                                       $currentAliasData['name'] ) );
+            }
+
+            return true;
+        }
+
+        // conversion failed, we abort generation
+        $sourceFile = $sourceMimeData['url'];
+        $destinationDir = $destinationMimeData['dirpath'];
+        eZDebug::writeError( "Failed converting $sourceFile to alias '$aliasName' in directory '$destinationDir'", __METHOD__ );
+        $lock->release();
+        return false;
+    }
+
+    /**
+     * The alias list entry of an alias file that exists now (converted by createImageAlias(), or fetched from a
+     * source installation by expImageAliasStager): its name, MIME type and the size read from the file.
+     *
+     * @param array $destinationMimeData the MIME data of the alias file (url, dirpath, filename, suffix, basename,
+     *                                   name, optional override_mime_type and info)
+     * @param string $aliasName
+     * @param string $alternativeText
+     * @param int|string $aliasKey
+     * @return array
+     */
+    protected function madeAliasData( $destinationMimeData, $aliasName, $alternativeText, $aliasKey )
+    {
+        $currentAliasData = array( 'url' => $destinationMimeData['url'],
+                                   'dirpath' => $destinationMimeData['dirpath'],
+                                   'filename' => $destinationMimeData['filename'],
+                                   'suffix' => $destinationMimeData['suffix'],
+                                   'basename' => $destinationMimeData['basename'],
+                                   'alternative_text' => $alternativeText,
+                                   'name' => $aliasName,
+                                   'sub_type' => false,
+                                   'timestamp' => time(),
+                                   'alias_key' => $aliasKey,
+                                   'mime_type' => $destinationMimeData['name'],
+                                   'override_mime_type' => false,
+                                   'info' => false,
+                                   'width' => false,
+                                   'height' => false,
+                                   'is_valid' => true,
+                                   'is_new' => true );
+
+        if ( isset( $destinationMimeData['override_mime_type'] ) )
+            $currentAliasData['override_mime_type'] = $destinationMimeData['override_mime_type'];
+        if ( isset( $destinationMimeData['info'] ) )
+            $currentAliasData['info'] = $destinationMimeData['info'];
+        $currentAliasData['full_path'] = $currentAliasData['url'];
+
+        if ( function_exists( 'getimagesize' ) )
+        {
+            /**
+             * we may want to fetch a unique name here, since we won't use
+             * the data for anything else
+             */
+            $fileHandler = eZClusterFileHandler::instance( $destinationMimeData['url'] );
+            if ( $tempPath = $fileHandler->fetchUnique() )
+            {
+                $info = getimagesize( $tempPath );
+                if ( $info )
+                {
+                    list( $currentAliasData['width'], $currentAliasData['height'] ) = $info;
+                }
+                else
+                {
+                    eZDebug::writeError("The size of the generated image {$destinationMimeData['url']} could not be read by getimagesize()", __METHOD__ );
+                }
+                $fileHandler->fileDeleteLocal( $tempPath );
+            }
             else
             {
-                eZDebug::writeDebug( "An alias is already being generated for this image, let's wait", __METHOD__ );
-                while ( true )
+                eZDebug::writeError( "The destination image {$destinationMimeData['url']} does not exist, cannot figure out image size", __METHOD__ );
+            }
+        }
+        else
+        {
+            eZDebug::writeError( "Unknown function 'getimagesize', cannot get image size", __METHOD__ );
+        }
+        return $currentAliasData;
+    }
+
+    /**
+     * The filters of the alias $aliasName with the image's crop rectangle cut out first (an alias made from
+     * the original) and its crop filters centered on the focal point, see expImageFocalPoint.
+     *
+     * @param string $aliasName
+     * @param array $filters the alias's filters
+     * @param array $sourceMimeData the image the alias is made from
+     * @param array $focalData focal => array|null, crop => array|null, width/height => size of the original
+     * @return array
+     */
+    protected function focalFilters( $aliasName, array $filters, $sourceMimeData, array $focalData )
+    {
+        $focal = isset( $focalData['focal'] ) ? expImageFocalPoint::normalizePoint( $focalData['focal']['x'] ?? null, $focalData['focal']['y'] ?? null ) : null;
+        $crop = isset( $focalData['crop'] ) ? expImageFocalPoint::normalizeCrop( $focalData['crop'] ) : null;
+        if ( $focal === null && $crop === null )
+            return $filters;
+        $size = isset( $sourceMimeData['url'] ) && is_file( $sourceMimeData['url'] ) ? @getimagesize( $sourceMimeData['url'] ) : false;
+        return $this->focalFiltersForSize( $aliasName, $filters, $size, $focal, $crop, $focalData );
+    }
+
+    /**
+     * focalFilters() for a source image of a known size ($size: width, height), without reading the file; the
+     * computed aliases of on-demand mode (aliasTargetPlan()) use it with the size they computed.
+     *
+     * @param string $aliasName
+     * @param array $filters
+     * @param array|false $size array( width, height ) of the image the alias is made from
+     * @param array|null $focal normalized focal point
+     * @param array|null $crop normalized crop rectangle
+     * @param array $focalData as focalFilters()
+     * @return array
+     */
+    protected function focalFiltersForSize( $aliasName, array $filters, $size, $focal, $crop, array $focalData )
+    {
+        if ( $focal === null && $crop === null )
+            return $filters;
+        if ( !$size || $size[0] <= 0 || $size[1] <= 0 )
+            return $filters;
+
+        $aliasList = $this->aliasList();
+        if ( !expImageFocalPoint::referenceChain( $aliasList, $aliasName ) )
+        {
+            $plan = expImageFocalPoint::plan( $filters, $size[0], $size[1], $focal, $crop );
+            return $plan['filters'];
+        }
+        // Made from another alias: that one is cut already, the focal point is followed through its filters
+        $sourceFocal = expImageFocalPoint::focalInSource( $aliasList, $aliasName, $focal, $crop,
+                                                          isset( $focalData['width'] ) ? (int)$focalData['width'] : 0,
+                                                          isset( $focalData['height'] ) ? (int)$focalData['height'] : 0 );
+        if ( !is_array( $sourceFocal ) )
+            return $filters;
+        $plan = expImageFocalPoint::plan( $filters, $size[0], $size[1], $sourceFocal, null );
+        return $plan['filters'];
+    }
+
+    /**
+     * The file createImageAlias() makes for $aliasName from the image $sourceUrl, without converting anything: the
+     * same choices as convert() (alias MIME type, conversion rules, supported formats, handlers, filters), so the
+     * file name, MIME type and the filters it runs are exactly those of a conversion. Nothing is read from the image
+     * (no analyzer): pass its information as source_info and its size as source_size when they matter (focal point
+     * and crop rectangle, MIME type settings that match on the information).
+     *
+     * @param string $aliasName
+     * @param string $sourceUrl the file the alias is made from (the original, or the alias it refers to)
+     * @param array $parameters basename, focal (as createImageAlias()), source_info (analyzer information of the
+     *                          source), source_size (array( width, height ) of the source)
+     * @return array|false mime => the MIME structure of the alias file (name, url, dirpath, filename, suffix,
+     *                     basename, info), filters => the filters the conversion runs, in order, steps => one entry
+     *                     per conversion step (handler => the image handler, filters => the filters it runs);
+     *                     false when no alias can be made (an SVG, a format no handler converts)
+     * @since 6.0.15
+     */
+    public function aliasTargetPlan( $aliasName, $sourceUrl, array $parameters = array() )
+    {
+        $aliasList = $this->aliasList();
+        if ( !isset( $aliasList[$aliasName] ) )
+            return false;
+        // As createImageAlias(): the alias starts as a copy of the source with the image's basename
+        $sourceMimeData = eZMimeType::findByFileContents( $sourceUrl );
+        if ( isset( $sourceMimeData['name'] ) && $sourceMimeData['name'] === 'image/svg+xml' )
+            return false;
+        if ( isset( $parameters['source_info'] ) && is_array( $parameters['source_info'] ) )
+            $sourceMimeData['info'] = $parameters['source_info'];
+        $destinationMimeData = $sourceMimeData;
+        if ( isset( $parameters['basename'] ) )
+        {
+            $sourceMimeData['basename'] = $parameters['basename'];
+            eZMimeType::changeBasename( $destinationMimeData, $parameters['basename'] );
+        }
+        $destinationMimeData['is_valid'] = false;
+        return $this->conversionPlan( $sourceMimeData, $destinationMimeData, $aliasName, $parameters );
+    }
+
+    /**
+     * What convert() would do with these arguments, without doing it: the steps of convert() up to the handlers'
+     * work, with the same decisions. See aliasTargetPlan().
+     *
+     * @param array $sourceMimeData
+     * @param array $destinationMimeData
+     * @param string|false $aliasName
+     * @param array $parameters
+     * @return array|false
+     */
+    protected function conversionPlan( $sourceMimeData, $destinationMimeData, $aliasName, array $parameters )
+    {
+        if ( isset( $sourceMimeData['name'] ) && $sourceMimeData['name'] === 'image/svg+xml' )
+            return false;
+        $currentMimeData = $sourceMimeData;
+        $handlers = $this->ImageHandlers;
+        $supportedMIMEMap = $this->SupportedMIMEMap;
+
+        $filters = array();
+        $alias = false;
+        if ( $aliasName )
+        {
+            $aliasList = $this->aliasList();
+            if ( isset( $aliasList[$aliasName] ) )
+            {
+                $alias = $aliasList[$aliasName];
+                $filters = $alias['filters'];
+                if ( $alias['mime_type'] )
                 {
-                    $startGeneration = $convertHandler->startCacheGeneration();
-                    // generation lock granted: we can start again by breaking to
-                    // the beggining of the while loop
-                    if ( $startGeneration === true )
-                    {
-                        eZDebug::writeDebug( "Got granted generation permission, restarting !", __METHOD__ );
-                        $convertHandler->abortCacheGeneration();
-                        continue 2;
-                    }
-                    else
-                    {
-                        sleep( 1 );
-                    }
+                    eZMimeType::changeMIMEType( $destinationMimeData, $alias['mime_type'] );
                 }
             }
         }
-        return false;
+        $aliasMimeType = is_array( $alias ) && !empty( $alias['mime_type'] ) ? $alias['mime_type'] : false;
+
+        if ( isset( $parameters['filters'] ) )
+        {
+            $filters = array_merge( $filters, $parameters['filters'] );
+        }
+        if ( $alias && $aliasName !== 'original' && isset( $parameters['focal'] ) && is_array( $parameters['focal'] ) )
+        {
+            $focalData = $parameters['focal'];
+            $focal = isset( $focalData['focal'] ) ? expImageFocalPoint::normalizePoint( $focalData['focal']['x'] ?? null, $focalData['focal']['y'] ?? null ) : null;
+            $crop = isset( $focalData['crop'] ) ? expImageFocalPoint::normalizeCrop( $focalData['crop'] ) : null;
+            $size = isset( $parameters['source_size'] ) && is_array( $parameters['source_size'] ) ? array_values( $parameters['source_size'] ) : false;
+            $filters = $this->focalFiltersForSize( $aliasName, $filters, $size, $focal, $crop, $focalData );
+        }
+
+        $wantedFilters = $filters;
+        $mimeTypeFilters = $this->mimeTypeFilters( $sourceMimeData );
+        if ( is_array( $mimeTypeFilters ) )
+            $wantedFilters = array_merge( $wantedFilters, $mimeTypeFilters );
+        $filters = array();
+        foreach ( $wantedFilters as $wantedFilter )
+        {
+            if ( $this->isFilterSupported( $wantedFilter['name'] ) )
+                $filters[] = $wantedFilter;
+        }
+        if ( !$destinationMimeData['is_valid'] )
+        {
+            $destinationDirPath = $destinationMimeData['dirpath'];
+            $destinationBasename = $destinationMimeData['basename'];
+            if ( isset( $supportedMIMEMap[$sourceMimeData['name']] ) )
+            {
+                $destinationMimeData = $sourceMimeData;
+                if ( $aliasMimeType )
+                {
+                    eZMimeType::changeMIMEType( $destinationMimeData, $aliasMimeType );
+                }
+                eZMimeType::changeFileData( $destinationMimeData, $destinationDirPath, $destinationBasename );
+            }
+            else
+            {
+                // As convert(): every handler is asked (its break leaves only the inner loop), the last
+                // usable answer wins
+                $hasDestination = false;
+                foreach ( $handlers as $handler )
+                {
+                    $outputMimeData = $handler->outputMIMEType( $this, $sourceMimeData, false, $this->SupportedFormats, $aliasName );
+                    if ( $outputMimeData and isset( $supportedMIMEMap[$outputMimeData['name']] ) )
+                    {
+                        $destinationMimeData = $outputMimeData;
+                        eZMimeType::changeFileData( $destinationMimeData, $destinationDirPath, $destinationBasename );
+                        $hasDestination = true;
+                    }
+                }
+                if ( !$hasDestination )
+                    return false;
+            }
+        }
+
+        $wantedFilters = $filters;
+        $filters = array();
+        foreach ( $wantedFilters as $wantedFilter )
+        {
+            if ( $this->isFilterAllowed( $wantedFilter['name'], $destinationMimeData ) )
+                $filters[] = $wantedFilter;
+        }
+        $plannedFilters = $filters;
+        $steps = array();
+
+        if ( $currentMimeData['name'] != $destinationMimeData['name'] or count( $filters ) > 0 )
+        {
+            while ( $currentMimeData['name'] != $destinationMimeData['name'] or count( $filters ) > 0 )
+            {
+                // convert() would loop for ever here; a plan gives up
+                if ( count( $steps ) > 32 )
+                    return false;
+                $nextMimeData = false;
+                $nextHandler = false;
+                $handlerFilters = array();
+                $leftoverFilters = array();
+                foreach ( $handlers as $handler )
+                {
+                    if ( !$handler )
+                        continue;
+                    $handlerFilters = array();
+                    $leftoverFilters = array();
+                    foreach ( $filters as $filter )
+                    {
+                        if ( $handler->isFilterSupported( $filter ) )
+                            $handlerFilters[] = $filter;
+                        else
+                            $leftoverFilters[] = $filter;
+                    }
+                    $outputMimeData = $handler->outputMIMEType( $this, $currentMimeData, $destinationMimeData, $this->SupportedFormats, $aliasName );
+                    if ( is_array( $outputMimeData ) and $outputMimeData['name'] == $destinationMimeData['name'] and count( $handlerFilters ) > 0 )
+                    {
+                        $nextMimeData = $outputMimeData;
+                        $nextHandler = $handler;
+                        break;
+                    }
+                    if ( $outputMimeData and !$nextMimeData )
+                    {
+                        $nextMimeData = $outputMimeData;
+                        $nextHandler = $handler;
+                    }
+                }
+                if ( !$nextMimeData )
+                    return false;
+                if ( $nextMimeData['name'] == $destinationMimeData['name'] and count( $leftoverFilters ) == 0 )
+                    $nextMimeData['dirpath'] = $destinationMimeData['dirpath'];
+                else
+                    $nextMimeData['dirpath'] = $this->temporaryImageDirPath();
+                eZMimeType::changeDirectoryPath( $nextMimeData, $nextMimeData['dirpath'] );
+                // As convert(): the same type without filters is a copy, anything else a conversion by $nextHandler
+                // with the filters it supports (those of the last handler asked, when none took them all)
+                $steps[] = array( 'handler' => $nextHandler,
+                                  'filters' => ( $currentMimeData['name'] == $nextMimeData['name'] and count( $handlerFilters ) == 0 ) ? array() : $handlerFilters );
+                $currentMimeData = $nextMimeData;
+                $filters = $leftoverFilters;
+            }
+        }
+        else
+        {
+            if ( $aliasName and $aliasName != 'original' )
+            {
+                $destinationMimeData['filename'] = $destinationMimeData['basename'] . '_' . $aliasName . '.' . $destinationMimeData['suffix'];
+                if ( $destinationMimeData['dirpath'] )
+                    $destinationMimeData['url'] = $destinationMimeData['dirpath'] . '/' . $destinationMimeData['filename'];
+                else
+                    $destinationMimeData['url'] = $destinationMimeData['filename'];
+            }
+            if ( $sourceMimeData['url'] != $destinationMimeData['url'] )
+                $currentMimeData = $destinationMimeData;
+        }
+        return array( 'mime' => $currentMimeData, 'filters' => $plannedFilters, 'steps' => $steps );
     }
 
     /*!
@@ -1061,6 +1392,13 @@ class eZImageManager
         if ( is_string( $sourceMimeData ) )
             $sourceMimeData = eZMimeType::findByFileContents( $sourceMimeData );
 
+        // SVG is not converted by the image handlers (it would be rasterized, or run by a delegate)
+        if ( is_array( $sourceMimeData ) && isset( $sourceMimeData['name'] ) && $sourceMimeData['name'] === 'image/svg+xml' )
+        {
+            eZDebug::writeNotice( 'SVG images are not converted', __METHOD__ );
+            return false;
+        }
+
         $this->analyzeImage( $sourceMimeData );
         $currentMimeData = $sourceMimeData;
         $handlers = $this->ImageHandlers;
@@ -1105,6 +1443,12 @@ class eZImageManager
         if ( isset( $parameters['filters'] ) )
         {
             $filters = array_merge( $filters, $parameters['filters'] );
+        }
+
+        // The focal point and crop rectangle of the image attribute (expImageFocalPoint)
+        if ( $alias && $aliasName !== 'original' && isset( $parameters['focal'] ) && is_array( $parameters['focal'] ) )
+        {
+            $filters = $this->focalFilters( $aliasName, $filters, $sourceMimeData, $parameters['focal'] );
         }
 
         $wantedFilters = $filters;

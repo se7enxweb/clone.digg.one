@@ -2,6 +2,7 @@
 /**
  * File containing the eZOrderStatus class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -53,6 +54,23 @@ class eZOrderStatus extends eZPersistentObject
     const PENDING = 1;
     const PROCESSING = 2;
     const DELIVERED = 3;
+    // The rest of an order's lifecycle: payment, fulfilment, the end of an
+    // order and what can follow it. Shipped with every installation, so a
+    // shop has a status for each step without creating its own.
+    const AWAITING_PAYMENT = 4;
+    const PAID = 5;
+    const PAYMENT_FAILED = 6;
+    const ON_HOLD = 7;
+    const BACKORDERED = 8;
+    const PACKED = 9;
+    const SHIPPED = 10;
+    const READY_FOR_PICKUP = 11;
+    const COMPLETED = 12;
+    const CANCELLED = 13;
+    const RETURN_REQUESTED = 14;
+    const RETURNED = 15;
+    const PARTIALLY_REFUNDED = 16;
+    const REFUNDED = 17;
 
     // All custom order statuses have this value or higher
     const CUSTOM = 1000;
@@ -91,6 +109,39 @@ class eZOrderStatus extends eZPersistentObject
     function isInternal()
     {
         return $this->StatusID < eZOrderStatus::CUSTOM;
+    }
+
+    /*!
+     \static
+     \return the status IDs of an order that is finished: nothing is left to do
+             for the shop, so it no longer counts as open. Every other status,
+             custom ones included, is open.
+    */
+    static function finishedStatusIDs()
+    {
+        return array( eZOrderStatus::DELIVERED, eZOrderStatus::COMPLETED, eZOrderStatus::CANCELLED,
+                      eZOrderStatus::PARTIALLY_REFUNDED, eZOrderStatus::REFUNDED );
+    }
+
+    /*!
+     \static
+     \return the status IDs of an order that brought in no money: the payment
+             failed, the order was cancelled, or the whole amount was paid back.
+    */
+    static function noRevenueStatusIDs()
+    {
+        return array( eZOrderStatus::PAYMENT_FAILED, eZOrderStatus::CANCELLED, eZOrderStatus::REFUNDED );
+    }
+
+    /*!
+     \static
+     \return the status IDs in which an order waits for the customer (to pay or
+             to collect it), so the shorter "waiting too long" limit applies.
+    */
+    static function waitingForCustomerStatusIDs()
+    {
+        return array( eZOrderStatus::PENDING, eZOrderStatus::AWAITING_PAYMENT, eZOrderStatus::PAYMENT_FAILED,
+                      eZOrderStatus::READY_FOR_PICKUP );
     }
 
     /*!
@@ -256,15 +307,25 @@ class eZOrderStatus extends eZPersistentObject
     {
         $db = eZDB::instance();
         $db->begin();
+        try
+        {
 
-        // Set all elements using this status to 0 (undefined).
-        $statusID = (int)$this->StatusID;
-        $db->query( "UPDATE ezorder SET status_id = 0 WHERE status_id = $statusID" );
-        $db->query( "UPDATE ezorder_status_history SET status_id = 0 WHERE status_id = $statusID" );
+            // Set all elements using this status to 0 (undefined).
+            $statusID = (int)$this->StatusID;
+            $db->query( "UPDATE ezorder SET status_id = 0 WHERE status_id = $statusID" );
+            $db->query( "UPDATE ezorder_status_history SET status_id = 0 WHERE status_id = $statusID" );
 
-        $id = $this->ID;
-        eZPersistentObject::removeObject( eZOrderStatus::definition(), array( "id" => $id ) );
+            $id = $this->ID;
+            eZPersistentObject::removeObject( eZOrderStatus::definition(), array( "id" => $id ) );
 
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
 
         eZOrderStatus::flush();

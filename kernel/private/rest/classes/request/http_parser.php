@@ -2,6 +2,7 @@
 /**
  * File containing the ezpRestHttpRequestParser class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -29,7 +30,11 @@ class ezpRestHttpRequestParser extends ezcMvcHttpRequestParser
      */
     protected function createRequestObject()
     {
-        return new ezpRestRequest();
+        $request = new ezpRestRequest();
+        // the part of the address in front of the API prefix that is removed (ezpMvcConfiguration::uriPrefix()),
+        // kept so the links of an answer carry it
+        $request->basePath = (string)$this->prefix;
+        return $request;
     }
 
     /**
@@ -95,7 +100,12 @@ class ezpRestHttpRequestParser extends ezcMvcHttpRequestParser
                 switch( $internalVariable )
                 {
                     case 'ResponseGroups':
-                        $variables[$internalVariable] = explode( ',', $_GET[$internalVariable] );
+                        // "a,b" or, from ResponseGroups[]=a&ResponseGroups[]=b, a list; explode() of a list was a
+                        // TypeError and the request ended with an error page
+                        $groups = $_GET[$internalVariable];
+                        $variables[$internalVariable] = is_array( $groups )
+                            ? array_values( array_filter( $groups, 'is_scalar' ) )
+                            : explode( ',', (string)$groups );
                         break;
 
                     default:
@@ -168,7 +178,8 @@ class ezpRestHttpRequestParser extends ezcMvcHttpRequestParser
         // Post is used as this is only meant for forms in legacy browsers.
         if ( $req->protocol === 'http-post' && isset( $_POST['_method'] ) )
         {
-            $method = strtolower( $_POST['_method'] );
+            // Only text names a method; a posted list (_method[]=...) is ignored instead of a TypeError
+            $method = is_string( $_POST['_method'] ) ? strtolower( $_POST['_method'] ) : '';
             if ( $method  === 'put' || $method === 'delete' )
                 $req->protocol = "http-{$method}";
 

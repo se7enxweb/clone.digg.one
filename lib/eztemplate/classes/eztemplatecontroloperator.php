@@ -2,6 +2,7 @@
 /**
  * File containing the eZTemplateControlOperator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -217,15 +218,13 @@ class eZTemplateControlOperator
                         break;
                     }
                 }
+                // The last parameter of an odd count is the value when no condition holds, whatever it is: an empty
+                // array, 0, '' or false too, as in a compiled template. Taking it only when it was true left the
+                // operator without a value, so cond( ..., array() ) gave no empty list without template compilation.
                 if ( !$conditionSuccess and
                      $clauseMod > 0 )
                 {
-                    $condition = $tpl->elementValue( $operatorParameters[count($operatorParameters) - 1], $rootNamespace, $currentNamespace, $placement );
-                    if ( $condition )
-                    {
-                        $conditionSuccess = true;
-                        $value = $condition;
-                    }
+                    $value = $tpl->elementValue( $operatorParameters[count($operatorParameters) - 1], $rootNamespace, $currentNamespace, $placement );
                 }
             } break;
             case $this->FirstSetName:

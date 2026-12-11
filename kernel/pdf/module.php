@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -22,6 +23,8 @@ $ViewList['edit'] = array(
                                                           'DisplayFrontpage' => 'DisplayFrontpage',
                                                           'IntroText' => 'IntroText',
                                                           'SubText' => 'SubText',
+                                                          'ShowFooter' => 'ShowFooter',
+                                                          'FooterText' => 'FooterText',
                                                           'SourceNode' => 'SourceNode',
                                                           'ExportType' => 'ExportType',
                                                           'ClassList' => 'ClassList',
@@ -32,6 +35,8 @@ $ViewList['edit'] = array(
                                                                 'DisplayFrontpage' => 'DisplayFrontpage',
                                                                 'IntroText' => 'IntroText',
                                                                 'SubText' => 'SubText',
+                                                                'ShowFooter' => 'ShowFooter',
+                                                                'FooterText' => 'FooterText',
                                                                 'ExportType' => 'ExportType',
                                                                 'ClassList' => 'ClassList',
                                                                 'SiteAccess' => 'SiteAccess',
@@ -47,7 +52,8 @@ $ViewList['list'] = array(
     'single_post_actions' => array( 'NewPDFExport' => 'NewExport',
                                     'RemoveExportButton' => 'RemoveExport' ),
     'post_action_parameters' => array( 'RemoveExport' => array( 'DeleteIDArray' => 'DeleteIDArray' ) ),
-    'unordered_params' => array( 'language' => 'Language' ) );
+    'unordered_params' => array( 'language' => 'Language', 'sort' => 'Sort', 'dir' => 'Dir', 'filter' => 'Filter',
+                                 'limit' => 'Limit', 'offset' => 'Offset', 'search' => 'Search' ) );
 
 
 $FunctionList = array();

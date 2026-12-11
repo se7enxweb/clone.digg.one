@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -22,6 +23,22 @@ $ViewList["orderview"] = array(
     "default_navigation_part" => 'ezshopnavigationpart',
     "params" => array( "OrderID" ) );
 
+// An order's permanent receipt. No policy function: the view itself decides,
+// and a visitor who is not signed in gets the login form (eZShopReceipt).
+$ViewList["orderreceipt"] = array(
+    "functions" => array(),
+    "script" => "orderreceipt.php",
+    "default_navigation_part" => 'ezshopnavigationpart',
+    "params" => array( "Token" ),
+    "unordered_params" => array( "download" => "Download" ) );
+
+// The common misspelling, redirected permanently to orderreceipt.
+$ViewList["orderreciept"] = array(
+    "functions" => array(),
+    "script" => "orderreciept.php",
+    "default_navigation_part" => 'ezshopnavigationpart',
+    "params" => array( "Token" ) );
+
 $ViewList['updatebasket'] = array(
     'functions' => array( 'buy' ),
     'script' => 'updatebasket.php',
@@ -34,6 +51,21 @@ $ViewList["basket"] = array(
     "default_navigation_part" => 'ezmynavigationpart',
     'unordered_params' => array( 'error' => 'Error' ),
     "params" => array(  ) );
+
+// The same page under whatever name shop.ini [BasketSettings] BasketViewName
+// is set to - cart, buyer, anything. It is registered alongside basket rather
+// than instead of it, so an existing link to /shop/basket/ keeps resolving
+// while the shop itself sends people to the configured name.
+$basketViewName = eZBasket::viewName();
+if ( $basketViewName !== 'basket' )
+{
+    $ViewList[$basketViewName] = array(
+        "functions" => array( 'buy' ),
+        "script" => "basket.php",
+        "default_navigation_part" => 'ezmynavigationpart',
+        'unordered_params' => array( 'error' => 'Error' ),
+        "params" => array(  ) );
+}
 
 $ViewList["register"] = array(
     "functions" => array( 'buy' ),
@@ -60,6 +92,23 @@ $ViewList["wishlist"] = array(
     "script" => "wishlist.php",
     "default_navigation_part" => 'ezmynavigationpart',
     'unordered_params' => array( 'offset' => 'Offset' ),
+    "params" => array(  ) );
+
+// The signed-in customer's own orders, newest first, each linked where the shop links orders (order view or
+// receipt). Its own policy, shop/myorders, so a site decides who gets the list; it never shows anyone else's orders.
+$ViewList["myorders"] = array(
+    "functions" => array( 'myorders' ),
+    "script" => "myorders.php",
+    "default_navigation_part" => 'ezmynavigationpart',
+    'unordered_params' => array( 'offset' => 'Offset' ),
+    "params" => array(  ) );
+
+// The store owner's overview: activity, open orders, configuration and next steps.
+// Same policy as the order list and the statistics it summarises.
+$ViewList["dashboard"] = array(
+    "functions" => array( 'administrate' ),
+    "script" => "dashboard.php",
+    "default_navigation_part" => 'ezshopnavigationpart',
     "params" => array(  ) );
 
 $ViewList["orderlist"] = array(
@@ -310,6 +359,7 @@ $FunctionList = array();
 $FunctionList['setup'] = array( );
 $FunctionList['administrate'] = array( );
 $FunctionList['buy'] = array( );
+$FunctionList['myorders'] = array( );
 $FunctionList['edit_status'] = array( );
 $FunctionList['setstatus'] = array( 'FromStatus' => $FromStatus,
                                     'ToStatus' => $ToStatus );

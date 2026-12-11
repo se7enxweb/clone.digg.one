@@ -12,7 +12,7 @@
     {def $css_size_types = hash('px', 'px', 'em', 'em', '%', '%')}
 {/if}
 
-<table class="csssize4_input_layout" border="0" cellpadding="0" cellspacing="1" summary="Size inputs for all 4 edges">
+<table class="csssize4_input_layout" border="0" cellpadding="0" cellspacing="1" summary="{'Size inputs for all 4 edges'|i18n( 'design/standard/ezoe' )}">
 <thead>
 <tr>
 	<td align="center"><label for="{$custom_attribute_id}_source">{'Top'|i18n('design/standard/ezoe')}</label></td>
@@ -90,7 +90,7 @@
 <script type="text/javascript">
 eZOEPopupUtils.settings.customAttributeInitHandler['{$custom_attribute_id}_source'] = {literal} function( el, value )
 {
-    if ( jQuery.trim( value ) === '' ) return;
+    if ( String( ( value ) ?? '' ).trim() === '' ) return;
     var valArr = (value +'').split(/\s/g), base_id = el.id.replace('_source', ''), inp, sel, tid, size;
     for(var i = 0, l = eZOEPopupUtils.min( valArr.length, 4 ); i < l; i++)
     {

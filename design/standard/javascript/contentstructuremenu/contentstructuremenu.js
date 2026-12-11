@@ -2,8 +2,9 @@
 // Created on: <14-Jul-2004 14:18:58 dl>
 //
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
-// SOFTWARE NAME: eZ Publish
+// SOFTWARE NAME: Exponential
 // SOFTWARE RELEASE: 4.1.x
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -542,3 +543,22 @@ function ezcst_initializeMenuState( additionalNodesList, menuNodeID, autoopenCur
     }
 }
 
+
+/*!
+    The fold/unfold links of a tree drawn without inline handlers (a[data-cst-fold], design/admin4
+    show_content_structure.tpl, doc/eng-us/features/6.0/content-security-policy.md): one listener on the document folds or
+    unfolds the link's node and hides an open context menu.
+*/
+if ( document.addEventListener )
+{
+    document.addEventListener( 'click', function( e )
+    {
+        var link = e.target && e.target.closest ? e.target.closest( 'a[data-cst-fold]' ) : null;
+        if ( !link )
+            return;
+        e.preventDefault();
+        if ( window.ezpopmenu_hideAll )
+            window.ezpopmenu_hideAll();
+        ezcst_onFoldClicked( link.parentNode );
+    } );
+}

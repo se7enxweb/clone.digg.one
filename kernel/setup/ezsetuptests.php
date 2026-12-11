@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -8,9 +9,8 @@
 
 // This file holds the test functions that are used by step 1
 
-define( 'EZ_SETUP_TEST_SUCCESS', 1 );
-define( 'EZ_SETUP_TEST_FAILURE', 2 );
 
+if ( !function_exists( 'eZSetupTestTable' ) ) {
 function eZSetupTestTable()
 {
     return array( 'phpversion' => array( 'eZSetupTestPhpVersion' ),
@@ -43,25 +43,33 @@ function eZSetupTestTable()
                   'timezone' => array( 'eZSetupTestTimeZone' ),
                   'ezcversion' => array( 'eZSetupTestComponentsVersion' ) );
 }
+}
 
+if ( !function_exists( 'eZSetupConfigVariable' ) ) {
 function eZSetupConfigVariable( $type, $name )
 {
     $config = eZINI::instance( 'setup.ini' );
     return ( $config->hasVariable( $type, $name ) ) ? $config->variable( $type, $name ) : false;
 }
+}
 
+if ( !function_exists( 'eZSetupImageConfigVariableArray' ) ) {
 function eZSetupImageConfigVariableArray( $type, $name )
 {
     $config = eZINI::instance( 'image.ini' );
     return ( $config->hasVariable( $type, $name ) ) ? $config->variableArray( $type, $name ) : false;
 }
+}
 
+if ( !function_exists( 'eZSetupConfigVariableArray' ) ) {
 function eZSetupConfigVariableArray( $type, $name )
 {
     $config = eZINI::instance( 'setup.ini' );
     return ( $config->hasVariable( $type, $name ) ) ? $config->variableArray( $type, $name ) : false;
 }
+}
 
+if ( !function_exists( 'eZSetupRunTests' ) ) {
 function eZSetupRunTests( $testList, $client, &$givenPersistentList )
 {
     eZSetupPrvtExtractExtraPaths( $givenPersistentList );
@@ -117,7 +125,9 @@ function eZSetupRunTests( $testList, $client, &$givenPersistentList )
                   'persistence_list' => $persistenceResults,
                   'success_count' => $successCount );
 }
+}
 
+if ( !function_exists( 'eZSetupCheckTestFunctions' ) ) {
 function eZSetupCheckTestFunctions( $type )
 {
     $extensionList = eZSetupConfigVariableArray( $type, 'Extensions' );
@@ -146,7 +156,9 @@ function eZSetupCheckTestFunctions( $type )
                   'persistence_list' => $persistenceData,
                   'test_results' => $testResults );
 }
+}
 
+if ( !function_exists( 'eZSetupTestFileUpload' ) ) {
 function eZSetupTestFileUpload( $type )
 {
     $uploadEnabled = ini_get( 'file_uploads' ) != 0;
@@ -238,7 +250,9 @@ function eZSetupTestFileUpload( $type )
                   'user_info' => $userInfo,
                   'persistent_data' => array( 'result' => array( 'value' => $result ) ) );
 }
+}
 
+if ( !function_exists( 'eZSetupCheckMagicQuotesRuntime' ) ) {
 function eZSetupCheckMagicQuotesRuntime( $type )
 {
     if ( version_compare( PHP_VERSION, '7.4' ) >= 0 ) {
@@ -250,7 +264,9 @@ function eZSetupCheckMagicQuotesRuntime( $type )
     return array( 'result' => $result,
                   'persistent_data' => array( 'result' => array( 'value' => $result ) ) );
 }
+}
 
+if ( !function_exists( 'eZSetupCheckMagicQuotes' ) ) {
 function eZSetupCheckMagicQuotes( $type )
 {
     if ( version_compare( PHP_VERSION, '7.4' ) >= 0 ) {
@@ -263,7 +279,9 @@ function eZSetupCheckMagicQuotes( $type )
     return array( 'result' => $result,
                   'persistent_data' => array( 'result' => array( 'value' => $result ) ) );
 }
+}
 
+if ( !function_exists( 'eZSetupTestComponentsVersion' ) ) {
 /*!
     Test if eZ Components version is greater than required version
     This is currently done by checking existence of class and function
@@ -296,8 +314,9 @@ function eZSetupTestComponentsVersion( $type )
                   'needed_version' => $minVersion,
                   'class_exists' => !$ezcExists );
 }
+}
 
-
+if ( !function_exists( 'eZSetupTestPhpVersion' ) ) {
 /*!
     Test if PHP version is equal or greater than required version
 */
@@ -344,15 +363,29 @@ function eZSetupTestPhpVersion( $type )
         }
     }
 
+    // Below [phpversion] SupportedVersion (8.0.0) the test passes, with a notice: PHP 7.4 is usable without support
+    $supportedVersion = eZSetupConfigVariable( $type, 'SupportedVersion' );
+    if ( !$supportedVersion )
+        $supportedVersion = class_exists( 'expPhpSupport' ) ? expPhpSupport::SUPPORTED_MINIMUM : '8.0.0';
+    $unsupported = $result && version_compare( $currentVersion, $supportedVersion, '<' );
+    if ( $unsupported && class_exists( 'eZDebug' ) && class_exists( 'expPhpSupport' ) )
+        eZDebug::writeWarning( expPhpSupport::notice( $currentVersion ), __FUNCTION__ );
+
     return array( 'result' => $result,
                   'persistent_data' => array( 'result' => array( 'value' => $result ),
                                               'found' => array( 'value' => $currentVersion ),
-                                              'required' => array( 'value' => $neededVersion ) ),
+                                              'required' => array( 'value' => $neededVersion ),
+                                              'supported' => array( 'value' => $supportedVersion ) ),
                   'needed_version' => $neededVersion,
+                  'supported_version' => $supportedVersion,
+                  'unsupported_version' => $unsupported,
+                  'unsupported_notice' => $unsupported && class_exists( 'expPhpSupport' ) ? expPhpSupport::notice( $currentVersion ) : '',
                   'current_version' => $currentVersion,
                   'warning_version' => $warningVersion );
 }
+}
 
+if ( !function_exists( 'eZSetupTestVariablesOrder' ) ) {
 function eZSetupTestVariablesOrder( $type )
 {
     $variablesOrder = ini_get( 'variables_order' );
@@ -365,7 +398,9 @@ function eZSetupTestVariablesOrder( $type )
          )
     );
 }
+}
 
+if ( !function_exists( 'eZSetupTestAllowURLFOpen' ) ) {
 /*!
   Test if allowed to open URLs using fopen
 */
@@ -375,7 +410,9 @@ function eZSetupTestAllowURLFOpen( $type )
     return array( 'result' => $allowFOpen,
                   'persistent_data' => array( 'result' => array( 'value' => $allowFOpen ) ) );
 }
+}
 
+if ( !function_exists( 'eZSetupTestFunctionExists' ) ) {
 function eZSetupTestFunctionExists( $type )
 {
     $functionList = eZSetupConfigVariableArray( $type, 'Functions' );
@@ -416,7 +453,9 @@ function eZSetupTestFunctionExists( $type )
                   'failed_extensions' => $failedFunctions,
                   'found_extensions' => $foundFunctions );
 }
+}
 
+if ( !function_exists( 'eZSetupTestExtension' ) ) {
 /*!
     Test if the extensios are loaded
 */
@@ -428,7 +467,10 @@ function eZSetupTestExtension( $type )
     $failedExtensions = array();
     foreach ( $extensionList as $extension )
     {
-        if ( extension_loaded( $extension ) )
+        // FFI (DuckDB's way to libduckdb) counts only where it may be used: ffi.enable=preload, PHP's
+        // default, keeps it from the web server, and a check that passed on it would offer no database
+        if ( extension_loaded( $extension ) &&
+             ( strtolower( $extension ) !== 'ffi' || !class_exists( 'expDuckDBFFI' ) || expDuckDBFFI::ffiUsable() ) )
         {
             $foundExtensions[] = $extension;
         }
@@ -459,12 +501,9 @@ function eZSetupTestExtension( $type )
                   'failed_extensions' => $failedExtensions,
                   'found_extensions' => $foundExtensions );
 }
+}
 
-
-/*!
-    Test file permissions
-*/
-
+if ( !function_exists( 'eZSetupTestDirectoryPermissions' ) ) {
 function eZSetupTestDirectoryPermissions( $type )
 {
     $dirList = eZSetupConfigVariableArray( $type, 'CheckList' );
@@ -538,7 +577,9 @@ function eZSetupTestDirectoryPermissions( $type )
                   'result_elements' => $resultElements,
                   'result_elements_by_error_code' => $resultElementsByErrorCode );
 }
+}
 
+if ( !function_exists( 'eZSetupTestFilePermissions' ) ) {
 function eZSetupTestFilePermissions( $type )
 {
     $fileList = eZSetupConfigVariableArray( $type, 'CheckList' );
@@ -555,11 +596,13 @@ function eZSetupTestFilePermissions( $type )
 
         $resultElement = array();
         $resultElement['file'] = $file;
-        $resultElements[] = $resultElement;
+        // ok unless found otherwise: the error template leaves out the ok ones
+        $resultElement['result'] = true;
 
         $file = eZDir::cleanPath( $file );
         if ( !file_exists( $file ) )
         {
+            $resultElements[] = $resultElement;
             continue;
         }
         if ( is_dir( $file ) )
@@ -583,6 +626,9 @@ function eZSetupTestFilePermissions( $type )
                 $resultElement['result'] = false;
             }
         }
+        // Added once it is known what was checked and how it went: added before,
+        // it was a copy without the permission and the result
+        $resultElements[] = $resultElement;
     }
     $safeMode = ini_get( 'safe_mode' ) != 0;
     $userInfo = eZSetupPrvPosixExtension();
@@ -594,7 +640,9 @@ function eZSetupTestFilePermissions( $type )
                   'current_path' => realpath( '.' ),
                   'result_elements'   => $resultElements );
 }
+}
 
+if ( !function_exists( 'eZSetupPrvPosixExtension' ) ) {
 /*!
   Figures out current user and group running the system by
   using the \c posix extension. If this is not available
@@ -619,8 +667,9 @@ function eZSetupPrvPosixExtension()
     }
     return $userInfo;
 }
+}
 
-
+if ( !function_exists( 'eZSetupCheckExecutable' ) ) {
 /*!
     Test if a program can be found in our path and is executable
 */
@@ -631,7 +680,7 @@ function eZSetupCheckExecutable( $type )
     $filesystemType = eZSys::filesystemType();
     $envSeparator = eZSys::envSeparator();
     $programs = eZSetupConfigVariableArray( $type, $filesystemType . '_Executable' );
-    $systemSearchPaths = explode( $envSeparator, eZSys::path( true ) );
+    $systemSearchPaths = explode( $envSeparator, (string)eZSys::path( true ) ); // no PATH under php -S: no system paths, not a deprecation
     $additionalSearchPaths = eZSetupConfigVariableArray( $type, $filesystemType . '_SearchPaths' );
     $excludePaths = eZSetupConfigVariableArray( $type, $filesystemType . '_ExcludePaths' );
     $imageIniPath = eZSetupImageConfigVariableArray( 'ShellSettings', 'ConvertPath' );
@@ -754,13 +803,13 @@ function eZSetupCheckExecutable( $type )
                   'system_search_path' => $systemSearchPaths,
                   'additional_search_path' => $additionalSearchPaths );
 }
+}
 
-
-
+if ( !function_exists( 'expSetupTestPHPIni' ) ) {
 /*!
     Test php ini settings
 */
-function testPHPIni( $parameters )
+function expSetupTestPHPIni( $parameters )
 {
     $setting = $parameters["setting"];
     $state = $parameters["state"];
@@ -773,8 +822,9 @@ function testPHPIni( $parameters )
     $status = $pass;
     return array( "status" => $status, "pass" => $pass );
 }
+}
 
-
+if ( !function_exists( 'eZSetupCheckGDVersion' ) ) {
 /*!
   Test GD version
 */
@@ -784,7 +834,9 @@ function eZSetupCheckGDVersion( $type )
     return array( 'result' => $result,
                   'persistent_data' => array( 'result' => array( 'value' => $result ) ) );
 }
+}
 
+if ( !function_exists( 'eZSetupMBStringExtension' ) ) {
 /*!
     Test if mbstring is available
 */
@@ -796,8 +848,9 @@ function eZSetupMBStringExtension( $type )
                   'persistent_data' => array( 'result' => array( 'value' => $result ) ),
                   'charset_list' => $charsetList );
 }
+}
 
-
+if ( !function_exists( 'eZSetupCheckRegisterGlobals' ) ) {
 function eZSetupCheckRegisterGlobals( $type )
 {
     $registerGlobals = ini_get( 'register_globals' ) != 0;
@@ -805,7 +858,9 @@ function eZSetupCheckRegisterGlobals( $type )
     return array( 'result' => $result,
                   'persistent_data' => array() );
 }
+}
 
+if ( !function_exists( 'eZSetupTestExecutionTime' ) ) {
 /*!
  Check the php.ini file to get timeout limit
 */
@@ -829,7 +884,9 @@ function eZSetupTestExecutionTime( $type )
                   'required_execution_time' => $minExecutionTime,
                   'current_execution_time' => $execTimeLimit );
 }
+}
 
+if ( !function_exists( 'eZSetupTestMemLimit' ) ) {
 /*!
  Checks the php.ini file to see if the memory limit is set high enough
 */
@@ -874,7 +931,9 @@ function eZSetupTestMemLimit( $type )
                   'required_memory' => $minMemory,
                   'current_memory' => $memoryLimit );
 }
+}
 
+if ( !function_exists( 'eZSetupTestOpenBasedir' ) ) {
 function eZSetupTestOpenBasedir( $type )
 {
     $openBasedir = ini_get( 'open_basedir' );
@@ -885,12 +944,14 @@ function eZSetupTestOpenBasedir( $type )
     {
         $returnData['result'] = false;
         $returnData['warnings'] = array( array( 'name' => 'open_basedir',
-                                                'text' => array( 'open_basedir is in use and can give problems running eZ Publish due to bugs in some PHP versions.',
-                                                                 'It\'s recommended that it is turned off if you experience problems running eZ Publish.' ) ) );
+                                                'text' => array( 'open_basedir is in use and can give problems running Exponential due to bugs in some PHP versions.',
+                                                                 'It\'s recommended that it is turned off if you experience problems running Exponential.' ) ) );
     }
     return $returnData;
 }
+}
 
+if ( !function_exists( 'eZSetupTestInstaller' ) ) {
 /*!
  Check if setup is installed using windows or linux installer
 
@@ -910,7 +971,9 @@ function eZSetupTestInstaller()
     }
     return false;
 }
+}
 
+if ( !function_exists( 'eZSetupTestSafeMode' ) ) {
 function eZSetupTestSafeMode( $type )
 {
     $safeMode = ini_get( 'safe_mode' ) != 0;
@@ -919,7 +982,9 @@ function eZSetupTestSafeMode( $type )
                   'current_path' => realpath( '.' ),
                   'persistent_data' => array() );
 }
+}
 
+if ( !function_exists( 'eZSetupPrvtVersionCompare' ) ) {
 /*!
  Check if two version arrays are equel, greater or less than each other
 
@@ -950,8 +1015,9 @@ function eZSetupPrvtVersionCompare( $versionArray1, $versionArray2 )
     if ( $equal )
         return 0;
 }
+}
 
-
+if ( !function_exists( 'eZSetupPrvtExtractExtraPaths' ) ) {
 /* Find previously saved extra paths and export them
  * to global variables.
  */
@@ -966,7 +1032,9 @@ function eZSetupPrvtExtractExtraPaths( &$givenPersistentList )
             $GLOBALS['eZSetupCheckExecutable_'.$key.'_ExtraPath'] = $val['extra_path'];
     }
 }
+}
 
+if ( !function_exists( 'eZSetupPrvtAreDirAndFilesWritable' ) ) {
 /*! Check if a given directory and all files within that directory
  * are writable
  */
@@ -987,16 +1055,69 @@ function eZSetupPrvtAreDirAndFilesWritable( $dir )
 
    return TRUE;
 }
+}
 
+if ( !function_exists( 'eZSetupTestTimeZone' ) ) {
 function eZSetupTestTimeZone( $something )
 {
     $result = true;
-    if ( date_default_timezone_get() == "UTC" )
+    // UTC is only a problem when nobody chose it: index.php falls back to UTC
+    // when php.ini has no date.timezone. A php.ini that sets date.timezone
+    // (UTC included) is a decision, not a missing setting.
+    if ( date_default_timezone_get() == "UTC" && trim( (string)ini_get( 'date.timezone' ) ) === '' )
     {
         $result = false;
     }
 
     return array( 'result' => $result );
 }
+}
+
+define( 'EZ_SETUP_TEST_SUCCESS', 1 );
+define( 'EZ_SETUP_TEST_FAILURE', 2 );
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*!
+    Test file permissions
+*/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ?>

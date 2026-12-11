@@ -2,6 +2,7 @@
 /**
  * File containing the eZClusterFileHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -20,10 +21,11 @@ class eZClusterFileHandler
      */
     static function instance( $filename = false )
     {
-        if ( self::$isShutdownFunctionRegistered !== true )
+        // once per request (eZExecution's handlers belong to one request; a Velocity worker serves many)
+        if ( self::$isShutdownFunctionRegistered !== eZExecution::requestKey() )
         {
             eZExecution::addCleanupHandler( array( __CLASS__, 'cleanupGeneratingFiles' ) );
-            self::$isShutdownFunctionRegistered = true;
+            self::$isShutdownFunctionRegistered = eZExecution::requestKey();
         }
 
         if( $filename !== false )
@@ -172,6 +174,7 @@ class eZClusterFileHandler
      * Shutdown registration check variable
      * @var bool
      */
+    /** @var string|false eZExecution::requestKey() of the request the cleanup handler is registered for */
     private static $isShutdownFunctionRegistered = false;
 
     /**

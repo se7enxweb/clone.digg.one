@@ -2,6 +2,7 @@
 /**
  * File containing the PO mappings for ezpRestToken
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -42,6 +43,17 @@ $def->properties['scope']               = new ezcPersistentObjectProperty();
 $def->properties['scope']->columnName   = 'scope';
 $def->properties['scope']->propertyName = 'scope';
 $def->properties['scope']->propertyType = ezcPersistentObjectProperty::PHP_TYPE_STRING;
+
+// PKCE (RFC 7636): the challenge of the authorization request, checked against the code_verifier at the token end point
+$def->properties['code_challenge']               = new ezcPersistentObjectProperty();
+$def->properties['code_challenge']->columnName   = 'code_challenge';
+$def->properties['code_challenge']->propertyName = 'code_challenge';
+$def->properties['code_challenge']->propertyType = ezcPersistentObjectProperty::PHP_TYPE_STRING;
+
+$def->properties['code_challenge_method']               = new ezcPersistentObjectProperty();
+$def->properties['code_challenge_method']->columnName   = 'code_challenge_method';
+$def->properties['code_challenge_method']->propertyName = 'code_challenge_method';
+$def->properties['code_challenge_method']->propertyType = ezcPersistentObjectProperty::PHP_TYPE_STRING;
 
 return $def;
 

@@ -2,6 +2,7 @@
 /**
  * File containing the eZDFSFileHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -149,11 +150,12 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
         else
             $this->_metaData = false;
 
-        // Clean up old entries if the maximum count is reached
+        // Clean up old entries if the maximum count is reached (uasort: the entries stay keyed by their path, where
+        // usort renumbered them and the whole cache was lost)
         if ( isset( $GLOBALS['eZClusterInfo'] ) &&
              count( $GLOBALS['eZClusterInfo'] ) >= self::INFOCACHE_MAX )
         {
-            usort( $GLOBALS['eZClusterInfo'], function ( $a, $b ) {
+            uasort( $GLOBALS['eZClusterInfo'], function ( $a, $b ) {
                 $a = $a['cnt'];
                 $b = $b['cnt'];
                 
@@ -168,6 +170,23 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
         }
         $GLOBALS['eZClusterInfo'][$this->filePath] = array( 'cnt' => 1,
                                                             'data' => $metaData );
+    }
+
+    /**
+     * Forgets the metadata loadMetaData() keeps for the request, after this handler changed the file in the database
+     * (stored, expired, moved, copied or purged it): the next metaData, mtime(), isExpired() or processCache() of any
+     * handler of the file reads it again. Without it an expired file still had its old, positive mtime for the rest of
+     * the request, so it counted as current there while fileExists() and exists() said it was gone, and a file stored
+     * again counted as missing or expired.
+     *
+     * @param string|null $path the cleaned path of the file; null forgets every file (a change by pattern or prefix)
+     */
+    protected static function forgetMetaData( $path = null )
+    {
+        if ( $path === null )
+            unset( $GLOBALS['eZClusterInfo'] );
+        else
+            unset( $GLOBALS['eZClusterInfo'][$path] );
     }
 
     /**
@@ -193,6 +212,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
             $datatype = 'misc';
 
         self::$dbbackend->_store( $filePath, $datatype, $scope );
+        self::forgetMetaData( $filePath );
 
         if ( $delete )
             @unlink( $filePath );
@@ -222,6 +242,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
 
         // the file is stored with the current time as mtime
         self::$dbbackend->_storeContents( $filePath, $contents, $scope, $datatype );
+        self::forgetMetaData( $filePath );
     }
 
     /**
@@ -246,6 +267,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
 
         // the file is stored with the current time as mtime
         $result = self::$dbbackend->_storeContents( $filePath, $contents, $scope, $datatype );
+        self::forgetMetaData( $filePath );
         if ( $result && $storeLocally )
         {
             eZFile::create( basename( $filePath ), dirname( $filePath ), $contents, true );
@@ -512,7 +534,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
                     if ( $this->useStaleCache && $this->metaData === false )
                     {
                         // configuration says we have to generate our own version
-                        if ( $this->nonExistantStaleCacheHandling[ $this->cacheType ] == 'generate' )
+                        if ( self::$nonExistantStaleCacheHandling[ $this->cacheType ] == 'generate' )
                         {
                             // no cache available, but a generate callback exists, skip to generation
                             if ( $generateCallback !== false )
@@ -819,7 +841,10 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
         if ( $binaryData === null &&
              $fileContent === null )
         {
-            eZDebug::writeError( "Write callback need to set the 'content' or 'binarydata' entry for '{$this->filePath}'", __METHOD__ );
+            // A callback that returns null has nothing to store (eZUser::generateUserCacheForFile() for a user
+            // removed meanwhile): that is its documented answer, not a faulty callback.
+            if ( $fileData !== null )
+                eZDebug::writeError( "Write callback need to set the 'content' or 'binarydata' entry for '{$this->filePath}'", __METHOD__ );
             $this->abortCacheGeneration();
             return null;
         }
@@ -975,6 +1000,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
         eZDebugSetting::writeDebug( 'kernel-clustering', "dfs::fileDeleteByWildcard( '$wildcard' )" );
 
         self::$dbbackend->_deleteByWildcard( $wildcard );
+        self::forgetMetaData();
     }
 
     /**
@@ -999,6 +1025,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
         eZDebugSetting::writeDebug( 'kernel-clustering', "dfs::fileDeleteByDirList( '" . join( ", ", $dirList ) . "', '$commonPath', '$commonSuffix' )" );
 
         self::$dbbackend->_deleteByDirList( $dirList, $commonPath, $commonSuffix );
+        self::forgetMetaData();
     }
 
     /**
@@ -1019,15 +1046,18 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
         if ( $fnamePart === false )
         {
             self::$dbbackend->_delete( $path );
+            self::forgetMetaData( $path );
         }
         elseif ( $fnamePart === true )
         {
             self::$dbbackend->_deleteByLike( $path . '/%' );
+            self::forgetMetaData();
         }
         else
         {
             $fnamePart = self::cleanPath( $fnamePart );
             self::$dbbackend->_deleteByLike( $path . '/' . $fnamePart . '%' );
+            self::forgetMetaData();
         }
     }
 
@@ -1042,8 +1072,9 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
         eZDebugSetting::writeDebug( 'kernel-clustering', "dfs::delete( '$path' )" );
 
         self::$dbbackend->_delete( $path );
+        self::forgetMetaData( $path );
 
-        $this->metaData = null;
+        $this->_metaData = null;
     }
 
     /**
@@ -1118,6 +1149,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
             }
             $count = self::$dbbackend->_purgeByLike( $file . "/%", true, $max, $expiry, 'purge' );
             self::$dbbackend->_purge( $file, true, $expiry, 'purge' );
+            self::forgetMetaData();
             if ( $printCallback )
             {
                 call_user_func_array( $printCallback, array( $file, $count ) );
@@ -1191,6 +1223,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
 
         // @todo Add a try... catch block here
         self::$dbbackend->_copy( $srcPath, $dstPath );
+        self::forgetMetaData( $dstPath );
     }
 
     /**
@@ -1203,6 +1236,7 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
         eZDebugSetting::writeDebug( 'kernel-clustering', "dfs::fileLinkCopy( '$srcPath', '$dstPath' )" );
 
         self::$dbbackend->_linkCopy( $srcPath, $dstPath );
+        self::forgetMetaData( $dstPath );
     }
 
     /**
@@ -1216,8 +1250,9 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
 
         // @todo Catch an exception
         self::$dbbackend->_rename( $srcPath, $dstPath );
+        self::forgetMetaData( $srcPath ); self::forgetMetaData( $dstPath );
 
-        $this->metaData = null;
+        $this->_metaData = null;
     }
 
     /**
@@ -1232,8 +1267,9 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
         eZDebugSetting::writeDebug( 'kernel-clustering', "dfs::fileMove( '$srcPath', '$dstPath' )" );
 
         self::$dbbackend->_rename( $srcPath, $dstPath );
+        self::forgetMetaData( $srcPath ); self::forgetMetaData( $dstPath );
 
-        $this->metaData = null;
+        $this->_metaData = null;
     }
 
     /**
@@ -1335,6 +1371,9 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
         try {
             if ( self::$dbbackend->_endCacheGeneration( $this->realFilePath, $this->filePath, $rename ) )
             {
+                // the file is current now: no expired metadata of it is used again in this request
+                self::forgetMetaData( $this->realFilePath );
+                self::forgetMetaData( $this->filePath );
                 $this->filePath = $this->realFilePath;
                 $this->realFilePath = null;
                 eZClusterFileHandler::removeGeneratingFile( $this );
@@ -1477,6 +1516,12 @@ class eZDFSFileHandler implements eZClusterFileHandlerInterface, ezpDatabaseBase
      * @var string
      */
     public $filePath = null;
+
+    /**
+     * Local path of the copy made by the last fetchUnique()
+     * @var string|bool|null
+     */
+    public $uniqueName = null;
 
     /**
      * holds the real file path. This is only used when we are generating a cache

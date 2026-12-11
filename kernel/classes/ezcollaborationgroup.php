@@ -2,6 +2,7 @@
 /**
  * File containing the eZCollaborationGroup class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -108,15 +109,25 @@ class eZCollaborationGroup extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
+        try
+        {
 
-        $group->store();
-        if ( $pathString == '' )
-            $pathString = $group->attribute( 'id' );
-        else
-            $pathString .= '/' . $group->attribute( 'id' );
-        $group->setAttribute( 'path_string', $pathString );
-        $group->sync();
+            $group->store();
+            if ( $pathString == '' )
+                $pathString = $group->attribute( 'id' );
+            else
+                $pathString .= '/' . $group->attribute( 'id' );
+            $group->setAttribute( 'path_string', $pathString );
+            $group->sync();
 
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
         return $group;
     }
@@ -273,6 +284,26 @@ class eZCollaborationGroup extends eZPersistentObject
             $sqlParameters['offset'] = $offset;
             $sqlParameters['limit'] = $limit;
         }
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $mongoFilter = [ 'user_id' => (int)$userID ];
+            if ( $parentGroupID > 0 )
+                $mongoFilter['id'] = [ '$ne' => (int)$parentGroupID ];
+            if ( $pathString != '' )
+                $mongoFilter['path_string'] = [ '$regex' => '^' . preg_quote( $pathString, '/' ) ];
+            if ( $depth !== false )
+                $mongoFilter['depth'] = [ '$lte' => (int)$depth ];
+            $pipeline = [ [ '$match' => $mongoFilter ], [ '$sort' => [ 'path_string' => 1 ] ] ];
+            if ( $offset !== false && $limit !== false )
+            {
+                $pipeline[] = [ '$skip' => (int)$offset ];
+                $pipeline[] = [ '$limit' => (int)$limit ];
+            }
+            $groupListArray = $db->aggregate( 'ezcollab_group', $pipeline );
+            $returnGroupList = eZPersistentObject::handleRows( $groupListArray, 'eZCollaborationGroup', $asObject );
+            eZDebugSetting::writeDebug( 'collaboration-group-tree', $returnGroupList );
+            return $returnGroupList;
+        }
         $groupListArray = $db->arrayQuery( $sql, $sqlParameters );
         $returnGroupList = eZPersistentObject::handleRows( $groupListArray, 'eZCollaborationGroup', $asObject );
         eZDebugSetting::writeDebug( 'collaboration-group-tree', $returnGroupList );
@@ -295,6 +326,14 @@ class eZCollaborationGroup extends eZPersistentObject
                 FROM     ezcollab_item_group_link
                 WHERE    user_id = '$userID' AND
                          group_id = '$groupID'";
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcollab_item_group_link', [
+                [ '$match' => [ 'user_id' => (int)$userID, 'group_id' => (int)$groupID ] ],
+                [ '$count' => 'count' ],
+            ] );
+            return !empty( $rows ) ? (int)$rows[0]['count'] : 0;
+        }
         $countArray = $db->arrayQuery( $sql );
         return $countArray[0]['count'];
     }

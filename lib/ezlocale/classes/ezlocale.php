@@ -2,6 +2,7 @@
 /**
  * File containing the eZLocale class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -120,6 +121,14 @@ class eZLocale
      */
     public function __construct( $localeString )
     {
+        // Guard against empty or non-locale values (e.g. a corrupted '0' locale
+        // in ezcontent_language). Fall back to the configured site locale.
+        if ( !is_string( $localeString ) || trim( $localeString ) === '' || $localeString === '0' || ( is_numeric( $localeString ) && (int)$localeString === 0 ) )
+        {
+            $ini = eZINI::instance();
+            $localeString = $ini->variable( 'RegionalSettings', 'Locale' );
+        }
+
         $this->IsValid = false;
         $this->TimePHPArray = array( 'g', 'G', 'h', 'H', 'i', 's', 'U', 'I', 'L', 't' );
         $this->DatePHPArray = array( 'd', 'j', 'm', 'n', 'O', 'S', 'T', 'U', 'w', 'W', 'Y', 'y', 'z', 'Z', 'I', 'L', 't' );
@@ -138,6 +147,7 @@ class eZLocale
         $this->DateTimeSlashOutputArray = preg_replace( '/.+/', '\\\\$0', $this->DateTimePHPArray );
 
         $this->HTTPLocaleCode = '';
+        $this->TextDirection = 'ltr';
         $this->functionMap = array(
             'time' => 'formatTime',
             'shorttime' => 'formatShortTime',
@@ -300,6 +310,14 @@ class eZLocale
             $this->ShortMonthNames[$month] = '';
             $this->LongMonthNames[$month] = '';
         }
+        // #16654: the stand-alone month names (CLDR LLLL/LLL) are optional; an empty entry falls back to the name above.
+        $this->ShortMonthNamesStandalone = array();
+        $this->LongMonthNamesStandalone = array();
+        foreach ( $this->MonthNames as $month )
+        {
+            $this->ShortMonthNamesStandalone[$month] = '';
+            $this->LongMonthNamesStandalone[$month] = '';
+        }
 
         $this->ShortWeekDayNames = array();
         $this->LongWeekDayNames = array();
@@ -428,6 +446,23 @@ class eZLocale
                 $this->LongMonthNames[$day] = $tmpLongMonthNames[$key];
         }
 
+        // #16654: [LongMonthNames] holds the form used inside a date (CLDR MMMM). Inflecting languages name a month
+        // on its own differently: the calendar heading of rus-RU read "октября 2025" instead of "октябрь 2025".
+        // [LongMonthNamesStandalone] and [ShortMonthNamesStandalone] carry that form (CLDR LLLL/LLL).
+        $tmpShortMonthNames = array();
+        if ( $languageINI->hasGroup( 'ShortMonthNamesStandalone' ) )
+            $tmpShortMonthNames = $languageINI->variableMulti( 'ShortMonthNamesStandalone', $this->MonthNames );
+        $tmpLongMonthNames = array();
+        if ( $languageINI->hasGroup( 'LongMonthNamesStandalone' ) )
+            $tmpLongMonthNames = $languageINI->variableMulti( 'LongMonthNamesStandalone', $this->MonthNames );
+        foreach ( $this->MonthNames as $key => $month )
+        {
+            if ( isset( $tmpShortMonthNames[$key] ) )
+                $this->ShortMonthNamesStandalone[$month] = $tmpShortMonthNames[$key];
+            if ( isset( $tmpLongMonthNames[$key] ) )
+                $this->LongMonthNamesStandalone[$month] = $tmpLongMonthNames[$key];
+        }
+
 
         if ( !is_array( $this->ShortWeekDayNames ) )
             $this->ShortWeekDayNames = array();
@@ -444,6 +479,10 @@ class eZLocale
 
         if ( $languageINI->hasVariable( 'HTTP', 'ContentLanguage' ) )
             $this->HTTPLocaleCode = $languageINI->variable( 'HTTP', 'ContentLanguage' );
+
+        // [LanguageSettings] TextDirection=rtl for a language written right to left; anything else is ltr.
+        if ( $languageINI->hasVariable( 'LanguageSettings', 'TextDirection' ) )
+            $this->TextDirection = self::normalizeTextDirection( $languageINI->variable( 'LanguageSettings', 'TextDirection' ) );
     }
 
     /*!
@@ -462,7 +501,7 @@ class eZLocale
     */
     static function localeRegexp( $withVariations = true, $withCharset = true )
     {
-        return "([a-zA-Z]+)([_-]([a-zA-Z]+))?" . ( $withCharset ? "(\.([a-zA-Z-]+))?" : '' ) . ( $withVariations ? "(@([a-zA-Z0-9]+))?" : '' );
+        return "([a-zA-Z]+)([_-]([a-zA-Z]+))?" . ( $withCharset ? "(\.([a-zA-Z0-9-]+))?" : '' ) . ( $withVariations ? "(@([a-zA-Z0-9]+))?" : '' );
     }
 
     /*!
@@ -474,7 +513,7 @@ class eZLocale
     function localeInformation( $localeString )
     {
         $info = null;
-        if ( preg_match( '/^([a-zA-Z]+)([_-]([a-zA-Z]+))?(\.([a-zA-Z-]+))?(@([a-zA-Z0-9]+))?/', $localeString, $regs ) )
+        if ( preg_match( '/^([a-zA-Z]+)([_-]([a-zA-Z]+))?(\.([a-zA-Z0-9-]+))?(@([a-zA-Z0-9]+))?/', $localeString, $regs ) )
         {
             $info = array();
             $language = strtolower( $regs[1] );
@@ -572,6 +611,9 @@ class eZLocale
                       'locale_code' => 'localeCode',
                       'locale_full_code' => 'localeFullCode',
                       'http_locale_code' => 'httpLocaleCode',
+                      'content_language_code' => 'contentLanguageCode',
+                      'text_direction' => 'textDirection',
+                      'is_right_to_left' => 'isRightToLeft',
                       'decimal_symbol' => 'decimalSymbol',
                       'thousands_separator' => 'thousandsSeparator',
                       'decimal_count' => 'decimalCount',
@@ -591,6 +633,7 @@ class eZLocale
                       'weekday_number_list' => 'weekDays',
                       'month_list' => 'months',
                       'month_name_list' => 'monthsNames',
+                      'month_name_standalone_list' => 'monthsNamesStandalone', // #16654
                       'is_valid' => 'isValid' );
     }
 
@@ -700,6 +743,67 @@ class eZLocale
         if ( $localeCode == '' )
             $localeCode = $this->localeCode();
         return $localeCode;
+    }
+
+    /**
+     * The language tag of this locale for HTTP and HTML (BCP 47, e.g. de-DE), as its locale file names it in
+     * [HTTP] ContentLanguage. Unlike httpLocaleCode() it does not take site.ini [RegionalSettings] HTTPLocale, which
+     * sets one tag for the whole site: the admin's language badges need the tag of each locale.
+     *
+     * @return string The tag, or an empty string when the locale file has none.
+     */
+    function contentLanguageCode()
+    {
+        return (string)$this->HTTPLocaleCode;
+    }
+
+    /**
+     * The direction the language of this locale is written in, from [LanguageSettings] TextDirection of its locale
+     * file: 'rtl' (Hebrew, Arabic, Persian, Urdu ...) or 'ltr' (every other, and a file without the key). Printed as
+     * the dir attribute of the page and of content in the language.
+     *
+     * @return string 'rtl' or 'ltr'
+     */
+    function textDirection()
+    {
+        return $this->TextDirection === 'rtl' ? 'rtl' : 'ltr';
+    }
+
+    /**
+     * Whether the language of this locale is written right to left.
+     *
+     * @return bool
+     */
+    function isRightToLeft()
+    {
+        return $this->textDirection() === 'rtl';
+    }
+
+    /**
+     * The text direction of the locale with the given code ('heb-IL'), 'ltr' when there is no such locale.
+     *
+     * @param string $localeCode
+     * @return string 'rtl' or 'ltr'
+     */
+    static function textDirectionOf( $localeCode )
+    {
+        $localeCode = trim( (string)$localeCode );
+        if ( $localeCode === '' )
+            return 'ltr';
+        $locale = eZLocale::instance( $localeCode );
+        return ( $locale instanceof eZLocale && $locale->isValid() ) ? $locale->textDirection() : 'ltr';
+    }
+
+    /**
+     * 'rtl' when the value says right to left (rtl, right-to-left, case and spaces ignored), else 'ltr'.
+     *
+     * @param mixed $value
+     * @return string
+     */
+    static function normalizeTextDirection( $value )
+    {
+        $value = strtolower( str_replace( array( ' ', '_' ), '-', trim( (string)$value ) ) );
+        return ( $value === 'rtl' || $value === 'right-to-left' ) ? 'rtl' : 'ltr';
     }
 
     /*!
@@ -869,6 +973,23 @@ class eZLocale
     function monthsNames()
     {
         return $this->LongMonthNames;
+    }
+
+    /*!
+     #16654: returns the names of months as they read on their own (a calendar heading, a month list), keyed like
+     monthsNames(). Falls back to monthsNames() per month where the locale has no stand-alone name.
+     \sa monthsNames(), longMonthNameStandalone()
+    */
+    function monthsNamesStandalone()
+    {
+        $names = array();
+        foreach ( $this->LongMonthNames as $code => $name )
+        {
+            $names[$code] = ( isset( $this->LongMonthNamesStandalone[$code] ) && $this->LongMonthNamesStandalone[$code] !== '' )
+                ? $this->LongMonthNamesStandalone[$code]
+                : $name;
+        }
+        return $names;
     }
 
     /*!
@@ -1155,6 +1276,14 @@ class eZLocale
     */
     function internalNumber( $number )
     {
+        // Only text can be converted. trim() raised a TypeError on an array
+        // (posted name[]=...) and a deprecation on null. null is converted as
+        // the empty string it always ended up as; an array or object is
+        // returned untouched so the validator that follows refuses it.
+        if ( $number === null )
+            $number = '';
+        if ( !is_scalar( $number ) )
+            return $number;
         if ( preg_match( '/^(['.$this->PositiveSymbol.']|['.$this->NegativeSymbol.'])?([0-9]*|[0-9]{1,3}(['.$this->ThousandsSeparator.'][0-9]{3,3})*)(['.$this->DecimalSymbol.'][0-9]+)?$/', trim( $number ) ) )
         {
             $number = str_replace( ' ', '', $number );
@@ -1211,7 +1340,12 @@ class eZLocale
     */
     function internalCurrency( $number )
     {
-        if ( preg_match( '/^(['.$this->CurrencyPositiveSymbol.']|['.$this->CurrencyNegativeSymbol.'])?([0-9]*|[0-9]{1,3}(['.$this->ThousandsSeparator.'][0-9]{3,3})*)(['.$this->CurrencyDecimalSymbol.'][0-9]+)?$/', trim( $number ) ) )
+        // See internalNumber().
+        if ( $number === null )
+            $number = '';
+        if ( !is_scalar( $number ) )
+            return $number;
+        if ( preg_match( '/^(['.$this->CurrencyPositiveSymbol.']|['.$this->CurrencyNegativeSymbol.'])?([0-9]*|[0-9]{1,3}(['.$this->CurrencyThousandsSeparator.'][0-9]{3,3})*)(['.$this->CurrencyDecimalSymbol.'][0-9]+)?$/', trim( $number ) ) )
         {
             $number = str_replace( ' ', '', $number );
             if ( $this->CurrencyPositiveSymbol )
@@ -1342,6 +1476,40 @@ class eZLocale
     }
 
     /*!
+     #16654: returns the short name of the month number $num as it reads on its own (CLDR LLL), from
+     [ShortMonthNamesStandalone]; shortMonthName() where the locale has none. shortMonthName() is the form used
+     inside a date; in Polish, Russian or Czech the two differ.
+     \sa shortMonthName(), longMonthNameStandalone()
+    */
+    function shortMonthNameStandalone( $num )
+    {
+        if ( $num >= 1 and $num <= 12 )
+        {
+            $code = $this->MonthNames[$num];
+            if ( isset( $this->ShortMonthNamesStandalone[$code] ) && $this->ShortMonthNamesStandalone[$code] !== '' )
+                return $this->ShortMonthNamesStandalone[$code];
+        }
+        return $this->shortMonthName( $num );
+    }
+
+    /*!
+     #16654: returns the long name of the month number $num as it reads on its own (CLDR LLLL), for a calendar
+     heading or a month list, from [LongMonthNamesStandalone]; longMonthName() where the locale has none.
+     longMonthName() is the form used inside a date: Polish "15 października" but "październik" on its own.
+     \sa longMonthName(), shortMonthNameStandalone()
+    */
+    function longMonthNameStandalone( $num )
+    {
+        if ( $num >= 1 and $num <= 12 )
+        {
+            $code = $this->MonthNames[$num];
+            if ( isset( $this->LongMonthNamesStandalone[$code] ) && $this->LongMonthNamesStandalone[$code] !== '' )
+                return $this->LongMonthNamesStandalone[$code];
+        }
+        return $this->longMonthName( $num );
+    }
+
+    /*!
      \static
      \return a list of locale objects which was found in the system.
      \param $asObject If \c true it returns each element as an eZLocale object
@@ -1349,34 +1517,56 @@ class eZLocale
     */
     static function localeList( $asObject = false, $withVariations = true )
     {
-        $locales =& $GLOBALS['eZLocaleLocaleStringList'];
-        if ( !is_array( $locales ) )
+        // One list of codes for each kind (with or without variations), read again when share/locale changes. The
+        // cache used to hold whatever the first call of the request asked for, objects or codes, with or without
+        // variations, and answered every later call with it: after one call for codes, the Add language form was
+        // handed strings and offered no language at all. The modification time also lets a long-running process
+        // (a Velocity worker) see a locale file added after it started.
+        $cache =& $GLOBALS['expLocaleCodeLists'];
+        if ( !is_array( $cache ) )
+            $cache = array();
+        $key = $withVariations ? 'with_variations' : 'without_variations';
+        clearstatcache( true, 'share/locale' );
+        $stamp = @filemtime( 'share/locale' );
+        if ( !isset( $cache[$key] ) || $cache[$key]['stamp'] !== $stamp )
         {
-            $localeRegexp = eZLocale::localeRegexp( $withVariations, false );
-            $locales = array();
-            $dir = opendir( 'share/locale' );
-            while( ( $file = readdir( $dir ) ) !== false )
-            {
-                if ( preg_match( "/^($localeRegexp)\.ini$/", $file, $regs ) )
-                {
-                    $locales[] = $regs[1];
-                }
-            }
-            closedir( $dir );
-            $locales = array_unique( $locales );
-            sort( $locales );
-            if ( $asObject )
-            {
-                $localeObjects = array();
-                foreach ( $locales as $locale )
-                {
-                    $localeInstance = eZLocale::instance( $locale );
-                    if ( $localeInstance )
-                        $localeObjects[] = $localeInstance;
-                }
-                $locales = $localeObjects;
-            }
+            $files = is_dir( 'share/locale' ) ? (array) scandir( 'share/locale' ) : array();
+            $cache[$key] = array( 'stamp' => $stamp, 'codes' => self::localeCodesFromFileNames( $files, $withVariations ) );
         }
+        $locales = $cache[$key]['codes'];
+        if ( $asObject )
+        {
+            $localeObjects = array();
+            foreach ( $locales as $locale )
+            {
+                $localeInstance = eZLocale::instance( $locale );
+                if ( $localeInstance )
+                    $localeObjects[] = $localeInstance;
+            }
+            $locales = $localeObjects;
+        }
+        return $locales;
+    }
+
+    /**
+     * The locale codes among file names of share/locale: "heb-IL.ini" gives heb-IL, "nor-NO@intl.ini" gives
+     * nor-NO@intl when $withVariations is true and nothing otherwise. Unique and sorted; reads no file.
+     *
+     * @param string[] $fileNames
+     * @param bool $withVariations
+     * @return string[]
+     */
+    static function localeCodesFromFileNames( array $fileNames, $withVariations = true )
+    {
+        $localeRegexp = eZLocale::localeRegexp( $withVariations, false );
+        $locales = array();
+        foreach ( $fileNames as $file )
+        {
+            if ( preg_match( "/^($localeRegexp)\.ini$/", (string) $file, $regs ) )
+                $locales[] = $regs[1];
+        }
+        $locales = array_values( array_unique( $locales ) );
+        sort( $locales );
         return $locales;
     }
 
@@ -1663,6 +1853,8 @@ class eZLocale
     public $ShortDayNames, $LongDayNames;
     public $MonthNames;
     public $ShortMonthNames, $LongMonthNames;
+    /// #16654: stand-alone month names, empty where the locale has none
+    public $ShortMonthNamesStandalone, $LongMonthNamesStandalone;
     public $WeekDays, $Months;
     public $ShortWeekDayNames, $LongWeekDayNames;
 
@@ -1675,6 +1867,8 @@ class eZLocale
     public $DateSlashOutputArray;
     public $DateTimeSlashOutputArray;
     public $HTTPLocaleCode;
+    /** 'rtl' or 'ltr', see textDirection() */
+    public $TextDirection = 'ltr';
     public $functionMap;
     public $LocaleCode;
     public $TranslationCode;

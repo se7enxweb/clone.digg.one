@@ -2,6 +2,7 @@
 /**
  * File containing the eZImageAliasHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -66,7 +67,10 @@ class eZImageAliasHandler
         $aliasList = $imageManager->aliasList();
         return array_merge( array( 'alternative_text',
                                    'original_filename',
-                                   'is_valid' ),
+                                   'is_valid',
+                                   'focal_point',
+                                   'crop_rectangle',
+                                   'existing_image_pick' ),
                             array_keys( $aliasList ) );
     }
 
@@ -79,7 +83,10 @@ class eZImageAliasHandler
         if ( in_array( $attributeName,
                        array( 'alternative_text',
                               'original_filename',
-                              'is_valid' ) ) )
+                              'is_valid',
+                              'focal_point',
+                              'crop_rectangle',
+                              'existing_image_pick' ) ) )
             return true;
 
         $imageManager = eZImageManager::factory();
@@ -100,6 +107,19 @@ class eZImageAliasHandler
                               'is_valid' ) ) )
         {
             return $this->attributeFromOriginal( $attributeName );
+        }
+        if ( $attributeName === 'focal_point' )
+        {
+            $focal = $this->focalPoint();
+            return $focal === null ? null : $focal + array( 'position' => expImageFocalPoint::cssPosition( $focal ) );
+        }
+        if ( $attributeName === 'crop_rectangle' )
+        {
+            return $this->cropRectangle();
+        }
+        if ( $attributeName === 'existing_image_pick' )
+        {
+            return $this->existingImagePick();
         }
         $aliasName = $attributeName;
         return $this->imageAlias( $aliasName );
@@ -132,6 +152,9 @@ class eZImageAliasHandler
                        array( 'alternative_text',
                               'original_filename' ) ) )
         {
+            // Plain text the XML can hold: an array was a TypeError in setAttribute()
+            // of the DOM, and a control character made the stored XML unreadable
+            $attributeValue = eZImageType::cleanAlternativeText( $attributeValue );
             $aliasList = $this->aliasList();
             foreach ( array_keys( $aliasList ) as $aliasName )
             {
@@ -257,10 +280,12 @@ class eZImageAliasHandler
                 $language = $contentObjectAttribute['language_code'];
             }
         }
-        $objectName = $contentVersion->versionName( $language );
+        // No version (an attribute of a version not stored, a package import):
+        // the name comes from the alternative text or the default
+        $objectName = $contentVersion instanceof eZContentObjectVersion ? $contentVersion->versionName( $language ) : false;
         if ( !$objectName )
         {
-            $objectName = $contentVersion->name( $language );
+            $objectName = $contentVersion instanceof eZContentObjectVersion ? $contentVersion->name( $language ) : false;
             if ( !$objectName )
             {
                 $objectName = $this->attribute( 'alternative_text' );
@@ -321,11 +346,13 @@ class eZImageAliasHandler
         $useVersion = false;
         if ( $isImageOwner === null )
             $isImageOwner = $this->isImageOwner();
-        if ( $contentVersion->attribute( 'status' ) == eZContentObjectVersion::STATUS_PUBLISHED or
-             !$isImageOwner )
+        // Without a version (or its object) the image goes to the versioned storage
+        if ( $contentVersion instanceof eZContentObjectVersion and
+             ( $contentVersion->attribute( 'status' ) == eZContentObjectVersion::STATUS_PUBLISHED or
+               !$isImageOwner ) )
         {
             $contentObject = $contentVersion->attribute( 'contentobject' );
-            $mainNode = $contentObject->attribute( 'main_node' );
+            $mainNode = $contentObject ? $contentObject->attribute( 'main_node' ) : false;
             if ( !$mainNode )
             {
                 $ini = eZINI::instance( 'image.ini' );
@@ -425,16 +452,54 @@ class eZImageAliasHandler
         }
 
         $aliasList = $this->aliasList();
+        // An SVG is never scaled: every alias is the original file, with its size. Not stored
+        // as an alias in the XML (that would name one file twice, for removal and moves).
+        if ( $aliasName !== 'original' && isset( $aliasList['original'] ) && self::isSVGAlias( $aliasList['original'] ) )
+        {
+            $alias = $aliasList['original'];
+            $alias['name'] = $aliasName;
+            $alias['is_new'] = false;
+            $alias['alias_key'] = $imageManager->createImageAliasKey( $imageManager->alias( $aliasName ) );
+            return $alias;
+        }
         if ( array_key_exists( $aliasName, $aliasList ) )
         {
+            // On-demand mode, an alias with formats to negotiate (Formats[]=webp): its signed content/image URL, which
+            // answers each browser in the format it accepts
+            if ( class_exists( 'expImageAliasSettings' ) && expImageAliasSettings::isOnDemand()
+                 && expImageAliasSettings::negotiatedFormats( $aliasName ) )
+            {
+                $negotiatedAlias = $this->negotiatedImageAlias( $aliasName, $aliasList );
+                if ( $negotiatedAlias !== null )
+                    return $negotiatedAlias;
+            }
             return $aliasList[$aliasName];
         }
-        else
+        // Without an original (XML without an <ezimage> element), or with an
+        // original that never stored a file (url=""), there is nothing to scale.
+        else if ( isset( $aliasList['original'] ) && (string)( $aliasList['original']['url'] ?? '' ) !== '' )
         {
+            // On-demand mode (image.ini [AliasSettings] AliasGeneration): the alias as it will be, without
+            // converting; it is made when the browser asks for it (content/image, index_image.php)
+            if ( class_exists( 'expImageAliasSettings' ) && expImageAliasSettings::isOnDemand() )
+            {
+                $computedAlias = $this->computedImageAlias( $aliasName, $aliasList );
+                if ( $computedAlias !== null )
+                    return $computedAlias;
+            }
             $original = $aliasList['original'];
             $basename = $original['basename'];
-            if ( $imageManager->createImageAlias( $aliasName, $aliasList,
-                                                  array( 'basename' => $basename ) ) )
+            $parameters = array( 'basename' => $basename,
+                                 'contentobject_id' => $this->ContentObjectAttributeData['contentobject_id'],
+                                 'attribute_id' => $this->ContentObjectAttributeData['id'] );
+            // Only an image with a focal point or crop rectangle passes them: every other image is
+            // converted exactly as before
+            $focalData = $this->focalData();
+            if ( $focalData['focal'] !== null || $focalData['crop'] !== null )
+            {
+                $parameters['focal'] = $focalData + array( 'width' => (int)$original['width'], 'height' => (int)$original['height'] );
+            }
+            if ( $imageManager->createImageAlias( $aliasName, $aliasList, $parameters ) )
             {
                 $text = $this->displayText( $original['alternative_text'] );
                 $originalFilename = $original['original_filename'];
@@ -462,6 +527,131 @@ class eZImageAliasHandler
         }
 
         return null;
+    }
+
+    /**
+     * The alias $aliasName as it will be made, computed without converting (on-demand mode, see expImageAliasUrl):
+     * its URL in the configured form, file name, MIME type and size. Kept for the request; never written to the
+     * XML. Null when it cannot be computed (the alias is then made at once, as in render mode).
+     *
+     * @param string $aliasName
+     * @param array $aliasList the current alias list
+     * @return array|null
+     */
+    protected function computedImageAlias( $aliasName, array $aliasList )
+    {
+        $custom =& $this->ContentObjectAttributeData['DataTypeCustom'];
+        if ( isset( $custom['on_demand_alias'][$aliasName] ) )
+            return $custom['on_demand_alias'][$aliasName];
+        $attribute = array( 'id' => $this->ContentObjectAttributeData['id'],
+                            'version' => $this->ContentObjectAttributeData['version'],
+                            'language_code' => $this->ContentObjectAttributeData['language_code'],
+                            'contentobject_id' => $this->ContentObjectAttributeData['contentobject_id'] );
+        $options = array();
+        // An outdated file (the XML has the alias, made with other settings): the URL asks for it to be made again;
+        // the unsigned forms (storage, ids, node) would show the old file, so that alias is made now, as in render mode
+        if ( isset( $custom['outdated_aliases'] ) && in_array( $aliasName, $custom['outdated_aliases'], true ) )
+        {
+            if ( !in_array( expImageAliasSettings::urlForm(), array( 'token', 'ids-token' ), true ) )
+                return null;
+            $options['outdated'] = true;
+        }
+        if ( expImageAliasSettings::urlForm() === 'node' )
+        {
+            // The node form names the node and the attribute identifier (two lookups; the other forms need none)
+            $object = eZContentObject::fetch( (int)$attribute['contentobject_id'] );
+            $objectAttribute = eZContentObjectAttribute::fetch( (int)$attribute['id'], (int)$attribute['version'] );
+            if ( $object instanceof eZContentObject && $objectAttribute instanceof eZContentObjectAttribute )
+            {
+                $options['node'] = (int)$object->attribute( 'main_node_id' );
+                $attribute['contentclass_attribute_identifier'] = $objectAttribute->attribute( 'contentclass_attribute_identifier' );
+            }
+        }
+        $entry = expImageAliasUrl::computedEntry( $aliasName, $aliasList, $this->focalData(), $attribute, $options );
+        if ( $entry === null )
+            return null;
+        // A page with many images not made yet links the rest to a static placeholder ([AliasSettings]
+        // PagePlaceholders): no PHP request per image; the backlog makes them and the swap script shows them
+        if ( class_exists( 'expImageAliasPagePlaceholder' ) )
+            $entry = expImageAliasPagePlaceholder::apply( $entry, $attribute, $aliasName, $options );
+        $custom['on_demand_alias'][$aliasName] = $entry;
+        return $entry;
+    }
+
+    /**
+     * An alias that exists, with formats to negotiate (on-demand mode, see expImageAliasUrl::negotiatedEntry()): the
+     * entry with its signed content/image URL. Kept for the request; never written to the XML. Null when the entry
+     * stays as it is (an alias of another format already, an SVG or GIF, an unsigned URL form).
+     *
+     * @param string $aliasName
+     * @param array $aliasList
+     * @return array|null
+     */
+    protected function negotiatedImageAlias( $aliasName, array $aliasList )
+    {
+        $custom =& $this->ContentObjectAttributeData['DataTypeCustom'];
+        if ( isset( $custom['negotiated_alias'] ) && array_key_exists( $aliasName, $custom['negotiated_alias'] ) )
+            return $custom['negotiated_alias'][$aliasName];
+        $entry = null;
+        if ( isset( $aliasList['original'] ) && is_array( $aliasList[$aliasName] ) )
+        {
+            $applies = false;
+            foreach ( expImageAliasSettings::negotiatedFormats( $aliasName ) as $format )
+            {
+                if ( expImageFormatConverter::variantApplies( (string)( $aliasList[$aliasName]['mime_type'] ?? '' ), $format ) )
+                    $applies = true;
+            }
+            if ( $applies )
+            {
+                $attribute = array( 'id' => $this->ContentObjectAttributeData['id'],
+                                    'version' => $this->ContentObjectAttributeData['version'],
+                                    'language_code' => $this->ContentObjectAttributeData['language_code'] );
+                $entry = expImageAliasUrl::negotiatedEntry( $aliasList[$aliasName] + array( 'name' => $aliasName ), $aliasList['original'], $attribute );
+            }
+        }
+        $custom['negotiated_alias'][$aliasName] = $entry;
+        return $entry;
+    }
+
+    /**
+     * Removes the format variants (WebP, AVIF: "<alias file>.webp", see expImageFormatConverter) of an alias file.
+     * They are named neither in the XML nor in ezimagefile and go with their alias: when it is removed, purged or
+     * moved; a variant older than its alias is never served, so they are made again from the new file.
+     *
+     * @param string $aliasFile
+     */
+    public static function removeAliasVariants( $aliasFile )
+    {
+        if ( !class_exists( 'expImageFormatConverter' ) || !self::isStorageFilePath( $aliasFile ) )
+            return;
+        foreach ( array_keys( expImageFormatConverter::FORMATS ) as $format )
+        {
+            $variant = eZClusterFileHandler::instance( expImageFormatConverter::variantPath( $aliasFile, $format ) );
+            if ( $variant->exists() )
+                $variant->delete();
+        }
+    }
+
+    /**
+     * Forgets the entry of the alias $aliasName for this request when the XML names it but its file is gone (aliases
+     * deleted on disk, a staging site without the files): imageAlias() then makes it again, and the new entry replaces
+     * the old one in the XML. Used by content/image and index_image.php (expImageAliasServer).
+     *
+     * @param string $aliasName
+     * @return bool true when an entry was forgotten
+     */
+    public function forgetMissingAliasFile( $aliasName )
+    {
+        if ( $aliasName === 'original' )
+            return false;
+        $aliasList = $this->aliasList();
+        if ( !isset( $aliasList[$aliasName] ) || (string)( $aliasList[$aliasName]['url'] ?? '' ) === '' )
+            return false;
+        if ( eZClusterFileHandler::instance( $aliasList[$aliasName]['url'] )->exists() )
+            return false;
+        unset( $aliasList[$aliasName] );
+        $this->setAliasList( $aliasList );
+        return true;
     }
 
     /*!
@@ -513,19 +703,28 @@ class eZImageAliasHandler
 
         eZDebug::accumulatorStart('imageparse', 'XML', 'Image XML parsing' );
 
+        // On-demand mode: no cluster lookup per alias while rendering (one database query each on a cluster); a
+        // missing file is made when it is asked for, the file size is not known (false)
+        $onDemand = class_exists( 'expImageAliasSettings' ) && expImageAliasSettings::isOnDemand();
+        $outdatedAliases = array();
+
         $domTree = new DOMDocument( '1.0', 'utf-8' );
 
         $xmlString = $this->ContentObjectAttributeData['data_text'];
 
         $success = false;
-        if ( $xmlString != '' )
+        if ( is_string( $xmlString ) && $xmlString != '' )
         {
+            // Broken stored XML is read as the empty image below (generateXMLDataForUnparsedText())
+            $useErrors = libxml_use_internal_errors( true );
             $success = $domTree->loadXML( $xmlString );
+            libxml_clear_errors();
+            libxml_use_internal_errors( $useErrors );
         }
 
         if ( !$success )
         {
-            $this->generateXMLData();
+            $this->generateXMLDataForUnparsedText( $xmlString );
             $xmlString = $this->ContentObjectAttributeData['data_text'];
             $success = $domTree->loadXML( $xmlString );
         }
@@ -595,7 +794,7 @@ class eZImageAliasHandler
         $aliasEntry['is_new'] = false;
         $aliasEntry['filesize'] = false;
 
-        if ( $aliasEntry['url'] )
+        if ( $aliasEntry['url'] && !$onDemand )
         {
             $aliasFile = eZClusterFileHandler::instance( $aliasEntry['url'] );
 
@@ -644,7 +843,7 @@ class eZImageAliasHandler
                 $aliasEntry['is_new'] = false;
                 $aliasEntry['info'] = $imageInformation;
 
-                if ( $aliasEntry['url'] )
+                if ( $aliasEntry['url'] && !$onDemand )
                 {
                     $aliasFile = eZClusterFileHandler::instance( $aliasEntry['url'] );
 
@@ -656,8 +855,15 @@ class eZImageAliasHandler
                 {
                     $aliasList[$aliasEntry['name']] = $aliasEntry;
                 }
+                else if ( $onDemand )
+                {
+                    // Its file is outdated (other alias settings, aliases cleared): content/image makes it again
+                    $outdatedAliases[] = $aliasEntry['name'];
+                }
             }
         }
+        if ( $onDemand && $checkValidity )
+            $this->ContentObjectAttributeData['DataTypeCustom']['outdated_aliases'] = $outdatedAliases;
         if ( $checkValidity )
             $this->setAliasList( $aliasList );
         eZDebug::accumulatorStop( 'imageparse' );
@@ -686,6 +892,9 @@ class eZImageAliasHandler
 
         foreach ( $files as $filepath )
         {
+            if ( !self::isStorageFilePath( $filepath ) )
+                continue;
+            self::removeAliasVariants( $filepath );
             $file = eZClusterFileHandler::instance( $filepath );
             if ( $file->exists() )
             {
@@ -708,25 +917,66 @@ class eZImageAliasHandler
     public function purgeAllAliases()
     {
         $aliasList = $this->aliasList( false );
+        if ( !isset( $aliasList['original'] ) )
+            return;
         ezpEvent::getInstance()->notify( 'image/purgeAliases', array( $aliasList['original']['url'] ) );
         unset( $aliasList['original'] ); // keeping original
 
         foreach ( $aliasList as $alias )
         {
-            if ( $alias['is_valid'] )
+            if ( $alias['is_valid'] && !empty( $alias['url'] ) )
                 $this->removeAliasFile( $alias['url'] );
 
             // remove entry from DOM model
             $doc = $this->ContentObjectAttributeData['DataTypeCustom']['dom_tree'];
             $domXPath = new DOMXPath( $doc );
-            foreach ( $domXPath->query( "//alias[@name='{$alias['name']}']") as $aliasNode )
+            // Compared in PHP: a quote in an alias name broke the XPath expression
+            foreach ( iterator_to_array( $doc->getElementsByTagName( 'alias' ) ) as $aliasNode )
             {
-                $aliasNode->parentNode->removeChild( $aliasNode );
+                if ( $aliasNode->getAttribute( 'name' ) === (string)$alias['name'] )
+                    $aliasNode->parentNode->removeChild( $aliasNode );
             }
         }
 
         if ( isset( $doc ) )
             $this->storeDOMTree( $doc, true, false );
+    }
+
+    /**
+     * Removes the files of the aliases $aliasNames of this image and their entries in the XML, as purgeAllAliases()
+     * does for all of them (the bulk purge of image aliases, expImageAliasJob). The original is never removed.
+     *
+     * @param string[] $aliasNames
+     * @return int how many entries were removed
+     */
+    public function purgeAliases( array $aliasNames )
+    {
+        $aliasList = $this->aliasList( false );
+        if ( !isset( $aliasList['original'] ) )
+            return 0;
+        $doc = $this->ContentObjectAttributeData['DataTypeCustom']['dom_tree'] ?? null;
+        $removed = 0;
+        foreach ( $aliasNames as $aliasName )
+        {
+            $aliasName = (string)$aliasName;
+            if ( $aliasName === 'original' || !isset( $aliasList[$aliasName] ) )
+                continue;
+            $alias = $aliasList[$aliasName];
+            if ( $alias['is_valid'] && !empty( $alias['url'] ) && $alias['url'] !== $aliasList['original']['url'] )
+                $this->removeAliasFile( $alias['url'] );
+            if ( $doc instanceof DOMDocument )
+            {
+                foreach ( iterator_to_array( $doc->getElementsByTagName( 'alias' ) ) as $aliasNode )
+                {
+                    if ( $aliasNode->getAttribute( 'name' ) === $aliasName )
+                        $aliasNode->parentNode->removeChild( $aliasNode );
+                }
+            }
+            $removed++;
+        }
+        if ( $removed && $doc instanceof DOMDocument )
+            $this->storeDOMTree( $doc, true, false );
+        return $removed;
     }
 
     /**
@@ -737,11 +987,43 @@ class eZImageAliasHandler
      */
     function removeAliases()
     {
-        $aliasList = $this->aliasList();
+        // Every alias the XML names, also one this siteaccess does not configure (made for a related siteaccess:
+        // pre-generation, a page of another site) or made with other settings: otherwise its file stays behind
+        $aliasList = $this->aliasList( false );
+        $removed = array();
         foreach ( $aliasList as $alias )
         {
-            if ( $alias['is_valid'] )
+            if ( $alias['is_valid'] && !empty( $alias['url'] ) )
+            {
                 $this->removeAliasFile( $alias['url'] );
+                $removed[$alias['url']] = true;
+            }
+        }
+
+        // An alias generated for a draft is recorded in ezimagefile, but the
+        // draft's XML does not always name it any more by the time the draft
+        // goes (the image was replaced, or its XML written again from the
+        // original only), so it was never removed: the original went and the
+        // _medium, _reference ... files and their rows stayed behind. Every
+        // file ezimagefile records for this attribute in this version's own
+        // directory goes too. Files of a published version live in a directory
+        // all its versions share and are left to the list above;
+        // removeAliasFile() keeps a file another version still names.
+        $attributeID = (int)$this->ContentObjectAttributeData['id'];
+        $version = (int)$this->ContentObjectAttributeData['version'];
+        $language = (string)$this->ContentObjectAttributeData['language_code'];
+        if ( $attributeID > 0 && $language !== '' )
+        {
+            $versionedImages = eZINI::instance( 'image.ini' )->variable( 'FileSettings', 'VersionedImages' );
+            $versionDirectory = eZSys::storageDirectory() . '/' . $versionedImages . '/' . $attributeID . '/' . $version . '-' . $language;
+            foreach ( eZImageFile::fetchForContentObjectAttribute( $attributeID ) as $filePath )
+            {
+                if ( !isset( $removed[$filePath] ) && dirname( $filePath ) === $versionDirectory )
+                {
+                    $this->removeAliasFile( $filePath );
+                    $removed[$filePath] = true;
+                }
+            }
         }
 
         if ( !empty( $aliasList['original']['url'] ) )
@@ -765,6 +1047,14 @@ class eZImageAliasHandler
     {
         if ( $aliasFile == '' )
             throw new InvalidArgumentException( "Expecting image file path" );
+
+        // The path comes from the stored XML: only a file in a storage
+        // directory is ever deleted from here
+        if ( !self::isStorageFilePath( $aliasFile ) )
+        {
+            eZDebug::writeError( "Image file {$aliasFile} is not inside a storage directory, it is not removed", __METHOD__ );
+            return;
+        }
 
         // We only delete the eZImageFile if it isn't referenced by attributes of the same id but different version/language
         if ( eZImageFile::isReferencedByOtherAttributes(
@@ -790,6 +1080,9 @@ class eZImageAliasHandler
             return;
         }
 
+        // Its WebP/AVIF variants go with it
+        self::removeAliasVariants( $aliasFile );
+
         // finally, remove file if applicable
         $file = eZClusterFileHandler::instance( $aliasFile );
         if ( !$file->exists() )
@@ -799,6 +1092,27 @@ class eZImageAliasHandler
         }
         $file->delete();
         eZDir::cleanupEmptyDirectories( dirname( $aliasFile ) );
+    }
+
+    /**
+     * True if $path, an image path from the stored XML or ezimagefile, is a
+     * relative path inside a storage directory: below eZSys::storageDirectory()
+     * or a var/.../storage/ directory of an earlier var directory setting, with
+     * no ".." segment and no NUL byte. Only such files are deleted or moved.
+     *
+     * @param string $path
+     * @return bool
+     */
+    static function isStorageFilePath( $path )
+    {
+        if ( !is_string( $path ) || $path === '' || strpos( $path, "\0" ) !== false || $path[0] === '/' || strpos( $path, '\\' ) !== false )
+            return false;
+        if ( in_array( '..', explode( '/', $path ), true ) )
+            return false;
+        $storage = trim( eZSys::storageDirectory(), '/' );
+        if ( $storage !== '' && strpos( $path, $storage . '/' ) === 0 )
+            return true;
+        return preg_match( '#^var/(?:[^/]+/)*storage/#', $path ) === 1;
     }
 
     /*!
@@ -832,9 +1146,18 @@ class eZImageAliasHandler
                     {
                         continue;
                     }
+                    // A stored path outside the storage directories is not moved
+                    // into it (that would publish any file the web server can read)
+                    if ( !self::isStorageFilePath( $oldURL ) )
+                    {
+                        eZDebug::writeError( "Image file {$oldURL} is not inside a storage directory, it is not moved", __METHOD__ );
+                        continue;
+                    }
 
                     $fileHandler = eZClusterFileHandler::instance();
                     $fileHandler->fileMove( $oldURL, $alias['url'] );
+                    // The variants are not moved: made again under the new name when asked for
+                    self::removeAliasVariants( $oldURL );
 
                     eZDir::cleanupEmptyDirectories( $oldDirpath );
                     eZImageFile::moveFilepath( $this->ContentObjectAttributeData['id'], $oldURL, $alias['url'] );
@@ -845,9 +1168,11 @@ class eZImageAliasHandler
                     $fileHandler->fileLinkCopy( $oldURL, $alias['url'], false );
 
                     // we still move the file if no other attribute from the current content uses it
+                    // The file was linked, not moved: the old one still exists for the
+                    // attribute that owns it, so only this attribute's row moves (false)
                     if ( count( eZImageFile::fetchImageAttributesByFilepath( $oldURL, $this->ContentObjectAttributeData['id'] ) ) == 1 )
                     {
-                        eZImageFile::moveFilepath( $this->ContentObjectAttributeData['id'], $oldURL, $alias['url'] );
+                        eZImageFile::moveFilepath( $this->ContentObjectAttributeData['id'], $oldURL, $alias['url'], false );
                     }
                     else
                     {
@@ -860,6 +1185,94 @@ class eZImageAliasHandler
 
         $this->recreateDOMTree();
         $this->setStorageRequired();
+    }
+
+    /**
+     * Gives this attribute, just copied from an image attribute of another
+     * content object (eZContentObject::copy()), image files of its own.
+     *
+     * The copied XML still named the source attribute as the owner of the
+     * image (<original attribute_id=...>) and the source's file paths. The copy
+     * was then never the owner: publishing it linked the files under its node
+     * but kept the source's attribute id in the path and the XML, and moving
+     * the rows along took the source's ezimagefile rows with them. Removing
+     * the copy then left rows behind and could delete the source's files.
+     *
+     * Now each file of the copy (the original and every valid alias) is linked
+     * (hard link, or a copy where links are not possible) into the copy's own
+     * versioned directory, the XML names the copy itself as the owner, and the
+     * ezimagefile rows of the copy name only its own files. The source's files
+     * and rows are never touched. A missing alias file is dropped (it is made
+     * again when shown); a missing original keeps its name in the new place.
+     *
+     * Only for a copy into another content object: new versions and
+     * translations of one object keep sharing their files as before.
+     *
+     * @param array $copiedPaths every path the copied XML named, whose rows of
+     *              this attribute the store before this call registered
+     * @return bool true if the XML changed and has to be stored
+     */
+    function ownCopiedImage( array $copiedPaths = array() )
+    {
+        $attributeID = (int)$this->ContentObjectAttributeData['id'];
+        if ( $attributeID <= 0 )
+            return false;
+
+        // Rows the first store of the copy made for the source's paths, of
+        // this attribute only
+        foreach ( array_unique( $copiedPaths ) as $copiedPath )
+        {
+            eZImageFile::removeFilepath( $attributeID, $copiedPath );
+        }
+
+        $aliasList = $this->aliasList();
+        $this->setOriginalAttributeDataValues( $attributeID,
+                                               $this->ContentObjectAttributeData['version'],
+                                               $this->ContentObjectAttributeData['language_code'] );
+        if ( !isset( $aliasList['original'] ) || $aliasList['original']['url'] == '' )
+        {
+            // No image: only the owner in the XML changes
+            if ( isset( $aliasList['original'] ) )
+                $this->recreateDOMTree();
+            return isset( $aliasList['original'] );
+        }
+
+        $contentVersion = eZContentObjectVersion::fetchVersion( $this->ContentObjectAttributeData['version'],
+                                                                $this->ContentObjectAttributeData['contentobject_id'] );
+        $dirpath = $this->imagePath( $this->ContentObjectAttributeData, $contentVersion, true );
+        $name = $aliasList['original']['basename'];
+        $fileHandler = eZClusterFileHandler::instance();
+        $newPaths = array();
+        foreach ( $aliasList as $aliasName => $alias )
+        {
+            $oldURL = $alias['url'];
+            $basename = $aliasName == 'original' ? $name : $name . '_' . $aliasName;
+            eZMimeType::changeFileData( $alias, $dirpath, $basename );
+            $alias['full_path'] = $alias['url'];
+
+            $exists = $oldURL != '' && self::isStorageFilePath( $oldURL ) && eZClusterFileHandler::instance( $oldURL )->exists();
+            if ( !$exists && $aliasName != 'original' )
+            {
+                unset( $aliasList[$aliasName] );
+                continue;
+            }
+            if ( $exists )
+            {
+                if ( !file_exists( $dirpath ) )
+                    eZDir::mkdir( $dirpath, false, true );
+                $fileHandler->fileLinkCopy( $oldURL, $alias['url'], false );
+            }
+            $aliasList[$aliasName] = $alias;
+            $newPaths[] = $alias['url'];
+        }
+        $this->setAliasList( $aliasList );
+        $this->recreateDOMTree();
+
+        foreach ( $newPaths as $newPath )
+        {
+            eZImageFile::appendFilepath( $attributeID, $newPath, true );
+        }
+        return true;
     }
 
     /*!
@@ -883,6 +1296,8 @@ class eZImageAliasHandler
     function recreateDOMTree()
     {
         $aliasList = $this->aliasList();
+        // The focal point and crop rectangle are kept
+        $focalData = $this->focalData();
         $doc = new DOMDocument( '1.0', 'utf-8' );
         $imageNode = $doc->createElement( "ezimage" );
         $doc->appendChild( $imageNode );
@@ -898,21 +1313,21 @@ class eZImageAliasHandler
         $this->createOriginalAttributeXMLData( $originalNode, $originalData );
 
         $imageNode->setAttribute( 'serial_number', $this->imageSerialNumber() );
-        $imageNode->setAttribute( 'is_valid', $aliasList[$aliasName]['is_valid'] );
-        $imageNode->setAttribute( 'filename', $aliasList[$aliasName]['filename'] );
-        $imageNode->setAttribute( 'suffix', $aliasList[$aliasName]['suffix'] );
-        $imageNode->setAttribute( 'basename', $aliasList[$aliasName]['basename'] );
-        $imageNode->setAttribute( 'dirpath', $aliasList[$aliasName]['dirpath'] );
-        $imageNode->setAttribute( 'url', $aliasList[$aliasName]['url'] );
-        $imageNode->setAttribute( 'original_filename', $aliasList[$aliasName]['original_filename'] );
-        $imageNode->setAttribute( 'mime_type', $aliasList[$aliasName]['mime_type'] );
-        $imageNode->setAttribute( 'width', $aliasList[$aliasName]['width'] );
-        $imageNode->setAttribute( 'height', $aliasList[$aliasName]['height'] );
-        $imageNode->setAttribute( 'alternative_text', $aliasList[$aliasName]['alternative_text'] );
+        $imageNode->setAttribute( 'is_valid', ( $aliasList[$aliasName]['is_valid'] ?? false ) );
+        $imageNode->setAttribute( 'filename', ( $aliasList[$aliasName]['filename'] ?? false ) );
+        $imageNode->setAttribute( 'suffix', ( $aliasList[$aliasName]['suffix'] ?? false ) );
+        $imageNode->setAttribute( 'basename', ( $aliasList[$aliasName]['basename'] ?? false ) );
+        $imageNode->setAttribute( 'dirpath', ( $aliasList[$aliasName]['dirpath'] ?? false ) );
+        $imageNode->setAttribute( 'url', ( $aliasList[$aliasName]['url'] ?? false ) );
+        $imageNode->setAttribute( 'original_filename', ( $aliasList[$aliasName]['original_filename'] ?? false ) );
+        $imageNode->setAttribute( 'mime_type', ( $aliasList[$aliasName]['mime_type'] ?? false ) );
+        $imageNode->setAttribute( 'width', ( $aliasList[$aliasName]['width'] ?? false ) );
+        $imageNode->setAttribute( 'height', ( $aliasList[$aliasName]['height'] ?? false ) );
+        $imageNode->setAttribute( 'alternative_text', ( $aliasList[$aliasName]['alternative_text'] ?? false ) );
         $imageNode->setAttribute( 'alias_key', $imageManager->createImageAliasKey( $imageManager->alias( $aliasName ) ) );
-        $imageNode->setAttribute( 'timestamp', $aliasList[$aliasName]['timestamp'] );
+        $imageNode->setAttribute( 'timestamp', ( $aliasList[$aliasName]['timestamp'] ?? false ) );
 
-        $filename = $aliasList[$aliasName]['url'];
+        $filename = ( $aliasList[$aliasName]['url'] ?? false );
         if ( $filename )
         {
             $imageFile = eZClusterFileHandler::instance( $filename );
@@ -939,7 +1354,143 @@ class eZImageAliasHandler
             $this->addImageAliasToXML( $doc, $alias );
         }
 
+        if ( isset( $aliasList['original'] ) )
+            expImageFocalPoint::writeToXML( $imageNode, $focalData['focal'], $focalData['crop'] );
+
         $this->setDOMTree( $doc );
+    }
+
+    /**
+     * The focal point and crop rectangle of this attribute version, from its XML.
+     *
+     * @return array focal => array( x, y )|null, crop => array( x, y, width, height )|null (fractions of the original)
+     */
+    protected function focalData()
+    {
+        $custom = isset( $this->ContentObjectAttributeData['DataTypeCustom'] ) ? $this->ContentObjectAttributeData['DataTypeCustom'] : array();
+        if ( isset( $custom['dom_tree'] ) && $custom['dom_tree'] instanceof DOMDocument )
+        {
+            return expImageFocalPoint::readFromXML( $custom['dom_tree']->documentElement );
+        }
+        return expImageFocalPoint::readFromXMLString( isset( $this->ContentObjectAttributeData['data_text'] ) ? $this->ContentObjectAttributeData['data_text'] : '' );
+    }
+
+    /**
+     * The focal point of the image: array( 'x' => float, 'y' => float ), fractions of the original's
+     * width and height, or null when none is set (the alias filters then work as configured).
+     *
+     * @return array|null
+     */
+    public function focalPoint()
+    {
+        $data = $this->focalData();
+        return $data['focal'];
+    }
+
+    /**
+     * The crop rectangle of the image: array( 'x', 'y', 'width', 'height' ), fractions of the original,
+     * or null when the aliases are made from the whole original.
+     *
+     * @return array|null
+     */
+    public function cropRectangle()
+    {
+        $data = $this->focalData();
+        return $data['crop'];
+    }
+
+    /**
+     * Whether a focal point and crop rectangle can be set: an image that is stored and is not an SVG.
+     *
+     * @return bool
+     */
+    public function supportsFocalPoint()
+    {
+        $aliasList = $this->aliasList();
+        return isset( $aliasList['original'] ) && (string)( $aliasList['original']['url'] ?? '' ) !== '' &&
+               !self::isSVGAlias( $aliasList['original'] );
+    }
+
+    /**
+     * Sets the focal point and the crop rectangle of this attribute version (null removes one), see
+     * expImageFocalPoint. The aliases made so far are dropped and made again when they are next shown.
+     *
+     * When something changes, the original is stored again for this version (as an upload in this
+     * version is), under a new serial number: the alias files of other versions (the published one,
+     * when this is a draft) are never touched, and the new aliases have new file names, so no cache
+     * shows the old ones. The handler then has to be stored: store( $contentObjectAttribute ).
+     *
+     * @param array|null $focal array( 'x' => fraction, 'y' => fraction ) or null
+     * @param array|null $crop array( 'x', 'y', 'width', 'height' ) as fractions, or null
+     * @return bool false when the values are not valid or the image does not support it (nothing changed)
+     */
+    public function setFocalPoint( $focal, $crop = null )
+    {
+        $newFocal = null;
+        if ( $focal !== null )
+        {
+            $newFocal = is_array( $focal ) ? expImageFocalPoint::normalizePoint( $focal['x'] ?? null, $focal['y'] ?? null ) : null;
+            if ( $newFocal === null )
+                return false;
+        }
+        $newCrop = null;
+        if ( $crop !== null )
+        {
+            $newCrop = expImageFocalPoint::normalizeCrop( $crop );
+            // The whole image is no crop rectangle; anything else that does not normalize is refused
+            if ( $newCrop === null && !self::isWholeImage( $crop ) )
+                return false;
+        }
+        if ( !$this->supportsFocalPoint() )
+            return false;
+
+        $current = $this->focalData();
+        if ( $current['focal'] == $newFocal && $current['crop'] == $newCrop )
+            return true;
+
+        $aliasList = $this->aliasList();
+        $original = $aliasList['original'];
+        $originalFile = eZClusterFileHandler::instance( $original['url'] );
+        // A copy of its own: storing again removes this version's previous file, which on the plain file
+        // system is the very path fetchUnique() returns
+        $localPath = $originalFile->fetchUnique();
+        $copyDir = eZImageManager::factory()->temporaryImageDirPath();
+        $copyPath = $copyDir . '/' . md5( uniqid( 'focal', true ) ) . '.' . ( $original['suffix'] ?: 'img' );
+        $copied = $localPath && is_file( $localPath ) && ( is_dir( $copyDir ) || eZDir::mkdir( $copyDir, false, true ) ) && copy( $localPath, $copyPath );
+        $originalFile->fileDeleteLocal( $localPath );
+        if ( !$copied )
+        {
+            eZDebug::writeError( "The original image {$original['url']} could not be read, the focal point is not set", __METHOD__ );
+            return false;
+        }
+        $alternativeText = $original['alternative_text'];
+        $originalFilename = $original['original_filename'];
+        $stored = $this->initializeFromFile( $copyPath, $alternativeText, $originalFilename );
+        @unlink( $copyPath );
+        if ( !$stored )
+            return false;
+
+        $domTree = $this->domTree();
+        expImageFocalPoint::writeToXML( $domTree->documentElement, $newFocal, $newCrop );
+        $this->setDOMTree( $domTree );
+        $this->setStorageRequired();
+        return true;
+    }
+
+    /**
+     * @param mixed $crop
+     * @return bool whether $crop is the whole image (x = y = 0, width = height = 1)
+     */
+    protected static function isWholeImage( $crop )
+    {
+        if ( !is_array( $crop ) )
+            return false;
+        foreach ( array( 'x' => 0, 'y' => 0, 'width' => 1, 'height' => 1 ) as $key => $value )
+        {
+            if ( !isset( $crop[$key] ) || !is_numeric( $crop[$key] ) || abs( (float)$crop[$key] - $value ) > 0.0000005 )
+                return false;
+        }
+        return true;
     }
 
     /*!
@@ -957,10 +1508,13 @@ class eZImageAliasHandler
 
         $dom = new DOMDocument( '1.0', 'utf-8' );
         $xmlString = $contentObjectAttributeData['data_text'];
-        $success = $xmlString == '' ? false : $dom->loadXML( $xmlString );
+        $useErrors = libxml_use_internal_errors( true );
+        $success = ( !is_string( $xmlString ) || $xmlString == '' ) ? false : $dom->loadXML( $xmlString );
+        libxml_clear_errors();
+        libxml_use_internal_errors( $useErrors );
         if ( !$success )
         {
-            $this->generateXMLData();
+            $this->generateXMLDataForUnparsedText( $xmlString );
             $xmlString = $this->ContentObjectAttributeData['data_text'];
             $success = $dom->loadXML( $xmlString );
         }
@@ -1029,7 +1583,9 @@ class eZImageAliasHandler
             {
                 $name = $child->getAttribute( 'name' );
                 $data = $child->getAttribute( 'data' );
-                $imageInformation[$name] = unserialize( $data );
+                // Plain values only: stored XML that named a class here would
+                // otherwise instantiate it (and run its __wakeup/__destruct)
+                $imageInformation[$name] = unserialize( $data, array( 'allowed_classes' => false ) );
             }
         }
 
@@ -1098,6 +1654,15 @@ class eZImageAliasHandler
      */
     function initializeFromHTTPFile( $httpFile, $imageAltText = false )
     {
+        // An SVG is stored only sanitized, and always as plain .svg: the
+        // upload's temporary file is replaced by the sanitizer's output
+        $isSVG = expSvgSanitizer::isSVGFile( $httpFile->attribute( 'filename' ) );
+        if ( $isSVG && !eZImageType::sanitizeSVGFile( $httpFile->attribute( 'filename' ) ) )
+        {
+            eZDebug::writeError( 'The SVG image ' . $httpFile->attribute( 'original_filename' ) . ' was refused, it is not stored', __METHOD__ );
+            return false;
+        }
+
         $this->increaseImageSerialNumber();
 
         $mimeData = eZMimeType::findByFileContents( $httpFile->attribute( 'filename' ) );
@@ -1108,6 +1673,12 @@ class eZImageAliasHandler
             {
                 $mimeData = eZMimeType::findByURL( $httpFile->attribute( 'original_filename' ) );
             }
+        }
+        $mimeData = self::svgMimeData( $mimeData, $isSVG, $httpFile->attribute( 'original_filename' ) );
+        if ( self::isUnsanitizedSVG( $mimeData, $isSVG ) )
+        {
+            eZDebug::writeError( 'The file ' . $httpFile->attribute( 'original_filename' ) . ' would be stored as SVG without being recognised as one, it is not stored', __METHOD__ );
+            return false;
         }
         $this->removeAliases();
         $this->setOriginalAttributeDataValues( $this->ContentObjectAttributeData['id'],
@@ -1154,6 +1725,14 @@ class eZImageAliasHandler
             return false;
         }
 
+        // An SVG is written to the storage only as the sanitizer's output
+        $isSVG = expSvgSanitizer::isSVGFile( $filename );
+        if ( $isSVG && !eZImageType::svgAccepted() )
+        {
+            eZDebug::writeError( "The SVG image '$filename' was refused (SVG is not accepted), it is not stored", __METHOD__ );
+            return false;
+        }
+
         $this->increaseImageSerialNumber();
 
         if ( !$originalFilename )
@@ -1163,6 +1742,12 @@ class eZImageAliasHandler
              $originalFilename != $filename )
         {
             $mimeData = eZMimeType::findByFileContents( $originalFilename );
+        }
+        $mimeData = self::svgMimeData( $mimeData, $isSVG, $originalFilename );
+        if ( self::isUnsanitizedSVG( $mimeData, $isSVG ) )
+        {
+            eZDebug::writeError( "The file '$filename' would be stored as SVG without being recognised as one, it is not stored", __METHOD__ );
+            return false;
         }
 
         $this->removeAliases();
@@ -1181,9 +1766,68 @@ class eZImageAliasHandler
             eZDir::mkdir( $mimeData['dirpath'], false, true );
         }
 
-        eZFileHandler::copy( $filename, $mimeData['url'] );
+        if ( $isSVG )
+        {
+            if ( !eZImageType::sanitizeSVGFile( $filename, $mimeData['url'] ) )
+            {
+                eZDebug::writeError( "The SVG image '$filename' was refused, it is not stored", __METHOD__ );
+                return false;
+            }
+        }
+        else
+        {
+            eZFileHandler::copy( $filename, $mimeData['url'] );
+        }
 
         return $this->initialize( $mimeData, $originalFilename, $imageAltText );
+    }
+
+    /**
+     * $mimeData for the file to store: an SVG (by content) is image/svg+xml with the suffix svg
+     * (a sanitized .svgz is plain SVG, whatever the upload was named).
+     *
+     * @param array $mimeData
+     * @param bool $isSVG
+     * @param string $originalFilename
+     * @return array
+     */
+    protected static function svgMimeData( $mimeData, $isSVG, $originalFilename )
+    {
+        if ( !$isSVG )
+            return $mimeData;
+        $svgMimeData = eZMimeType::findByURL( 'image.svg' );
+        $svgMimeData['name'] = 'image/svg+xml';
+        $svgMimeData['suffix'] = 'svg';
+        return $svgMimeData;
+    }
+
+    /**
+     * Whether $mimeData would store a file as SVG (by its name or the type the browser sent) that
+     * expSvgSanitizer::isSVGFile() did not recognise, and so would not sanitize. Such a file is not
+     * stored: a file served as image/svg+xml is always the sanitizer's output.
+     *
+     * @param array $mimeData
+     * @param bool $isSVG
+     * @return bool
+     */
+    public static function isUnsanitizedSVG( $mimeData, $isSVG )
+    {
+        if ( $isSVG )
+            return false;
+        if ( isset( $mimeData['name'] ) && strtolower( (string)$mimeData['name'] ) === 'image/svg+xml' )
+            return true;
+        return isset( $mimeData['suffix'] ) && in_array( strtolower( (string)$mimeData['suffix'] ), array( 'svg', 'svgz' ), true );
+    }
+
+    /**
+     * Whether the alias $alias (the original, as aliasList() gives it) is an SVG image.
+     *
+     * @param array|null $alias
+     * @return bool
+     */
+    public static function isSVGAlias( $alias )
+    {
+        return is_array( $alias ) && isset( $alias['mime_type'] ) && $alias['mime_type'] === 'image/svg+xml';
     }
 
     /*!
@@ -1201,6 +1845,7 @@ class eZImageAliasHandler
                                                $this->ContentObjectAttributeData['version'],
                                                $this->ContentObjectAttributeData['language_code'] );
 
+        $imageAltText = eZImageType::cleanAlternativeText( $imageAltText );
         $aliasList = array( 'original' => $mimeData );
         $aliasList['original']['alternative_text'] = $imageAltText;
         $aliasList['original']['original_filename'] = $originalFilename;
@@ -1209,7 +1854,9 @@ class eZImageAliasHandler
         $filePath = $mimeData['url'];
         $fileHandler->fileStore( $filePath, 'image', false, $mimeData['name'] );
 
-        if ( $imageManager->createImageAlias( 'original', $aliasList, array( 'basename' => $mimeData['basename'] ) ) )
+        // An SVG is never converted: its original is the sanitized file as stored
+        $isSVG = isset( $mimeData['name'] ) && $mimeData['name'] === 'image/svg+xml';
+        if ( !$isSVG && $imageManager->createImageAlias( 'original', $aliasList, array( 'basename' => $mimeData['basename'] ) ) )
         {
             $mimeData = $aliasList['original'];
             $mimeData['name'] = $mimeData['mime_type'];
@@ -1234,11 +1881,18 @@ class eZImageAliasHandler
 
         $width = false;
         $height = false;
-        $info = getimagesize( $mimeData['url'] );
+        // An SVG's size comes from its width and height attributes or its viewBox
+        $info = $isSVG ? expSvgSanitizer::dimensions( $mimeData['url'] ) : @getimagesize( $mimeData['url'] );
         if ( $info )
         {
             $width = $info[0];
             $height = $info[1];
+        }
+        if ( $isSVG )
+        {
+            $aliasList['original']['mime_type'] = 'image/svg+xml';
+            $aliasList['original']['width'] = $width;
+            $aliasList['original']['height'] = $height;
         }
 
         $originalNode = $doc->createElement( "original" );
@@ -1366,8 +2020,125 @@ class eZImageAliasHandler
                 $this->setAliasAttribute( $imageAliasName, 'is_new', false );
             }
         }
+
+        // Lazy alias generation runs during arbitrary page renders and writes
+        // the WHOLE in-memory XML back, so it must not clobber a row another
+        // process rewrote meanwhile (publishing resets the serial number and
+        // moves every dirpath out of images-versioned/). Skip the write when
+        // the stored row no longer matches; the alias files stay on disk and
+        // regenerate from the fresh XML on the next render.
         $attr = false;
+        $attributeID = isset( $this->ContentObjectAttributeData['id'] ) ? $this->ContentObjectAttributeData['id'] : null;
+        $attributeVersion = isset( $this->ContentObjectAttributeData['version'] ) ? $this->ContentObjectAttributeData['version'] : null;
+        if ( $attributeID && $attributeVersion )
+        {
+            $attr = eZContentObjectAttribute::fetch( $attributeID, $attributeVersion );
+            if ( !is_object( $attr ) )
+            {
+                $attr = false;
+            }
+            else if ( self::storedXMLSupersedesDOMTree( (string)$attr->attribute( 'data_text' ), $domTree ) )
+            {
+                eZDebug::writeError( "Skipped stale image alias write-back for attribute id=$attributeID version=$attributeVersion: " .
+                                     "the stored XML changed concurrently (e.g. published meanwhile); " .
+                                     "aliases regenerate from the fresh XML on the next render",
+                                     __METHOD__ );
+                return;
+            }
+            else
+            {
+                // Aliases of the same image made by other processes since this one read the row (parallel requests for
+                // the aliases of one image, a queue worker) are kept: writing the in-memory document alone would drop them
+                self::mergeStoredAliases( (string)$attr->attribute( 'data_text' ), $domTree );
+            }
+        }
         $this->storeDOMTree( $domTree, true, $attr );
+    }
+
+    /**
+     * Copies into $domTree the <alias> entries of the stored XML that it has no entry of the same name for (aliases
+     * another process made and stored after this document was read). Entries it has are left as they are.
+     *
+     * @param string $storedXML current data_text as stored in the database
+     * @param DOMDocument $domTree in-memory document about to be written back
+     * @return int how many entries were copied
+     */
+    public static function mergeStoredAliases( $storedXML, $domTree )
+    {
+        if ( (string)$storedXML === '' || !$domTree instanceof DOMDocument || !$domTree->documentElement instanceof DOMElement )
+            return 0;
+        $storedDocument = new DOMDocument( '1.0', 'utf-8' );
+        $previousErrorMode = libxml_use_internal_errors( true );
+        $loaded = $storedDocument->loadXML( (string)$storedXML );
+        libxml_clear_errors();
+        libxml_use_internal_errors( $previousErrorMode );
+        if ( !$loaded || !$storedDocument->documentElement instanceof DOMElement || $storedDocument->documentElement->tagName !== 'ezimage' )
+            return 0;
+        $known = array();
+        foreach ( $domTree->getElementsByTagName( 'alias' ) as $aliasNode )
+            $known[$aliasNode->getAttribute( 'name' )] = true;
+        $copied = 0;
+        foreach ( iterator_to_array( $storedDocument->getElementsByTagName( 'alias' ) ) as $aliasNode )
+        {
+            $name = $aliasNode->getAttribute( 'name' );
+            if ( $name === '' || isset( $known[$name] ) )
+                continue;
+            $domTree->documentElement->appendChild( $domTree->importNode( $aliasNode, true ) );
+            $known[$name] = true;
+            $copied++;
+        }
+        return $copied;
+    }
+
+    /**
+     * Tells whether the stored attribute XML supersedes the in-memory DOM.
+     *
+     * The lazy alias write-back serializes the complete in-memory document.
+     * When another process rewrote the row after this handler loaded it,
+     * publishing resets the <ezimage> serial_number and moves the dirpath
+     * out of images-versioned/, so writing the in-memory state back would
+     * revert the row to stale draft paths. The two publish-sensitive root
+     * attributes identify that situation.
+     *
+     * An empty, unparseable or foreign-rooted stored value never supersedes
+     * the DOM: initial population and pre-3.3 legacy migration must keep
+     * writing.
+     *
+     *
+     * @param string $storedXML current data_text as stored in the database
+     * @param DOMDocument $domTree in-memory document about to be written back
+     * @return bool true when the stored XML wins and the write-back must be skipped
+     */
+    public static function storedXMLSupersedesDOMTree( $storedXML, $domTree )
+    {
+        $storedXML = (string)$storedXML;
+        if ( $storedXML === '' || !$domTree instanceof DOMDocument )
+        {
+            return false;
+        }
+        $memoryRoot = $domTree->documentElement;
+        if ( !$memoryRoot instanceof DOMElement || $memoryRoot->tagName !== 'ezimage' )
+        {
+            return false;
+        }
+
+        $storedDocument = new DOMDocument( '1.0', 'utf-8' );
+        $previousErrorMode = libxml_use_internal_errors( true );
+        $loaded = $storedDocument->loadXML( $storedXML );
+        libxml_clear_errors();
+        libxml_use_internal_errors( $previousErrorMode );
+        if ( !$loaded )
+        {
+            return false;
+        }
+        $storedRoot = $storedDocument->documentElement;
+        if ( !$storedRoot instanceof DOMElement || $storedRoot->tagName !== 'ezimage' )
+        {
+            return false;
+        }
+
+        return $storedRoot->getAttribute( 'serial_number' ) !== $memoryRoot->getAttribute( 'serial_number' )
+            || $storedRoot->getAttribute( 'dirpath' ) !== $memoryRoot->getAttribute( 'dirpath' );
     }
 
     /*!
@@ -1623,10 +2394,13 @@ class eZImageAliasHandler
             0;
     }
 
-    /*!
-     Creates default information.
-    */
-    function generateXMLData()
+    /**
+     * Creates the XML of an attribute without an image.
+     *
+     * @param bool $storeAttribute also write it to the attribute's row; false keeps
+     *                             it in this handler only
+     */
+    function generateXMLData( $storeAttribute = true )
     {
         $doc = new DOMDocument( '1.0', 'utf-8' );
         $imageNode = $doc->createElement( "ezimage" );
@@ -1656,10 +2430,57 @@ class eZImageAliasHandler
 
         $this->createImageInformationNode( $imageNode, $mimeData );
 
-        $this->storeDOMTree( $doc, true, false );
+        $this->storeDOMTree( $doc, $storeAttribute, false );
+    }
+
+    /**
+     * The XML to use when the stored text of the attribute is not XML that parses:
+     * the XML of no image. It is only written to the attribute when nothing was
+     * stored. Stored text that does not parse is left in the database: it may have
+     * been read incomplete (a database driver that returned a long text cut short),
+     * and overwriting it would lose an image that is still stored intact.
+     *
+     * @param mixed $xmlString the stored text that did not parse
+     */
+    private function generateXMLDataForUnparsedText( $xmlString )
+    {
+        $stored = is_string( $xmlString ) && $xmlString !== '';
+        if ( $stored )
+        {
+            eZDebug::writeWarning( 'The image XML of attribute ' . $this->ContentObjectAttributeData['id'] . ' version ' .
+                                   $this->ContentObjectAttributeData['version'] . ' (' . strlen( $xmlString ) .
+                                   ' bytes) does not parse; it is read as no image and left as it is stored', __METHOD__ );
+        }
+        $this->generateXMLData( !$stored );
+    }
+
+    /**
+     * What "Choose an existing image" of the edit form shows for this field in this request: the
+     * search text, whether a search was made, the objects found (expImageCopy::search()), the
+     * reason a copy was refused and the name of the object a copy was taken from.
+     *
+     * @return array
+     */
+    function existingImagePick()
+    {
+        $pick = is_array( $this->ExistingImagePick ) ? $this->ExistingImagePick : array();
+        return $pick + array( 'text' => '', 'searched' => false, 'results' => array(), 'error' => '', 'copied_from' => '' );
+    }
+
+    /**
+     * Sets entries of existingImagePick(), for this request only: the state lives on this handler,
+     * never in a static, so it is never seen by another request or user.
+     *
+     * @param array $pick
+     */
+    function setExistingImagePick( array $pick )
+    {
+        $this->ExistingImagePick = array_merge( $this->existingImagePick(), $pick );
     }
 
     /// \privatesection
+    /// What "Choose an existing image" shows in this request, see existingImagePick().
+    public $ExistingImagePick = null;
     /// Contains a some eZContentObjectAttribute's attributes.
     public $ContentObjectAttributeData;
     /// Deprecated. Contains a reference to the object attribute

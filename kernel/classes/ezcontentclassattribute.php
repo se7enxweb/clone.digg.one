@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentClassAttribute class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -336,16 +337,26 @@ class eZContentClassAttribute extends eZPersistentObject
 
         $db = eZDB::instance();
         $db->begin();
-        $dataType->preStoreVersionedClassAttribute( $this, $version );
+        try
+        {
+            $dataType->preStoreVersionedClassAttribute( $this, $version );
 
-        $this->setAttribute( 'serialized_name_list', $this->NameList->serializeNames() );
-        $this->setAttribute( 'serialized_description_list', $this->DescriptionList->serializeNames() );
-        $this->setAttribute( 'serialized_data_text', $this->DataTextI18nList->serializeNames() );
+            $this->setAttribute( 'serialized_name_list', $this->NameList->serializeNames() );
+            $this->setAttribute( 'serialized_description_list', $this->DescriptionList->serializeNames() );
+            $this->setAttribute( 'serialized_data_text', $this->DataTextI18nList->serializeNames() );
 
-        parent::store();
+            parent::store();
 
-        // store the content data for this attribute
-        $dataType->storeVersionedClassAttribute( $this, $version );
+            // store the content data for this attribute
+            $dataType->storeVersionedClassAttribute( $this, $version );
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -362,8 +373,18 @@ class eZContentClassAttribute extends eZPersistentObject
 
             $db = eZDB::instance();
             $db->begin();
-            $dataType->deleteStoredClassAttribute( $this, $this->Version );
-            $this->remove();
+            try
+            {
+                $dataType->deleteStoredClassAttribute( $this, $this->Version );
+                $this->remove();
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
             return true;
         }
@@ -516,11 +537,98 @@ class eZContentClassAttribute extends eZPersistentObject
             $cid = $this->ContentClassID;
             $version = $this->Version;
         }
+        // The swap takes the next attribute by placement, with nothing to tell
+        // two of the same placement apart: with duplicates or gaps (imported
+        // or old classes) it swapped nothing, or two other attributes, while
+        // the page had already moved the row. A clean 1..n first.
+        $renumbered = self::normalisePlacements( $cid, $version );
+        if ( $renumbered !== false && isset( $this->ID ) && isset( $renumbered[$this->ID] ) )
+            $pos = $renumbered[$this->ID];
         eZPersistentObject::reorderObject( eZContentClassAttribute::definition(),
                                            array( 'placement' => $pos ),
                                            array( 'contentclass_id' => $cid,
                                                   'version' => $version ),
                                            $down );
+    }
+
+    /**
+     * Moves the attribute to the first ($top) or the last place of its class
+     * version; the others keep their order and are renumbered 1..n.
+     */
+    function moveToEdge( $top )
+    {
+        $db = eZDB::instance();
+        $cid = (int)$this->ContentClassID;
+        $version = (int)$this->Version;
+        $ids = array();
+        foreach ( $db->arrayQuery( 'SELECT id FROM ezcontentclass_attribute WHERE contentclass_id = ' . $cid .
+                                   ' AND version = ' . $version . ' ORDER BY placement, id' ) as $row )
+        {
+            if ( (int)$row['id'] !== (int)$this->ID )
+                $ids[] = (int)$row['id'];
+        }
+        if ( $top )
+            array_unshift( $ids, (int)$this->ID );
+        else
+            $ids[] = (int)$this->ID;
+        $db->begin();
+        try
+        {
+            foreach ( $ids as $index => $id )
+            {
+                $db->query( 'UPDATE ezcontentclass_attribute SET placement = ' . ( $index + 1 ) . ' WHERE id = ' . $id .
+                            ' AND contentclass_id = ' . $cid . ' AND version = ' . $version );
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
+        $db->commit();
+    }
+
+    /**
+     * Renumbers the placements of a class version 1..n, ordered by placement
+     * and then id, when they are not that already.
+     *
+     * @return array|false id => new placement when anything was renumbered
+     */
+    static function normalisePlacements( $classID, $version )
+    {
+        $db = eZDB::instance();
+        $rows = $db->arrayQuery( 'SELECT id, placement FROM ezcontentclass_attribute WHERE contentclass_id = ' . (int)$classID .
+                                 ' AND version = ' . (int)$version . ' ORDER BY placement, id' );
+        $placements = array();
+        $clean = true;
+        foreach ( $rows as $index => $row )
+        {
+            $placements[(int)$row['id']] = $index + 1;
+            if ( (int)$row['placement'] !== $index + 1 )
+                $clean = false;
+        }
+        if ( $clean )
+            return false;
+        $db->begin();
+        try
+        {
+            foreach ( $placements as $id => $placement )
+            {
+                $db->query( 'UPDATE ezcontentclass_attribute SET placement = ' . (int)$placement . ' WHERE id = ' . (int)$id .
+                            ' AND contentclass_id = ' . (int)$classID . ' AND version = ' . (int)$version );
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
+        $db->commit();
+        return $placements;
     }
 
     /**
@@ -616,7 +724,16 @@ class eZContentClassAttribute extends eZPersistentObject
         {
             // Fetch all datatypes and id's used
             $query = "SELECT id, data_type_string FROM ezcontentclass_attribute";
-            $attributeArray = $db->arrayQuery( $query );
+            if ( $db->databaseName() === 'mongo' )
+            {
+                $attributeArray = $db->aggregate( 'ezcontentclass_attribute', [
+                    [ '$project' => [ '_id' => 0, 'id' => 1, 'data_type_string' => 1 ] ],
+                ] );
+            }
+            else
+            {
+                $attributeArray = $db->arrayQuery( $query );
+            }
 
             $attributeTypeArray = array();
             $sortKeyTypeArray = array();
@@ -903,9 +1020,14 @@ class eZContentClassAttribute extends eZPersistentObject
      */
     protected static function classAttributeIdentifiersHash()
     {
+        // read from another database than the global one now (a script or a test that switched the global database):
+        // its ids are not this database's
+        if ( self::$identifierHash !== null && eZDB::hasInstance() && self::$identifierHashDatabase !== (string)eZDB::instance()->DB )
+            self::$identifierHash = null;
         if ( self::$identifierHash === null )
         {
             $db = eZDB::instance();
+            self::$identifierHashDatabase = (string)$db->DB;
             $dbName = md5( $db->DB );
 
             $cacheDir = eZSys::cacheDirectory();
@@ -929,10 +1051,39 @@ class eZContentClassAttribute extends eZPersistentObject
             else
             {
                 // Fetch identifier/id pair from db
+                if ( $db->databaseName() === 'mongo' )
+                {
+                    $classRows = $db->aggregate( 'ezcontentclass', [
+                        [ '$match'   => [ 'version' => 0 ] ],
+                        [ '$project' => [ '_id' => 0, 'id' => 1, 'identifier' => 1 ] ],
+                    ] );
+                    $classMap = [];
+                    foreach ( $classRows as $cr )
+                        $classMap[(int)$cr['id']] = $cr['identifier'];
+
+                    $attrRows = $db->aggregate( 'ezcontentclass_attribute', [
+                        [ '$match'   => [ 'version' => 0 ] ],
+                        [ '$project' => [ '_id' => 0, 'id' => 1, 'identifier' => 1, 'contentclass_id' => 1 ] ],
+                    ] );
+                    $identifierArray = [];
+                    foreach ( $attrRows as $ar )
+                    {
+                        $classIdent = $classMap[(int)$ar['contentclass_id']] ?? null;
+                        if ( $classIdent === null ) continue;
+                        $identifierArray[] = [
+                            'attribute_id'         => (int)$ar['id'],
+                            'attribute_identifier' => $ar['identifier'],
+                            'class_identifier'     => $classIdent,
+                        ];
+                    }
+                }
+                else
+                {
                 $query = "SELECT ezcontentclass_attribute.id as attribute_id, ezcontentclass_attribute.identifier as attribute_identifier, ezcontentclass.identifier as class_identifier
                           FROM ezcontentclass_attribute, ezcontentclass
                           WHERE ezcontentclass.id=ezcontentclass_attribute.contentclass_id";
                 $identifierArray = $db->arrayQuery( $query );
+                }
 
                 self::$identifierHash = array();
                 foreach ( $identifierArray as $identifierRow )
@@ -947,6 +1098,44 @@ class eZContentClassAttribute extends eZPersistentObject
             }
         }
         return self::$identifierHash;
+    }
+
+    /**
+     * Gives an id to the object attribute rows of a class attribute that have none.
+     *
+     * SQLite numbers a row by itself only when the primary key is a single
+     * INTEGER column; ezcontentobject_attribute's key is ( id, version ), so a
+     * batch INSERT ... SELECT that names no id leaves it NULL. One new id is
+     * taken per object and language, after the highest id in the table, and
+     * every version of that object and language gets the same id, as the
+     * other databases' batch initialization does.
+     *
+     * @param eZDBInterface $db only arrayQuery() and query() are used
+     * @param int $classAttributeID
+     * @return int the number of ids given (one per object and language)
+     */
+    public static function assignMissingSQLiteObjectAttributeIDs( $db, $classAttributeID )
+    {
+        $classAttributeID = (int)$classAttributeID;
+        $groups = $db->arrayQuery( "SELECT contentobject_id, language_code
+                                    FROM ezcontentobject_attribute
+                                    WHERE contentclassattribute_id = $classAttributeID AND id IS NULL
+                                    GROUP BY contentobject_id, language_code
+                                    ORDER BY contentobject_id, language_code" );
+        if ( !is_array( $groups ) || empty( $groups ) )
+            return 0;
+
+        $max = $db->arrayQuery( "SELECT MAX( id ) AS maximum FROM ezcontentobject_attribute" );
+        $nextID = (int)( $max[0]['maximum'] ?? 0 );
+        foreach ( $groups as $group )
+        {
+            ++$nextID;
+            $db->query( "UPDATE ezcontentobject_attribute SET id = $nextID
+                         WHERE contentclassattribute_id = $classAttributeID AND id IS NULL
+                               AND contentobject_id = " . (int)$group['contentobject_id'] . "
+                               AND language_code = '" . $db->escapeString( $group['language_code'] ) . "'" );
+        }
+        return count( $groups );
     }
 
     /**
@@ -1014,7 +1203,7 @@ class eZContentClassAttribute extends eZPersistentObject
                               AND ezcontentobject_attribute.language_code = t.language_code
                               AND ezcontentobject_attribute.contentclassattribute_id = $classAttributeID";
             }
-            else if( $db->databaseName() == 'postgresql' )
+            else if( $db->databaseName() == 'postgresql' || $db->supportsUpdateFrom() )
             {
                 $updateSql = "UPDATE ezcontentobject_attribute
                               SET id=t.minid FROM
@@ -1038,7 +1227,18 @@ class eZContentClassAttribute extends eZPersistentObject
             {
                 $updateSql = "";
             }
-            $db->query( $updateSql );
+            if ( $db->databaseName() == 'sqlite' )
+            {
+                // The table's key is ( id, version ), so SQLite does not number
+                // the inserted rows itself: the id stays NULL, and every page
+                // showing such an object asks its image alias handler to store
+                // an attribute that cannot be fetched back.
+                self::assignMissingSQLiteObjectAttributeIDs( $db, $classAttributeID );
+            }
+            else if ( $updateSql !== "" )
+            {
+                $db->query( $updateSql );
+            }
         }
         else
         {
@@ -1110,7 +1310,7 @@ class eZContentClassAttribute extends eZPersistentObject
         {
             unset( $GLOBALS['eZContentClassAttributeCacheList'] );
         }
-        if ( $contentClassAttributeID !== false )
+        if ( $contentClassAttributeID !== false && $contentClassAttributeID !== null )
         {
             if ( isset( $GLOBALS['eZContentClassAttributeCache'][$contentClassAttributeID] ) )
             {
@@ -1161,6 +1361,13 @@ class eZContentClassAttribute extends eZPersistentObject
      * In-memory cache for class attributes identifiers / id matching
      */
     private static $identifierHash = null;
+
+    /**
+     * The name of the database $identifierHash was read from
+     *
+     * @var string|null
+     */
+    private static $identifierHashDatabase = null;
 }
 
 ?>

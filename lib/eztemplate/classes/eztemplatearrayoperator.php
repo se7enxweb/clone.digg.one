@@ -2,6 +2,7 @@
 /**
  * File containing the eZTemplateArrayOperator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -590,13 +591,18 @@ class eZTemplateArrayOperator
 
             case $this->UniqueName:
             {
-                if ( eZTemplateNodeTool::isConstantElement( $parameters[0] ) )
+                // Only an array has duplicates to remove. Anything else - an
+                // unset setting read with ezini() is an empty string - is passed
+                // through, as the uncompiled operator does; compiled, it was
+                // handed to array_unique() and the page died with a TypeError.
+                if ( eZTemplateNodeTool::isConstantElement( $parameters[0] ) &&
+                     is_array( eZTemplateNodeTool::elementConstantValue( $parameters[0] ) ) )
                 {
                     return array( eZTemplateNodeTool::createArrayElement( array_unique( eZTemplateNodeTool::elementConstantValue( $parameters[0] ) ) ) );
                 }
 
                 $values = array( $parameters[0] );
-                $code = '%output% = array_unique( %1% );';
+                $code = '%output% = %1%; if ( is_array( %output% ) ) %output% = array_unique( %output% );';
                 return array( eZTemplateNodeTool::createCodePieceElement( $code, $values ) );
             } break;
 
@@ -697,6 +703,8 @@ class eZTemplateArrayOperator
                     $inputArrayCode = '%' . count( $values ) . '%';
                 }
 
+                // only read when every parameter is a constant, which sets it below
+                $offset = 0;
                 if ( eZTemplateNodeTool::isConstantElement( $parameters[1] ) )
                 {
                     $offset = eZTemplateNodeTool::elementConstantValue( $parameters[1] );
@@ -728,7 +736,10 @@ class eZTemplateArrayOperator
                 {
                     if ( $isString )
                     {
-                        return array( eZTemplateNodeTool::createStringElement( mb_substr( $inputArray, $offset, $length ) ) );
+                        if ( $length === false )
+                            $length = 1;
+
+                        return array( eZTemplateNodeTool::createStringElement( mb_substr( $inputArray, 0, $offset ) . mb_substr( $inputArray, $offset + $length ) ) );
                     }
                     else if ( $isArray )
                     {
@@ -742,19 +753,14 @@ class eZTemplateArrayOperator
                     }
                 }
 
+                // what is left without the removed part; the length defaults to 1, as in modify()
                 if ( $isString )
                 {
-                    $code = '%output% = mb_substr( ' . $inputArrayCode . ', ' . $offsetCode;
-                    if ( $lengthCode )
-                        $code .= ', ' . $lengthCode;
-                    $code .= ' );';
+                    $code = '%output% = mb_substr( ' . $inputArrayCode . ', 0, ' . $offsetCode . ' ) . mb_substr( ' . $inputArrayCode . ', ' . $offsetCode . ' + ' . ( $lengthCode ? $lengthCode : 1 ) . ' );';
                 }
                 else if ( $isArray )
                 {
-                    $code = '%output% = array_merge( array_slice( ' .  $inputArrayCode . ', 0, ' . $offsetCode . ' ), array_slice( ' . $inputArrayCode . ', ' . $offsetCode;
-                    if ( $lengthCode )
-                        $code .= ' + ' . $lengthCode;
-                    $code .= ' ) );';
+                    $code = '%output% = array_merge( array_slice( ' .  $inputArrayCode . ', 0, ' . $offsetCode . ' ), array_slice( ' . $inputArrayCode . ', ' . $offsetCode . ' + ' . ( $lengthCode ? $lengthCode : 1 ) . ' ) );';
                 }
                 else
                 {
@@ -804,6 +810,8 @@ class eZTemplateArrayOperator
                     $inputArrayCode = '%' . count( $values ) . '%';
                 }
 
+                // only read when every parameter is a constant, which sets it below
+                $offset = 0;
                 if ( eZTemplateNodeTool::isConstantElement( $parameters[1] ) )
                 {
                     $offset = eZTemplateNodeTool::elementConstantValue( $parameters[1] );
@@ -1888,7 +1896,8 @@ class eZTemplateArrayOperator
                 // Removes duplicate values from array:
                 case $this->UniqueName:
                 {
-                    $operatorValue = array_unique( $operatorValue );
+                    if ( is_array( $operatorValue ) )
+                        $operatorValue = array_unique( $operatorValue );
                 }break;
 
                 // Default case:

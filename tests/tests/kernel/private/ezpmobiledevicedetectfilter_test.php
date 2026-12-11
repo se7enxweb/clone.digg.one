@@ -2,6 +2,7 @@
 /**
  * File containing the ezpMobileDeviceDetectFilterTest class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -10,7 +11,7 @@
 
 class ezpMobileDeviceDetectFilterTest extends ezpTestCase
 {
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 
@@ -18,7 +19,7 @@ class ezpMobileDeviceDetectFilterTest extends ezpTestCase
         $_SERVER['HTTP_ACCEPT'] = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         parent::tearDown();
     }

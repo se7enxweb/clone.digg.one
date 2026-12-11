@@ -2,6 +2,7 @@
 /**
  * File containing the eZCollaborationItemHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -110,6 +111,19 @@ class eZCollaborationItemHandler
         return 'participant.tpl';
     }
 
+    /**
+     * Puts a collaboration notification into the daily or weekly digest when the person chose that frequency for
+     * "collaboration" on the e-mail preference page; otherwise it is sent at once, as before.
+     *
+     * @param eZNotificationCollectionItem|null $item
+     * @param int $userID
+     */
+    static function scheduleForPreference( $item, $userID )
+    {
+        if ( $item && class_exists( 'expNotificationMailCategoryHandler' ) )
+            expNotificationMailCategoryHandler::scheduleItem( $item, (int)$userID, expNotificationMailCategoryHandler::COLLABORATION );
+    }
+
     /*!
      \static
      Handles a notification event for collaboration items.
@@ -137,6 +151,11 @@ class eZCollaborationItemHandler
         $userIDList = array();
         foreach ( $ruleList as $rule )
         {
+            // the e-mail preferences refuse collaboration mail (the category, the master switch, a suppressed
+            // address): the person is left out before any mail is rendered; the rule stays
+            if ( class_exists( 'expNotificationMailCategoryHandler' ) &&
+                 !expNotificationMailCategoryHandler::allowsUser( $rule['user_id'], expNotificationMailCategoryHandler::COLLABORATION ) )
+                continue;
             $userIDList[] = $rule['user_id'];
         }
         $userList = array();
@@ -154,65 +173,14 @@ class eZCollaborationItemHandler
 
         $db = eZDB::instance();
         $db->begin();
-        if ( $collectionHandling == self::NOTIFICATION_COLLECTION_ONE_FOR_ALL )
+        try
         {
-            $tpl = eZTemplate::factory();
-            $tpl->resetVariables();
-            $tpl->setVariable( 'collaboration_item', $item );
-            $result = $tpl->fetch( 'design:notification/handler/ezcollaboration/view/plain.tpl' );
-            $subject = $tpl->variable( 'subject' );
-            if ( $tpl->hasVariable( 'message_id' ) )
-                $parameters['message_id'] = $tpl->variable( 'message_id' );
-            if ( $tpl->hasVariable( 'references' ) )
-                $parameters['references'] = $tpl->variable( 'references' );
-            if ( $tpl->hasVariable( 'reply_to' ) )
-                $parameters['reply_to'] = $tpl->variable( 'reply_to' );
-            if ( $tpl->hasVariable( 'from' ) )
-                $parameters['from'] = $tpl->variable( 'from' );
-            if ( $tpl->hasVariable( 'content_type' ) )
-                $parameters['content_type'] = $tpl->variable( 'content_type' );
-
-            $collection = eZNotificationCollection::create( $event->attribute( 'id' ),
-                                                            eZCollaborationNotificationHandler::NOTIFICATION_HANDLER_ID,
-                                                            eZCollaborationNotificationHandler::TRANSPORT );
-
-            $collection->setAttribute( 'data_subject', $subject );
-            $collection->setAttribute( 'data_text', $result );
-            $collection->store();
-
-            foreach( $userList as $subscriber )
+            if ( $collectionHandling == self::NOTIFICATION_COLLECTION_ONE_FOR_ALL )
             {
-                $collection->addItem( $subscriber['email'] );
-            }
-        }
-        else if ( $collectionHandling == self::NOTIFICATION_COLLECTION_PER_PARTICIPATION_ROLE )
-        {
-            $userCollection = array();
-            foreach( $userList as $subscriber )
-            {
-                $contentObjectID = $subscriber['contentobject_id'];
-                $participant = $participantMap[$contentObjectID];
-                $participantRole = $participant['participant_role'];
-                $userItem = array( 'participant' => $participant,
-                                   'email' => $subscriber['email'] );
-                if ( !isset( $userCollection[$participantRole] ) )
-                    $userCollection[$participantRole] = array();
-                $userCollection[$participantRole][] = $userItem;
-            }
-
-            $tpl = eZTemplate::factory();
-            $tpl->resetVariables();
-            foreach( $userCollection as $participantRole => $collectionItems )
-            {
-                $templateName = $itemHandler->notificationParticipantTemplate( $participantRole );
-                if ( !$templateName )
-                    $templateName = eZCollaborationItemHandler::notificationParticipantTemplate( $participantRole );
-
-                $itemInfo = $itemHandler->attribute( 'info' );
-                $typeIdentifier = $itemInfo['type-identifier'];
+                $tpl = eZTemplate::factory();
+                $tpl->resetVariables();
                 $tpl->setVariable( 'collaboration_item', $item );
-                $tpl->setVariable( 'collaboration_participant_role', $participantRole );
-                $result = $tpl->fetch( 'design:notification/handler/ezcollaboration/view/' . $typeIdentifier . '/' . $templateName );
+                $result = $tpl->fetch( 'design:notification/handler/ezcollaboration/view/plain.tpl' );
                 $subject = $tpl->variable( 'subject' );
                 if ( $tpl->hasVariable( 'message_id' ) )
                     $parameters['message_id'] = $tpl->variable( 'message_id' );
@@ -232,18 +200,82 @@ class eZCollaborationItemHandler
                 $collection->setAttribute( 'data_subject', $subject );
                 $collection->setAttribute( 'data_text', $result );
                 $collection->store();
-                foreach ( $collectionItems as $collectionItem )
+
+                foreach( $userList as $subscriber )
                 {
-                    $collection->addItem( $collectionItem['email'] );
+                    $collectionItem = $collection->addItem( $subscriber['email'] );
+                    self::scheduleForPreference( $collectionItem, $subscriber['contentobject_id'] );
                 }
             }
+            else if ( $collectionHandling == self::NOTIFICATION_COLLECTION_PER_PARTICIPATION_ROLE )
+            {
+                $userCollection = array();
+                foreach( $userList as $subscriber )
+                {
+                    $contentObjectID = $subscriber['contentobject_id'];
+                    $participant = $participantMap[$contentObjectID];
+                    $participantRole = $participant['participant_role'];
+                    $userItem = array( 'participant' => $participant,
+                                       'email' => $subscriber['email'],
+                                       'user_id' => $contentObjectID );
+                    if ( !isset( $userCollection[$participantRole] ) )
+                        $userCollection[$participantRole] = array();
+                    $userCollection[$participantRole][] = $userItem;
+                }
+
+                $tpl = eZTemplate::factory();
+                $tpl->resetVariables();
+                foreach( $userCollection as $participantRole => $collectionItems )
+                {
+                    $templateName = $itemHandler->notificationParticipantTemplate( $participantRole );
+                    if ( !$templateName )
+                        $templateName = 'participant.tpl';
+
+                    $itemInfo = $itemHandler->attribute( 'info' );
+                    $typeIdentifier = $itemInfo['type-identifier'];
+                    $tpl->setVariable( 'collaboration_item', $item );
+                    $tpl->setVariable( 'collaboration_participant_role', $participantRole );
+                    $result = $tpl->fetch( 'design:notification/handler/ezcollaboration/view/' . $typeIdentifier . '/' . $templateName );
+                    $subject = $tpl->variable( 'subject' );
+                    if ( $tpl->hasVariable( 'message_id' ) )
+                        $parameters['message_id'] = $tpl->variable( 'message_id' );
+                    if ( $tpl->hasVariable( 'references' ) )
+                        $parameters['references'] = $tpl->variable( 'references' );
+                    if ( $tpl->hasVariable( 'reply_to' ) )
+                        $parameters['reply_to'] = $tpl->variable( 'reply_to' );
+                    if ( $tpl->hasVariable( 'from' ) )
+                        $parameters['from'] = $tpl->variable( 'from' );
+                    if ( $tpl->hasVariable( 'content_type' ) )
+                        $parameters['content_type'] = $tpl->variable( 'content_type' );
+
+                    $collection = eZNotificationCollection::create( $event->attribute( 'id' ),
+                                                                    eZCollaborationNotificationHandler::NOTIFICATION_HANDLER_ID,
+                                                                    eZCollaborationNotificationHandler::TRANSPORT );
+
+                    $collection->setAttribute( 'data_subject', $subject );
+                    $collection->setAttribute( 'data_text', $result );
+                    $collection->store();
+                    foreach ( $collectionItems as $collectionItem )
+                    {
+                        $added = $collection->addItem( $collectionItem['email'] );
+                        self::scheduleForPreference( $added, $collectionItem['user_id'] );
+                    }
+                }
+            }
+            else if ( $collectionHandling == self::NOTIFICATION_COLLECTION_PER_USER )
+            {
+            }
+            else
+            {
+                eZDebug::writeError( "Unknown collaboration notification collection handling type '$collectionHandling', skipping notification", __METHOD__ );
+            }
         }
-        else if ( $collectionHandling == self::NOTIFICATION_COLLECTION_PER_USER )
+        catch ( Throwable $e )
         {
-        }
-        else
-        {
-            eZDebug::writeError( "Unknown collaboration notification collection handling type '$collectionHandling', skipping notification", __METHOD__ );
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
 
@@ -476,10 +508,13 @@ class eZCollaborationItemHandler
     {
         $extensions = eZCollaborationItemHandler::extensionRepositories();
         $repositories = eZCollaborationItemHandler::defaultRepositories();
-        $extensionRoot = eZExtension::baseDirectory();
         foreach ( $extensions as $extension )
         {
-            $handlerPath = eZDir::path( array( $extensionRoot, $extension, 'collaboration' ) );
+            $extensionPath = eZExtension::extensionPath( $extension );
+            if ( $extensionPath === false )
+                continue;
+
+            $handlerPath = eZDir::path( array( $extensionPath, 'collaboration' ) );
             if ( file_exists( $handlerPath ) )
                 $repositories[] = $handlerPath;
         }

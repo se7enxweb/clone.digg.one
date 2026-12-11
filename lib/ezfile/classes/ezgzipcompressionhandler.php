@@ -2,6 +2,7 @@
 /**
  * File containing the eZGZIPCompressionHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -39,7 +40,7 @@ class eZGZIPCompressionHandler extends eZForwardCompressionHandler
     */
     function setCompressionLevel( $level )
     {
-        $handler =& $this->handler();
+        $handler =& $this->forwardHandler();
         if ( method_exists( $handler, 'setCompressionLevel' ) )
             $handler->setCompressionLevel( $level );
     }
@@ -49,7 +50,7 @@ class eZGZIPCompressionHandler extends eZForwardCompressionHandler
     */
     function compressionLevel()
     {
-        $handler =& $this->handler();
+        $handler =& $this->forwardHandler();
         if ( method_exists( $handler, 'compressionLevel' ) )
             return $handler->compressionLevel();
         return false;

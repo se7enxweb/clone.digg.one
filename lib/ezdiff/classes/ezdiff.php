@@ -2,6 +2,7 @@
 /**
  * File containing the eZDiff class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -118,7 +119,11 @@ class eZDiff
     function &diff( $fromData, $toData)
     {
         if ( !$this->DiffEngineInstance )
-            return null;
+        {
+            // a variable: a function returning by reference cannot return the null literal without a notice
+            $diffObject = null;
+            return $diffObject;
+        }
 
         $differ =& $this->DiffEngineInstance;
         $diffObject = $differ->createDifferenceObject( $fromData, $toData );

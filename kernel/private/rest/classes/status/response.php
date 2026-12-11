@@ -2,6 +2,7 @@
 /**
  * File containing the ezpRestStatusResponse class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -96,7 +97,8 @@ class ezpRestStatusResponse implements ezcMvcResultStatusObject
     {
         if ( $writer instanceof ezcMvcHttpResponseWriter )
         {
-            $writer->headers["HTTP/1.1 " . $this->code] = self::$statusCodes[$this->code];
+            // A code without a phrase in the table (422, 429 ...) is sent without one instead of a warning
+            $writer->headers["HTTP/1.1 " . $this->code] = isset( self::$statusCodes[$this->code] ) ? self::$statusCodes[$this->code] : '';
             $writer->headers = $this->headers + $writer->headers;
         }
 

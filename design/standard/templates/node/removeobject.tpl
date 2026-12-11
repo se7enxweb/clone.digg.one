@@ -2,11 +2,15 @@
 {if is_unset( $exceeded_limit ) }
     {def $exceeded_limit=false()}
 {/if}
+{def $refused = and( is_set( $remove_info ), is_set( $remove_info.can_remove_all ), not( $remove_info.can_remove_all ) )}
 <form action={concat($module.functions.removeobject.uri)|ezurl} method="post" name="ObjectRemove">
 
 <div class="warning">
-{if eq( $exceeded_limit, true() )}
-<h2>Warning:</h2>
+{if $refused}
+<h2>{'Insufficient permissions'|i18n( 'design/admin/node/removeobject' )}</h2>
+<p>{'Click the "Cancel" button and try removing only the locations that you are allowed to remove.'|i18n( 'design/admin/node/removeobject' )}</p>
+{elseif eq( $exceeded_limit, true() )}
+<h2>{'Warning:'|i18n( 'design/standard/node' )}</h2>
 <p>{'The items contain more than the maximum possible nodes for subtree removal and will not be deleted. You can remove this subtree using the ezsubtreeremove.php script.'|i18n( 'design/ezwebin/node/removeobject' )}</p>
 {else}
 <h2>{"Are you sure you want to remove these items?"|i18n("design/standard/node")}</h2>
@@ -29,6 +33,9 @@
 </ul>
 </div>
 
+{def $rr_blocked = false()}
+{if and( is_set( $reverse_relation_check ), $reverse_relation_check )}{set $rr_blocked = $reverse_relation_check.blocked}{include uri='design:content/reverse_relation_check.tpl' check=$reverse_relation_check operation='remove'}{/if}
+
 {if and( $move_to_trash_allowed, eq( $exceeded_limit, false() ) )}
   <input type="hidden" name="SupportsMoveToTrash" value="1" />
   <p><input type="checkbox" name="MoveToTrash" value="1" checked="checked" />{'Move to trash'|i18n('design/standard/node')}</p>
@@ -41,8 +48,9 @@
 
 
 <div class="buttonblock">
-{include uri="design:gui/button.tpl" name=Store id_name=ConfirmButton value="Confirm"|i18n("design/standard/node") disabled=$exceeded_limit}
+{include uri="design:gui/button.tpl" name=Store id_name=ConfirmButton value="Confirm"|i18n("design/standard/node") disabled=or( $exceeded_limit, $rr_blocked, $refused )}
 {include uri="design:gui/defaultbutton.tpl" name=Discard id_name=CancelButton value="Cancel"|i18n("design/standard/node")}
 </div>
 
 </form>
+{undef $rr_blocked $refused}

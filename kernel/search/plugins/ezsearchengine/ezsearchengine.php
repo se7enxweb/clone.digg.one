@@ -2,8 +2,10 @@
 /**
  * File containing the eZSearchEngine class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 3774a54ead), Copyright (C) Mugo Web, GPL v2
  * @version //autogentag//
  * @package kernel
  */
@@ -69,6 +71,23 @@ class eZSearchEngine implements ezpSearchEngine
         $placement = 0;
         $previousWord = '';
 
+        // Every attribute's translations live in the same table, for the same
+        // object and version, and differ only by which class attribute they
+        // belong to. fetchAttributeTranslations() asks for them one class
+        // attribute at a time, so indexing an object cost a query per
+        // searchable field. They are read once here and handed out below.
+        $translationsByClassAttribute = array();
+        foreach ( eZPersistentObject::fetchObjectList(
+                      eZContentObjectAttribute::definition(),
+                      null,
+                      array( 'contentobject_id' => $contentObjectID,
+                             'version' => $currentVersion->attribute( 'version' ) ) ) as $attributeRow )
+        {
+            $translationsByClassAttribute[(int) $attributeRow->attribute( 'contentclassattribute_id' )][] = $attributeRow;
+        }
+
+        // The integer of a numeric word is kept within the range of the integer_value column (clampInteger())
+        $db = eZDB::instance();
         eZContentObject::recursionProtectionStart();
         foreach ( $currentVersion->contentObjectAttributes() as $attribute )
         {
@@ -76,8 +95,10 @@ class eZSearchEngine implements ezpSearchEngine
             $classAttribute = $attribute->contentClassAttribute();
             if ( $classAttribute->attribute( "is_searchable" ) == 1 )
             {
-                // Fetch attribute translations
-                $attributeTranslations = $attribute->fetchAttributeTranslations();
+                $classAttributeID = (int) $attribute->attribute( 'contentclassattribute_id' );
+                $attributeTranslations = isset( $translationsByClassAttribute[$classAttributeID] )
+                    ? $translationsByClassAttribute[$classAttributeID]
+                    : $attribute->fetchAttributeTranslations();
 
                 foreach ( $attributeTranslations as $translation )
                 {
@@ -97,7 +118,7 @@ class eZSearchEngine implements ezpSearchEngine
                     // Split text on whitespace
                     if ( is_numeric( trim( $text ) ) )
                     {
-                        $integerValue = (int) $text;
+                        $integerValue = $db->clampInteger( $text );
                     }
                     else
                     {
@@ -143,9 +164,19 @@ class eZSearchEngine implements ezpSearchEngine
 
         $db = eZDB::instance();
         $db->begin();
-        for( $arrayCount = 0; $arrayCount < $wordCount; $arrayCount += 1000 )
+        try
         {
-            $placement = $this->indexWords( $contentObject, array_slice( $indexArray, $arrayCount, 1000 ), $wordIDArray, $placement );
+            for( $arrayCount = 0; $arrayCount < $wordCount; $arrayCount += 1000 )
+            {
+                $placement = $this->indexWords( $contentObject, array_slice( $indexArray, $arrayCount, 1000 ), $wordIDArray, $placement );
+            }
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
 
@@ -161,6 +192,27 @@ class eZSearchEngine implements ezpSearchEngine
 
       \return wordIDArray
     */
+    /**
+     * One INSERT of several rows, each row a parenthesised list of literals: VALUES ( ... ), ( ... ) on
+     * the engines that accept it, and on Oracle (19c has no multi-row VALUES) the same rows as
+     * SELECT ... FROM DUAL UNION ALL ..., which fires the id trigger for every row as well.
+     *
+     * @param eZDBInterface $db
+     * @param string $table
+     * @param string $columns comma separated column list
+     * @param string[] $rows "( 'a', 'b' )" each
+     * @return string
+     */
+    static function multiRowInsertSQL( $db, $table, $columns, array $rows )
+    {
+        if ( $db->databaseName() !== 'oracle' )
+            return "INSERT INTO $table ( $columns ) VALUES " . implode( ', ', $rows );
+        $selects = array();
+        foreach ( $rows as $row )
+            $selects[] = 'SELECT ' . substr( trim( $row ), 1, -1 ) . ' FROM DUAL';
+        return "INSERT INTO $table ( $columns ) " . implode( ' UNION ALL ', $selects );
+    }
+
     function buildWordIDArray( $indexArrayOnlyWords )
     {
         $db = eZDB::instance();
@@ -172,79 +224,110 @@ class eZSearchEngine implements ezpSearchEngine
         $wordArray = array();
         // store the words in the index and remember the ID
         $dbName = $db->databaseName();
-        if ( $dbName == 'mysql' )
+
+        // The batched path costs four statements per five hundred words; the
+        // per-word path below costs two per word.
+        //
+        // It was reserved for MySQL, from when a multi-row INSERT was a MySQL
+        // extension. It has not been one for a long time: SQLite has accepted
+        // the form since 3.7.11 and PostgreSQL since 8.2, and everything else
+        // the path needs - an IN list and an arithmetic UPDATE - is ordinary
+        // SQL. The MongoDB driver handles all three as well. Every engine
+        // that can run these statements should, because the per-word path is
+        // slow everywhere and merely unusable on MongoDB.
+        if ( in_array( $dbName, array( 'mysql', 'mongo', 'sqlite', 'postgresql', 'oracle' ), true ) )
         {
             $db->begin();
-            for( $arrayCount = 0; $arrayCount < $wordCount; $arrayCount += 500 )
+            try
             {
-                // Fetch already indexed words from database
-                $wordArrayChuck = array_slice( $indexArrayOnlyWords, $arrayCount, 500 );
-                $wordsString = implode( '\',\'',  $wordArrayChuck );
-                $wordRes = $db->arrayQuery( "SELECT * FROM ezsearch_word WHERE word IN ( '$wordsString' ) " );
-
-                // Build a has of the existing words
-                $wordResCount = count( $wordRes );
-                $existingWordArray = array();
-                $wordIDArray = array();
-                for ( $i = 0; $i < $wordResCount; $i++ )
+                for( $arrayCount = 0; $arrayCount < $wordCount; $arrayCount += 500 )
                 {
-                    $wordIDArray[] = $wordRes[$i]['id'];
-                    $existingWordArray[] = $wordRes[$i]['word'];
-                    $wordArray[$wordRes[$i]['word']] = $wordRes[$i]['id'];
-                }
+                    // Fetch already indexed words from database
+                    $wordArrayChuck = array_slice( $indexArrayOnlyWords, $arrayCount, 500 );
+                    $wordsString = implode( '\',\'',  $wordArrayChuck );
+                    $wordRes = $db->arrayQuery( "SELECT * FROM ezsearch_word WHERE word IN ( '$wordsString' ) " );
 
-                // Update the object count of existing words by one
-                $wordIDString = implode( ',', $wordIDArray );
-                if ( count( $wordIDArray ) > 0 )
-                    $db->query( "UPDATE ezsearch_word SET object_count=( object_count + 1 ) WHERE id IN ( $wordIDString )" );
-
-                // Insert if there is any news words
-                $newWordArray = array_diff( $wordArrayChuck, $existingWordArray );
-                if ( count ($newWordArray) > 0 )
-                {
-                    $newWordString = implode( "', '1' ), ('", $newWordArray );
-                    $db->query( "INSERT INTO
-                               ezsearch_word ( word, object_count )
-                             VALUES ('$newWordString', '1' )" );
-                    $newWordString = implode( "','", $newWordArray );
-                    $newWordRes = $db->arrayQuery( "select id,word from ezsearch_word where word in ( '$newWordString' ) " );
-                    $newWordCount = count( $newWordRes );
-                    for ( $i=0;$i<$newWordCount;++$i )
+                    // Build a has of the existing words
+                    $wordResCount = count( $wordRes );
+                    $existingWordArray = array();
+                    $wordIDArray = array();
+                    for ( $i = 0; $i < $wordResCount; $i++ )
                     {
-                        $wordLowercase = $trans->transformByGroup( $newWordRes[$i]['word'], 'lowercase' );
-                        $wordArray[$newWordRes[$i]['word']] = $newWordRes[$i]['id'];
+                        $wordIDArray[] = $wordRes[$i]['id'];
+                        $existingWordArray[] = $wordRes[$i]['word'];
+                        $wordArray[$wordRes[$i]['word']] = $wordRes[$i]['id'];
+                    }
+
+                    // Update the object count of existing words by one
+                    $wordIDString = implode( ',', $wordIDArray );
+                    if ( count( $wordIDArray ) > 0 )
+                        $db->query( "UPDATE ezsearch_word SET object_count=( object_count + 1 ) WHERE id IN ( $wordIDString )" );
+
+                    // Insert if there is any news words
+                    $newWordArray = array_diff( $wordArrayChuck, $existingWordArray );
+                    if ( count ($newWordArray) > 0 )
+                    {
+                        $newWordRows = array();
+                        foreach ( $newWordArray as $newWord )
+                            $newWordRows[] = "( '$newWord', '1' )";
+                        $db->query( self::multiRowInsertSQL( $db, 'ezsearch_word', 'word, object_count', $newWordRows ) );
+                        $newWordString = implode( "','", $newWordArray );
+                        $newWordRes = $db->arrayQuery( "select id,word from ezsearch_word where word in ( '$newWordString' ) " );
+                        $newWordCount = count( $newWordRes );
+                        for ( $i=0;$i<$newWordCount;++$i )
+                        {
+                            $wordLowercase = $trans->transformByGroup( $newWordRes[$i]['word'], 'lowercase' );
+                            $wordArray[$newWordRes[$i]['word']] = $newWordRes[$i]['id'];
+                        }
                     }
                 }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
             $db->commit();
         }
         else
         {
             $db->begin();
-            foreach ( $indexArrayOnlyWords as $indexWord )
+            try
             {
-                $indexWord = $trans->transformByGroup( $indexWord, 'lowercase' );
-                $indexWord = $db->escapeString( $indexWord );
-
-                // Store word if it does not exist.
-                $wordRes = array();
-
-                $wordRes = $db->arrayQuery( "SELECT * FROM ezsearch_word WHERE word='$indexWord'" );
-
-                if ( count( $wordRes ) == 1 )
+                foreach ( $indexArrayOnlyWords as $indexWord )
                 {
-                    $wordID = $wordRes[0]["id"];
-                    $db->query( "UPDATE ezsearch_word SET object_count=( object_count + 1 ) WHERE id='$wordID'" );
-                }
-                else
-                {
-                    $db->query( "INSERT INTO
+                    $indexWord = $trans->transformByGroup( $indexWord, 'lowercase' );
+                    $indexWord = $db->escapeString( $indexWord );
+
+                    // Store word if it does not exist.
+                    $wordRes = array();
+
+                    $wordRes = $db->arrayQuery( "SELECT * FROM ezsearch_word WHERE word='$indexWord'" );
+
+                    if ( count( $wordRes ) == 1 )
+                    {
+                        $wordID = $wordRes[0]["id"];
+                        $db->query( "UPDATE ezsearch_word SET object_count=( object_count + 1 ) WHERE id='$wordID'" );
+                    }
+                    else
+                    {
+                        $db->query( "INSERT INTO
                                ezsearch_word ( word, object_count )
                              VALUES ( '$indexWord', '1' )" );
-                    $wordID = $db->lastSerialID( "ezsearch_word", "id" );
-                }
+                        $wordID = $db->lastSerialID( "ezsearch_word", "id" );
+                    }
 
-                $wordArray[$indexWord] = $wordID;
+                    $wordArray[$indexWord] = $wordID;
+                }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
             $db->commit();
         }
@@ -298,8 +381,7 @@ class eZSearchEngine implements ezpSearchEngine
             $indexWord = $indexArray[$i]['Word'];
             $contentClassAttributeID = $indexArray[$i]['ContentClassAttributeID'];
             $identifier = $indexArray[$i]['identifier'];
-            $integerValue = min( $indexArray[$i]['integer_value'], eZDBInterface::MAX_INT );
-            $integerValue = max( $integerValue, eZDBInterface::MIN_INT );
+            $integerValue = $db->clampInteger( $indexArray[$i]['integer_value'] );
             $wordID = $wordIDArray[$indexWord];
 
             if ( isset( $indexArray[$i+1] ) )
@@ -321,35 +403,31 @@ class eZSearchEngine implements ezpSearchEngine
         }
         $dbName = $db->databaseName();
 
-        if ( $dbName == 'mysql' )
+        // One statement for the whole object rather than one per word. The
+        // per-row branch below is a statement for every word of every object,
+        // which is what made indexing on MongoDB too slow to use and is
+        // wasteful on the SQL engines too. Every engine here accepts a
+        // multi-row INSERT; the MongoDB driver turns it into one insertMany.
+        if ( in_array( $dbName, array( 'mysql', 'mongo', 'sqlite', 'postgresql', 'oracle' ), true ) )
         {
-            if ( count( $valuesStringList ) > 0 )
+            // Oracle: one statement per 250 rows (its SELECT ... UNION ALL form grows with every row)
+            $chunkSize = $dbName === 'oracle' ? 250 : max( 1, count( $valuesStringList ) );
+            foreach ( array_chunk( $valuesStringList, $chunkSize ) as $chunk )
             {
-                $valuesString = implode( ',', $valuesStringList );
-                $db->query( "INSERT INTO
-                           ezsearch_object_word_link
-                        ( word_id,
-                          contentobject_id,
-                          frequency,
-                          placement,
-                          next_word_id,
-                          prev_word_id,
-                          contentclass_id,
-                          contentclass_attribute_id,
-                          published,
-                          section_id,
-                          identifier,
-                          integer_value )
-                          VALUES $valuesString" );
+                $db->query( self::multiRowInsertSQL( $db, 'ezsearch_object_word_link',
+                    'word_id, contentobject_id, frequency, placement, next_word_id, prev_word_id, contentclass_id, '
+                    . 'contentclass_attribute_id, published, section_id, identifier, integer_value', $chunk ) );
             }
         }
         else
         {
             $db->begin();
-            foreach ( array_keys( $valuesStringList ) as $key )
+            try
             {
-                $valuesString = $valuesStringList[$key];
-                $db->query("INSERT INTO
+                foreach ( array_keys( $valuesStringList ) as $key )
+                {
+                    $valuesString = $valuesStringList[$key];
+                    $db->query("INSERT INTO
                            ezsearch_object_word_link
                            ( word_id,
                              contentobject_id,
@@ -364,6 +442,14 @@ class eZSearchEngine implements ezpSearchEngine
                              identifier,
                              integer_value )
                              VALUES $valuesString"  );
+                }
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
             }
             $db->commit();
         }
@@ -398,34 +484,44 @@ class eZSearchEngine implements ezpSearchEngine
         $doDelete = false;
 
         $db->begin();
-        if ( $db->databaseName() === 'mysql' )
+        try
         {
-            // fetch all the words and decrease the object count on all the words
-            $wordArray = $db->arrayQuery( "SELECT word_id FROM ezsearch_object_word_link WHERE contentobject_id='$contentObjectId'" );
-            $wordIDList = array();
-            foreach ( $wordArray as $word )
-                $wordIDList[] = $word["word_id"];
-            if ( count( $wordIDList ) > 0 )
+            if ( $db->databaseName() === 'mysql' )
             {
-                $wordIDString = implode( ',', $wordIDList );
-                $db->query( "UPDATE ezsearch_word SET object_count=( object_count - 1 ) WHERE id in ( $wordIDString )" );
-                $doDelete = true;
+                // fetch all the words and decrease the object count on all the words
+                $wordArray = $db->arrayQuery( "SELECT word_id FROM ezsearch_object_word_link WHERE contentobject_id='$contentObjectId'" );
+                $wordIDList = array();
+                foreach ( $wordArray as $word )
+                    $wordIDList[] = $word["word_id"];
+                if ( count( $wordIDList ) > 0 )
+                {
+                    $wordIDString = implode( ',', $wordIDList );
+                    $db->query( "UPDATE ezsearch_word SET object_count=( object_count - 1 ) WHERE id in ( $wordIDString )" );
+                    $doDelete = true;
+                }
             }
-        }
-        else
-        {
-            $cnt = $db->arrayQuery( "SELECT COUNT( word_id ) AS cnt FROM ezsearch_object_word_link WHERE contentobject_id='$contentObjectId'" );
-            if ( $cnt[0]['cnt'] > 0 )
+            else
             {
-                $db->query( "UPDATE ezsearch_word SET object_count=( object_count - 1 ) WHERE id in ( SELECT word_id FROM ezsearch_object_word_link WHERE contentobject_id='$contentObjectId' )" );
-                $doDelete = true;
+                $cnt = $db->arrayQuery( "SELECT COUNT( word_id ) AS cnt FROM ezsearch_object_word_link WHERE contentobject_id='$contentObjectId'" );
+                if ( $cnt[0]['cnt'] > 0 )
+                {
+                    $db->query( "UPDATE ezsearch_word SET object_count=( object_count - 1 ) WHERE id in ( SELECT word_id FROM ezsearch_object_word_link WHERE contentobject_id='$contentObjectId' )" );
+                    $doDelete = true;
+                }
             }
-        }
 
-        if ( $doDelete )
+            if ( $doDelete )
+            {
+                $db->query( "DELETE FROM ezsearch_word WHERE object_count='0'" );
+                $db->query( "DELETE FROM ezsearch_object_word_link WHERE contentobject_id='$contentObjectId'" );
+            }
+        }
+        catch ( Throwable $e )
         {
-            $db->query( "DELETE FROM ezsearch_word WHERE object_count='0'" );
-            $db->query( "DELETE FROM ezsearch_object_word_link WHERE contentobject_id='$contentObjectId'" );
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
 
@@ -464,6 +560,26 @@ class eZSearchEngine implements ezpSearchEngine
         return $this->CreatedTempTablesNames;
     }
 
+    /**
+     * The subtrees of a search as node ids for its SQL: each value cast to an integer, those above 0, no doubles.
+     *
+     * @param mixed $subTreeArray
+     * @return int[]
+     */
+    public static function subTreeNodeIDList( $subTreeArray )
+    {
+        $nodeIDList = array();
+        foreach ( is_array( $subTreeArray ) ? $subTreeArray : array( $subTreeArray ) as $nodeID )
+        {
+            if ( !is_numeric( $nodeID ) )
+                continue;
+            $nodeID = (int)$nodeID;
+            if ( $nodeID > 0 )
+                $nodeIDList[$nodeID] = $nodeID;
+        }
+        return array_values( $nodeIDList );
+    }
+
     /*!
      Runs a query to the search engine.
     */
@@ -492,6 +608,172 @@ class eZSearchEngine implements ezpSearchEngine
         {
             $searchText = $this->normalizeText( $searchText, false );
             $db = eZDB::instance();
+
+            if ( $db->databaseName() === 'mongo' )
+            {
+                // MongoDB full-text search: match object names + attribute data_text
+                // Also honours advanced-search filters: class, section, attribute, date, subtree
+                $searchTerm = trim( $searchText );
+
+                $searchOffset          = isset( $params['SearchOffset']               ) ? (int)$params['SearchOffset']               : 0;
+                $searchLimit           = isset( $params['SearchLimit']                ) ? (int)$params['SearchLimit']                : 10;
+                $searchContentClassID  = isset( $params['SearchContentClassID']       ) ? $params['SearchContentClassID']            : -1;
+                $searchSectionID       = isset( $params['SearchSectionID']            ) ? $params['SearchSectionID']                 : -1;
+                $searchClassAttrID     = isset( $params['SearchContentClassAttributeID'] ) ? $params['SearchContentClassAttributeID'] : -1;
+                $subTreeArray          = ( isset( $params['SearchSubTreeArray']       ) && is_array( $params['SearchSubTreeArray'] ) ) ? $params['SearchSubTreeArray'] : array();
+                $searchDate            = isset( $params['SearchDate']                 ) ? (int)$params['SearchDate']                 : -1;
+                $searchTimestamp       = isset( $params['SearchTimestamp']            ) ? (int)$params['SearchTimestamp']            : 0;
+
+                // Build object-level $match condition
+                $objMatch = [ 'status' => 1 ];
+
+                // --- Content class filter ---
+                if ( $searchContentClassID != -1 )
+                {
+                    if ( is_array( $searchContentClassID ) )
+                        $objMatch['contentclass_id'] = [ '$in' => array_map( 'intval', $searchContentClassID ) ];
+                    else
+                        $objMatch['contentclass_id'] = (int)$searchContentClassID;
+                }
+
+                // --- Section filter ---
+                if ( $searchSectionID != -1 )
+                {
+                    if ( is_array( $searchSectionID ) )
+                        $objMatch['section_id'] = [ '$in' => array_map( 'intval', $searchSectionID ) ];
+                    else
+                        $objMatch['section_id'] = (int)$searchSectionID;
+                }
+
+                // --- Date filter ---
+                if ( $searchDate > 0 && $searchTimestamp > 0 )
+                {
+                    $objMatch['published'] = [ '$gte' => $searchTimestamp ];
+                }
+
+                if ( $searchTerm !== '' )
+                {
+                    // Every word, as a whole word, as the search index of the SQL engines matches: an object
+                    // matches when each word is in its name or in one of its attributes. Any word anywhere
+                    // inside another word made "O'Brien's" (the words o, brien and s) find every object.
+                    $words = array_values( array_unique( array_filter( preg_split( '/\s+/u', $searchTerm ), 'strlen' ) ) );
+                    $objectIDs = null;
+                    foreach ( $words as $word )
+                    {
+                        $regex = '(?<![\p{L}\p{N}])' . preg_quote( $word, '/' ) . '(?![\p{L}\p{N}])';
+                        $wordIDs = array();
+
+                        // Objects matching by name
+                        $nameMatch = $objMatch;
+                        $nameMatch['name'] = [ '$regex' => $regex, '$options' => 'i' ];
+                        foreach ( $db->aggregate( 'ezcontentobject', [
+                            [ '$match'   => $nameMatch ],
+                            [ '$project' => [ '_id' => 0, 'id' => 1 ] ],
+                        ] ) as $r )
+                            $wordIDs[(int)$r['id']] = true;
+
+                        // Objects matching by attribute text (optionally filtered by class attribute)
+                        $attrMatch = [ 'data_text' => [ '$regex' => $regex, '$options' => 'i' ] ];
+                        if ( $searchClassAttrID != -1 )
+                        {
+                            if ( is_array( $searchClassAttrID ) )
+                                $attrMatch['contentclassattribute_id'] = [ '$in' => array_map( 'intval', $searchClassAttrID ) ];
+                            else
+                                $attrMatch['contentclassattribute_id'] = (int)$searchClassAttrID;
+                        }
+                        $attrRows = $db->aggregate( 'ezcontentobject_attribute', [
+                            [ '$match' => $attrMatch ],
+                            [ '$group' => [ '_id' => '$contentobject_id' ] ],
+                        ] );
+
+                        // For attrRows hits, still apply the object-level filters
+                        if ( !empty( $attrRows ) )
+                        {
+                            $attrObjMatch = $objMatch;
+                            $attrObjMatch['id'] = [ '$in' => array_map( function( $r ) { return (int)$r['_id']; }, $attrRows ) ];
+                            foreach ( $db->aggregate( 'ezcontentobject', [
+                                [ '$match'   => $attrObjMatch ],
+                                [ '$project' => [ '_id' => 0, 'id' => 1 ] ],
+                            ] ) as $r )
+                                $wordIDs[(int)$r['id']] = true;
+                        }
+
+                        $objectIDs = $objectIDs === null ? $wordIDs : array_intersect_key( $objectIDs, $wordIDs );
+                        if ( !$objectIDs )
+                            break;
+                    }
+                    $objectIDs = $objectIDs ?: array();
+                }
+                else
+                {
+                    // Empty search text but filters supplied — return all matching the filters
+                    if ( $objMatch === [ 'status' => 1 ] )
+                        return array( 'SearchResult' => array(), 'SearchCount' => 0, 'StopWordArray' => array() );
+
+                    $allRows = $db->aggregate( 'ezcontentobject', [
+                        [ '$match'   => $objMatch ],
+                        [ '$project' => [ '_id' => 0, 'id' => 1 ] ],
+                    ] );
+                    $objectIDs = array();
+                    foreach ( $allRows as $r ) $objectIDs[(int)$r['id']] = true;
+                }
+
+                if ( empty( $objectIDs ) )
+                    return array( 'SearchResult' => array(), 'SearchCount' => 0, 'StopWordArray' => array() );
+
+                $idList     = array_keys( $objectIDs );
+                $totalCount = count( $idList );
+
+                // Fetch published main tree nodes for matching objects
+                $treeMatch = [
+                    'contentobject_id'           => [ '$in' => $idList ],
+                    'contentobject_is_published' => 1,
+                    '$expr'                      => [ '$eq' => [ '$node_id', '$main_node_id' ] ],
+                ];
+
+                // Subtree filter: all listed nodes must be ancestors (path_string prefix match)
+                if ( !empty( $subTreeArray ) )
+                {
+                    // Collect path_strings for anchor nodes
+                    $anchorPaths = array();
+                    foreach ( $subTreeArray as $anchorNodeID )
+                    {
+                        $anchorRows = $db->aggregate( 'ezcontentobject_tree', [
+                            [ '$match'   => [ 'node_id' => (int)$anchorNodeID ] ],
+                            [ '$project' => [ '_id' => 0, 'path_string' => 1 ] ],
+                            [ '$limit'   => 1 ],
+                        ] );
+                        if ( !empty( $anchorRows ) )
+                            $anchorPaths[] = $anchorRows[0]['path_string'];
+                    }
+                    if ( !empty( $anchorPaths ) )
+                    {
+                        $regexParts = array_map( function( $p ) {
+                            return '^' . preg_quote( $p, '/' );
+                        }, $anchorPaths );
+                        $treeMatch['path_string'] = [ '$regex' => implode( '|', $regexParts ) ];
+                    }
+                }
+
+                $nodeRows = $db->aggregate( 'ezcontentobject_tree', [
+                    [ '$match'  => $treeMatch ],
+                    [ '$skip'   => $searchOffset ],
+                    [ '$limit'  => $searchLimit  ],
+                    [ '$project' => [ 'node_id' => 1, '_id' => 0 ] ],
+                ] );
+
+                $searchResult = array();
+                foreach ( $nodeRows as $row )
+                {
+                    $node = eZContentObjectTreeNode::fetch( (int)$row['node_id'] );
+                    if ( $node )
+                        $searchResult[] = $node;
+                }
+
+                return array( 'SearchResult' => $searchResult,
+                              'SearchCount'  => $totalCount,
+                              'StopWordArray' => array() );
+            }
 
             $nonExistingWordArray = array();
             $searchTypeMap = array( 'class' => 'SearchContentClassID',
@@ -676,7 +958,7 @@ class eZSearchEngine implements ezpSearchEngine
             $classAttributeQuery = "";
             if ( is_numeric( $searchContentClassAttributeID ) and  $searchContentClassAttributeID > 0 )
             {
-                $classAttributeQuery = "ezsearch_object_word_link.contentclass_attribute_id = '$searchContentClassAttributeID' AND ";
+                $classAttributeQuery = "ezsearch_object_word_link.contentclass_attribute_id = '" . (int)$searchContentClassAttributeID . "' AND ";
             }
             else if ( is_array( $searchContentClassAttributeID ) )
             {
@@ -738,26 +1020,14 @@ class eZSearchEngine implements ezpSearchEngine
             // Search only in specific sub trees
             $subTreeSQL = "";
             $subTreeTable = "";
-            if ( count( $subTreeArray ) > 0 )
+            if ( !empty( $subTreeArray ) )
             {
-                // Fetch path_string value to use when searching subtrees
-                $i = 0;
-                $doSubTreeSearch = false;
-                $subTreeNodeSQL = '';
-                foreach ( $subTreeArray as $nodeID )
-                {
-                    if ( is_numeric( $nodeID ) and ( $nodeID > 0 ) )
-                    {
-                        $subTreeNodeSQL .= " $nodeID";
-
-                        if ( isset( $subTreeArray[$i + 1] ) and
-                             is_numeric( $subTreeArray[$i + 1] ) )
-                            $subTreeNodeSQL .= ", ";
-
-                        $doSubTreeSearch = true;
-                    }
-                    $i++;
-                }
+                // Fetch path_string value to use when searching subtrees; the node ids go into the SQL as
+                // integers ("1e3" or " 5" passed is_numeric() and went in as they were, and a following id that
+                // was numeric but not above 0 left a trailing comma)
+                $subTreeNodeIDList = self::subTreeNodeIDList( $subTreeArray );
+                $doSubTreeSearch = count( $subTreeNodeIDList ) > 0;
+                $subTreeNodeSQL = ' ' . implode( ', ', $subTreeNodeIDList );
 
                 if ( $doSubTreeSearch == true )
                 {
@@ -1197,7 +1467,7 @@ class eZSearchEngine implements ezpSearchEngine
                             }
 
                             $sortingFields .= "a$attributeJoinCount.$sortKey";
-                            $attributeFromSQL .= " INNER JOIN ezcontentobject_attribute as a$attributeJoinCount ON (a$attributeJoinCount.contentobject_id = ezcontentobject.id AND a$attributeJoinCount.version = ezcontentobject_name.content_version)";
+                            $attributeFromSQL .= " INNER JOIN ezcontentobject_attribute a$attributeJoinCount ON (a$attributeJoinCount.contentobject_id = ezcontentobject.id AND a$attributeJoinCount.version = ezcontentobject_name.content_version)";
                             $attributeWereSQL .= " AND a$attributeJoinCount.contentclassattribute_id = $sortClassID";
                             $selectSQL .= ", a$attributeJoinCount.$sortKey";
 
@@ -1331,13 +1601,21 @@ class eZSearchEngine implements ezpSearchEngine
     */
     function normalizeText( $text, $isMetaData = false )
     {
-        $text = self::removeDuplicatedSpaces(
-            trim(
-                self::removeAllQuotes(
-                    eZCharTransform::instance()->transformByGroup( $text, 'search' )
-                )
-            )
-        );
+        $text = eZCharTransform::instance()->transformByGroup( $text, 'search' );
+        if ( $isMetaData )
+        {
+            $text = self::removeAllQuotes( $text );
+        }
+        else
+        {
+            // A phrase in double quotes is what getPhrases() looks for in a search:
+            // removing every quote here (as for indexed text) left no phrase to
+            // find, and "b a" found every object with both words in any order.
+            // Typographic double quotes count as straight ones, other quotes go.
+            $text = preg_replace( "/[\x{201c}-\x{201f}]/u", '"', $text );
+            $text = preg_replace( "/([\x{2018}-\x{201b}]|')/u", ' ', $text );
+        }
+        $text = self::removeDuplicatedSpaces( trim( $text ) );
 
         // Remove quotes and asterix when not handling search text by end-user
         if ( $isMetaData )
@@ -2009,6 +2287,14 @@ class eZSearchEngine implements ezpSearchEngine
     function prepareWordIDArraysForPattern( $searchText )
     {
         $db = eZDB::instance();
+
+        if ( $db->databaseName() === 'mongo' )
+        {
+            return array( 'wordIDArray' => array(),
+                          'wordIDHash' => array(),
+                          'patternWordIDHash' => array() );
+        }
+
         $searchWordArray = $this->splitString( $searchText );
 
 
@@ -2080,9 +2366,17 @@ class eZSearchEngine implements ezpSearchEngine
 
         $db = eZDB::instance();
 
+        if ( $db->databaseName() === 'mongo' )
+        {
+            return array( 'wordIDArray' => array(),
+                          'wordIDHash' => array(),
+                          'wildIDArray' => array(),
+                          'wildCardCount' => 0 );
+        }
+
         //extend search words for urls, by extracting parts without www. and add to the end of search text
         $matches = array();
-        if ( preg_match_all("/www\.([^\.]+\.[^\s]+)\s?/i", $searchText, $matches ) );
+        if ( preg_match_all("/www\.([^\.]+\.[^\s]+)\s?/i", $searchText, $matches ) )
         {
             if (isset($matches[1]) )
             {
@@ -2172,6 +2466,11 @@ class eZSearchEngine implements ezpSearchEngine
     {
         // Get the total number of objects
         $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentobject', [ [ '$count' => 'count' ] ] );
+            return !empty( $rows ) ? (int)$rows[0]['count'] : 0;
+        }
         $objectCount = array();
         $objectCount = $db->arrayQuery( "SELECT COUNT(*) AS count FROM ezcontentobject" );
         $totalObjectCount = $objectCount[0]["count"];
@@ -2205,8 +2504,18 @@ class eZSearchEngine implements ezpSearchEngine
     {
         $db = eZDB::instance();
         $db->begin();
-        $db->query( "DELETE FROM ezsearch_word" );
-        $db->query( "DELETE FROM ezsearch_object_word_link" );
+        try
+        {
+            $db->query( "DELETE FROM ezsearch_word" );
+            $db->query( "DELETE FROM ezsearch_object_word_link" );
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
@@ -2306,10 +2615,9 @@ class eZSearchEngine implements ezpSearchEngine
      */
     public function updateObjectsSection( array $objectIDs, $sectionID )
     {
-        $db = eZDB::instance();
-        $db->query( "UPDATE ezsearch_object_word_link SET section_id='$sectionID' WHERE " .
-            $db->generateSQLINStatement( $objectIDs, 'contentobject_id', false, true, 'int' )
-        );
+        // any number of objects (a migration, a subtree): one UPDATE per IN list of expDBInList::chunkSize()
+        expDBInList::query( eZDB::instance(), "UPDATE ezsearch_object_word_link SET section_id='" . (int)$sectionID . "' WHERE",
+                            $objectIDs, 'contentobject_id' );
     }
 
 

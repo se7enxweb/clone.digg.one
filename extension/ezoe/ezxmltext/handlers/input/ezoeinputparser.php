@@ -6,6 +6,7 @@
 // ## BEGIN COPYRIGHT, LICENSE AND WARRANTY NOTICE ##
 // SOFTWARE NAME: eZ Online Editor extension for eZ Publish
 // SOFTWARE RELEASE: 5.0
+// COPYRIGHT NOTICE: Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
 // COPYRIGHT NOTICE: Copyright (C) 1999-2014 eZ Systems AS
 // SOFTWARE LICENSE: GNU General Public License v2.0
 // NOTICE: >
@@ -224,7 +225,9 @@ class eZOEInputParser extends eZXMLInputParser
         {
             // Convert attribute names
             $qualifiedName = $key;
-            if ( isset( $thisOutputTag['attributes'] ) )
+            // 'attributes' => false (<br>) maps no attribute: a name stays as it is, as in eZXMLInputParser.
+            // The editor HTML of an empty table cell is <p><br data-mce-bogus="1"/></p>, posted back unchanged
+            if ( isset( $thisOutputTag['attributes'] ) && is_array( $thisOutputTag['attributes'] ) )
             {
                 foreach ( $thisOutputTag['attributes'] as $outputKey => $outputAttr )
                 {
@@ -262,7 +265,7 @@ class eZOEInputParser extends eZXMLInputParser
                     if ( isset( $this->Namespaces[$prefix] ) )
                     {
                         $URI = $this->Namespaces[$prefix];
-                        $element->setAttributeNS( $URI, $qualifiedName, htmlspecialchars_decode( $value ) );
+                        $element->setAttributeNS( $URI, $qualifiedName, htmlspecialchars_decode( $value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) );
                     }
                     else
                     {
@@ -271,7 +274,7 @@ class eZOEInputParser extends eZXMLInputParser
                 }
                 else
                 {
-                    $element->setAttribute( $qualifiedName, htmlspecialchars_decode( $value ) );
+                    $element->setAttribute( $qualifiedName, htmlspecialchars_decode( $value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) );
                 }
             }
         }
@@ -536,8 +539,10 @@ class eZOEInputParser extends eZXMLInputParser
         $text = preg_replace( "/<p.*?>/i", "\n\n", $text );
         $text = preg_replace( "/<\/?\s?br.*?>/i", "\n", $text );
 
-        $text = $this->entitiesDecode( $text );
+        // the numeric references first: decoded after the named ones, an escaped reference shown as text
+        // ("&amp;#1234;", the code "&#1234;") was decoded twice and stored as the character
         $text = $this->convertNumericEntities( $text );
+        $text = $this->entitiesDecode( $text );
 
         $textNode = $this->Document->createTextNode( $text );
         $element->appendChild( $textNode );
@@ -570,7 +575,7 @@ class eZOEInputParser extends eZXMLInputParser
 
         $text = substr( $data, $pos, $prePos - $pos );
         // Fix empty paragraphs in Gecko (<p><br></p>)
-        if ( $text === '<br>' || $text === '<BR>' || $text === '<br />' )
+        if ( $text === '<br>' || $text === '<BR>' || $text === '<br>' )
         {
             if ( !$this->XMLSchema->Schema['paragraph']['childrenRequired'] )
             {
@@ -1185,7 +1190,9 @@ class eZOEInputParser extends eZXMLInputParser
         $ret = array();
 
         $parentNode = $element->parentNode;
-        if ( $parentNode->nodeName === 'custom' &&
+        // a paragraph whose parent was removed already (a custom tag that is not configured) has none
+        if ( $parentNode instanceof DOMElement &&
+                $parentNode->nodeName === 'custom' &&
                 !$this->XMLSchema->isInline( $parentNode ) &&
                 $parentNode->childNodes->length === 1 &&
                 $parentNode->getAttribute( 'name' ) === $element->textContent )
@@ -1249,10 +1256,7 @@ class eZOEInputParser extends eZXMLInputParser
                 $element->setAttribute( 'object_id', $objectID );
                 if ( !eZContentObject::exists( $objectID ))
                 {
-                    $this->Messages[] = ezpI18n::tr( 'design/standard/ezoe/handler',
-                                                'Invalid link: "%1". Target object does not exist.',
-                                                false,
-                                                array( $matches[0] ) );
+                    $this->Messages[] = self::deadLinkMessage( self::linkLabel( $element, $matches[0] ), $matches[0], null );
                 }
             }
             /*
@@ -1272,10 +1276,8 @@ class eZOEInputParser extends eZXMLInputParser
                     $node = eZContentObjectTreeNode::fetch( $nodeID );
                     if ( !$node instanceOf eZContentObjectTreeNode )
                     {
-                        $this->Messages[] = ezpI18n::tr( 'design/standard/ezoe/handler',
-                                                    'Invalid link: "%1". Target node does not exist.',
-                                                    false,
-                                                    array( $matches[0] ) );
+                        $this->Messages[] = self::deadLinkMessage( self::linkLabel( $element, $matches[0] ), $matches[0],
+                                                                   self::trashedLinkTarget( array( 'node_id' => (int)$nodeID ) ), true );
                     }
                 }
                 else
@@ -1283,10 +1285,8 @@ class eZOEInputParser extends eZXMLInputParser
                     $node = eZContentObjectTreeNode::fetchByURLPath( $nodePath );
                     if ( !$node instanceOf eZContentObjectTreeNode )
                     {
-                        $this->Messages[] = ezpI18n::tr( 'design/standard/ezoe/handler',
-                                                    'Invalid link: "%1". Target node does not exist.',
-                                                    false,
-                                                    array( $matches[0] ) );
+                        $this->Messages[] = self::deadLinkMessage( self::linkLabel( $element, $matches[0] ), $matches[0],
+                                                                   self::trashedLinkTarget( array( 'path_identification_string' => $nodePath ) ), false );
                     }
                     else
                     {
@@ -1311,6 +1311,37 @@ class eZOEInputParser extends eZXMLInputParser
             }
             else
             {
+                // A link that runs a script when it is followed, checked on the whole address as a browser reads it
+                // (before the # split: "&#106;avascript:" holds a #)
+                if ( self::isScriptURL( $href ) )
+                {
+                    $this->IsInputValid = false;
+                    $this->Messages[] = ezpI18n::tr( 'design/standard/ezoe/handler',
+                                                     "Using scripts in links is not allowed, '%1' has been removed",
+                                                     false, array( $href ) );
+                    $element->removeAttribute( 'href' );
+                    return $ret;
+                }
+
+                // A mailto: link is read with its character references decoded (an editor may send b&#252;cher.de;
+                // its # must not end the address), and every address in it must be valid (RFC 5322 and 5321,
+                // internationalized domains too)
+                if ( preg_match( '/^\s*mailto:/i', $href ) )
+                {
+                    $href = trim( self::decodeCharacterReferences( $href ) );
+                    $invalidAddress = self::invalidMailtoAddress( $href );
+                    if ( $invalidAddress !== null )
+                    {
+                        $this->IsInputValid = false;
+                        $this->Messages[] = ezpI18n::tr( 'kernel/classes/datatypes/ezxmltext',
+                                                         "Invalid e-mail address: '%1'",
+                                                         false,
+                                                         array( $invalidAddress ) );
+                        $element->removeAttribute( 'href' );
+                        return $ret;
+                    }
+                }
+
                 $temp = explode( '#', $href );
                 $url = $temp[0];
                 if ( isset( $temp[1] ) )
@@ -1320,31 +1351,6 @@ class eZOEInputParser extends eZXMLInputParser
 
                 if ( $url )
                 {
-                    // Protection from XSS attack
-                    if ( preg_match( "/^(java|vb)script:.*/i" , $url ) )
-                    {
-                        $this->isInputValid = false;
-                        $this->Messages[] = "Using scripts in links is not allowed, '$url' has been removed";
-                        $element->removeAttribute( 'href' );
-                        return $ret;
-                    }
-
-                    // Check mail address validity following RFC 5322 and RFC 5321
-                    if ( preg_match( "/^mailto:([^.][a-z0-9!#\$%&'*+-\/=?`{|}~^]+@([a-z0-9.-]+))/i" , $url, $mailAddr ) )
-                    {
-                        if ( !eZMail::validate( $mailAddr[1] ) )
-                        {
-                            $this->isInputValid = false;
-                            if ( $this->errorLevel >= 0 )
-                                $this->Messages[] = ezpI18n::tr( 'kernel/classes/datatypes/ezxmltext',
-                                                            "Invalid e-mail address: '%1'",
-                                                            false,
-                                                            array( $mailAddr[1] ) );
-                            $element->removeAttribute( 'href' );
-                            return $ret;
-                        }
-
-                    }
                     // Store urlID instead of href
                     $url   = str_replace(array('&amp;', '%28', '%29'), array('&', '(', ')'), $url );
                     $urlID = eZURL::registerURL( $url );
@@ -1514,15 +1520,33 @@ class eZOEInputParser extends eZXMLInputParser
             $styleArray = explode( ';', $styleString );
             foreach( $styleArray as $style )
             {
-                if ( !$style )
+                // A declaration without a colon (left over from pasted content) gives no attribute; the value may
+                // hold colons itself (an address)
+                $parts = explode( ':', $style, 2 );
+                if ( count( $parts ) < 2 )
                     continue;
 
-                list( $name, $value ) = explode( ':', $style );
-                $name  = strtolower( trim( $name ) );
-                $value = trim( $value );
+                $name  = strtolower( trim( $parts[0] ) );
+                $value = trim( $parts[1] );
+
+                // Only a plain CSS property name becomes an attribute name: not a namespace declaration (xmlns),
+                // which would go into the stored XML as one, nor a vendor prefix or a name an attribute can not have
+                if ( !preg_match( '/^[a-z_][a-z0-9_-]*$/', $name ) || strncmp( $name, 'xml', 3 ) === 0 )
+                    continue;
 
                 if ( $name === 'float' || $name === 'text-align' )
                     $name = 'align';
+
+                // An alignment is a keyword (left, right, center, justify, ...); anything else is left out, as the
+                // editor writes it into the markup it loads. A browser's own keyword (-webkit-center, pasted from a
+                // centered block) is the plain one.
+                if ( $name === 'align' )
+                {
+                    $value = strtolower( preg_replace( '/\s*!\s*important$/i', '', $value ) );
+                    $value = preg_replace( '/^-(?:webkit|moz|ms|o)-/', '', $value );
+                    if ( !preg_match( '/^[a-z][a-z-]*$/', $value ) )
+                        continue;
+                }
 
                 if ( $name )
                 {
@@ -1537,6 +1561,235 @@ class eZOEInputParser extends eZXMLInputParser
                 }
             }
         }
+    }
+
+    /**
+     * Whether a link address runs a script, or shows a page of its own making, when it is followed: javascript:,
+     * vbscript:, livescript:, and data: with anything but a plain image type (data:text/html, data:image/svg+xml ...).
+     * The address is read as a browser reads it: character references decoded (numeric ones with or without the
+     * closing semicolon, HTML5 names such as &colon; and &Tab;, also when nested), tab, line feed and carriage return
+     * dropped wherever they are, and control characters and spaces dropped at the start, the scheme compared in any
+     * case. A scheme only counts at the start: https://example.com/javascript:x, /javascript-guide and javascript.html
+     * are ordinary links.
+     *
+     * @param string $url
+     * @return bool
+     */
+    public static function isScriptURL( $url )
+    {
+        $value = self::decodeCharacterReferences( $url );
+        $value = str_replace( array( "\t", "\n", "\r" ), '', $value );
+        $value = strtolower( ltrim( $value, "\x00..\x20" ) );
+        if ( !preg_match( '/^([a-z][a-z0-9+.\-]*):/', $value, $scheme ) )
+        {
+            return false;
+        }
+        if ( in_array( $scheme[1], array( 'javascript', 'vbscript', 'livescript' ), true ) )
+        {
+            return true;
+        }
+        return $scheme[1] === 'data' && !preg_match( '#^data:image/(png|gif|jpe?g|webp|avif|bmp)[;,]#', $value );
+    }
+
+    /**
+     * $value with its character references decoded as a browser decodes them in an attribute: numeric ones with or
+     * without the closing semicolon, HTML5 names, also nested ones (&amp;#106;), at most five rounds.
+     *
+     * @param string $value
+     * @return string
+     */
+    public static function decodeCharacterReferences( $value )
+    {
+        $value = (string)$value;
+        for ( $round = 0; $round < 5; ++$round )
+        {
+            $decoded = preg_replace_callback( '/&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?/', function ( $m )
+            {
+                $code = $m[1] !== '' ? hexdec( $m[1] ) : (int)$m[2];
+                return ( $code > 0 && $code < 0x110000 ) ? (string)mb_chr( (int)$code, 'UTF-8' ) : '';
+            }, $value );
+            $decoded = html_entity_decode( (string)$decoded, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+            if ( $decoded === $value )
+            {
+                break;
+            }
+            $value = $decoded;
+        }
+        return $value;
+    }
+
+    /**
+     * The first invalid address of a mailto: link, or null when it is no mailto: link or every address in it is valid.
+     * The addresses are the part before "?", percent-decoded, separated by commas (RFC 6068); a link without an
+     * address (mailto:?to=...) has none to check.
+     *
+     * @param string $url
+     * @return string|null
+     */
+    public static function invalidMailtoAddress( $url )
+    {
+        if ( !preg_match( '/^mailto:([^?]*)/i', (string)$url, $match ) )
+        {
+            return null;
+        }
+        foreach ( explode( ',', rawurldecode( $match[1] ) ) as $address )
+        {
+            $address = trim( $address );
+            if ( $address !== '' && !self::isValidMailAddress( $address ) )
+            {
+                return $address;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether $address is a valid e-mail address: eZMail::validate(), with an internationalized domain (bücher.de,
+     * пример.рф) taken as its ASCII form (IDNA 2008, UTS #46), whose top level domain may be an xn-- label.
+     *
+     * @param string $address
+     * @return bool
+     */
+    public static function isValidMailAddress( $address )
+    {
+        $address = (string)$address;
+        if ( eZMail::validate( $address ) )
+        {
+            return true;
+        }
+        $at = strrpos( $address, '@' );
+        if ( $at === false || $at === 0 )
+        {
+            return false;
+        }
+        $local = substr( $address, 0, $at );
+        $domain = substr( $address, $at + 1 );
+        if ( preg_match( '/[^\x00-\x7F]/', $domain ) )
+        {
+            if ( !function_exists( 'idn_to_ascii' ) )
+            {
+                return false;
+            }
+            $domain = idn_to_ascii( $domain, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46 );
+            if ( !is_string( $domain ) || $domain === '' )
+            {
+                return false;
+            }
+        }
+        if ( eZMail::validate( $local . '@' . $domain ) )
+        {
+            return true;
+        }
+        // eZMail wants a top level domain of letters; an internationalized one is an xn-- label
+        $atext = "[A-Za-z0-9!#\$%&'*+\\/=?^_`{|}~-]+";
+        return preg_match( '/^' . $atext . '(\.' . $atext . ')*$/D', $local )
+            && preg_match( '/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+xn--[a-z0-9-]{1,59}$/Di', $domain );
+    }
+
+    /**
+     * The text of a link for a message about it: the link text, shortened to 70 characters, or the address when the
+     * link has no text.
+     *
+     * @param DOMElement $element
+     * @param string $href
+     * @return string
+     */
+    public static function linkLabel( $element, $href )
+    {
+        $label = trim( (string)$element->textContent );
+        if ( $label === '' )
+        {
+            return (string)$href;
+        }
+        return mb_strlen( $label, 'UTF-8' ) > 70 ? mb_substr( $label, 0, 67, 'UTF-8' ) . '...' : $label;
+    }
+
+    /**
+     * The trash entry of a link target that has no location any more. It is looked up only when a link is saved
+     * with a target that is gone, so a link to a live target costs no query.
+     *
+     * @param array $conds node_id or path_identification_string of the target
+     * @return array|null name, class, trashed (timestamp, 0 when the trash row has none) and path of the target;
+     *                    an empty array when it is in the trash but the current user may not read it; null when it
+     *                    is not in the trash either
+     */
+    protected static function trashedLinkTarget( array $conds )
+    {
+        // the columns definition() reads
+        eZContentObjectTrashNode::hasTrashedByColumns();
+        $rows = eZPersistentObject::fetchObjectList( eZContentObjectTrashNode::definition(), null, $conds,
+                                                     array( 'trashed' => 'desc' ), array( 'offset' => 0, 'limit' => 1 ),
+                                                     true );
+        if ( !$rows )
+        {
+            return null;
+        }
+        $object = eZContentObject::fetch( (int)$rows[0]->attribute( 'contentobject_id' ) );
+        // Name, class and place of the target only for a user who may read it; otherwise the message says no more
+        // than that the target is in the trash.
+        if ( !$object instanceof eZContentObject || !$object->canRead() )
+        {
+            return array();
+        }
+        return array( 'name' => (string)$object->attribute( 'name' ),
+                      'class' => (string)$object->attribute( 'class_name' ),
+                      'trashed' => (int)$rows[0]->attribute( 'trashed' ),
+                      'path' => '/' . $rows[0]->attribute( 'path_identification_string' ) );
+    }
+
+    /**
+     * The message for a link whose target is gone: what the target was, where it was, since when it is in the trash
+     * and how to repair the link, instead of "Target node does not exist".
+     *
+     * @param string $label the link text, see linkLabel()
+     * @param string $href the address of the link (eznode://..., ezobject://...)
+     * @param array|null $trashed see trashedLinkTarget()
+     * @param bool $byLocationID true: the link names the location by its id (eznode://42). Restoring the target gives
+     *                           it a new location id, so the message says that restoring does not repair the link; a
+     *                           link by path works again when the target is restored to its old place.
+     * @return string
+     */
+    public static function deadLinkMessage( $label, $href, $trashed, $byLocationID = false )
+    {
+        // plain text: every design prints a validation message escaped once (|wash)
+        $label = (string)$label;
+        $href = (string)$href;
+        if ( $trashed === null )
+        {
+            return ezpI18n::tr( 'design/standard/ezoe/handler',
+                                'The link "%1" cannot be saved: its target (%2) no longer exists, not even in the trash. Remove the link or choose a new target.',
+                                false, array( $label, $href ) );
+        }
+        if ( !$trashed )
+        {
+            $message = ezpI18n::tr( 'design/standard/ezoe/handler',
+                                    'The link "%1" cannot be saved: its target (%2) is in the trash. Remove the link or choose a new target.',
+                                    false, array( $label, $href ) );
+        }
+        else
+        {
+            $arguments = array( $label, (string)$trashed['name'], (string)$trashed['class'],
+                                (string)$trashed['path'], $href );
+            if ( $trashed['trashed'] > 0 )
+            {
+                $arguments[] = eZLocale::instance()->formatShortDateTime( $trashed['trashed'] );
+                $message = ezpI18n::tr( 'design/standard/ezoe/handler',
+                                        'The link "%1" cannot be saved: its target "%2" (%3), located at %4, was moved to the trash on %6. Remove the link or choose a new target. (Link: %5)',
+                                        false, $arguments );
+            }
+            else
+            {
+                $message = ezpI18n::tr( 'design/standard/ezoe/handler',
+                                        'The link "%1" cannot be saved: its target "%2" (%3), located at %4, was moved to the trash. Remove the link or choose a new target. (Link: %5)',
+                                        false, $arguments );
+            }
+        }
+        if ( $byLocationID )
+        {
+            $message .= ' ' . ezpI18n::tr( 'design/standard/ezoe/handler',
+                                           'Restoring the target from the trash does not repair the link, because the restored object gets a new location: set the link again afterwards, or link to the object instead of its location.' );
+        }
+        return $message;
     }
 
     protected $urlIDArray = array();

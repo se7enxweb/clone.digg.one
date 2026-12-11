@@ -16,7 +16,7 @@
         <h2>{"Some errors occurred"|i18n( "design/standard/content/upload" )}</h2>
         <ul>
             {section var=error loop=$errors}
-                <li>{$error.description}</li>
+                <li>{$error.description|wash}</li>
             {/section}
         </ul>
     </div>
@@ -32,7 +32,7 @@
 {def $root_node_value=ezini( 'LocationSettings', 'RootNode', 'upload.ini' )
      $root_node=cond( $root_node_value|is_numeric, fetch( content, node, hash( node_id, $root_node_value ) ),
                       fetch( content, node, hash( node_path, $root_node_value ) ) )
-     $content_object=fetch( content, object, hash( object_id, $upload.content.object_id ) )
+     $content_object=cond( $upload.content.object_id, fetch( content, object, hash( object_id, $upload.content.object_id ) ), false() )
      $selection_list=fetch( 'content', 'tree',
                             hash( 'parent_node_id', $root_node.node_id,
                             'class_filter_type', include,
@@ -42,7 +42,7 @@
                             'limit', ezini( 'LocationSettings', 'MaxItems', 'upload.ini' ) ) )}
 
     {if $content_object.published}
-     <option value="{$content_object.main_node_id}">{$content_object.name}</option>
+     <option value="{$content_object.main_node_id}">{$content_object.name|wash}</option>
     {/if}
 
 {foreach $selection_list as $selection}

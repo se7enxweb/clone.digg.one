@@ -2,12 +2,15 @@
 /**
  * File containing the eZShopOperationCollection class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package kernel
  */
 
+
+if ( !class_exists( 'eZShopOperationCollection', false ) ) {
 /*!
   \class eZShopOperationCollection ezcontentoperationcollection.php
   \brief The class eZShopOperationCollection does
@@ -40,7 +43,10 @@ class eZShopOperationCollection
             return array( 'status' => eZModuleOperationInfo::STATUS_CANCELLED );
         }
 
-        if ( $user->attribute( 'is_logged_in' ) )
+        // A guest's country is kept in the order's account information only: every guest is the same
+        // anonymous user object, so a country saved there would become the country of every visitor.
+        $isRegistered = $user->attribute( 'is_logged_in' );
+        if ( $isRegistered )
             $userCountry = eZVATManager::getUserCountry( $user, false );
 
         $acctInfo = $order->attribute( 'account_information' );
@@ -51,7 +57,7 @@ class eZShopOperationCollection
             // If user is registered and logged in
             // and country is not yet specified for the user
             // then save entered country to the user information.
-            if ( !isset( $userCountry ) || !$userCountry )
+            if ( $isRegistered && ( !isset( $userCountry ) || !$userCountry ) )
                 eZVATManager::setUserCountry( $user, $country );
         }
         elseif ( isset( $userCountry ) && $userCountry )
@@ -93,38 +99,48 @@ class eZShopOperationCollection
         $vatIsKnown = true;
         $db = eZDB::instance();
         $db->begin();
-        foreach( $items as $item )
+        try
         {
-            $productContentObject = $item->attribute( 'contentobject' );
-
-            // Look up price object.
-            $priceObj = null;
-            $attributes =  $productContentObject->contentObjectAttributes();
-            foreach ( $attributes as $attribute )
+            foreach( $items as $item )
             {
-                $dataType = $attribute->dataType();
-                if ( eZShopFunctions::isProductDatatype( $dataType->isA() ) )
+                $productContentObject = $item->attribute( 'contentobject' );
+
+                // Look up price object.
+                $priceObj = null;
+                $attributes =  $productContentObject->contentObjectAttributes();
+                foreach ( $attributes as $attribute )
                 {
-                    $priceObj = $attribute->content();
-                    break;
+                    $dataType = $attribute->dataType();
+                    if ( eZShopFunctions::isProductDatatype( $dataType->isA() ) )
+                    {
+                        $priceObj = $attribute->content();
+                        break;
+                    }
                 }
+                if ( !is_object( $priceObj ) )
+                    continue;
+
+                // If the product is assigned a fixed VAT type then skip the product.
+                $vatType = $priceObj->VATType();
+                if ( !$vatType->attribute( 'is_dynamic' ) )
+                    continue;
+
+                // Update item's VAT percentage.
+                $vatValue = $priceObj->VATPercent( $productContentObject, $country );
+                eZDebug::writeNotice( "Updating product item collection item ('" .
+                                      $productContentObject->attribute( 'name' ) . "'): " .
+                                      "setting VAT $vatValue% according to order's country '$country'." );
+                $item->setAttribute( "vat_value", $vatValue );
+
+                $item->store();
             }
-            if ( !is_object( $priceObj ) )
-                continue;
-
-            // If the product is assigned a fixed VAT type then skip the product.
-            $vatType = $priceObj->VATType();
-            if ( !$vatType->attribute( 'is_dynamic' ) )
-                continue;
-
-            // Update item's VAT percentage.
-            $vatValue = $priceObj->VATPercent( $productContentObject, $country );
-            eZDebug::writeNotice( "Updating product item collection item ('" .
-                                  $productContentObject->attribute( 'name' ) . "'): " .
-                                  "setting VAT $vatValue% according to order's country '$country'." );
-            $item->setAttribute( "vat_value", $vatValue );
-
-            $item->store();
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
         }
         $db->commit();
 
@@ -289,6 +305,14 @@ class eZShopOperationCollection
     */
     function addToBasket( $objectID, $optionList, $quantity )
     {
+        // The caller hands over the session's option list, which is false for a
+        // product that has no options - shop/add.php reads it straight out of
+        // AddToBasket_OptionList_<id>. Everything below treats it as an array,
+        // and array_keys( false ) is fatal on PHP 8, so without this no
+        // option-less product could be put in the basket at all.
+        if ( !is_array( $optionList ) )
+            $optionList = array();
+
         $object = eZContentObject::fetch( $objectID );
         $nodeID = $object->attribute( 'main_node_id' );
         $price = 0.0;
@@ -323,7 +347,8 @@ class eZShopOperationCollection
         {
             if ( substr( $optionKey, 0, 4 ) == 'set_' )
             {
-                $returnStatus = eZShopOperationCollection::addToBasket( $objectID, $optionList[$optionKey] );
+                // The same quantity for each set (the call without it threw ArgumentCountError on PHP 8)
+                $returnStatus = eZShopOperationCollection::addToBasket( $objectID, $optionList[$optionKey], $quantity );
                 // If adding one 'option set' fails we should stop immediately
                 if ( $returnStatus['status'] == eZModuleOperationInfo::STATUS_CANCELLED )
                     return $returnStatus;
@@ -342,7 +367,8 @@ class eZShopOperationCollection
             if ( $dataType->isAddToBasketValidationRequired() )
             {
                 $errors = array();
-                if ( $attribute->validateAddToBasket( $optionList[$attribute->attribute('id')], $errors ) !== eZInputValidator::STATE_ACCEPTED )
+                // No posted option for this attribute is validated as no option, not as a read of a missing key.
+                if ( $attribute->validateAddToBasket( $optionList[$attribute->attribute('id')] ?? null, $errors ) !== eZInputValidator::STATE_ACCEPTED )
                 {
                     $description = $errors;
                     $contentClassAttribute = $attribute->contentClassAttribute();
@@ -395,20 +421,7 @@ class eZShopOperationCollection
                     {
                         break;
                     }
-                    $theSame = true;
-                    foreach ( $options as $option )
-                    {
-                        /* If any option differs, go away: */
-                        if ( ( is_array( $optionList[$option['object_attribute_id']] ) &&
-                               !in_array( $option['option_item_id'], $optionList[$option['object_attribute_id']] ) )
-                             || ( !is_array( $optionList[$option['object_attribute_id']] ) &&
-                                  $option['option_item_id'] != $optionList[$option['object_attribute_id']] ) )
-                        {
-                            $theSame = false;
-                            break;
-                        }
-                    }
-                    if ( $theSame )
+                    if ( eZShopFunctions::isSameOptionSelection( $options, $optionList ) )
                     {
                         $itemID = $item['id'];
                         break;
@@ -466,28 +479,38 @@ class eZShopOperationCollection
 
                 $db = eZDB::instance();
                 $db->begin();
-                foreach ( $optionIDList as $optionIDItem )
+                try
                 {
-                    $attributeID = $optionIDItem['attribute_id'];
-                    $optionString = $optionIDItem['option_string'];
-
-                    $attribute = eZContentObjectAttribute::fetch( $attributeID, $object->attribute( 'current_version' ) );
-                    $dataType = $attribute->dataType();
-                    $optionData = $dataType->productOptionInformation( $attribute, $optionString, $item );
-                    if ( $optionData )
+                    foreach ( $optionIDList as $optionIDItem )
                     {
-                        $optionData['additional_price'] = eZShopFunctions::convertAdditionalPrice( $currency, $optionData['additional_price'] );
-                        $optionItem = eZProductCollectionItemOption::create( $item->attribute( 'id' ), $optionData['id'], $optionData['name'],
-                                                                             $optionData['value'], $optionData['additional_price'], $attributeID );
-                        $optionItem->store();
-                        $price += $optionData['additional_price'];
+                        $attributeID = $optionIDItem['attribute_id'];
+                        $optionString = $optionIDItem['option_string'];
+
+                        $attribute = eZContentObjectAttribute::fetch( $attributeID, $object->attribute( 'current_version' ) );
+                        $dataType = $attribute->dataType();
+                        $optionData = $dataType->productOptionInformation( $attribute, $optionString, $item );
+                        if ( $optionData )
+                        {
+                            $optionData['additional_price'] = eZShopFunctions::convertAdditionalPrice( $currency, $optionData['additional_price'] );
+                            $optionItem = eZProductCollectionItemOption::create( $item->attribute( 'id' ), $optionData['id'], $optionData['name'],
+                                                                                 $optionData['value'], $optionData['additional_price'], $attributeID );
+                            $optionItem->store();
+                            $price += $optionData['additional_price'];
+                        }
+                    }
+
+                    if ( $price != $priceWithoutOptions )
+                    {
+                        $item->setAttribute( "price", $price );
+                        $item->store();
                     }
                 }
-
-                if ( $price != $priceWithoutOptions )
+                catch ( Throwable $e )
                 {
-                    $item->setAttribute( "price", $price );
-                    $item->store();
+                    // nothing of a transaction that failed half way is committed by a later commit()
+                    if ( $db->transactionCounter() > 0 )
+                        $db->rollback();
+                    throw $e;
                 }
                 $db->commit();
             }
@@ -502,10 +525,20 @@ class eZShopOperationCollection
 
         $db = eZDB::instance();
         $db->begin();
-        $order->activate();
+        try
+        {
+            $order->activate();
 
-        $basket = eZBasket::currentBasket( true, $orderID);
-        $basket->remove();
+            $basket = eZBasket::currentBasket( true, $orderID);
+            $basket->remove();
+        }
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
 
         eZHTTPTool::instance()->setSessionVariable( "UserOrderID", $orderID );
@@ -556,5 +589,7 @@ class eZShopOperationCollection
         return $returnStatus;
     }
 }
+}
+
 
 ?>

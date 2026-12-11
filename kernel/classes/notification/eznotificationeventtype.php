@@ -2,6 +2,7 @@
 /**
  * File containing the eZNotificationEventType class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -42,6 +43,8 @@ class eZNotificationEventType
     */
     static function create( $notificationEventTypeString )
     {
+        if ( !isset( $GLOBALS["eZNotificationEventTypes"] ) )
+            $GLOBALS["eZNotificationEventTypes"] = array();
         $types =& $GLOBALS["eZNotificationEventTypes"];
         if( !isset( $types[$notificationEventTypeString] ) )
         {
@@ -106,11 +109,11 @@ class eZNotificationEventType
 
     static function allowedTypes()
     {
-        $allowedTypes = $GLOBALS["eZNotificationEventTypeAllowedTypes"];
+        $allowedTypes = isset( $GLOBALS["eZNotificationEventTypeAllowedTypes"] ) ? $GLOBALS["eZNotificationEventTypeAllowedTypes"] : null;
         if ( !is_array( $allowedTypes ) )
         {
             $notificationINI = eZINI::instance( 'notification.ini' );
-            $eventTypes = $notificationINI->variable( 'NotificationEventTypeSettings', 'AvailableEventTypes' );
+            $eventTypes = $notificationINI->variable( 'NotificationEventTypeSettings', 'AvailableNotificationEventTypes' );
             $allowedTypes = array_unique( $eventTypes );
         }
         return $allowedTypes;
@@ -127,20 +130,23 @@ class eZNotificationEventType
 
     static function loadAndRegisterType( $type )
     {
-        $types = $GLOBALS["eZNotificationEventTypes"];
+        $types = isset( $GLOBALS["eZNotificationEventTypes"] ) ? $GLOBALS["eZNotificationEventTypes"] : array();
         if ( isset( $types[$type] ) )
         {
             eZDebug::writeError( "Notification event type already registered: $type", __METHOD__ );
             return false;
         }
 
-        $baseDirectory = eZExtension::baseDirectory();
         $notificationINI = eZINI::instance( 'notification.ini' );
         $repositoryDirectories = $notificationINI->variable( 'NotificationEventTypeSettings', 'RepositoryDirectories' );
         $extensionDirectories = $notificationINI->variable( 'NotificationEventTypeSettings', 'ExtensionDirectories' );
         foreach ( $extensionDirectories as $extensionDirectory )
         {
-            $extensionPath = $baseDirectory . '/' . $extensionDirectory . '/notificationtypes';
+            $extensionBase = eZExtension::extensionPath( $extensionDirectory );
+            if ( $extensionBase === false )
+                continue;
+
+            $extensionPath = $extensionBase . '/notificationtypes';
             if ( file_exists( $extensionPath ) )
                 $repositoryDirectories[] = $extensionPath;
         }

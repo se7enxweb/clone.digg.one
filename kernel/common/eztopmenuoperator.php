@@ -2,6 +2,7 @@
 /**
  * File containing the eZTopMenuOperator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -91,9 +92,31 @@ class eZTopMenuOperator
 
         $menu = array();
         $context = $namedParameters['context'];
-        $tabIDs = $ini->variable( 'TopAdminMenu', 'Tabs' );
+        // A tab is shown once, at its first place in the list. Extensions append their own tab to Tabs[], and their
+        // settings are read after a siteaccess's, so a siteaccess that restates the whole list to order the tabs gets
+        // the extension tabs appended a second time.
+        $tabIDs = array_values( array_unique( (array)$ini->variable( 'TopAdminMenu', 'Tabs' ) ) );
+        // HiddenTabs[] leaves tabs out however the list came about: a siteaccess
+        // cannot take an extension's tab out of Tabs[], which the extension's
+        // settings, read after the siteaccess's, append again.
+        if ( $ini->hasVariable( 'TopAdminMenu', 'HiddenTabs' ) )
+            $tabIDs = array_values( array_diff( $tabIDs, (array)$ini->variable( 'TopAdminMenu', 'HiddenTabs' ) ) );
+        // SetupTabs[]: tabs whose functions a user who may open the Setup overview finds there (a group of
+        // [Leftmenu_setup] GroupTabs[]); such a user has no tab for them, every other user keeps it
+        if ( $ini->hasVariable( 'TopAdminMenu', 'SetupTabs' ) && array_intersect( $tabIDs, (array)$ini->variable( 'TopAdminMenu', 'SetupTabs' ) )
+             && $this->canOpenSetupOverview() )
+            $tabIDs = array_values( array_diff( $tabIDs, (array)$ini->variable( 'TopAdminMenu', 'SetupTabs' ) ) );
         foreach ( $tabIDs as $tabID )
         {
+            // A tab listed without its [Topmenu_<tab>] group (a siteaccess naming the tab of an extension that is
+            // not active there) has no address, name or access rules: it is left out, with one warning, instead
+            // of a half-built tab and a PHP warning for each of its settings
+            if ( !$ini->hasGroup( 'Topmenu_' . $tabID ) )
+            {
+                eZDebug::writeWarning( "Tab '$tabID' is listed in [TopAdminMenu] Tabs[] but menu.ini has no [Topmenu_$tabID] group", __METHOD__ );
+                continue;
+            }
+
             $shownList = $ini->variable( 'Topmenu_' . $tabID , 'Shown' );
             if ( isset( $shownList[$context] ) && $shownList[$context] === 'false' )
             {
@@ -134,11 +157,6 @@ class eZTopMenuOperator
                 }
             }
 
-            if ( $namedParameters['filter_on_access'] && !$menuItem['access'] )
-            {
-                continue;
-            }
-
             $urlList = $ini->variable( 'Topmenu_' . $tabID , 'URL' );
             if ( isset( $urlList[$context] ) )
             {
@@ -147,6 +165,18 @@ class eZTopMenuOperator
             else
             {
                 $menuItem['url'] = $urlList['default'];
+            }
+
+            // menu.ini [MenuAccessSettings] CheckViewAccess: the tab's address must open for the user,
+            // checked as the kernel checks the request (the view's policies, siteaccess, node)
+            if ( $menuItem['access'] && $this->checkViewAccess( $ini ) && class_exists( 'expViewAccess' ) && !expViewAccess::canOpen( $menuItem['url'] ) )
+            {
+                $menuItem['access'] = false;
+            }
+
+            if ( $namedParameters['filter_on_access'] && !$menuItem['access'] )
+            {
+                continue;
             }
 
             $enabledList = $ini->variable( 'Topmenu_' . $tabID , 'Enabled' );
@@ -165,9 +195,19 @@ class eZTopMenuOperator
                     $menuItem['enabled'] = false;
             }
 
+            // A Name or Tooltip set in menu.ini is English text like any other
+            // interface string: it is looked up in the translation context the
+            // tab names (TranslationContext, design/admin/pagelayout unless the
+            // tab sets another one), and shown as it is when there is none.
+            $translationContext = 'design/admin/pagelayout';
+            if ( $ini->hasVariable( 'Topmenu_' . $tabID , 'TranslationContext' ) && $ini->variable( 'Topmenu_' . $tabID , 'TranslationContext' ) != '' )
+            {
+                $translationContext = $ini->variable( 'Topmenu_' . $tabID , 'TranslationContext' );
+            }
+
             if ( $ini->hasVariable( 'Topmenu_' . $tabID , 'Name' ) &&  $ini->variable( 'Topmenu_' . $tabID , 'Name' ) != '' )
             {
-                $menuItem['name'] = $ini->variable( 'Topmenu_' . $tabID , 'Name' );
+                $menuItem['name'] = ezpI18n::tr( $translationContext, $ini->variable( 'Topmenu_' . $tabID , 'Name' ) );
             }
             else
             {
@@ -176,22 +216,50 @@ class eZTopMenuOperator
 
             if ( $ini->hasVariable( 'Topmenu_' . $tabID , 'Tooltip' ) &&  $ini->variable( 'Topmenu_' . $tabID , 'Tooltip' ) != '' )
             {
-                $menuItem['tooltip'] =  $ini->variable( 'Topmenu_' . $tabID , 'Tooltip' );
+                $menuItem['tooltip'] = ezpI18n::tr( $translationContext, $ini->variable( 'Topmenu_' . $tabID , 'Tooltip' ) );
             }
             else
             {
                 $menuItem['tooltip'] = isset( $this->DefaultNames[$tabID]['tooltip'] ) ? $this->DefaultNames[$tabID]['tooltip'] : '';
             }
 
+            // [Topmenu_<tab>] Icon: the name of an icon the design may show before the tab's name (admin4 draws it
+            // when design.ini [AdminDesignSettings] IconList[] has the name); '' for a tab without one
+            $menuItem['icon'] = $ini->hasVariable( 'Topmenu_' . $tabID , 'Icon' ) ? trim( (string)$ini->variable( 'Topmenu_' . $tabID , 'Icon' ) ) : '';
+
             $menuItem['navigationpart_identifier'] =  $ini->variable( 'Topmenu_' . $tabID , 'NavigationPartIdentifier' );
             $menuItem['position'] = 'middle';
             $menu[] = $menuItem;
 
         }
-        $menu[0]['position'] = 'first';
-        $menu[count($menu) - 1]['position'] = 'last';
+        // a user without a tab (every tab hidden or moved into Setup) gets an empty menu, not a phantom entry
+        if ( count( $menu ) )
+        {
+            $menu[0]['position'] = 'first';
+            $menu[count($menu) - 1]['position'] = 'last';
+        }
 
         $operatorValue = $menu;
+    }
+
+    /**
+     * Whether the current user may open the Setup overview (setup/menu), checked as the kernel checks the request.
+     * menu.ini [TopAdminMenu] SetupTabs[] are left out for such a user only.
+     *
+     * @return bool
+     */
+    protected function canOpenSetupOverview()
+    {
+        return class_exists( 'expViewAccess' ) && expViewAccess::canOpen( 'setup/menu' );
+    }
+
+    /**
+     * menu.ini [MenuAccessSettings] CheckViewAccess (enabled when not set).
+     */
+    protected function checkViewAccess( eZINI $ini )
+    {
+        return !$ini->hasVariable( 'MenuAccessSettings', 'CheckViewAccess' )
+            || $ini->variable( 'MenuAccessSettings', 'CheckViewAccess' ) !== 'disabled';
     }
 
     /// \privatesection

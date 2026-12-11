@@ -59,7 +59,7 @@
 
 {/if}
 
-<form name="browse" method="post" action={$browse.from_page|ezurl}>
+<form name="browse" id="browse-form" method="post" action={$browse.from_page|ezurl}>
 
 {section show=or(eq($browse.action_name,"SelectLinkNodeID"),eq($browse.action_name,"SelectLinkObjectID"),eq($browse.action_name,"AddRelatedObjectToOE"))}
 <div class="context-block">
@@ -69,35 +69,8 @@
 {* DESIGN: Header END *}</div></div>
 
 {* DESIGN: Content START *}<div class="box-bc"><div class="box-ml"><div class="box-content">
-<ul class="oe-bookmarks">
-{section var=Nodes loop=$bookmark_list show=$bookmark_list}
-  <li>
-  {if $browse.ignore_nodes_select|contains($Nodes.item.node_id)|not()}
-     {if is_array($browse.class_array)}
-         {if $browse.class_array|contains($Nodes.item.node.class_identifier)}
-             <input type="{$select_type}" name="{$select_name}[]" value="{$Nodes.item.node[$select_attribute]}" />
-         {else}
-             &nbsp;
-         {/if}
-     {else}
-         <input type="{$select_type}" name="{$select_name}[]" value="{$Nodes.item.node[$select_attribute]}" />
-     {/if}
-  {else}
-      &nbsp;
-  {/if}
+{include uri='design:content/bookmark_tree.tpl' mode='browse' browse=$browse select_name=$select_name select_type=$select_type select_attribute=$select_attribute}
 
-   {if $browse.ignore_nodes_click|contains( $Nodes.item.node_id )|not}
-        {if $Nodes.item.node.is_container}
-            {$Nodes.item.node.class_identifier|class_icon( small, $Nodes.item.node.class_name )}&nbsp;<a href={concat( '/content/browse/', $Nodes.item.node_id )|ezurl}>{$Nodes.item.name|wash}</a>
-        {else}
-            {$Nodes.item.node.class_identifier|class_icon( small, $Nodes.item.node.class_name )}&nbsp;{$Nodes.item.name|wash}
-        {/if}
-    {else}
-        {$Nodes.item.node.class_identifier|class_icon( small, $Nodes.item.node.class_name )}&nbsp;{$Nodes.item.name|wash}
-    {/if}
-    </li>
-{/section}
-</ul>
 {* DESIGN: Content END *}</div></div></div>
 </div>
 {/section}
@@ -111,11 +84,11 @@
         <a href={concat( '/content/browse/', $main_node.parent_node_id, '/' )|ezurl}><img src={'up-16x16-grey.png'|ezimage} width="16" height="16" alt="{'Back'|i18n( 'design/admin/content/browse' )}" /></a>
         {$current_node.class_identifier|class_icon( original, $current_node.class_name|wash )}&nbsp;{$current_node.name|wash}&nbsp;[{$browse_list_count}]</h2>
     {else}
-    <h2 class="context-title"><img src={'up-16x16-grey.png'|ezimage} width="16" height="16" alt="Back" /> {'folder'|class_icon( small, $current_node.class_name|wash )}&nbsp;{'Top level'|i18n( 'design/admin/content/browse' )}&nbsp;[{$current_node.children_count}]</h2>
+    <h2 class="context-title"><img src={'up-16x16-grey.png'|ezimage} width="16" height="16" alt="{'Back'|i18n( 'design/admin/content/browse' )}" /> {'folder'|class_icon( small, $current_node.class_name|wash )}&nbsp;{'Top level'|i18n( 'design/admin/content/browse' )}&nbsp;[{$current_node.children_count}]</h2>
     {/if}
     {/let}
 {else}
- <h2 class="context-title"><img src={'up-16x16-grey.png'|ezimage} width="16" height="16" alt="Back" /> {'folder'|class_icon( small)}&nbsp;{'Search result'|i18n( 'design/admin/content/browse' )}&nbsp;[{$browse_list_count}]</h2>
+ <h2 class="context-title"><img src={'up-16x16-grey.png'|ezimage} width="16" height="16" alt="{'Back'|i18n( 'design/admin/content/browse' )}" /> {'folder'|class_icon( small)}&nbsp;{'Search result'|i18n( 'design/admin/content/browse' )}&nbsp;[{$browse_list_count}]</h2>
 
 {/if}
 
@@ -193,12 +166,12 @@
 
 
 {section var=PersistentData show=$browse.persistent_data loop=$browse.persistent_data}
-<input type="hidden" name="{if is_string($PersistentData.key)}{$PersistentData.key|wash}{/if}" value="{if is_string($PersistentData.item)}{$PersistentData.item}{/if}" />
+<input type="hidden" name="{if is_string($PersistentData.key)}{$PersistentData.key|wash}{/if}" value="{$PersistentData.item|wash}" />
 {/section}
 
-<input type="hidden" name="BrowseActionName" value="{$browse.action_name}" />
+<input type="hidden" name="BrowseActionName" value="{$browse.action_name|wash}" />
 {if $browse.browse_custom_action}
-    <input type="hidden" name="{$browse.browse_custom_action.name}" value="{$browse.browse_custom_action.value}" />
+    <input type="hidden" name="{$browse.browse_custom_action.name|wash}" value="{$browse.browse_custom_action.value|wash}" />
 {/if}
 
 {if $cancel_action}

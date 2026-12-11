@@ -2,6 +2,7 @@
 /**
  * File containing the ezpTopologicalSortTest class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -12,14 +13,14 @@ class ezpExtensionTest extends ezpTestCase
 {
     protected $data = array();
 
-    public function setUp()
+    public function setUp(): void
     {
         ezpINIHelper::setINISetting( 'site.ini', 'ExtensionSettings', 'ExtensionDirectory', 'tests/tests/kernel/classes/extensions' );
         self::clearActiveExtensionsCache();
         parent::setUp();
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         ezpINIHelper::restoreINISettings();
         eZCache::clearByID( 'active_extensions' );
@@ -29,6 +30,7 @@ class ezpExtensionTest extends ezpTestCase
     /**
      * @dataProvider providerForGetLoadingOrderTest
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerForGetLoadingOrderTest')]
     public function testGetLoadingOrder( $extensionName, $expectedResult )
     {
         $extension = ezpExtension::getInstance( $extensionName );
@@ -75,6 +77,7 @@ class ezpExtensionTest extends ezpTestCase
     /**
      * @dataProvider providerForGetInfoTest
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerForGetInfoTest')]
     public function testGetInfo( $extensionName, $expectedResult )
     {
         $extension = ezpExtension::getInstance( $extensionName );

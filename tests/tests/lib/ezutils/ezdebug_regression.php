@@ -2,6 +2,7 @@
 /**
  * File containing the eZDebugRegression class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -10,13 +11,13 @@
 
 class eZDebugRegression extends ezpTestCase
 {
-    protected function setUp()
+    protected function setUp(): void
     {
         parent::setUp();
         $GLOBALS['eZDebugEnabled'] = true;
     }
 
-    protected function tearDown()
+    protected function tearDown(): void
     {
         $GLOBALS['eZDebugEnabled'] = false;
         parent::tearDown();
@@ -35,6 +36,7 @@ class eZDebugRegression extends ezpTestCase
      * @link http://issues.ez.no/13942
      * @group issue_13942
      */
+    #[\PHPUnit\Framework\Attributes\Group('issue_13942')]
     function testSubsequentAccumulatorStartRecursive()
     {
         $GLOBALS['eZDebugEnabled'] = true;
@@ -56,6 +58,7 @@ class eZDebugRegression extends ezpTestCase
      * @link http://issues.ez.no/13955
      * @group issue_13955
      */
+    #[\PHPUnit\Framework\Attributes\Group('issue_13955')]
     function testAccumulatorStopRecursiveCounter()
     {
         self::markTestSkipped( "Pending bugfix" );
@@ -74,6 +77,7 @@ class eZDebugRegression extends ezpTestCase
      * @link http://issues.ez.no/13956
      * @group issue_13956
      */
+    #[\PHPUnit\Framework\Attributes\Group('issue_13956')]
     function testAccumulatorStartMultipleResursiveCounter()
     {
         self::markTestSkipped( "Pending bugfix" );
@@ -100,8 +104,6 @@ class eZDebugRegression extends ezpTestCase
     {
         $class = new ReflectionClass( 'eZDebug' );
         $methodIsAllowedByCurrentIP = $class->getMethod( 'isIPInNetIPv6' );
-        $methodIsAllowedByCurrentIP->setAccessible( true );
-
         $object = new eZDebug();
         $this->assertEquals( true, $methodIsAllowedByCurrentIP->invokeArgs( $object, array( '::1', '::1/32' ) ) );
         $this->assertEquals( true, $methodIsAllowedByCurrentIP->invokeArgs( $object, array( '::2', '::1/32' ) ) );
@@ -124,8 +126,6 @@ class eZDebugRegression extends ezpTestCase
     {
         $class = new ReflectionClass( 'eZDebug' );
         $methodIsAllowedByCurrentIP = $class->getMethod( 'packedToBin' );
-        $methodIsAllowedByCurrentIP->setAccessible( true );
-
         $object = new eZDebug();
         $this->assertEquals( '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001', $methodIsAllowedByCurrentIP->invokeArgs( $object, array( inet_pton( '::1' ) ) ) );
         $this->assertEquals( '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000111', $methodIsAllowedByCurrentIP->invokeArgs( $object, array( inet_pton( '::7' ) ) ) );
@@ -144,8 +144,6 @@ class eZDebugRegression extends ezpTestCase
     {
         $class = new ReflectionClass( 'eZDebug' );
         $methodIsAllowedByCurrentIP = $class->getMethod( 'isAllowedByCurrentIP' );
-        $methodIsAllowedByCurrentIP->setAccessible( true );
-
         $object = new eZDebug();
         $this->assertEquals( true, $methodIsAllowedByCurrentIP->invokeArgs( $object, array( array( '::1/32', 'commandline' ) ) ) );
     }
@@ -161,8 +159,6 @@ class eZDebugRegression extends ezpTestCase
     {
         $class = new ReflectionClass( 'eZDebug' );
         $methodIsAllowedByCurrentIP = $class->getMethod( 'isAllowedByCurrentIP' );
-        $methodIsAllowedByCurrentIP->setAccessible( true );
-
         $object = new eZDebug();
         $this->assertEquals( true, $methodIsAllowedByCurrentIP->invokeArgs( $object, array( array( '2001:db8:1234::/48', 'commandline' ) ) ) );
     }
@@ -178,8 +174,6 @@ class eZDebugRegression extends ezpTestCase
     {
         $class = new ReflectionClass( 'eZDebug' );
         $methodIsAllowedByCurrentIP = $class->getMethod( 'isAllowedByCurrentIP' );
-        $methodIsAllowedByCurrentIP->setAccessible( true );
-
         $object = new eZDebug();
         $this->assertEquals( true, $methodIsAllowedByCurrentIP->invokeArgs( $object, array( array( '127.0.0.1/32', 'commandline' ) ) ) );
     }
@@ -195,8 +189,6 @@ class eZDebugRegression extends ezpTestCase
     {
         $class = new ReflectionClass( 'eZDebug' );
         $methodIsAllowedByCurrentIP = $class->getMethod( 'isAllowedByCurrentIP' );
-        $methodIsAllowedByCurrentIP->setAccessible( true );
-
         $object = new eZDebug();
         $this->assertEquals( true, $methodIsAllowedByCurrentIP->invokeArgs( $object, array( array( '192.0.2.0/24', 'commandline' ) ) ) );
     }

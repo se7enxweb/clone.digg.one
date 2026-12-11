@@ -2,6 +2,7 @@
 /**
  * File containing the eZRSSExportItem class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -189,6 +190,8 @@ class eZRSSExportItem extends eZPersistentObject
 
     static function getAttributeMappings( $rssSources )
     {
+        // an empty list when no source node is left (they were all removed): never undefined
+        $attributeMappings = array();
         if( is_array( $rssSources ) && count( $rssSources ) )
         {
             foreach( $rssSources as $rssSource )

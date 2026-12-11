@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentFunctionCollection class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -14,11 +15,13 @@
 
 */
 
+
+if ( !class_exists( 'eZContentFunctionCollection', false ) ) {
 class eZContentFunctionCollection
 {
     static public function fetchContentObject( $objectID, $remoteID = false )
     {
-        if ( $objectID === false && $remoteID !== false )
+        if ( ( $objectID === false || $objectID === null || $objectID === 0 || $objectID === '' ) && $remoteID !== false )
         {
             $contentObject = eZContentObject::fetchByRemoteID( $remoteID );
         }
@@ -87,6 +90,9 @@ class eZContentFunctionCollection
         else
         {
             $retVal = array( 'result' => $contentNode );
+            // The HTTP cache is told the page shows this node (a footer, a header).
+            if ( class_exists( 'ezpHttpCacheListener', false ) && $contentNode instanceof eZContentObjectTreeNode )
+                ezpHttpCacheListener::addTags( array( 'l' . (int)$contentNode->attribute( 'node_id' ) ) );
         }
 
         return $retVal;
@@ -256,10 +262,31 @@ class eZContentFunctionCollection
         return $result;
     }
 
+    /**
+     * The class filter type a fetch uses: $classFilterType when it gives one, otherwise, when it gives a class
+     * filter array, content.ini [FetchSettings] DefaultClassFilterType (include or exclude; empty, the default,
+     * keeps the type unset, so the array is ignored as before).
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 9c0ff40a78), Copyright (C) Mugo Web, GPL v2
+     *
+     * @param string|false $classFilterType
+     * @param array|false $classFilterArray
+     * @return string|false
+     */
+    static public function classFilterType( $classFilterType, $classFilterArray )
+    {
+        if ( $classFilterType || empty( $classFilterArray ) )
+            return $classFilterType;
+        $ini = eZINI::instance( 'content.ini' );
+        $default = $ini->hasVariable( 'FetchSettings', 'DefaultClassFilterType' ) ? $ini->variable( 'FetchSettings', 'DefaultClassFilterType' ) : '';
+        return in_array( $default, array( 'include', 'exclude' ), true ) ? $default : $classFilterType;
+    }
+
     static public function calendar( $parentNodeID, $offset, $limit, $depth, $depthOperator,
                                $classID, $attribute_filter, $extended_attribute_filter, $class_filter_type, $class_filter_array,
                                $groupBy, $mainNodeOnly, $ignoreVisibility, $limitation )
     {
+        $class_filter_type = self::classFilterType( $class_filter_type, $class_filter_array );
         $treeParameters = array( 'Offset' => $offset,
                                  'Limit' => $limit,
                                  'Limitation' => $limitation,
@@ -308,6 +335,7 @@ class eZContentFunctionCollection
                               $classID, $attribute_filter, $extended_attribute_filter, $class_filter_type, $class_filter_array,
                               $groupBy, $mainNodeOnly, $ignoreVisibility, $limitation, $asObject, $objectNameFilter, $loadDataMap = null )
     {
+        $class_filter_type = self::classFilterType( $class_filter_type, $class_filter_array );
         $treeParameters = array( 'Offset' => $offset,
                                  'OnlyTranslated' => $onlyTranslated,
                                  'Language' => $language,
@@ -347,6 +375,9 @@ class eZContentFunctionCollection
         {
             $children = eZContentObjectTreeNode::subTreeByNodeID( $treeParameters,
                                                                   $parentNodeID );
+            // The HTTP cache is told what the page now lists (menus, lists).
+            if ( class_exists( 'ezpHttpCacheListener', false ) )
+                ezpHttpCacheListener::noteListing( $parentNodeID, $depth, $depthOperator );
         }
 
         if ( $children === null )
@@ -365,9 +396,12 @@ class eZContentFunctionCollection
                                    $ignoreVisibility, $limitation, $mainNodeOnly, $extendedAttributeFilter, $objectNameFilter )
     {
         $childrenCount = null;
+        $class_filter_type = self::classFilterType( $class_filter_type, $class_filter_array );
 
         if ( is_numeric( $parentNodeID ) or is_array( $parentNodeID ) )
         {
+            if ( class_exists( 'ezpHttpCacheListener', false ) )
+                ezpHttpCacheListener::noteListing( $parentNodeID, $depth, $depthOperator );
             $childrenCount = eZContentObjectTreeNode::subTreeCountByNodeID( array( 'Limitation' => $limitation,
                                                                            'ClassFilterType' => $class_filter_type,
                                                                            'ClassFilterArray' => $class_filter_array,
@@ -423,6 +457,17 @@ class eZContentFunctionCollection
                                           $parameters,
                                           $searchArray );
         return array( 'result' => $searchResult );
+    }
+
+    /**
+     * fetch( 'content', 'filtered_search' ): the search of the administration's search page, see expContentSearchFilters
+     *
+     * @param int $offset
+     * @return array
+     */
+    static public function fetchFilteredSearch( $offset )
+    {
+        return array( 'result' => expContentSearchFilters::fromCurrentRequest( $offset ) );
     }
 
     static public function fetchTrashObjectCount( $objectNameFilter, $attributeFilter = false )
@@ -600,6 +645,31 @@ class eZContentFunctionCollection
         return array( 'result' => $classList );
     }
 
+    static public function fetchClassList( $asObject = true, $groupList = false, $sorts = null, $limit = null )
+    {
+        $classList = eZContentClass::fetchAllClasses( $asObject, true, $groupList );
+
+        if ( $sorts !== null )
+        {
+            $sortMap = array();
+            foreach ( $classList as $class )
+            {
+                $sortValue = $asObject ? $class->attribute( 'name' ) : $class['name'];
+                $sortMap[] = $sortValue;
+            }
+            array_multisort( $sortMap, SORT_ASC, SORT_REGULAR, $classList );
+        }
+
+        if ( $limit !== null && is_array( $limit ) )
+        {
+            $offset = isset( $limit['offset'] ) ? (int) $limit['offset'] : 0;
+            $length = isset( $limit['length'] ) ? (int) $limit['length'] : null;
+            $classList = array_slice( $classList, $offset, $length );
+        }
+
+        return array( 'result' => $classList );
+    }
+
     static public function canInstantiateClasses( $parentNode )
     {
         if ( is_object( $parentNode ) )
@@ -626,6 +696,45 @@ class eZContentFunctionCollection
     {
         $user = eZUser::currentUser();
         return array( 'result' => eZContentBrowseBookmark::fetchListForUser( $user->id(), $offset, $limit ) );
+    }
+
+    /**
+     * The whole bookmark tree of the current user as one flat list in display order, see
+     * eZContentBrowseBookmarkFolder::fetchRowsForUser(). fetchBookmarks() is unchanged: all bookmarks, flat.
+     */
+    static public function fetchBookmarkRows( $folderID = 0 )
+    {
+        $user = eZUser::currentUser();
+        $rows = eZContentBrowseBookmarkFolder::fetchRowsForUser( $user->id(), $folderID );
+        // every bookmark row says its kind ('node' or 'view'); a bookmark of a system page has its address and
+        // whether the user may open it now (expBookmarkView)
+        if ( class_exists( 'expBookmarkView' ) )
+            $rows = expBookmarkView::decorateRows( $rows, $user->id() );
+        return array( 'result' => $rows );
+    }
+
+    /**
+     * What the "Bookmark this page" action needs to know about a page of a module view, see
+     * expBookmarkView::pageState(): available, uri, name, bookmark, folder_id.
+     */
+    static public function fetchViewBookmark( $uri, $path = array() )
+    {
+        if ( !class_exists( 'expBookmarkView' ) )
+            return array( 'result' => array( 'available' => false, 'uri' => '', 'name' => '', 'bookmark' => 0, 'folder_id' => 0 ) );
+        return array( 'result' => expBookmarkView::pageState( (string) $uri, is_array( $path ) ? $path : array() ) );
+    }
+
+    /**
+     * The bookmark folders of the current user as a flat list in display order (depth first, with 'depth' and 'path').
+     */
+    static public function fetchBookmarkFolders()
+    {
+        $user = eZUser::currentUser();
+        $folders = array();
+        foreach ( eZContentBrowseBookmarkFolder::fetchRowsForUser( $user->id() ) as $row )
+            if ( $row['type'] === 'folder' )
+                $folders[] = $row;
+        return array( 'result' => $folders );
     }
 
     static public function fetchRecent()
@@ -1237,7 +1346,7 @@ class eZContentFunctionCollection
      * @param array $relatedClassIdentifiers Array of related class identifiers that will be accepted
      * @return array ANn array of eZContentObject
      */
-    static public function fetchRelatedObjects( $objectID, $attributeID, $allRelations, $groupByAttribute, $sortBy, $limit = false, $offset = false, $asObject = true, $loadDataMap = false, $ignoreVisibility = null, array $relatedClassIdentifiers = null )
+    static public function fetchRelatedObjects( $objectID, $attributeID, $allRelations, $groupByAttribute, $sortBy, $limit = false, $offset = false, $asObject = true, $loadDataMap = false, $ignoreVisibility = null, ?array $relatedClassIdentifiers = null )
     {
         if ( !is_numeric( $objectID ) )
         {
@@ -1517,6 +1626,19 @@ class eZContentFunctionCollection
         return array( 'result' => $country );
     }
 
+    /**
+     * The country list in groups, see expCountryGroups::build().
+     *
+     * @param mixed $repeat true/false, or null for the setting [CountrySettings] RepeatInAllCountries
+     * @return array
+     */
+    static public function fetchCountryGroups( $repeat = null )
+    {
+        if ( $repeat !== null && !is_bool( $repeat ) )
+            $repeat = !in_array( strtolower( (string)$repeat ), array( '', '0', 'false', 'disabled', 'no' ), true );
+        return array( 'result' => expCountryGroups::fetch( $repeat ) );
+    }
+
     static public function fetchContentTreeMenuExpiry()
     {
         $expiryHandler = eZExpiryHandler::instance();
@@ -1529,6 +1651,76 @@ class eZContentFunctionCollection
 
         return array( 'result' => $expiryHandler->timestamp( 'content-tree-menu' ) );
     }
+
+    /**
+     * One page of the nodes an object is placed at.
+     *
+     * The limit reaches the query. Reading every location to show a screenful
+     * of them is what made the locations tab fall over on an object with a lot
+     * of them, and slicing in the template would have kept the fetch.
+     *
+     * sort_field is checked against the list of sortable columns inside
+     * assignedNodes(), so a template may hand it a view parameter unexamined.
+     *
+     * @param int $objectID
+     * @param int $offset
+     * @param int|false $limit
+     * @param string|false $sortField one of eZContentObject::sortColumnsForAssignedNodes()
+     * @param string $sortOrder 'asc' or 'desc'
+     * @return array
+     */
+    static public function fetchAssignedNodes( $objectID, $offset = 0, $limit = false,
+                                               $sortField = false, $sortOrder = 'asc' )
+    {
+        $object = eZContentObject::fetch( (int) $objectID );
+
+        if ( !$object instanceof eZContentObject )
+            return array( 'result' => array() );
+
+        return array( 'result' => $object->assignedNodes( true, false, (int) $offset, $limit,
+                                                          $sortField, $sortOrder ) );
+    }
+
+    /**
+     * How many nodes an object is placed at.
+     *
+     * @param int $objectID
+     * @return array
+     */
+    static public function fetchAssignedNodeCount( $objectID )
+    {
+        $object = eZContentObject::fetch( (int) $objectID );
+
+        if ( !$object instanceof eZContentObject )
+            return array( 'result' => 0 );
+
+        return array( 'result' => $object->assignedNodeCount() );
+    }
+
+    /**
+     * fetch( 'content', 'site_data', hash( 'name', ... ) ): one row of ezsite_data (eZSiteData, .value is its value),
+     * read only, and only for a name site.ini [SiteDataSettings] TemplateReadable[] lists. A name not listed or not
+     * stored gives false; asking for one not listed is a notice in the debug output.
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit a679a13176), Copyright (C) Mugo Web, GPL v2.
+     *
+     * @param string $name
+     * @return array
+     */
+    static public function fetchSiteData( $name )
+    {
+        $name = is_scalar( $name ) ? trim( (string)$name ) : '';
+        if ( !eZSiteData::isTemplateReadable( $name ) )
+        {
+            eZDebug::writeNotice( "Site data '$name' is not readable from templates: list it in site.ini [SiteDataSettings] TemplateReadable[]",
+                                  __METHOD__ );
+            return array( 'result' => false );
+        }
+        $siteData = eZSiteData::fetchByName( $name );
+        return array( 'result' => $siteData instanceof eZSiteData ? $siteData : false );
+    }
 }
+}
+
 
 ?>

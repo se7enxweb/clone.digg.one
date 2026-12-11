@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentObjectStateTest class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -21,6 +22,7 @@ class eZContentObjectStateTest extends ezpDatabaseTestCase
     /**
      * @dataProvider providerCreateWithInvalidIdentifier
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerCreateWithInvalidIdentifier')]
     public function testCreateWithInvalidIdentifier( $identifier )
     {
         $row = array( 'identifier' => $identifier );
@@ -42,6 +44,7 @@ class eZContentObjectStateTest extends ezpDatabaseTestCase
     /**
      * @dataProvider providerCreateWithValidIdentifier
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerCreateWithValidIdentifier')]
     public function testCreateWithvalidIdentifier( $identifier )
     {
         $row = array( 'identifier' => $identifier );

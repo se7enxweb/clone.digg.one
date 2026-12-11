@@ -2,6 +2,7 @@
 /**
  * File containing the eZSimplifiedXMLInputParser class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -13,6 +14,7 @@ class eZSimplifiedXMLInputParser extends eZXMLInputParser
 {
     /**
      * @var bool
+     * @deprecated not read: errors go through handleError(), which sets $IsInputValid
      */
     public $isInputValid;
     public $InputTags = array(
@@ -781,6 +783,9 @@ class eZSimplifiedXMLInputParser extends eZXMLInputParser
                     {
                         $this->handleError( eZXMLInputParser::ERROR_DATA,
                                             ezpI18n::tr( 'kernel/classes/datatypes/ezxmltext', "Node '%1' does not exist.", '', array( $nodePath ) ) );
+                        // Without a node there is no node_id to store; drop the target like the other refusals do.
+                        $element->removeAttribute( 'href' );
+                        return $ret;
                     }
                     else
                     {
@@ -814,8 +819,10 @@ class eZSimplifiedXMLInputParser extends eZXMLInputParser
 
                 if ( $url )
                 {
-                    // Protection from XSS attack
-                    if ( preg_match( "/^(java|vb)script:.*/i" , $url ) )
+                    // Protection from XSS attack; browsers ignore entities,
+                    // control characters and blanks in the scheme, so compare
+                    // without them, and refuse data: as well
+                    if ( eZXMLOutputHandler::isUnsafeURL( $url ) )
                     {
                         $this->handleError( eZXMLInputParser::ERROR_DATA,
                                             ezpI18n::tr( 'kernel/classes/datatypes/ezxmltext', "Using scripts in links is not allowed, link '%1' has been removed", '', array( $url ) ) );
@@ -954,8 +961,11 @@ class eZSimplifiedXMLInputParser extends eZXMLInputParser
             }
             else
             {
-                $this->isInputValid = false;
-                $this->Messages[] = ezpI18n::tr( 'kernel/classes/datatypes', 'Invalid reference in &lt;embed&gt; tag. Note that <embed> tag supports only \'eznode\' and \'ezobject\' protocols.' );
+                // A data error like a node that does not exist: it used to set
+                // $isInputValid, a property nothing reads, so the input was
+                // accepted and an embed of nothing stored
+                $this->handleError( eZXMLInputParser::ERROR_DATA,
+                                    ezpI18n::tr( 'kernel/classes/datatypes', 'Invalid reference in &lt;embed&gt; tag. Note that <embed> tag supports only \'eznode\' and \'ezobject\' protocols.' ) );
                 $element->removeAttribute( 'href' );
                 return $ret;
             }
@@ -975,9 +985,9 @@ class eZSimplifiedXMLInputParser extends eZXMLInputParser
         // protection from self-embedding
         if ( $objectID == $this->contentObjectID )
         {
-            $this->isInputValid = false;
-            $this->Messages[] = ezpI18n::tr( 'kernel/classes/datatypes',
-                                        'Object %1 can not be embeded to itself.', false, array( $objectID ) );
+            $this->handleError( eZXMLInputParser::ERROR_DATA,
+                                ezpI18n::tr( 'kernel/classes/datatypes',
+                                             'Object %1 can not be embeded to itself.', false, array( $objectID ) ) );
             return $ret;
         }
 

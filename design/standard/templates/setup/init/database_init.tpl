@@ -35,7 +35,7 @@
 <blockquote class="note">
 <p>
  <b>{"Note"|i18n("design/standard/setup/init")}:</b>
- {"The setup will not do an upgrade from older eZ Publish versions (such as 2.2.7) if you leave the data as it is. This is only meant for people who have existing data that they don't want to lose. If you have existing eZ Publish 4.0 data (such as from an RC release) you should skip DB initialization, however you will then need to do a manual upgrade."|i18n("design/standard/setup/init")}
+ {"The setup will not do an upgrade from older Exponential versions (such as 2.2.7) if you leave the data as it is. This is only meant for people who have existing data that they don't want to lose. If you have existing Exponential 4.0 data (such as from an RC release) you should skip DB initialization, however you will then need to do a manual upgrade."|i18n("design/standard/setup/init")}
 </p>
 </blockquote>
 
@@ -95,7 +95,61 @@
   {$database_info.info.name|wash}
   </td>
 </tr>
-{if $database_info.info.type|ne('sqlite3')}
+{if or( $database_info.info.type|eq('libsql'), $database_info.info.type|eq('turso') )}
+{* libSQL and Turso: a server over HTTP, or (libSQL) the embedded file mode; the token field always comes empty *}
+<tr>
+  <td class="normal"><input type="hidden" name="eZSetupLibSQLPage" value="1" /></td>
+</tr>
+{if $libsql.turso|not}
+<tr>
+  <td class="normal"><label class="textfield">{"Mode"|i18n("design/admin/migration")}:</label></td>
+  <td class="normal">
+  <label><input type="radio" name="eZSetupLibSQLMode" value="remote"{if $libsql.mode|eq('remote')} checked="checked"{/if} /> {"Remote"|i18n("design/admin/migration")} (libSQL server, sqld)</label><br />
+  <label><input type="radio" name="eZSetupLibSQLMode" value="file"{if $libsql.mode|eq('file')} checked="checked"{/if} /> {"Local"|i18n("kernel/package")} (SQLite file)</label>
+  </td>
+</tr>
+{/if}
+<tr>
+  <td class="normal"><label class="textfield" for="eZSetupLibSQLURL">{"URL"|i18n("design/admin/url/edit")}:</label></td>
+  <td class="normal"><input type="text" id="eZSetupLibSQLURL" name="eZSetupLibSQLURL" size="40" value="{$libsql.url|wash}" placeholder="http://127.0.0.1:8080 | https://host | libsql://host" /></td>
+</tr>
+<tr>
+  <td class="normal"><label class="textfield">{"Servername"|i18n("design/standard/setup/init")}:</label></td>
+  <td class="normal"><input type="text" name="eZSetupDatabaseServer" size="24" value="{$database_info.server|wash}" /></td>
+</tr>
+<tr>
+  <td class="normal"><label class="textfield">{"Port"|i18n("design/standard/setup/init")}:</label></td>
+  <td class="normal"><input type="text" name="eZSetupDatabasePort" size="8" value="{$database_info.port|wash}" /></td>
+</tr>
+{if $libsql.turso|not}
+<tr>
+  <td class="normal"><label class="textfield" for="eZSetupLibSQLTLS">{"Encryption"|i18n("design/admin/setup/info")} (TLS, https):</label></td>
+  <td class="normal"><input type="checkbox" id="eZSetupLibSQLTLS" name="eZSetupLibSQLTLS" value="1"{if $libsql.tls} checked="checked"{/if} /></td>
+</tr>
+{/if}
+<tr>
+  <td class="normal"><label class="textfield" for="eZSetupLibSQLCAFile">CA: {"Path"|i18n("design/admin/package")}:</label></td>
+  <td class="normal"><input type="text" id="eZSetupLibSQLCAFile" name="eZSetupLibSQLCAFile" size="40" value="{$libsql.cafile|wash}" placeholder="/etc/ssl/certs/ca.pem" /></td>
+</tr>
+<tr>
+  <td class="normal"><label class="textfield" for="eZSetupLibSQLToken">{"Password"|i18n("design/standard/setup/init")} (auth token):</label></td>
+  <td class="normal"><input type="password" id="eZSetupLibSQLToken" name="eZSetupLibSQLToken" size="40" value="" autocomplete="new-password"{if $libsql.token_kept} placeholder="********"{/if} /></td>
+</tr>
+<tr>
+  <td class="normal"><label class="textfield">{"Database name"|i18n("design/standard/setup/init")}:</label></td>
+  <td class="normal"><input type="text" name="eZSetupDatabaseName" size="24" value="{$database_info.dbname|wash}" /></td>
+</tr>
+{if $libsql.turso|not}
+<tr>
+  <td class="normal"><label class="textfield" for="eZSetupLibSQLFile">{"Database file name"|i18n("design/standard/setup/init")}:</label></td>
+  <td class="normal"><input type="text" id="eZSetupLibSQLFile" name="eZSetupLibSQLFile" size="24" value="{$libsql.file|wash}" /></td>
+</tr>
+<tr>
+  <td class="normal"></td>
+  <td class="normal"><p>{"SQLite keeps the whole database in one file, in the directory %directory of this installation. It needs no server, user or password. The file is created if it does not exist; if it already holds tables, the Site details page asks what to do with them."|i18n("design/standard/setup/init",, hash( '%directory', $database_directory|wash ))}</p></td>
+</tr>
+{/if}
+{elseif and( $database_info.info.type|ne('sqlite3'), $database_info.info.type|ne('duckdb') )}
 <tr>
   <td class="normal"><label class="textfield">{"Servername"|i18n("design/standard/setup/init")}:</label></td>
   <td class="normal"><input type="text" name="eZSetupDatabaseServer" size="16" value="{$database_info.server|wash}" /></td>
@@ -112,10 +166,24 @@
   <td class="normal"><label class="textfield">{"Password"|i18n("design/standard/setup/init")}:</label></td>
   <td class="normal"><input type="password" name="eZSetupDatabasePassword" size="16" value="{$database_info.password|wash}" /></td>
 </tr>
+<tr>
+  <td class="normal"><label class="textfield">{"Database name"|i18n("design/standard/setup/init")}:</label></td>
+  <td class="normal"><input type="text" name="eZSetupDatabaseName" size="16" value="{$database_info.dbname|wash}" /></td>
+</tr>
 {else}
 <tr>
-  <td class="normal"><label class="textfield">{"Database File Name: "|i18n("design/standard/setup/init")}:</label></td>
-  <td class="normal"><input type="text" name="eZSetupDatabaseName" size="16" value="{$database_info.dbname|wash}" /></td>
+  <td class="normal"><label class="textfield">{"Database file name"|i18n("design/standard/setup/init")}:</label></td>
+  <td class="normal"><input type="text" name="eZSetupDatabaseName" size="24" value="{$database_info.dbname|wash}" /></td>
+</tr>
+<tr>
+  <td class="normal"></td>
+  <td class="normal">
+  {if $database_info.info.type|eq('duckdb')}
+  <p>{"DuckDB keeps the whole database in one file, in the directory %directory of this installation. It needs no server, user or password, but PHP's FFI extension with ffi.enable=true and the libduckdb library ([DuckDBSettings] Library in site.ini). The file is created if it does not exist."|i18n("design/standard/setup/init",, hash( '%directory', $database_directory|wash ))}</p>
+  {else}
+  <p>{"SQLite keeps the whole database in one file, in the directory %directory of this installation. It needs no server, user or password. The file is created if it does not exist; if it already holds tables, the Site details page asks what to do with them."|i18n("design/standard/setup/init",, hash( '%directory', $database_directory|wash ))}</p>
+  {/if}
+  </td>
 </tr>
 {/if}
 {if or(eq($database_info.info.driver,'ezmysql'), eq($database_info.info.driver,'ezmysqli'))}

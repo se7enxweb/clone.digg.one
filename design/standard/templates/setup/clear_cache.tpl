@@ -9,14 +9,14 @@
                         array( 'Ini', 'Ini settings'|i18n( 'design/standard/pagelayout' )|wash, false ),
                         array( 'Static', 'Static'|i18n( 'design/standard/pagelayout' )|wash, false ) )}
 
-<form id="clearcache" action={'setup/cachetoolbar'|ezurl} method="post">
+<form id="{first_set( $form_id, 'clearcache' )|wash}" action={'setup/cachetoolbar'|ezurl} method="post">
 {default ui_context=''}
 <div class="block">
 {if is_set( $module_result.content_info.node_id )}
-  <input type="hidden" name="NodeID" value="{$module_result.content_info.node_id}" />
-  <input type="hidden" name="ObjectID" value="{$module_result.content_info.object_id}" />
+  <input type="hidden" name="NodeID" value="{$module_result.content_info.node_id}">
+  <input type="hidden" name="ObjectID" value="{$module_result.content_info.object_id}">
 {/if}
-<select{eq( $ui_context, 'edit' )|choose( '', ' disabled="disabled"' )} name="CacheTypeValue">
+<select{eq( $ui_context, 'edit' )|choose( '', ' disabled="disabled"' )} name="CacheTypeValue" aria-label="{'Clear cache'|i18n( 'design/admin/pagelayout' )|wash}">
    {section loop=$caches_list}
       {if eq( $:item.2, false )}
         <option{eq( $selected_cache_type, $:item.0 )|choose( '', ' selected="selected"' )} value="{$:item.0}">{$:item.1}</option>
@@ -29,7 +29,7 @@
 </select>
 </div>
 <div class="block">
-    <input {eq( $ui_context, 'edit' )|choose( 'class="button"', 'class="button-disabled"' )}{eq( $ui_context, 'edit' )|choose( '', ' disabled="disabled"' )} type="submit" name="ClearCacheButton" value="{'Clear'|i18n( 'design/standard/pagelayout' )}" />
+    <input {eq( $ui_context, 'edit' )|choose( 'class="button"', 'class="button-disabled"' )}{eq( $ui_context, 'edit' )|choose( '', ' disabled="disabled"' )} type="submit" name="ClearCacheButton" value="{'Clear'|i18n( 'design/standard/pagelayout' )}">
 </div>
 {/default}
 </form>

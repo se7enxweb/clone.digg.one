@@ -2,6 +2,7 @@
 /**
  * File containing the eZPendingActions class tests
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -99,6 +100,7 @@ class eZPendingActionsTest extends ezpDatabaseTestCase
      * @param $badFilter
      * @dataProvider providerForTestBadDateFilter
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerForTestBadDateFilter')]
     public function testBadDateFilter( $badFilter )
     {
         $res = eZPendingActions::fetchByAction( 'test', $badFilter );

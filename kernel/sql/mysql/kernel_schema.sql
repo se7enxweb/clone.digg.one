@@ -271,8 +271,41 @@ CREATE TABLE ezcontentbrowsebookmark (
   name varchar(255) NOT NULL default '',
   node_id int(11) NOT NULL default '0',
   user_id int(11) NOT NULL default '0',
+  folder_id int(11) NOT NULL default '0',
+  priority int(11) NOT NULL default '0',
   PRIMARY KEY  (id),
+  KEY ezcontentbrowsebookmark_folder (user_id, folder_id),
   KEY ezcontentbrowsebookmark_user (user_id)
+) ENGINE=InnoDB;
+
+
+
+CREATE TABLE expbookmark_folder (
+  created int(11) NOT NULL default '0',
+  id int(11) NOT NULL auto_increment,
+  name varchar(255) NOT NULL default '',
+  parent_id int(11) NOT NULL default '0',
+  priority int(11) NOT NULL default '0',
+  user_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  KEY expbookmark_folder_user (user_id, parent_id)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE expbookmark_view (
+  bookmark_id int(11) NOT NULL default '0',
+  created int(11) NOT NULL default '0',
+  module_name varchar(100) NOT NULL default '',
+  module_uri longtext,
+  user_id int(11) NOT NULL default '0',
+  view_name varchar(100) NOT NULL default '',
+  view_parameters longtext,
+  PRIMARY KEY  (bookmark_id),
+  KEY expbookmark_view_module (module_name, view_name),
+  KEY expbookmark_view_user (user_id)
 ) ENGINE=InnoDB;
 
 
@@ -412,6 +445,7 @@ CREATE TABLE ezcontentobject (
   KEY ezcontentobject_classid (contentclass_id),
   KEY ezcontentobject_currentversion (current_version),
   KEY ezcontentobject_lmask (language_mask),
+  KEY ezcontentobject_modified (modified),
   KEY ezcontentobject_owner (owner_id),
   KEY ezcontentobject_pub (published),
   UNIQUE KEY ezcontentobject_remote_id (remote_id),
@@ -498,13 +532,16 @@ CREATE TABLE ezcontentobject_trash (
   sort_field int(11) default '1',
   sort_order int(11) default '1',
   trashed int(11) NOT NULL default '0',
+  trashed_by int(11) NOT NULL default '0',
+  trashed_via varchar(100) NOT NULL default '',
   PRIMARY KEY  (node_id),
   KEY ezcobj_trash_co_id (contentobject_id),
   KEY ezcobj_trash_depth (depth),
   KEY ezcobj_trash_modified_subnode (modified_subnode),
   KEY ezcobj_trash_p_node_id (parent_node_id),
   KEY ezcobj_trash_path (path_string),
-  KEY ezcobj_trash_path_ident (path_identification_string(50))
+  KEY ezcobj_trash_path_ident (path_identification_string(50)),
+  KEY ezcobj_trash_trashed_by (trashed_by)
 ) ENGINE=InnoDB;
 
 
@@ -948,6 +985,7 @@ CREATE TABLE ezorder (
   is_temporary int(11) NOT NULL default '1',
   order_nr int(11) NOT NULL default '0',
   productcollection_id int(11) NOT NULL default '0',
+  siteaccess varchar(255) NOT NULL default '',
   status_id int(11) default '0',
   status_modified int(11) default '0',
   status_modifier_id int(11) default '0',
@@ -1048,11 +1086,13 @@ CREATE TABLE ezpdf_export (
   creator_id int(11) default NULL,
   export_classes varchar(255) default NULL,
   export_structure varchar(255) default NULL,
+  footer_text varchar(255) NOT NULL default '',
   id int(11) NOT NULL auto_increment,
   intro_text longtext,
   modified int(11) default NULL,
   modifier_id int(11) default NULL,
   pdf_filename varchar(255) default NULL,
+  show_footer int(11) NOT NULL default '1',
   show_frontpage int(11) default NULL,
   site_access varchar(255) default NULL,
   source_node_id int(11) default NULL,
@@ -1135,6 +1175,8 @@ CREATE TABLE ezpreferences (
 
 CREATE TABLE ezprest_authcode (
   client_id varchar(200) NOT NULL default '',
+  code_challenge varchar(128) default NULL,
+  code_challenge_method varchar(10) default NULL,
   expirytime bigint(20) NOT NULL default '0',
   id varchar(200) NOT NULL default '',
   scope varchar(200) default NULL,
@@ -1188,6 +1230,541 @@ CREATE TABLE ezprest_token (
   user_id int(11) NOT NULL default '0',
   PRIMARY KEY  (id),
   KEY token_client_id (client_id)
+) ENGINE=InnoDB;
+
+
+
+CREATE TABLE expapikey (
+  created int(11) NOT NULL default '0',
+  created_by int(11) NOT NULL default '0',
+  expires int(11) NOT NULL default '0',
+  id int(11) NOT NULL auto_increment,
+  key_prefix varchar(40) NOT NULL default '',
+  last_ip varchar(64) NOT NULL default '',
+  last_used int(11) NOT NULL default '0',
+  name varchar(255) NOT NULL default '',
+  revoked int(11) NOT NULL default '0',
+  revoked_by int(11) NOT NULL default '0',
+  salt varchar(64) NOT NULL default '',
+  scopes varchar(255) NOT NULL default '',
+  secret_hash varchar(128) NOT NULL default '',
+  user_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  UNIQUE KEY expapikey_prefix (key_prefix),
+  KEY expapikey_user (user_id)
+) ENGINE=InnoDB;
+
+
+
+
+CREATE TABLE exppasskey (
+  aaguid varchar(36) NOT NULL default '',
+  algorithm int(11) NOT NULL default '0',
+  backup_eligible int(11) NOT NULL default '0',
+  backup_state int(11) NOT NULL default '0',
+  created int(11) NOT NULL default '0',
+  credential_hash varchar(64) NOT NULL default '',
+  credential_id longtext,
+  id int(11) NOT NULL auto_increment,
+  last_ip varchar(64) NOT NULL default '',
+  last_used int(11) NOT NULL default '0',
+  name varchar(255) NOT NULL default '',
+  public_key longtext,
+  sign_count bigint(20) NOT NULL default '0',
+  transports varchar(255) NOT NULL default '',
+  user_handle varchar(128) NOT NULL default '',
+  user_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  UNIQUE KEY exppasskey_credential (credential_hash),
+  KEY exppasskey_user (user_id)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_transfer_run (
+  bytes bigint(20) NOT NULL default '0',
+  created int(11) NOT NULL default '0',
+  detail longtext,
+  detail_url varchar(255) NOT NULL default '',
+  direction varchar(10) NOT NULL default '',
+  duration int(11) NOT NULL default '0',
+  engine varchar(16) NOT NULL default '',
+  error varchar(255) NOT NULL default '',
+  file_ref varchar(255) NOT NULL default '',
+  finished int(11) NOT NULL default '0',
+  format varchar(32) NOT NULL default '',
+  id int(11) NOT NULL auto_increment,
+  job_ref varchar(64) NOT NULL default '',
+  kind varchar(20) NOT NULL default '',
+  modified int(11) NOT NULL default '0',
+  rows_done int(11) NOT NULL default '0',
+  rows_failed int(11) NOT NULL default '0',
+  rows_total int(11) NOT NULL default '0',
+  scope varchar(20) NOT NULL default '',
+  scope_ref varchar(255) NOT NULL default '',
+  siteaccess varchar(64) NOT NULL default '',
+  started int(11) NOT NULL default '0',
+  state varchar(16) NOT NULL default '',
+  title varchar(255) NOT NULL default '',
+  tool varchar(64) NOT NULL default '',
+  tool_ref varchar(64) NOT NULL default '',
+  user_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  KEY exp_transfer_run_started (started),
+  KEY exp_transfer_run_tool (tool,started),
+  KEY exp_transfer_run_toolref (tool,tool_ref),
+  KEY exp_transfer_run_user (user_id)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_data_connection (
+  created int(11) NOT NULL default '0',
+  creator_id int(11) NOT NULL default '0',
+  database_name varchar(255) NOT NULL default '',
+  description varchar(255) NOT NULL default '',
+  engine varchar(32) NOT NULL default '',
+  id int(11) NOT NULL auto_increment,
+  identifier varchar(64) NOT NULL default '',
+  modified int(11) NOT NULL default '0',
+  modifier_id int(11) NOT NULL default '0',
+  name varchar(255) NOT NULL default '',
+  options longtext,
+  port int(11) NOT NULL default '0',
+  read_only int(11) NOT NULL default '0',
+  secret varchar(128) NOT NULL default '',
+  server varchar(255) NOT NULL default '',
+  user_name varchar(255) NOT NULL default '',
+  PRIMARY KEY  (id),
+  UNIQUE KEY exp_data_connection_identifier (identifier)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_secret (
+  ciphertext longtext,
+  created int(11) NOT NULL default '0',
+  creator_id int(11) NOT NULL default '0',
+  description varchar(255) NOT NULL default '',
+  id int(11) NOT NULL auto_increment,
+  key_id varchar(16) NOT NULL default '',
+  modified int(11) NOT NULL default '0',
+  modifier_id int(11) NOT NULL default '0',
+  name varchar(128) NOT NULL default '',
+  scope varchar(64) NOT NULL default '',
+  PRIMARY KEY  (id),
+  UNIQUE KEY exp_secret_name (name),
+  KEY exp_secret_scope (scope)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_data_sync (
+  class_name varchar(128) NOT NULL default '',
+  conflict_rule varchar(16) NOT NULL default '',
+  content_class varchar(128) NOT NULL default '',
+  created int(11) NOT NULL default '0',
+  creator_id int(11) NOT NULL default '0',
+  direction varchar(16) NOT NULL default '',
+  id int(11) NOT NULL auto_increment,
+  interval_seconds int(11) NOT NULL default '0',
+  key_columns varchar(255) NOT NULL default '',
+  last_run int(11) NOT NULL default '0',
+  last_run_id int(11) NOT NULL default '0',
+  map longtext,
+  modified int(11) NOT NULL default '0',
+  name varchar(255) NOT NULL default '',
+  next_run int(11) NOT NULL default '0',
+  options longtext,
+  run_mode varchar(16) NOT NULL default '',
+  state varchar(16) NOT NULL default '',
+  subtree_node_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  KEY exp_data_sync_mode (run_mode,state)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_data_sync_conflict (
+  content_values longtext,
+  detected int(11) NOT NULL default '0',
+  id int(11) NOT NULL auto_increment,
+  link_id int(11) NOT NULL default '0',
+  object_id int(11) NOT NULL default '0',
+  resolution varchar(16) NOT NULL default '',
+  resolved int(11) NOT NULL default '0',
+  resolver_id int(11) NOT NULL default '0',
+  row_key varchar(255) NOT NULL default '',
+  row_values longtext,
+  state varchar(16) NOT NULL default '',
+  sync_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  KEY exp_data_sync_conflict_state (sync_id,state)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_data_sync_link (
+  content_hash varchar(32) NOT NULL default '',
+  content_modified int(11) NOT NULL default '0',
+  id int(11) NOT NULL auto_increment,
+  object_id int(11) NOT NULL default '0',
+  row_hash varchar(32) NOT NULL default '',
+  row_key varchar(255) NOT NULL default '',
+  row_modified int(11) NOT NULL default '0',
+  sync_id int(11) NOT NULL default '0',
+  synced int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  UNIQUE KEY exp_data_sync_link_key (sync_id,row_key),
+  KEY exp_data_sync_link_object (sync_id,object_id)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE expuser_session (
+  browser varchar(64) NOT NULL default '',
+  created int(11) NOT NULL default '0',
+  device_type varchar(16) NOT NULL default '',
+  end_reason varchar(32) NOT NULL default '',
+  ended int(11) NOT NULL default '0',
+  ended_by int(11) NOT NULL default '0',
+  first_ip varchar(64) NOT NULL default '',
+  id int(11) NOT NULL auto_increment,
+  last_active int(11) NOT NULL default '0',
+  last_ip varchar(64) NOT NULL default '',
+  method varchar(32) NOT NULL default '',
+  os varchar(64) NOT NULL default '',
+  remember_until int(11) NOT NULL default '0',
+  siteaccess varchar(64) NOT NULL default '',
+  token_hash varchar(64) NOT NULL default '',
+  user_agent varchar(512) NOT NULL default '',
+  user_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  UNIQUE KEY expuser_session_token (token_hash),
+  KEY expuser_session_user (user_id,ended),
+  KEY expuser_session_active (ended,last_active)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE expuser_session_info (
+  auth_detail varchar(32) NOT NULL default '',
+  country varchar(2) NOT NULL default '',
+  host varchar(255) NOT NULL default '',
+  location varchar(128) NOT NULL default '',
+  session_id int(11) NOT NULL default '0',
+  user_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (session_id),
+  KEY expuser_session_info_user (user_id)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE expuser_audit (
+  actor_id int(11) NOT NULL default '0',
+  actor_login varchar(150) NOT NULL default '',
+  client_ip varchar(64) NOT NULL default '',
+  created int(11) NOT NULL default '0',
+  event_id varchar(26) NOT NULL default '',
+  event_name varchar(128) NOT NULL default '',
+  host varchar(255) NOT NULL default '',
+  id int(11) NOT NULL auto_increment,
+  module_view varchar(128) NOT NULL default '',
+  reason varchar(64) NOT NULL default '',
+  request_id varchar(40) NOT NULL default '',
+  result varchar(16) NOT NULL default '',
+  siteaccess varchar(64) NOT NULL default '',
+  target_id int(11) NOT NULL default '0',
+  target_login varchar(150) NOT NULL default '',
+  target_type varchar(16) NOT NULL default '',
+  time_ms bigint(20) NOT NULL default '0',
+  value_after longtext,
+  value_before longtext,
+  PRIMARY KEY  (id),
+  UNIQUE KEY expuser_audit_event (event_id),
+  KEY expuser_audit_target (target_id,created),
+  KEY expuser_audit_actor (actor_id,created),
+  KEY expuser_audit_name (event_name,created),
+  KEY expuser_audit_created (created)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_migration (
+  caption_id varchar(150) NOT NULL default '',
+  checksum varchar(64) NOT NULL default '',
+  duration_ms int(11) NOT NULL default '0',
+  engine varchar(30) NOT NULL default '',
+  environment varchar(50) NOT NULL default '',
+  file_path varchar(255) NOT NULL default '',
+  finished_at int(11) NOT NULL default '0',
+  message varchar(1000) NOT NULL default '',
+  migration_id varchar(150) NOT NULL default '',
+  revision varchar(64) NOT NULL default '',
+  run_by varchar(150) NOT NULL default '',
+  run_id varchar(64) NOT NULL default '',
+  source varchar(100) NOT NULL default '',
+  stage varchar(20) NOT NULL default '',
+  started_at int(11) NOT NULL default '0',
+  state varchar(20) NOT NULL default '',
+  version varchar(30) NOT NULL default '',
+  PRIMARY KEY  (source,migration_id),
+  KEY exp_migration_run_id (run_id)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_static_page (
+  built_at int(11) NOT NULL default '0',
+  hash varchar(64) NOT NULL default '',
+  node_id int(11) NOT NULL default '0',
+  page_bytes int(11) NOT NULL default '0',
+  path varchar(255) NOT NULL default '',
+  stale int(11) NOT NULL default '0',
+  target varchar(50) NOT NULL default '',
+  PRIMARY KEY  (target,path),
+  KEY exp_static_page_node (node_id)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_static_run (
+  added int(11) NOT NULL default '0',
+  bytes int(11) NOT NULL default '0',
+  changed int(11) NOT NULL default '0',
+  commit_id varchar(64) NOT NULL default '',
+  files int(11) NOT NULL default '0',
+  finished_at int(11) NOT NULL default '0',
+  kind varchar(20) NOT NULL default '',
+  message varchar(1000) NOT NULL default '',
+  pages int(11) NOT NULL default '0',
+  push_state varchar(20) NOT NULL default '',
+  removed int(11) NOT NULL default '0',
+  run_by varchar(150) NOT NULL default '',
+  run_id varchar(64) NOT NULL default '',
+  started_at int(11) NOT NULL default '0',
+  state varchar(20) NOT NULL default '',
+  tag_name varchar(150) NOT NULL default '',
+  target varchar(50) NOT NULL default '',
+  PRIMARY KEY  (run_id),
+  KEY exp_static_run_target (target,started_at)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_url_redirect (
+  batch_id int(11) NOT NULL default '0',
+  created int(11) NOT NULL default '0',
+  id int(11) NOT NULL auto_increment,
+  language varchar(20) NOT NULL default '',
+  modified int(11) NOT NULL default '0',
+  siteaccess varchar(100) NOT NULL default '',
+  source_key varchar(32) NOT NULL default '',
+  source_path varchar(1000) NOT NULL default '',
+  source_query varchar(1000) NOT NULL default '',
+  status int(11) NOT NULL default '301',
+  target varchar(2000) NOT NULL default '',
+  PRIMARY KEY  (id),
+  KEY exp_url_redirect_batch (batch_id),
+  KEY exp_url_redirect_source (source_key)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_urlmap_batch (
+  created int(11) NOT NULL default '0',
+  created_count int(11) NOT NULL default '0',
+  failed_count int(11) NOT NULL default '0',
+  format varchar(20) NOT NULL default '',
+  id int(11) NOT NULL auto_increment,
+  language varchar(20) NOT NULL default '',
+  on_conflict varchar(20) NOT NULL default '',
+  rows_total int(11) NOT NULL default '0',
+  siteaccess varchar(100) NOT NULL default '',
+  skipped_count int(11) NOT NULL default '0',
+  source_name varchar(255) NOT NULL default '',
+  state varchar(20) NOT NULL default '',
+  summary longtext,
+  undone int(11) NOT NULL default '0',
+  undone_by int(11) NOT NULL default '0',
+  updated_count int(11) NOT NULL default '0',
+  user_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  KEY exp_urlmap_batch_created (created)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_urlmap_batch_item (
+  action varchar(20) NOT NULL default '',
+  after_image longtext,
+  batch_id int(11) NOT NULL default '0',
+  before_image longtext,
+  id int(11) NOT NULL auto_increment,
+  kind varchar(30) NOT NULL default '',
+  line int(11) NOT NULL default '0',
+  old_url varchar(1000) NOT NULL default '',
+  seq int(11) NOT NULL default '0',
+  state varchar(20) NOT NULL default '',
+  target_key varchar(255) NOT NULL default '',
+  target_table varchar(50) NOT NULL default '',
+  PRIMARY KEY  (id),
+  KEY exp_urlmap_batch_item_batch (batch_id,seq)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_migration_run (
+  caption_post varchar(150) NOT NULL default '',
+  caption_pre varchar(150) NOT NULL default '',
+  commit_id varchar(64) NOT NULL default '',
+  environment varchar(50) NOT NULL default '',
+  finished_at int(11) NOT NULL default '0',
+  log_file varchar(255) NOT NULL default '',
+  message varchar(1000) NOT NULL default '',
+  push_state varchar(20) NOT NULL default '',
+  run_by varchar(150) NOT NULL default '',
+  run_id varchar(64) NOT NULL default '',
+  started_at int(11) NOT NULL default '0',
+  state varchar(20) NOT NULL default '',
+  tag_name varchar(150) NOT NULL default '',
+  PRIMARY KEY  (run_id),
+  KEY exp_migration_run_started (started_at)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_migration_recording (
+  environment varchar(50) NOT NULL default '',
+  event_count int(11) NOT NULL default '0',
+  kind varchar(20) NOT NULL default '',
+  label varchar(255) NOT NULL default '',
+  message varchar(1000) NOT NULL default '',
+  recording_id varchar(64) NOT NULL default '',
+  started_at int(11) NOT NULL default '0',
+  state varchar(20) NOT NULL default '',
+  stopped_at int(11) NOT NULL default '0',
+  user_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (recording_id),
+  KEY exp_migration_recording_state (state)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_migration_recording_event (
+  actor_id int(11) NOT NULL default '0',
+  audit_name varchar(100) NOT NULL default '',
+  event_id varchar(32) NOT NULL default '',
+  payload longtext,
+  recorded_at int(11) NOT NULL default '0',
+  recording_id varchar(64) NOT NULL default '',
+  step_mode varchar(20) NOT NULL default '',
+  step_type varchar(50) NOT NULL default '',
+  subject varchar(255) NOT NULL default '',
+  PRIMARY KEY  (recording_id,event_id)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_migration_deploy (
+  deploy_id varchar(64) NOT NULL default '',
+  finished_at int(11) NOT NULL default '0',
+  in_sync int(11) NOT NULL default '0',
+  message varchar(1000) NOT NULL default '',
+  mode varchar(20) NOT NULL default '',
+  next_stage int(11) NOT NULL default '0',
+  run_by varchar(150) NOT NULL default '',
+  stages int(11) NOT NULL default '0',
+  started_at int(11) NOT NULL default '0',
+  state varchar(20) NOT NULL default '',
+  PRIMARY KEY  (deploy_id),
+  KEY exp_migration_deploy_started (started_at)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exp_migration_deploy_host (
+  address varchar(255) NOT NULL default '',
+  applied int(11) NOT NULL default '0',
+  caption varchar(150) NOT NULL default '',
+  deploy_id varchar(64) NOT NULL default '',
+  environment varchar(50) NOT NULL default '',
+  message varchar(1000) NOT NULL default '',
+  remote_id varchar(64) NOT NULL default '',
+  stage int(11) NOT NULL default '0',
+  state varchar(20) NOT NULL default '',
+  transport varchar(20) NOT NULL default '',
+  PRIMARY KEY  (deploy_id,remote_id),
+  KEY exp_migration_deploy_host_remote (remote_id)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exphelp_help_id (
+  help_id varchar(80) NOT NULL default '',
+  object_id int(11) NOT NULL default '0',
+  released int(11) NOT NULL default '0',
+  PRIMARY KEY  (help_id),
+  KEY exphelp_help_id_object (object_id)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE exphelp_feedback (
+  created int(11) NOT NULL default '0',
+  help_id varchar(80) NOT NULL default '',
+  helpful int(11) NOT NULL default '0',
+  id int(11) NOT NULL auto_increment,
+  language varchar(20) NOT NULL default '',
+  object_id int(11) NOT NULL default '0',
+  reason varchar(32) NOT NULL default '',
+  PRIMARY KEY  (id),
+  KEY exphelp_feedback_object (object_id,created),
+  KEY exphelp_feedback_created (created)
 ) ENGINE=InnoDB;
 
 
@@ -1279,6 +1856,8 @@ CREATE TABLE ezrole (
 
 CREATE TABLE ezrss_export (
   access_url varchar(255) default NULL,
+  opml_head longtext,
+  podcast_head longtext,
   active int(11) default NULL,
   created int(11) default NULL,
   creator_id int(11) default NULL,
@@ -1318,6 +1897,33 @@ CREATE TABLE ezrss_export_item (
 ) ENGINE=InnoDB;
 
 
+
+
+
+CREATE TABLE ezrss_export_opml_item (
+  id int(11) NOT NULL auto_increment,
+  rssexport_id int(11) NOT NULL default 0,
+  parent_id int(11) NOT NULL default 0,
+  priority int(11) NOT NULL default 0,
+  target_export_id int(11) NOT NULL default 0,
+  source_node_id int(11) NOT NULL default 0,
+  subnodes int(11) NOT NULL default 0,
+  outline_type varchar(50) default 'rss',
+  outline_text varchar(255) default NULL,
+  title varchar(255) default NULL,
+  description varchar(255) default NULL,
+  category varchar(255) default NULL,
+  language varchar(50) default NULL,
+  xml_url varchar(255) default NULL,
+  html_url varchar(255) default NULL,
+  url varchar(255) default NULL,
+  is_comment int(11) NOT NULL default 0,
+  is_breakpoint int(11) NOT NULL default 0,
+  created int(11) NOT NULL default 0,
+  status int(11) NOT NULL default 0,
+  PRIMARY KEY  (id,status),
+  KEY ezrss_export_opml_rsseid (rssexport_id)
+) ENGINE=InnoDB;
 
 
 
@@ -1608,7 +2214,7 @@ CREATE TABLE ezuser (
   password_hash varchar(255) default NULL,
   password_hash_type int(11) NOT NULL default '1',
   PRIMARY KEY  (contentobject_id),
-  KEY ezuser_login (login)
+  UNIQUE KEY ezuser_login (login)
 ) ENGINE=InnoDB;
 
 
@@ -1854,4 +2460,158 @@ CREATE TABLE ezworkflow_process (
 ) ENGINE=InnoDB;
 
 
+--
+-- The audit index (doc/eng-us/bc/6.0/audit.md, "The index"): one row per audit record (expaudit_event), how far
+-- each live channel file has been indexed (expaudit_cursor) and each file's verification state (expaudit_file).
+-- The JSON lines files under var/<site>/log/audit/ are the record; these tables are a copy for the console,
+-- filled by the auditindex cronjob part and rebuilt from the files at any time.
+--
+CREATE TABLE expaudit_cursor (
+  byte_offset bigint(20) NOT NULL DEFAULT '0',
+  channel varchar(32) NOT NULL DEFAULT '',
+  file_name varchar(64) NOT NULL DEFAULT '',
+  last_hash varchar(80) DEFAULT NULL,
+  last_seq int(11) NOT NULL DEFAULT '0',
+  updated_ms bigint(20) NOT NULL DEFAULT '0',
+  PRIMARY KEY ( channel, file_name )
+) ENGINE=InnoDB;
+CREATE TABLE expaudit_event (
+  channel varchar(32) NOT NULL DEFAULT '',
+  depth int(4) NOT NULL DEFAULT '0',
+  domain_name varchar(16) NOT NULL DEFAULT '',
+  engine varchar(16) DEFAULT NULL,
+  file_name varchar(64) NOT NULL DEFAULT '',
+  id char(26) NOT NULL DEFAULT '',
+  imported int(4) NOT NULL DEFAULT '0',
+  ip varchar(64) DEFAULT NULL,
+  job_id varchar(32) DEFAULT NULL,
+  login varchar(150) DEFAULT NULL,
+  module_view varchar(128) DEFAULT NULL,
+  name varchar(128) NOT NULL DEFAULT '',
+  object_id varchar(64) DEFAULT NULL,
+  object_name varchar(255) DEFAULT NULL,
+  object_type varchar(32) DEFAULT NULL,
+  parent_id char(26) DEFAULT NULL,
+  pseudonymised int(4) NOT NULL DEFAULT '0',
+  reason varchar(32) DEFAULT NULL,
+  record longtext DEFAULT NULL,
+  request_id varchar(40) DEFAULT NULL,
+  result varchar(8) DEFAULT NULL,
+  run_id varchar(40) DEFAULT NULL,
+  search_text longtext DEFAULT NULL,
+  seq int(11) NOT NULL DEFAULT '0',
+  session_h varchar(24) DEFAULT NULL,
+  severity int(4) NOT NULL DEFAULT '0',
+  siteaccess varchar(64) DEFAULT NULL,
+  target_id varchar(64) DEFAULT NULL,
+  target_type varchar(32) DEFAULT NULL,
+  time_ms bigint(20) NOT NULL DEFAULT '0',
+  ua varchar(128) DEFAULT NULL,
+  user_id int(11) DEFAULT NULL,
+  verb varchar(32) DEFAULT NULL,
+  PRIMARY KEY ( id ),
+  KEY expaudit_event_domain ( domain_name, severity, time_ms ),
+  UNIQUE KEY expaudit_event_file_seq ( channel, file_name, seq ),
+  KEY expaudit_event_ip ( ip, time_ms ),
+  KEY expaudit_event_job ( job_id ),
+  KEY expaudit_event_name ( name, time_ms ),
+  KEY expaudit_event_object ( object_type, object_id, time_ms ),
+  KEY expaudit_event_parent ( parent_id ),
+  KEY expaudit_event_request ( request_id ),
+  KEY expaudit_event_result ( result, time_ms ),
+  KEY expaudit_event_time ( time_ms ),
+  KEY expaudit_event_user ( user_id, time_ms )
+) ENGINE=InnoDB;
+CREATE TABLE expaudit_file (
+  archive_path varchar(255) DEFAULT NULL,
+  break_line int(11) NOT NULL DEFAULT '0',
+  channel varchar(32) NOT NULL DEFAULT '',
+  file_name varchar(64) NOT NULL DEFAULT '',
+  records int(11) NOT NULL DEFAULT '0',
+  state varchar(16) NOT NULL DEFAULT 'live',
+  verified varchar(16) NOT NULL DEFAULT 'unchecked',
+  verified_ms bigint(20) NOT NULL DEFAULT '0',
+  PRIMARY KEY ( channel, file_name )
+) ENGINE=InnoDB;
 
+-- Full-text search: FULLTEXT on InnoDB (MySQL 5.6+, MariaDB 10.0.5+); without it the console searches with LIKE.
+ALTER TABLE expaudit_event ADD FULLTEXT INDEX expaudit_event_fts (search_text);
+
+-- E-mail preferences and consent (kernel/classes/mailpreferences): the categories made in the admin
+-- (expmail_category), each person's choices (expmail_preference; recipient_key is 'u:<user id>' or
+-- 'a:<address hash>'), the consent log (expmail_consent_log), the suppression list, stored as salted
+-- sha256 hashes only (expmail_suppression), and double opt-ins waiting for their confirmation (expmail_pending).
+CREATE TABLE expmail_category (
+  created int(11) NOT NULL default '0',
+  default_on int(11) NOT NULL default '0',
+  description longtext,
+  double_opt_in int(11) NOT NULL default '0',
+  essential int(11) NOT NULL default '0',
+  frequencies varchar(100) NOT NULL default '',
+  handler_class varchar(255) NOT NULL default '',
+  id int(11) NOT NULL auto_increment,
+  identifier varchar(100) NOT NULL default '',
+  modified int(11) NOT NULL default '0',
+  name varchar(255) NOT NULL default '',
+  priority int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  UNIQUE KEY expmail_category_identifier (identifier)
+) ENGINE=InnoDB;
+CREATE TABLE expmail_consent_log (
+  action varchar(30) NOT NULL default '',
+  actor_user_id int(11) NOT NULL default '0',
+  anonymised int(11) NOT NULL default '0',
+  category varchar(100) NOT NULL default '',
+  created int(11) NOT NULL default '0',
+  email varchar(255) NOT NULL default '',
+  id int(11) NOT NULL auto_increment,
+  ip varchar(64) NOT NULL default '',
+  new_value varchar(100) NOT NULL default '',
+  old_value varchar(100) NOT NULL default '',
+  recipient_key varchar(80) NOT NULL default '',
+  siteaccess varchar(100) NOT NULL default '',
+  source varchar(20) NOT NULL default '',
+  user_id int(11) NOT NULL default '0',
+  wording longtext,
+  PRIMARY KEY  (id),
+  KEY expmail_consent_log_created (created),
+  KEY expmail_consent_log_recipient (recipient_key, created),
+  KEY expmail_consent_log_user (user_id)
+) ENGINE=InnoDB;
+CREATE TABLE expmail_pending (
+  category varchar(100) NOT NULL default '',
+  created int(11) NOT NULL default '0',
+  data longtext,
+  expires int(11) NOT NULL default '0',
+  id int(11) NOT NULL auto_increment,
+  kind varchar(20) NOT NULL default '',
+  recipient_key varchar(80) NOT NULL default '',
+  user_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  KEY expmail_pending_expires (expires),
+  KEY expmail_pending_recipient (recipient_key, kind)
+) ENGINE=InnoDB;
+CREATE TABLE expmail_preference (
+  category varchar(100) NOT NULL default '',
+  created int(11) NOT NULL default '0',
+  frequency varchar(20) NOT NULL default '',
+  id int(11) NOT NULL auto_increment,
+  modified int(11) NOT NULL default '0',
+  recipient_key varchar(80) NOT NULL default '',
+  state varchar(20) NOT NULL default '',
+  user_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (id),
+  KEY expmail_preference_category (category, state),
+  UNIQUE KEY expmail_preference_recipient (recipient_key, category),
+  KEY expmail_preference_user (user_id)
+) ENGINE=InnoDB;
+CREATE TABLE expmail_suppression (
+  created int(11) NOT NULL default '0',
+  created_by int(11) NOT NULL default '0',
+  email_hash varchar(64) NOT NULL default '',
+  id int(11) NOT NULL auto_increment,
+  note longtext,
+  reason varchar(30) NOT NULL default '',
+  PRIMARY KEY  (id),
+  UNIQUE KEY expmail_suppression_hash (email_hash)
+) ENGINE=InnoDB;

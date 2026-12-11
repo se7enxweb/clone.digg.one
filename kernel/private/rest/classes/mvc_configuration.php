@@ -2,6 +2,7 @@
 /**
  * File containing Mvc configuration
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -41,13 +42,45 @@ class ezpMvcConfiguration implements ezcMvcDispatcherConfiguration
     public function createRequestParser()
     {
         $parser = new ezpRestHttpRequestParser();
-        if ( strpos( $_SERVER['SCRIPT_NAME'], self::INDEX_FILE ) !== false ) // Non-vhost mode
-        {
-            // In non-vhost mode we need to build the prefix to be removed from URI
-            $parser->prefix = eZSys::indexDir(true);
-        }
-
+        $parser->prefix = self::uriPrefix( isset( $_SERVER['SCRIPT_NAME'] ) ? (string)$_SERVER['SCRIPT_NAME'] : '',
+                                           (string)eZSys::serverVariable( 'REQUEST_URI', true ),
+                                           eZSys::indexDir( true ), eZSys::wwwDir() );
         return $parser;
+    }
+
+    /**
+     * The part of the address in front of the API prefix (rest.ini [System] ApiPrefix) that the parser removes:
+     * - index_rest.php in the address (non-vhost mode, /index_rest.php/api/...): the index directory with that file;
+     * - an installation served below a path (an Alias such as /doc, the rewrite rule sending /doc/api/... to
+     *   /doc/index_rest.php): that path, so /doc/api/ezp/v2/... is read as /api/ezp/v2/...;
+     * - otherwise nothing.
+     *
+     * @param string $scriptName $_SERVER['SCRIPT_NAME']
+     * @param string $requestUri the request address
+     * @param string $indexDir eZSys::indexDir( true )
+     * @param string $wwwDir eZSys::wwwDir()
+     * @return string
+     */
+    public static function uriPrefix( $scriptName, $requestUri, $indexDir, $wwwDir )
+    {
+        $path = (string)parse_url( $requestUri, PHP_URL_PATH );
+        if ( strpos( $scriptName, self::INDEX_FILE ) !== false && $indexDir !== '' && strpos( $path, $indexDir ) === 0 )
+            return $indexDir;
+        // The script's own address says where the installation is, also when eZSys found no www directory (the REST
+        // kernel's siteaccess and settings set-up leaves it empty below an Alias): /doc/index_rest.php/api/... in
+        // non-vhost mode, /doc/api/... rewritten to /doc/index_rest.php in vhost mode
+        if ( $scriptName !== '' && basename( $scriptName ) === self::INDEX_FILE )
+        {
+            if ( strpos( $path, $scriptName . '/' ) === 0 )
+                return $scriptName;
+            $base = rtrim( str_replace( '\\', '/', dirname( $scriptName ) ), '/' );
+            if ( $base !== '' && $base !== '.' && strpos( $path, $base . '/' ) === 0 )
+                return $base;
+        }
+        $wwwDir = rtrim( $wwwDir, '/' );
+        if ( $wwwDir !== '' && strpos( $path, $wwwDir . '/' ) === 0 )
+            return $wwwDir;
+        return '';
     }
 
     public function createResponseWriter( ezcMvcRoutingInformation $routeInfo, ezcMvcRequest $request, ezcMvcResult $result, ezcMvcResponse $response )
@@ -116,7 +149,7 @@ class ezpMvcConfiguration implements ezcMvcDispatcherConfiguration
 
     public function runResponseFilters( ezcMvcRoutingInformation $routeInfo, ezcMvcRequest $request, ezcMvcResult $result, ezcMvcResponse $response )
     {
-        $response->generator = "eZ Publish";
+        $response->generator = "Exponential";
         $params = array( 'routeInfo' => $routeInfo, 'request' => $request,
                          'result' => $result, 'response' => $response );
         try

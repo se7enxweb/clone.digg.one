@@ -2,6 +2,7 @@
 /**
  * File containing the eZBooleanType class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -64,8 +65,13 @@ class eZBooleanType extends eZDataType
             if ( $http->hasPostVariable( $base . "_data_boolean_" . $contentObjectAttribute->attribute( "id" ) ) )
             {
                 $data = $http->postVariable( $base . "_data_boolean_" . $contentObjectAttribute->attribute( "id" ) );
-                if ( isset( $data ) )
+                if ( self::postedChecked( $data ) )
                     return eZInputValidator::STATE_ACCEPTED;
+                // "0" or "false" (a hidden field in front of the checkbox) is stored
+                // as unchecked by fetching, so it does not fill a required checkbox
+                $contentObjectAttribute->setValidationError( ezpI18n::tr( 'kernel/classes/datatypes',
+                                                                     'Input required.' ) );
+                return eZInputValidator::STATE_INVALID;
             }
             else
             {
@@ -84,8 +90,13 @@ class eZBooleanType extends eZDataType
             if ( $http->hasPostVariable( $base . "_data_boolean_" . $contentObjectAttribute->attribute( "id" ) ) )
             {
                 $data = $http->postVariable( $base . "_data_boolean_" . $contentObjectAttribute->attribute( "id" ) );
-                if ( isset( $data ) )
+                if ( self::postedChecked( $data ) )
                     return eZInputValidator::STATE_ACCEPTED;
+                // "0" or "false" (a hidden field in front of the checkbox) is stored
+                // as unchecked by fetching, so it does not fill a required checkbox
+                $contentObjectAttribute->setValidationError( ezpI18n::tr( 'kernel/classes/datatypes',
+                                                                     'Input required.' ) );
+                return eZInputValidator::STATE_INVALID;
             }
             else
             {
@@ -94,6 +105,9 @@ class eZBooleanType extends eZDataType
                 return eZInputValidator::STATE_INVALID;
             }
         }
+        // Without this an optional checkbox in a collection form returned null,
+        // which is none of the eZInputValidator states
+        return eZInputValidator::STATE_ACCEPTED;
     }
 
     /*!
@@ -104,7 +118,7 @@ class eZBooleanType extends eZDataType
         if ( $http->hasPostVariable( $base . "_data_boolean_" . $contentObjectAttribute->attribute( "id" ) ))
         {
             $data = $http->postVariable( $base . "_data_boolean_" . $contentObjectAttribute->attribute( "id" ) );
-            if ( isset( $data ) && $data !== '0' && $data !== 'false' )
+            if ( self::postedChecked( $data ) )
                 $data = 1;
             else
                 $data = 0;
@@ -130,7 +144,7 @@ class eZBooleanType extends eZDataType
         if ( $http->hasPostVariable( $base . "_data_boolean_" . $contentObjectAttribute->attribute( "id" ) ))
         {
             $data = $http->postVariable( $base . "_data_boolean_" . $contentObjectAttribute->attribute( "id" ) );
-            if ( isset( $data ) && $data !== '0' && $data !== 'false' )
+            if ( self::postedChecked( $data ) )
                 $data = 1;
             else
                 $data = 0;
@@ -177,7 +191,38 @@ class eZBooleanType extends eZDataType
 
     function fromString( $contentObjectAttribute, $string )
     {
-        return $contentObjectAttribute->setAttribute( 'data_int', $string );
+        // toString() writes 0 or 1. Anything else an import file holds is
+        // mapped to 0/1 as well instead of putting text into an integer column
+        // ("yes" read back as 0 on MySQL, and stayed "yes" on SQLite).
+        $contentObjectAttribute->setAttribute( 'data_int', self::booleanFromString( $string ) );
+        return true;
+    }
+
+    /*!
+     \private
+     \return true when the posted value of the checkbox means checked: posted at
+     all, and not "0" or "false" (what a hidden field in front of it sends).
+    */
+    static function postedChecked( $data )
+    {
+        return isset( $data ) && $data !== '0' && $data !== 'false';
+    }
+
+    /*!
+     \private
+     \return 1 for a value that means checked (a non-zero number, true, yes,
+     on), 0 for everything else, including an empty string.
+    */
+    static function booleanFromString( $string )
+    {
+        if ( is_bool( $string ) )
+            return $string ? 1 : 0;
+        if ( !is_scalar( $string ) )
+            return 0;
+        $string = strtolower( trim( (string)$string ) );
+        if ( is_numeric( $string ) )
+            return (float)$string != 0 ? 1 : 0;
+        return in_array( $string, array( 'true', 'yes', 'on' ), true ) ? 1 : 0;
     }
 
     function isIndexable()
@@ -232,8 +277,10 @@ class eZBooleanType extends eZDataType
 
     function unserializeContentClassAttribute( $classAttribute, $attributeNode, $attributeParametersNode )
     {
-
-        $defaultValue = strtolower( $attributeParametersNode->getElementsByTagName( 'default-value' )->item( 0 )->getAttribute( 'is-set' ) ) == 'true';
+        // A package without the default-value element means unchecked, not a
+        // fatal error on ->getAttribute() of nothing
+        $defaultValueNode = $attributeParametersNode->getElementsByTagName( 'default-value' )->item( 0 );
+        $defaultValue = $defaultValueNode && strtolower( $defaultValueNode->getAttribute( 'is-set' ) ) == 'true';
         $classAttribute->setAttribute( 'data_int3', $defaultValue );
     }
 

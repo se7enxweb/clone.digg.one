@@ -2,6 +2,7 @@
 /**
  * File containing the ezpKernel class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -32,7 +33,7 @@ class ezpKernel implements ezpWebBasedKernelHandler
         if ( version_compare( PHP_VERSION, '5.3.3' ) < 0 )
         {
             echo "<h1>Unsupported PHP version " . PHP_VERSION . "</h1>",
-            "<p>eZ Publish 5.x does not run with PHP version lower than 5.3.3.</p>",
+            "<p>Exponential does not run with PHP version lower than 5.3.3.</p>",
             "<p>For more information about supported software please visit ",
             "<a href=\"http://ez.no/\" >us, eZ Systems, on http://ez.no</a>. See you there :-)</p>";
             exit;
@@ -50,7 +51,29 @@ class ezpKernel implements ezpWebBasedKernelHandler
      */
     public function run()
     {
-        return $this->kernelHandler->run();
+        try
+        {
+            return $this->kernelHandler->run();
+        }
+        catch ( ezpFormTokenException $e )
+        {
+            // A form token refusal that got past the handler (the REST and
+            // tree menu kernels, a module that runs the check itself) is still
+            // a 403 and one warning line, never an "Unexpected error"
+            if ( !eZExecution::isWebRequest() )
+                throw $e;
+            $rest = $this->kernelHandler instanceof ezpKernelRest;
+            $body = ezpFormTokenRefusal::respond( $e, $rest );
+            eZExecution::cleanup();
+            eZExecution::setCleanExit();
+            // index_rest.php does not print the result; the REST kernel writes its own
+            if ( $rest )
+            {
+                echo $body;
+                $body = '';
+            }
+            return new ezpKernelResult( $body, array( 'form_token_refused' => $e->getReason() ) );
+        }
     }
 
     /**

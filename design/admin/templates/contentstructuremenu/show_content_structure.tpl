@@ -26,7 +26,7 @@
             {* Fold/Unfold/Empty: [-]/[+]/[ ] *}
                 {if or($:haveChildren, $:isRootNode)}
                    <a class="openclose" href="#" title="{'Fold/Unfold'|i18n('design/admin/contentstructuremenu')|wash}"
-                      onclick="ezpopmenu_hideAll(); ezcst_onFoldClicked( this.parentNode ); return false;"></a>
+                      data-cst-fold="1"></a>
                 {else}
                     <span class="openclose"></span>
                 {/if}
@@ -35,7 +35,7 @@
             {if eq( $#ui_context, 'browse' )}
                 <a class="nodeicon" href="#">{$:parentNode.object.class_identifier|class_icon( $:classIconsSize )}</a>
             {else}
-                <a class="nodeicon" href="#" onclick="ezpopmenu_showTopLevel( event, 'ContextMenu', ez_createAArray( new Array( '%nodeID%', {$:parentNode.node.node_id}, '%objectID%', {$:parentNode.object.id}, '%languages%', {$:parentNode.object.language_js_array|wash}, '%classList%', {$:canCreateClasses|wash} ) ) , '{$:parentNode.object.name|shorten(18)|wash(javascript)}', {$:parentNode.node.node_id}, {cond( eq( $:canCreateClasses, "''" ), "'menu-create-here'", '-1' )} ); return false;">{$:parentNode.object.class_identifier|class_icon( $:classIconsSize, "[%classname] Click on the icon to display a context-sensitive menu."|i18n( 'design/admin/contentstructuremenu',, hash( '%classname', $:parentNode.object.class_name ) ) )}</a>
+                <a class="nodeicon" href="#" role="button" aria-haspopup="menu" aria-expanded="false" aria-label="{'Actions for %name'|i18n( 'design/admin/contentstructuremenu',, hash( '%name', $:parentNode.object.name ) )|wash}" data-menu-open="ContextMenu" data-menu-values="{json_encode( hash( '%nodeID%', $:parentNode.node.node_id, '%objectID%', $:parentNode.object.id ) )|wash}" data-menu-languages="{$:parentNode.object.language_js_array|wash}" data-menu-classes="{$:canCreateClasses|wash}" data-menu-title="{$:parentNode.object.name|shorten(18)|wash}" data-menu-disable="{$:parentNode.node.node_id}"{if eq( $:canCreateClasses, "''" )} data-menu-disable-item="menu-create-here"{/if}>{$:parentNode.object.class_identifier|class_icon( $:classIconsSize, "[%classname] Click on the icon to display a context-sensitive menu."|i18n( 'design/admin/contentstructuremenu',, hash( '%classname', $:parentNode.object.class_name ) ) )}</a>
             {/if}
             {* Label *}
                 {* Tooltip *}
@@ -66,7 +66,7 @@
                             {/let}
                         {/if}
                         {* Do not indent this line; otherwise links will contain empty space at the end! *}
-                        {else}<a class="image-text" href="{$:csm_menu_item_click_action}/{$:parentNode.node.node_id}" title="{$:toolTip|wash}">{/if}{if $:parentNode.node.is_hidden}<span class="node-name-hidden">{$:parentNode.object.name|wash}</span>{else}{if $:parentNode.node.is_invisible}<span class="node-name-hiddenbyparent">{$:parentNode.object.name|wash}</span>{else}<span class="node-name-normal">{$:parentNode.object.name|wash}</span>{/if}{/if}{if $:parentNode.node.is_hidden}<span class="node-hidden">(Hidden)</span></a>{else}{if $:parentNode.node.is_invisible}<span class="node-hiddenbyparent">(Hidden by parent)</span></a>{else}</a>{/if}
+                        {else}<a class="image-text" href="{$:csm_menu_item_click_action}/{$:parentNode.node.node_id}" title="{$:toolTip|wash}">{/if}{if $:parentNode.node.is_hidden}<span class="node-name-hidden">{$:parentNode.object.name|wash}</span>{else}{if $:parentNode.node.is_invisible}<span class="node-name-hiddenbyparent">{$:parentNode.object.name|wash}</span>{else}<span class="node-name-normal">{$:parentNode.object.name|wash}</span>{/if}{/if}{if $:parentNode.node.is_hidden}<span class="a4-mark is-hidden" aria-hidden="true" title="{'Hidden'|i18n( 'design/admin/contentstructuremenu' )|wash}"></span>{elseif $:parentNode.node.is_invisible}<span class="a4-mark is-hidden-by-parent" aria-hidden="true" title="{'Hidden by superior'|i18n( 'design/admin/contentstructuremenu' )|wash}"></span>{/if}{if $:parentNode.node.is_hidden}<span class="node-hidden">{'(Hidden)'|i18n( 'design/admin/contentstructuremenu' )}</span></a>{else}{if $:parentNode.node.is_invisible}<span class="node-hiddenbyparent">{'(Hidden by parent)'|i18n( 'design/admin/contentstructuremenu' )}</span></a>{else}</a>{/if}
                     {/if}
                 {else}
                     {if $:parentNode.node.is_hidden}
@@ -78,11 +78,13 @@
                             <span class="node-name-normal">{$:parentNode.object.name|wash}</span>
                         {/if}
                     {/if}
+                    {* the status mark of the dynamic tree (components.css .a4-mark), only for a hidden node; decorative, the text after it names the state *}
+                    {if $:parentNode.node.is_hidden}<span class="a4-mark is-hidden" aria-hidden="true" title="{'Hidden'|i18n( 'design/admin/contentstructuremenu' )|wash}"></span>{elseif $:parentNode.node.is_invisible}<span class="a4-mark is-hidden-by-parent" aria-hidden="true" title="{'Hidden by superior'|i18n( 'design/admin/contentstructuremenu' )|wash}"></span>{/if}
                     {if $:parentNode.node.is_hidden}
-                        <span class="node-hidden">(Hidden)</span>
+                        <span class="node-hidden">{'(Hidden)'|i18n( 'design/admin/contentstructuremenu' )}</span>
                     {else}
                         {if $:parentNode.node.is_invisible}
-                            <span class="node-hiddenbyparent">(Hidden by parent)</span>
+                            <span class="node-hiddenbyparent">{'(Hidden by parent)'|i18n( 'design/admin/contentstructuremenu' )}</span>
                         {/if}
                     {/if}
                 {/if}

@@ -91,6 +91,126 @@
 <context>
     <name>design/standard/ezoe</name>
     <message>
+        <source>Custom tag controls</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move the custom tag up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move the custom tag down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit the custom tag</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove the custom tag</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Example</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Example of the tag %tag_name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TinyMCE 3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TinyMCE 8</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switch to the editor %engine</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This file type is not accepted by the editor: %file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Online editor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The editor of your user was saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This editor is not available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editor for text fields</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default of this site (%engine)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In use now: %engine. Saved only for your user, the text of your content is the same with every editor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editor engines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Available, in use now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not available: its files are missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot be used: %reason</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The edit form also has a button to switch to each of the other available editors.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The Online Editor on TinyMCE 3.5, the editor of every installation.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The Online Editor on TinyMCE 8 (GPL), with the dialogs of the Online Editor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switch to the new editor (TinyMCE 8)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Switch to the previous editor (TinyMCE 3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The text is kept, the choice is saved for your user.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>this</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1099,6 +1219,150 @@ Do you want more information about this issue?</source>
         <source>Use left and right arrows to navigate.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Go back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>hidden</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>dotted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>dashed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>solid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>double</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>groove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ridge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>inset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>outset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Size inputs for all 4 edges</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click to select table size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The address is not a valid http or https URL.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only http and https addresses can be fetched.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Addresses with a user name or password are not accepted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The address points to a host that is not reachable from the server for this purpose.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The host name %host could not be resolved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The address redirects too often.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server answered with the status %status, no file was fetched.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server sent an empty file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The content of the file is not of the type its name says: %file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file could not be fetched.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Upload from a URL is switched off.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file is larger than the allowed %size.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server did not answer in time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From your computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From a URL</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Address of the file (URL)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server fetches the file from this address.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Upload from URL</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Please enter the address of a file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Please enter a valid http or https address without user name and password.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>required</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>design/standard/ezoe/handler</name>
@@ -1116,6 +1380,38 @@ Do you want more information about this issue?</source>
     </message>
     <message>
         <source>Some objects used in embed(-inline) tags have been deleted and are no longer available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid link: &quot;%1&quot;. Target object does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid link: &quot;%1&quot;. Target node does not exist.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The link &quot;%1&quot; cannot be saved: its target (%2) no longer exists, not even in the trash. Remove the link or choose a new target.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The link &quot;%1&quot; cannot be saved: its target (%2) is in the trash. Remove the link or choose a new target.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The link &quot;%1&quot; cannot be saved: its target &quot;%2&quot; (%3), located at %4, was moved to the trash on %6. Remove the link or choose a new target. (Link: %5)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The link &quot;%1&quot; cannot be saved: its target &quot;%2&quot; (%3), located at %4, was moved to the trash. Remove the link or choose a new target. (Link: %5)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restoring the target from the trash does not repair the link, because the restored object gets a new location: set the link again afterwards, or link to the object instead of its location.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Using scripts in links is not allowed, '%1' has been removed</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1443,15 +1739,15 @@ Do you want more information about this issue?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Search for content already in eZ Publish.</source>
+        <source>Search for content already in Exponential.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Browse the content tree in eZ Publish.</source>
+        <source>Browse the content tree in Exponential.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Select or browse content among your personal eZ Publish bookmarks.</source>
+        <source>Select or browse content among your personal Exponential bookmarks.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1463,7 +1759,7 @@ Do you want more information about this issue?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Lets you specify where in eZ Publish to store the uploaded object.</source>
+        <source>Lets you specify where in Exponential to store the uploaded object.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1483,7 +1779,7 @@ Do you want more information about this issue?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Lets you limit the content type your searching for, by limiting the eZ Publish content classes that are returned in the search result.</source>
+        <source>Lets you limit the content type your searching for, by limiting the Exponential content classes that are returned in the search result.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1509,6 +1805,14 @@ Do you want more information about this issue?</source>
     <name>kernel/classes/datatypes/ezxmltext</name>
     <message>
         <source>Invalid e-mail address: &apos;%1&apos;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Class &apos;%1&apos; is not allowed for element &amp;lt;%2&amp;gt; (check content.ini).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Required attribute &apos;%1&apos; is not presented in tag &amp;lt;%2&amp;gt;.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

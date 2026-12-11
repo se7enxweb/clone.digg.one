@@ -2,6 +2,7 @@
 /**
  * File containing the eZURLWildcard class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -30,6 +31,11 @@ class eZURLWildcard extends eZPersistentObject
     const TYPE_NONE = 0;
     const TYPE_FORWARD = 1;
     const TYPE_DIRECT = 2;
+    /**
+     * A forward wildcard that redirects temporarily (302 Found) instead of permanently (301). Since 6.0.15.
+     * @var int
+     */
+    const TYPE_FORWARD_TEMPORARY = 3;
 
     /**
      * ExpiryHandler key
@@ -44,10 +50,22 @@ class eZURLWildcard extends eZPersistentObject
     protected static $cacheFiles = array();
 
     /**
+     * Per-request cache for cacheInfo()
+     * @var array|null
+     */
+    protected static $cacheInfo = null;
+
+    /**
      * Wildcards index local cache
      * @var array
      */
     protected static $wildcardsIndex = null;
+
+    /**
+     * The status of the redirect the last translate() answered with (301 or 302), 0 when it did not redirect
+     * @var int
+     */
+    protected static $lastRedirectStatus = 0;
 
     public static function definition()
     {
@@ -106,11 +124,26 @@ class eZURLWildcard extends eZPersistentObject
     static function cleanup( $baseURL )
     {
         $db = eZDB::instance();
-        $baseURLText = $db->escapeString( $baseURL . "/*" );
         $sql = "DELETE FROM ezurlwildcard
-                WHERE source_url = '$baseURLText'";
+                WHERE " . self::sourceURLCondition( $db, $baseURL . "/*" );
         $db->query( $sql );
         self::expireCache();
+    }
+
+    /**
+     * The SQL condition "source_url is $url". On Oracle source_url is a CLOB, which "=" cannot compare (ORA-22848):
+     * DBMS_LOB.COMPARE() there.
+     *
+     * @param eZDBInterface $db
+     * @param string $url
+     * @return string
+     */
+    protected static function sourceURLCondition( $db, $url )
+    {
+        $text = $db->escapeString( (string)$url );
+        if ( $db->databaseName() === 'oracle' )
+            return "DBMS_LOB.COMPARE( source_url, TO_CLOB( '$text' ) ) = 0";
+        return "source_url = '$text'";
     }
 
     /**
@@ -133,15 +166,12 @@ class eZURLWildcard extends eZPersistentObject
         if ( !is_array( $idList ) )
             return;
 
-        while ( count( $idList ) > 0 )
+        // one wildcard at a time by its id: the IN condition ( 'id' => array( $ids ) ) removed nothing on MongoDB, so the
+        // administration's "Remove selected" left the wildcards in place there (2026-11-01). Sites have few wildcards.
+        foreach ( array_unique( array_map( 'intval', $idList ) ) as $id )
         {
-            // remove by portion of 100 rows.
-            $ids = array_splice( $idList, 0, 100 );
-
-            $conditions = array( 'id' => array( $ids ) );
-
-            eZPersistentObject::removeObject( self::definition(),
-                                              $conditions );
+            if ( $id > 0 )
+                eZPersistentObject::removeObject( self::definition(), array( 'id' => $id ) );
         }
     }
 
@@ -167,6 +197,15 @@ class eZURLWildcard extends eZPersistentObject
      */
     public static function fetchBySourceURL( $url, $asObject = true )
     {
+        $db = eZDB::instance();
+        if ( $db->databaseName() === 'oracle' )
+        {
+            // a CLOB there: the row found by DBMS_LOB.COMPARE(), then read as on every engine
+            $rows = $db->arrayQuery( 'SELECT id FROM ezurlwildcard WHERE ' . self::sourceURLCondition( $db, $url ), array( 'limit' => 1 ) );
+            if ( !$rows )
+                return null;
+            return eZPersistentObject::fetchObject( self::definition(), null, array( 'id' => (int)$rows[0]['id'] ), $asObject );
+        }
         return eZPersistentObject::fetchObject( self::definition(),
                                                 null,
                                                 array( "source_url" => $url ),
@@ -188,6 +227,105 @@ class eZURLWildcard extends eZPersistentObject
                                                     null,
                                                     array( 'offset' => $offset, 'length' => $limit ),
                                                     $asObject );
+    }
+
+    /**
+     * The wildcards whose pattern or destination contains $search (without regard to case, % and _ matched as
+     * themselves) and whose type is $type (null for any), a page at a time in the order of their ids, which is
+     * the order the wildcard cache tries them in. Since 6.0.15.
+     *
+     * @param int $offset
+     * @param int $limit 0 for all
+     * @param string|null $search
+     * @param int|int[]|null $type self::TYPE_FORWARD, self::TYPE_DIRECT, self::TYPE_FORWARD_TEMPORARY or a list of them
+     * @param bool $asObject
+     * @return array
+     */
+    public static function fetchFilteredList( $offset, $limit, $search = null, $type = null, $asObject = true )
+    {
+        $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $pipeline = array( array( '$match' => (object)self::filterMongoMatch( $search, $type ) ), array( '$sort' => array( 'id' => 1 ) ) );
+            if ( $offset > 0 )
+                $pipeline[] = array( '$skip' => (int)$offset );
+            if ( $limit > 0 )
+                $pipeline[] = array( '$limit' => (int)$limit );
+            $rows = $db->aggregate( 'ezurlwildcard', $pipeline );
+        }
+        else
+        {
+            $parameters = $limit > 0 ? array( 'offset' => (int)$offset, 'limit' => (int)$limit ) : array();
+            $rows = $db->arrayQuery( 'SELECT id, source_url, destination_url, type FROM ezurlwildcard'
+                                     . self::filterWhereSQL( $db, $search, $type ) . ' ORDER BY id', $parameters );
+        }
+        $rows = is_array( $rows ) ? $rows : array();
+        return $asObject ? eZPersistentObject::handleRows( $rows, 'eZURLWildcard', true ) : $rows;
+    }
+
+    /**
+     * How many wildcards fetchFilteredList() would give without paging: one count query.
+     *
+     * @param string|null $search
+     * @param int|null $type
+     * @return int
+     */
+    public static function fetchFilteredListCount( $search = null, $type = null )
+    {
+        $db = eZDB::instance();
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezurlwildcard', array( array( '$match' => (object)self::filterMongoMatch( $search, $type ) ),
+                                                            array( '$count' => 'count' ) ) );
+            return !empty( $rows ) ? (int)$rows[0]['count'] : 0;
+        }
+        $rows = $db->arrayQuery( 'SELECT count(*) AS count FROM ezurlwildcard' . self::filterWhereSQL( $db, $search, $type ) );
+        return !empty( $rows ) ? (int)$rows[0]['count'] : 0;
+    }
+
+    /**
+     * The WHERE of fetchFilteredList(), '' without a filter.
+     *
+     * @param eZDBInterface $db
+     * @param string|null $search
+     * @param int|int[]|null $type one type or a list of them (since 6.0.15)
+     * @return string
+     */
+    public static function filterWhereSQL( $db, $search, $type )
+    {
+        $conditions = array();
+        if ( is_string( $search ) && $search !== '' )
+        {
+            $pattern = $db->escapeString( '%' . strtr( $search, array( '!' => '!!', '%' => '!%', '_' => '!_' ) ) . '%' );
+            $conditions[] = "( LOWER( source_url ) LIKE LOWER( '$pattern' ) ESCAPE '!' OR LOWER( destination_url ) LIKE LOWER( '$pattern' ) ESCAPE '!' )";
+        }
+        if ( is_array( $type ) )
+            $conditions[] = count( $type ) === 1 ? 'type = ' . (int)reset( $type ) : 'type IN ( ' . implode( ', ', array_map( 'intval', $type ) ) . ' )';
+        elseif ( $type !== null )
+            $conditions[] = 'type = ' . (int)$type;
+        return $conditions ? ' WHERE ' . implode( ' AND ', $conditions ) : '';
+    }
+
+    /**
+     * The MongoDB $match of fetchFilteredList().
+     *
+     * @param string|null $search
+     * @param int|null $type
+     * @return array
+     */
+    public static function filterMongoMatch( $search, $type )
+    {
+        $match = array();
+        if ( is_string( $search ) && $search !== '' )
+        {
+            $regex = array( '$regex' => preg_quote( $search ), '$options' => 'i' );
+            $match['$or'] = array( array( 'source_url' => $regex ), array( 'destination_url' => $regex ) );
+        }
+        if ( is_array( $type ) )
+            $match['type'] = count( $type ) === 1 ? (int)reset( $type ) : array( '$in' => array_values( array_map( 'intval', $type ) ) );
+        elseif ( $type !== null )
+            $match['type'] = (int)$type;
+        return $match;
     }
 
     /**
@@ -217,6 +355,7 @@ class eZURLWildcard extends eZPersistentObject
     public static function translate( &$uri )
     {
         $result = false;
+        self::$lastRedirectStatus = 0;
 
         // get uri string
         $uriString = ( $uri instanceof eZURI ) ? $uri->elements() : $uri;
@@ -251,7 +390,7 @@ class eZURLWildcard extends eZPersistentObject
                     eZDebugSetting::writeDebug( 'kernel-urltranslator', "new uri string: '$uriString'", __METHOD__ );
 
                     // optimization: don't try further translation if wildcard type is 'forward'
-                    if ( $wildcardInfo['type'] == self::TYPE_FORWARD )
+                    if ( self::isForwardType( $wildcardInfo['type'] ?? null ) )
                     {
                         $urlTranslated = true;
                         break;
@@ -290,12 +429,14 @@ class eZURLWildcard extends eZPersistentObject
             switch ( $wildcardType )
             {
                 case self::TYPE_FORWARD:
+                case self::TYPE_FORWARD_TEMPORARY:
                 {
                     // do redirect:
                     //   => set $result to translated uri
-                    //   => set uri string to a MOVED PERMANENTLY HTTP code
+                    //   => set uri string to a MOVED HTTP code (the kernel answers with lastRedirectStatus())
                     $result = $uriString;
                     $uriString = 'error/301';
+                    self::$lastRedirectStatus = self::redirectStatusOfType( (int)$wildcardType );
                 }
                 break;
 
@@ -349,7 +490,9 @@ class eZURLWildcard extends eZPersistentObject
      */
     protected static function cacheInfo()
     {
-        static $cacheInfo = null;
+        // A static property, not a function static: a persistent worker resets it per
+        // request, so each siteaccess gets its own VarDir and database cache key
+        $cacheInfo =& self::$cacheInfo;
 
         if ( $cacheInfo == null )
         {
@@ -395,6 +538,18 @@ class eZURLWildcard extends eZPersistentObject
         $handler->setTimestamp( self::CACHE_SIGNATURE, time() );
         $handler->store();
 
+        // the index goes too (since 6.0.15): one built in the same second as the expiry counted as current, and a
+        // PHP-FPM worker whose OPcache still held the previous expiry.php kept using the old index for up to
+        // opcache.revalidate_freq seconds, so a wildcard made or removed did not answer at once
+        try
+        {
+            self::loadCacheFile()->delete();
+        }
+        catch ( Throwable $e )
+        {
+            eZDebug::writeWarning( 'The wildcard cache index was not removed: ' . $e->getMessage(), __METHOD__ );
+        }
+        self::$cacheFiles = array();
         self::$wildcardsIndex = null;
     }
 
@@ -472,7 +627,7 @@ class eZURLWildcard extends eZPersistentObject
         while( 1 )
         {
             $wildcards = self::fetchList( $offset, $limit, false );
-            if ( count( $wildcards ) === 0 )
+            if ( $wildcards === null || is_array( $wildcards ) && count( $wildcards ) === 0 )
             {
                 break;
             }
@@ -512,7 +667,7 @@ class eZURLWildcard extends eZPersistentObject
      */
     protected static function matchRegexpCode( $wildcard )
     {
-        $matchWilcard = $wildcard['source_url'];
+        $matchWilcard = $wildcard['source_url'] ?? '';
         $matchWilcardList = explode( "*", $matchWilcard );
         $regexpList = array();
         foreach ( $matchWilcardList as $matchWilcardItem )
@@ -540,7 +695,7 @@ class eZURLWildcard extends eZPersistentObject
     {
         $return = array();
 
-        $replaceWildcardList = preg_split( "#{([0-9]+)}#", $wildcard['destination_url'], false, PREG_SPLIT_DELIM_CAPTURE );
+        $replaceWildcardList = preg_split( "#{([0-9]+)}#", $wildcard['destination_url'] ?? '', false, PREG_SPLIT_DELIM_CAPTURE );
 
         $replaceArray = array();
         foreach ( $replaceWildcardList as $index => $replaceWildcardItem )
@@ -552,7 +707,8 @@ class eZURLWildcard extends eZPersistentObject
             }
             else
             {
-                $replaceArray[] = "\${$replaceWildcardItem}";
+                // ${n}, not $n: a digit after {1} in the destination must not make it group 10
+                $replaceArray[] = '${' . $replaceWildcardItem . '}';
             }
         }
         $replaceCode = implode( '', $replaceArray );
@@ -641,6 +797,11 @@ class eZURLWildcard extends eZPersistentObject
      */
     public static function fetchCacheFile( $filepath )
     {
+        // A cache file written again under the same name: OPcache would serve the old one until opcache.revalidate_freq
+        // passes (60 s on many hosts), so a wildcard added or removed seemed to have no effect for a minute. Without
+        // force the cached script is only dropped when the file is newer than it (one stat).
+        if ( function_exists( 'opcache_invalidate' ) )
+            @opcache_invalidate( $filepath, false );
         return include( $filepath );
     }
 
@@ -661,6 +822,54 @@ class eZURLWildcard extends eZPersistentObject
             }
         }
         return false;
+    }
+
+    /**
+     * Whether a wildcard type redirects (forward, forward temporary). Since 6.0.15.
+     *
+     * @param mixed $type
+     * @return bool
+     */
+    public static function isForwardType( $type )
+    {
+        return (int)$type === self::TYPE_FORWARD || (int)$type === self::TYPE_FORWARD_TEMPORARY;
+    }
+
+    /**
+     * The HTTP status a wildcard type redirects with: 301 for forward, 302 for forward temporary, 0 for direct.
+     * Since 6.0.15.
+     *
+     * @param mixed $type
+     * @return int
+     */
+    public static function redirectStatusOfType( $type )
+    {
+        if ( (int)$type === self::TYPE_FORWARD_TEMPORARY )
+            return 302;
+        return (int)$type === self::TYPE_FORWARD ? 301 : 0;
+    }
+
+    /**
+     * The name of a wildcard type: forward, forward-temporary, direct, none. Since 6.0.15.
+     *
+     * @param mixed $type
+     * @return string
+     */
+    public static function typeName( $type )
+    {
+        $names = array( self::TYPE_FORWARD => 'forward', self::TYPE_FORWARD_TEMPORARY => 'forward-temporary', self::TYPE_DIRECT => 'direct' );
+        return isset( $names[(int)$type] ) ? $names[(int)$type] : 'none';
+    }
+
+    /**
+     * The status of the redirect the last translate() answered with: 301 or 302, 0 when it did not redirect.
+     * Since 6.0.15.
+     *
+     * @return int
+     */
+    public static function lastRedirectStatus()
+    {
+        return self::$lastRedirectStatus;
     }
 }
 

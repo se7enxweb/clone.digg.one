@@ -7,16 +7,29 @@
    to be the most optimized ones, or meaningful examples of what can be achieved.
 
    In order to have the present settings taken into account, you will need to
-   rename this file into config.php, and keep it placed at the root of eZ Publish,
+   rename this file into config.php, and keep it placed at the root of Exponential,
    where config.php-RECOMMENDED is currently placed. Plus, you will need to
    *uncomment* the proposed settings.
+*/
+
+/*
+   ENVIRONMENT
+   -----------
+   The environment name (EXP_ENV) is not set here but in config.env.php, which
+   is read before this file and stays out of version control. See
+   config.env.php.example.
+
+   Demo mode is not set here either, and cannot be: it comes only from the
+   environment variable EXP_DEMO_MODE=1 of the server's processes, for public
+   demos. A constant of that name in this file does nothing. See
+   doc/eng-us/bc/6.0/demo-mode.md and doc/eng-us/guides/environment-variables.md.
 */
 
 /*
    TIMEZONES
    ---------
    The recommended way of setting timezones is via php.ini.
-   However you can set the default timezone for your eZ Publish application as shown below.
+   However you can set the default timezone for your Exponential application as shown below.
    More on supported timezones : http://www.php.net/manual/en/timezones.php
 */
 //date_default_timezone_set( 'Europe/Paris' );
@@ -25,7 +38,7 @@
     INI FILES OPTIMIZATIONS
     -----------------------
     This new setting controls whether eZINI should check if the settings have
-    been updated in the *.ini-files*. If this check is disabled eZ Publish
+    been updated in the *.ini-files*. If this check is disabled Exponential
     will always used the cached values, lowering the amount of stat-calls to
     the file system, and thus increasing performance.
 
@@ -47,21 +60,66 @@
 /*
     KERNEL OVERRIDES
     ----------------
-    This setting controls if eZ Publish's autoload system should allow, and
+    This setting controls if Exponential's autoload system should allow, and
     load classes, which override kernel classes from extensions.
     NB1: Not all classes can be overridden because of existing includes for eg handlers.
     NB2: This feature is not covered by support and any kind of kernel overrides
-         needs to be explicitly informed to eZ Systems on support requests.
+         needs to be mentioned explicitly in support requests.
 */
 //define( 'EZP_AUTOLOAD_ALLOW_KERNEL_OVERRIDE', false );
 
 
 /*
-    Set EZP_INI_FILE_PERMISSION constant to the permissions you want saved
-    ini and cache files to have. This setting also applies to generated autoload files.
+    TEST CLASSES
+    ------------
+    The test array var/autoload/ezp_tests.php (bin/php/ezpgenerateautoloads.php -s)
+    is loaded only where tests run: by the kernel's PHPUnit bootstrap, by
+    ezexec.php for a script inside a tests/ directory, and wherever
+    ezpAutoloader::enableTests() is called. Set to true to load it in every
+    request and script, as before Exponential 6.0.15.
+*/
+//define( 'EZP_AUTOLOAD_TESTS', false );
+
+
+/*
+    FILE PERMISSIONS
+    ----------------
+    Set EZP_INI_FILE_PERMISSION constant to the permissions you want the INI
+    cache files (var/cache/ini) to have; the default is 0644. This setting also
+    applies to generated autoload files. It no longer applies to settings files
+    saved through the admin: see EZP_INI_SAVE_FILE_PERMISSION below.
     Do keep an octal number as value here ( meaning it starts by a 0 ).
 */
-//define( 'EZP_INI_FILE_PERMISSION', 0666 );
+//define( 'EZP_INI_FILE_PERMISSION', 0644 );
+
+/*
+    Set EZP_DIR_MODE_MAX and EZP_FILE_MODE_MAX to the widest modes any directory
+    and any file the installation creates may get: logs, caches, storage and
+    everything else. A mode asked for is only narrowed, never widened (0777
+    becomes 0750, 0600 stays 0600), and the umask of the process is set from
+    them, so files written without a mode of their own stay inside them too.
+    Without them nothing changes. Recommended on a live server: 0750 / 0640;
+    0770 / 0660 where the web server and the command line scripts run as
+    different users of one group, with the directories of var/ set-group-ID
+    to that group (root creates root:root files otherwise). Existing files
+    keep their mode. One of them is enough, the other follows from it. A
+    value that is no mode, or that takes rights from the owner, is ignored
+    and reported in the PHP error log.
+    doc/eng-us/bc/6.0/file-modes.md
+    Do keep octal numbers as values here ( meaning they start by a 0 ).
+*/
+//define( 'EZP_DIR_MODE_MAX', 0750 );
+//define( 'EZP_FILE_MODE_MAX', 0640 );
+
+/*
+    Set EZP_INI_SAVE_FILE_PERMISSION constant to the permissions a settings file
+    gets when it is created by a save (settings editor, debug bar, setup wizard,
+    exp:ini). The default is 0640: owner read/write, group read. A file that
+    already exists keeps its own mode, owner and group. The bit that lets other
+    users write is always removed, whatever is set here.
+    See doc/eng-us/bc/6.0/ini-save-file-permissions.md.
+*/
+//define( 'EZP_INI_SAVE_FILE_PERMISSION', 0640 );
 
 
 
@@ -70,7 +128,7 @@
    -------------------------
    It is also possible to push a custom autoload method to the autoload
    function stack. Remember to check for class prefixes in such a method, if it
-   will not serve classes from eZ Publish and eZ Components.
+   will not serve classes from Exponential and the Zeta Components.
    Here is an example code snippet to be placed right in this file, in the case
    you would be using your custom Foo framework, in which all PHP classes would be
    prefixed by 'Foo' :
@@ -96,7 +154,7 @@
    CLUSTERING
    ----------
 
-   In order to serve binary files over HTTP, eZ Publish needs informations about your cluster backend.
+   In order to serve binary files over HTTP, Exponential needs informations about your cluster backend.
    Most of these settings will duplicate those found in your file.ini.append.php.
    You can optionnaly define those constants in config.cluster.php
 */
@@ -104,7 +162,7 @@
 /**
  * Storage backend. Possible values:
  * - dfsmysqli (DFS cluster, mysqli based)
- * - dfspostgres (DFS cluster, postgresql based)
+ * - dfspostgresql (DFS cluster, PostgreSQL 13 and later, in the kernel; dfspostgres is the same)
  * - dfsoracle (with appropriate extension)
  */
 // define( 'CLUSTER_STORAGE_BACKEND', 'dfsmysqli'  );
@@ -128,7 +186,7 @@
  * Cluster storage port.
  * Optional: the default RDBMS port will be used if set to false
  */
-// define( 'CLUSTER_STORAGE_PORT', 3306 );
+// define( 'CLUSTER_STORAGE_PORT', 3306 ); // 5432 for PostgreSQL
 
 /**
  * Cluster storage user
@@ -187,6 +245,15 @@
 // define( 'CLUSTER_ENABLE_HTTP_RANGE', true );
 
 /**
+ * Image aliases made on demand (settings/image.ini [AliasSettings]): when the cluster
+ * gateway has no file for a storage image (an image alias not made yet), it hands the
+ * request on to index_image.php, which makes the alias in the cluster or answers a
+ * placeholder. false keeps the plain 404 for every missing file.
+ * Optional. Defaults to true.
+ */
+// define( 'CLUSTER_IMAGE_ALIAS_ON_DEMAND', false );
+
+/**
  * Enable usage of "Expires" headers.
  * Optional. Defaults to 86400 (one day).
  * Possible values: false (disable), or a TTL in seconds.
@@ -198,11 +265,11 @@
 
 /**
  * Enable usage of "X-Powered-By" headers.
- * Optional. Defaults: eZ Publish.
+ * Optional. Defaults: Exponential.
  * Setting it to false will disable the custom header, but you still need to set expose_php to off
  * in the php configuration to get rid of the X-Powered-By header completely.
  */
-// define( 'CLUSTER_HEADER_X_POWERED_BY', 'eZ Publish' );
+// define( 'CLUSTER_HEADER_X_POWERED_BY', 'Exponential' );
 
 /**
  * DFS/MySQLi only: custom table name for cache files metadata
@@ -227,19 +294,21 @@
    ------------
 
    Those constants allow to change the max log file size and the number of files
-   to keep while the logs are rotated for files generated by eZ Publish
-   (eZDebug) and custom log files (eZLog)
+   to keep while the logs are rotated for files generated by Exponential
+   (eZDebug) and custom log files (eZLog). Without them site.ini [FileSettings]
+   LogFileMaxSize (2 MB) and LogFileRotateCount (3) apply; a constant set here
+   wins over those settings.
 */
 
 /**
- * Maximum file size in bytes of eZ Publish generated log, ie
- * error.log, warning.log, notice.log and strict.log files
- * Default is 200Kb
+ * Maximum file size in bytes of Exponential generated log, ie
+ * error.log, warning.log, notice.log, strict.log and deprecated.log files
+ * Default: site.ini [FileSettings] LogFileMaxSize (2 MB)
  */
 // define( 'EZPUBLISH_LOG_MAX_FILE_SIZE', 204800 );
 
 /**
- * Number of files to keep while rotating eZ Publish generated log.
+ * Number of files to keep while rotating Exponential generated log.
  * Set this constant to 0 to disable the built-in log rotation.
  */
 // define( 'EZPUBLISH_LOG_ROTATE_FILES', 3 );
@@ -255,5 +324,50 @@
  */
 // define( 'CUSTOM_LOG_ROTATE_FILES', 3 );
 
+/*
+   A FILE RUN AT THE START OF EVERY REQUEST
+   ----------------------------------------
+   index.php runs the file named in EXP_REQUEST_PREPEND_FILE at the start of
+   every request, after the settings and before the kernel. Under a persistent
+   application server such as Exponential Velocity this file (config.php) runs
+   once per worker, so code here cannot act on each request; that file can.
+   It is the place for a request filter in front of the site. Name a file
+   only from here, never one the web server may write. Without the constant
+   nothing runs. Changing it needs a restart of a persistent server.
+   The request shield below names its own file here under Velocity. Example
+   of another file, under Velocity only (PHP_SAPI cli with its Q_WebServer
+   class):
+*/
+//if ( PHP_SAPI === 'cli' && class_exists( 'Q_WebServer', false ) && !defined( 'EXP_REQUEST_PREPEND_FILE' ) )
+//    define( 'EXP_REQUEST_PREPEND_FILE', __DIR__ . '/settings/request-prepend.php' );
+
+/*
+   REQUEST SHIELD
+   --------------
+   exp_request_shield (request-shield, a mini web application firewall)
+   decides every request before the kernel: with PHP-FPM right here, under
+   Exponential Velocity through EXP_REQUEST_PREPEND_FILE, which the hook
+   names. On by default and enforcing; before the HTTP cache's early exit
+   below, so cached pages are protected too. The site's rules:
+   settings/request-shield/request-shield.rules (else the extension's own).
+   Switch it off at once: create var/request-shield/PAUSED. Constants that
+   change its paths go above this line:
+   extension/exp_request_shield/doc/configuration.md.
+*/
+// define( 'EXP_REQUEST_SHIELD_RULES', __DIR__ . '/settings/request-shield/request-shield.rules' );
+// define( 'EXP_REQUEST_SHIELD_DISABLED', true );
+if ( is_file( __DIR__ . '/extension/exp_request_shield/bootstrap/hook.php' ) )
+    require __DIR__ . '/extension/exp_request_shield/bootstrap/hook.php';
+
+/*
+   ROLE-AWARE HTTP CACHE
+   ---------------------
+   Serves cached content views before the autoloader, INI or database load,
+   for signed-in visitors too. Inert until settings/httpcache.ini
+   [HttpCacheSettings] Enabled=enabled has written
+   var/<site>/cache/exphttpcache/contract.php. See doc/eng-us/bc/6.0/httpcache.md.
+*/
+if ( is_file( __DIR__ . '/kernel/private/classes/httpcache/ezphttpcacheearlyexit.php' ) )
+    require __DIR__ . '/kernel/private/classes/httpcache/ezphttpcacheearlyexit.php';
 
 ?>

@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -43,7 +44,18 @@ $OperationList['publish'] = array( 'name' => 'publish',
                                                                  'required' => true ),
                                                           array( 'name' => 'version',
                                                                  'type' => 'integer',
-                                                                 'required' => true ) ),
+                                                                 'required' => true ),
+                                                          // false publishes without notification event; kept in the
+                                                          // memento of a publication a workflow holds back
+                                                          array( 'name' => 'notify',
+                                                                 'type' => 'boolean',
+                                                                 'required' => false,
+                                                                 'default' => true ) ),
+                                   // The memento of a held back publication is found by object and version, as
+                                   // before notify existed: without keys every parameter would make the key, so a
+                                   // caller without notify would read an undefined parameter and mementos stored
+                                   // before the upgrade would no longer be found
+                                   'keys' => array( 'object_id', 'version' ),
                                    'on-interrupt' => array( 'type' => 'method',
                                                             'name' => 'commit-transaction',
                                                             'frequency' => 'once',
@@ -52,6 +64,20 @@ $OperationList['publish'] = array( 'name' => 'publish',
                                                            'name' => 'begin-transaction',
                                                            'frequency' => 'once',
                                                            'method' => 'beginTransaction' ),
+                                                    // A held object (expReviewHold, the review hold): published only by
+                                                    // a user whose content/publish allows the held state; checked before
+                                                    // anything changes and again after the pre_publish workflows, which
+                                                    // may resume this publication much later (scheduled, approved)
+                                                    array( 'type' => 'method',
+                                                           'name' => 'check-review-hold',
+                                                           'frequency' => 'once',
+                                                           'method' => 'checkReviewHold',
+                                                           'parameters' => array( array( 'name' => 'object_id',
+                                                                                         'type' => 'integer',
+                                                                                         'required' => true ),
+                                                                                  array( 'name' => 'version',
+                                                                                         'type' => 'integer',
+                                                                                         'required' => true ) ) ),
                                                     array( 'type' => 'method',
                                                            'name' => 'set-version-pending',
                                                            'frequency' => 'once',
@@ -74,7 +100,13 @@ $OperationList['publish'] = array( 'name' => 'publish',
                                                                                          'required' => true ),
                                                                                   array( 'name' => 'version',
                                                                                          'type' => 'integer',
-                                                                                         'required' => true ) ) ),
+                                                                                         'required' => true ),
+                                                                                  // a publication without
+                                                                                  // notification is not queued
+                                                                                  array( 'name' => 'notify',
+                                                                                         'type' => 'boolean',
+                                                                                         'required' => false,
+                                                                                         'default' => true ) ) ),
                                                     array( 'type' => 'method',
                                                            'name' => 'update-section-id',
                                                            'frequency' => 'once',
@@ -85,6 +117,16 @@ $OperationList['publish'] = array( 'name' => 'publish',
                                                            'keys' => array( 'object_id',
                                                                             'version' ),
                                                     ),
+                                                    array( 'type' => 'method',
+                                                           'name' => 'check-review-hold-after-workflow',
+                                                           'frequency' => 'once',
+                                                           'method' => 'checkReviewHold',
+                                                           'parameters' => array( array( 'name' => 'object_id',
+                                                                                         'type' => 'integer',
+                                                                                         'required' => true ),
+                                                                                  array( 'name' => 'version',
+                                                                                         'type' => 'integer',
+                                                                                         'required' => true ) ) ),
                                                     array( 'type' => 'method',
                                                            'name' => 'copy-translations',
                                                            'frequency' => 'once',
@@ -147,6 +189,20 @@ $OperationList['publish'] = array( 'name' => 'publish',
                                                                                          'type' => 'integer',
                                                                                          'required' => true )
                                                                                   ) ),
+                                                    // The auto-hold (expReviewHoldAuto, content.ini [ReviewHoldSettings]):
+                                                    // the first publication of a listed class by a user who is not exempt
+                                                    // is held and hidden, before the edit handlers, the view cache and
+                                                    // the search index
+                                                    array( 'type' => 'method',
+                                                           'name' => 'auto-review-hold',
+                                                           'frequency' => 'once',
+                                                           'method' => 'autoReviewHold',
+                                                           'parameters' => array( array( 'name' => 'object_id',
+                                                                                         'type' => 'integer',
+                                                                                         'required' => true ),
+                                                                                  array( 'name' => 'version',
+                                                                                         'type' => 'integer',
+                                                                                         'required' => true ) ) ),
                                                     array( 'type' => 'method',
                                                            'name' => 'publish-object-extension-handler',
                                                            'frequency' => 'once',
@@ -204,15 +260,35 @@ $OperationList['publish'] = array( 'name' => 'publish',
                                                            'parameters' => array(  array( 'name' => 'object_id',
                                                                                           'type' => 'integer',
                                                                                           'required' => true ) ) ),
+                                                    // Its own parameters: without them the step gets every parameter of
+                                                    // the operation by position, and notify (true by default) lands in
+                                                    // registerSearchObject()'s $isMoved, which queues index_moved_node
+                                                    // (a reindex of the whole subtree) with DelayedIndexing instead of
+                                                    // index_object
                                                     array( 'type' => 'method',
                                                            'name' => 'register-search-object',
                                                            'frequency' => 'once',
                                                            'method' => 'registerSearchObject',
-                                                           ),
+                                                           'parameters' => array( array( 'name' => 'object_id',
+                                                                                         'type' => 'integer',
+                                                                                         'required' => true ),
+                                                                                  array( 'name' => 'version',
+                                                                                         'type' => 'integer',
+                                                                                         'required' => true ) ) ),
                                                     array( 'type' => 'method',
                                                            'name' => 'create-notification',
                                                            'frequency' => 'once',
                                                            'method' => 'createNotificationEvent',
+                                                           'parameters' => array( array( 'name' => 'object_id',
+                                                                                         'type' => 'integer',
+                                                                                         'required' => true ),
+                                                                                  array( 'name' => 'version',
+                                                                                         'type' => 'integer',
+                                                                                         'required' => true ),
+                                                                                  array( 'name' => 'notify',
+                                                                                         'type' => 'boolean',
+                                                                                         'required' => false,
+                                                                                         'default' => true ) ),
                                                            ),
 
                                                     array( 'type' => 'method',
@@ -420,7 +496,25 @@ $OperationList['updatesection'] = array( 'name' => 'updatesection',
                                                                       'required' => true ),
                                                                array( 'name' => 'selected_section_id',
                                                                       'type' => 'integer',
-                                                                      'required' => true ) ),
+                                                                      'required' => true ),
+                                                               array( 'name' => 'update_search_indexes',
+                                                                      'type' => 'boolean',
+                                                                      'required' => false,
+                                                                      'default' => true ),
+                                                               // eZSection::SCOPE_*: which objects below the node change
+                                                               array( 'name' => 'scope',
+                                                                      'type' => 'string',
+                                                                      'required' => false,
+                                                                      'default' => 'subtree' ),
+                                                               array( 'name' => 'old_section_id',
+                                                                      'type' => 'integer',
+                                                                      'required' => false,
+                                                                      'default' => false ),
+                                                               // true: objects the current user may not assign the section to are left out
+                                                               array( 'name' => 'check_access',
+                                                                      'type' => 'boolean',
+                                                                      'required' => false,
+                                                                      'default' => false ) ),
 
                                         'keys' => array( 'node_id', 'selected_section_id', ),
 

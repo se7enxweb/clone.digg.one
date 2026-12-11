@@ -10,13 +10,13 @@
 
 <table class="list">
 <tr>
-    <th> Class name </th>
-    <th> ClassAttribute name </th>
+    <th> {'Class name'|i18n( 'design/standard/workflow/eventtype/view' )} </th>
+    <th> {'ClassAttribute name'|i18n( 'design/standard/workflow/eventtype/view' )} </th>
 </tr>
 {section name=Entries loop=$event.content.entry_list sequence=array(bglight,bgdark)}
 <tr>
-    <td class="{$Entries:sequence}">{if $Entries:item.class_name|is_null|not}{$Entries:item.class_name}{else}<b><i>{"Item can not be found"|i18n("design/standard/workflow/eventtype/view")}</i></b>{/if}</td>
-    <td class="{$Entries:sequence}">{if $Entries:item.classattribute_name|is_null|not}{$Entries:item.classattribute_name}{else}<b><i>{"Item can not be found"|i18n("design/standard/workflow/eventtype/view")}</i></b>{/if}</td>
+    <td class="{$Entries:sequence}">{if $Entries:item.class_name|is_null|not}{$Entries:item.class_name|wash}{else}<b><i>{"Item can not be found"|i18n("design/standard/workflow/eventtype/view")}</i></b>{/if}</td>
+    <td class="{$Entries:sequence}">{if $Entries:item.classattribute_name|is_null|not}{$Entries:item.classattribute_name|wash}{else}<b><i>{"Item can not be found"|i18n("design/standard/workflow/eventtype/view")}</i></b>{/if}</td>
 </tr>
 {/section}
 </table>

@@ -1,20 +1,19 @@
 <?php
+#[\PHPUnit\Framework\Attributes\Group('database')]
 /**
  * File containing the eZMultiPriceTypeRegression class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
  * @package tests
+ * @group database
  */
 
+#[\PHPUnit\Framework\Attributes\Group('database')]
 class eZMultiPriceTypeRegression extends ezpDatabaseTestCase
 {
-    public function __construct()
-    {
-        parent::__construct();
-        $this->setName( "eZMultiPriceType Regression Tests" );
-    }
 
     /**
      * Test scenario for issue #13712: Multiprice datatype shows wrong price after multiple calls in template
@@ -32,6 +31,7 @@ class eZMultiPriceTypeRegression extends ezpDatabaseTestCase
      * @link http://issues.ez.no/13712
      * @group issue_13712
      */
+    #[\PHPUnit\Framework\Attributes\Group('issue_13712')]
     public function testMultipleCallsToCalculatedPrice()
     {
         $currencyCode = 'EUR';

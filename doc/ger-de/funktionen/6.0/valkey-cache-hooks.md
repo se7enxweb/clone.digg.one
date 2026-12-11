@@ -1,0 +1,14 @@
+# Die Inhalts- und INI-Caches in Redis oder Valkey halten
+
+Diese Seite ist in [sevenx_valkey_cache: Cache-Backend für Redis und Valkey](erweiterungen/sevenx_valkey_cache.md) aufgegangen, die jetzt die Kernel-Hooks
+(Inhaltsansichts-Cache, kompilierter INI-Cache), die Einstellungen, den Template-Block, die Prüfung und die Grenzen an einer Stelle enthält.
+
+Siehe auch: [HTTP-Caching](../../bc/6.0/http-caching.md), [SQL-Abfrage-Cache](../../bc/6.0/sql-abfrage-cache.md), [Juli 2026](../../geschichte/2026/2026-07.md).
+
+<!-- exp-partner-block:start -->
+**Werden Sie Exponential-Partner.** Partner teilen ihre Informationen, stellen Mittel bereit, geben Beiträge zurück
+und entwickeln die Produkte mit uns, und so wächst Exponential. Eine Partner-Website und ein Dashboard sind für Mitte
+2027 geplant: Werden Sie noch heute Partner, damit wir schneller wachsen und neue Funktionen früher liefern. Beginnen
+Sie mit [Partner: hier beginnen](../../hilfe/partner/partner-hier-beginnen.md) und
+[Wie Sie sich bewerben](../../hilfe/partner/wie-sie-sich-bewerben.md).
+<!-- exp-partner-block:end -->

@@ -2,6 +2,7 @@
 /**
  * File containing the eZUserOperationCollection class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -14,6 +15,8 @@
 
 */
 
+
+if ( !class_exists( 'eZUserOperationCollection', false ) ) {
 class eZUserOperationCollection
 {
    /**
@@ -28,13 +31,22 @@ class eZUserOperationCollection
     static public function setSettings( $userID, $isEnabled, $maxLogin )
     {
         $userSetting = eZUserSetting::fetch( $userID );
+        // an account without its ezuser_setting row is not enabled (eZUser::isEnabled(), loginUser()); the
+        // row is created here, disabled, so that enabling such an account repairs it instead of doing nothing
+        if ( !$userSetting && eZUser::fetch( $userID ) instanceof eZUser )
+        {
+            $userSetting = eZUserSetting::create( $userID, 0 );
+            $userSetting->setAttribute( 'max_login', 0 );
+        }
 
         if ( $userSetting )
         {
+            $auditBefore = array( 'enabled' => (bool)$userSetting->attribute( 'is_enabled' ), 'max_login' => (int)$userSetting->attribute( 'max_login' ) );
             $userSetting->setAttribute( 'max_login', $maxLogin );
             $isUserEnabled = $isEnabled != 0;
 
-            if ( $userSetting->attribute( 'is_enabled' ) != $isUserEnabled )
+            $enabledChanged = $userSetting->attribute( 'is_enabled' ) != $isUserEnabled;
+            if ( $enabledChanged )
             {
                 eZContentCacheManager::clearContentCacheIfNeeded( $userID );
                 eZContentCacheManager::generateObjectViewCache( $userID );
@@ -42,6 +54,9 @@ class eZUserOperationCollection
 
             $userSetting->setAttribute( "is_enabled", $isUserEnabled );
             $userSetting->store();
+            // the content tree marks disabled accounts and is cached by modified_subnode: renew it
+            if ( $enabledChanged )
+                expUserAccountStatus::touchTree( $userID );
 
             if ( !$isUserEnabled )
             {
@@ -51,6 +66,11 @@ class eZUserOperationCollection
             {
                 eZUserAccountKey::removeByUserID( $userID );
             }
+            // Audit (doc/eng-us/bc/6.0/audit.md, access.user.enable / access.user.disable)
+            if ( class_exists( 'expAuditHook' ) && ( $auditBefore['enabled'] !== $isUserEnabled || $auditBefore['max_login'] !== (int)$maxLogin ) )
+                expAuditHook::emit( $isUserEnabled ? 'access.user.enable' : 'access.user.disable', array(
+                    'object' => expAuditHook::user( (int)$userID ), 'before' => $auditBefore,
+                    'after' => array( 'enabled' => $isUserEnabled, 'max_login' => (int)$maxLogin ) ) );
             return array( 'status' => true );
         }
         else
@@ -87,7 +107,9 @@ class eZUserOperationCollection
             // Disable user account and send verification mail to the user
 
             // Create enable account hash and send it to the newly registered user
-            $hash = md5( mt_rand() . time() . $userID );
+            // Security fix (F-02, CWE-330): mt_rand()/time() are predictable, which
+            // makes the activation link guessable. Use a CSPRNG instead.
+            $hash = bin2hex( random_bytes( 16 ) );
 
             if ( eZOperationHandler::operationIsAvailable( 'user_activation' ) )
             {
@@ -150,7 +172,13 @@ class eZUserOperationCollection
             $receiver = $user->attribute( 'email' );
             $mail->setReceiver( $receiver );
             $mail->setSubject( $subject );
-            $mail->setBody( $templateResult );
+            // the body: an HTML mail with a plain-text part when the template sets content_type text/html and
+            // body_text, else as the template says (expMailTemplateBody)
+            if ( class_exists( 'expMailTemplateBody' ) )
+                expMailTemplateBody::apply( $mail, $tpl, $templateResult );
+            else
+                $mail->setBody( $templateResult );
+            $mail->setCategory( 'security' );
             $mailResult = eZMailTransport::send( $mail );
         }
         return array( 'status' => eZModuleOperationInfo::STATUS_CONTINUE );
@@ -179,7 +207,9 @@ class eZUserOperationCollection
     static public function publishUserContentObject( $userID )
     {
         $object = eZContentObject::fetch( $userID );
-        if( $object->attribute( 'current_version' ) !== '1' )
+        // compared as a number: a driver that types its results (SQLite, PDO) gives 1, not '1', and every activation
+        // was cancelled here, so the user object stayed unpublished and no approval mail went out
+        if( (int)$object->attribute( 'current_version' ) !== 1 )
         {
             eZDebug::writeError( 'Current version is wrong for the user object. User ID: ' . $userID , 'user/register' );
             return array( 'status' => eZModuleOperationInfo::STATUS_CANCELLED );
@@ -211,6 +241,12 @@ class eZUserOperationCollection
         {
             return array( 'status' => eZModuleOperationInfo::STATUS_CONTINUE );
         }
+        // An administrator's activation with [UserSettings] ActivationByAdministratorSendsApprovalMail=disabled
+        // (expUserActivation::finish() holds the mail while it resumes the operation)
+        if ( class_exists( 'expUserActivation' ) && expUserActivation::$holdApprovalMail )
+        {
+            return array( 'status' => eZModuleOperationInfo::STATUS_CONTINUE );
+        }
 
         eZDebugSetting::writeNotice( 'Sending approval notification to the user.' , 'kernel-user', 'user register' );
         $user = eZUser::fetch( $userID );
@@ -238,7 +274,13 @@ class eZUserOperationCollection
         $receiver = $user->attribute( 'email' );
         $mail->setReceiver( $receiver );
         $mail->setSubject( $subject );
-        $mail->setBody( $templateResult );
+        // the body: an HTML mail with a plain-text part when the template sets content_type text/html and
+        // body_text, else as the template says (expMailTemplateBody)
+        if ( class_exists( 'expMailTemplateBody' ) )
+            expMailTemplateBody::apply( $mail, $tpl, $templateResult );
+        else
+            $mail->setBody( $templateResult );
+        $mail->setCategory( 'security' );
         $mailResult = eZMailTransport::send( $mail );
 
         return array( 'status' => eZModuleOperationInfo::STATUS_CONTINUE );
@@ -286,7 +328,13 @@ class eZUserOperationCollection
                     eZUser::removeSessionData( $userID );
                 }
                 eZContentCacheManager::clearContentCacheIfNeeded( $userID );
+                // the content tree marks disabled accounts and is cached by modified_subnode: renew it
+                expUserAccountStatus::touchTree( $userID );
             }
+            // Audit (doc/eng-us/bc/6.0/audit.md, access.user.activate): never the activation hash
+            if ( $enableUser && $userChange && class_exists( 'expAuditHook' ) )
+                expAuditHook::emit( 'access.user.activate', array( 'object' => expAuditHook::user( $user ),
+                    'before' => array( 'enabled' => false ), 'after' => array( 'enabled' => true ) ) );
             return array( 'status' => true );
         }
         else
@@ -307,6 +355,13 @@ class eZUserOperationCollection
     static public function password( $userID, $newPassword )
     {
         $user = eZUser::fetch( $userID );
+
+        // Demo mode (EXP_DEMO_MODE=1, doc/eng-us/bc/6.0/demo-mode.md): an administrator's password is not changed
+        if ( $user instanceof eZUser && class_exists( 'expDemoMode' ) && expDemoMode::protectsPassword( $user ) )
+        {
+            expDemoMode::refused( $user, 'user/password operation' );
+            return array( 'status' => false, 'reason' => 'demo_mode' );
+        }
 
         if ( $user instanceof eZUser )
         {
@@ -365,6 +420,13 @@ class eZUserOperationCollection
     {
         $user = eZUser::fetch( $userID );
 
+        // Demo mode (EXP_DEMO_MODE=1): no reset key for an administrator
+        if ( $user instanceof eZUser && class_exists( 'expDemoMode' ) && expDemoMode::protectsPassword( $user ) )
+        {
+            expDemoMode::refused( $user, 'user/forgotpassword operation', 'access.user.password.reset.failed' );
+            return array( 'status' => false, 'reason' => 'demo_mode' );
+        }
+
         if ( $user instanceof eZUser )
         {
             $forgotPasswdObj = eZForgotPassword::createNew( $userID, $passwordHash, $time );
@@ -393,4 +455,6 @@ class eZUserOperationCollection
         return array( 'status' => true );
     }
 }
+}
+
 ?>

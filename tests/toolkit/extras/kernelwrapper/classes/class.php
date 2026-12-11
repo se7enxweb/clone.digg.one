@@ -2,6 +2,7 @@
 /**
  * File containing the ezpClass class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -27,6 +28,8 @@
  * TODO: replace ezpClass params with struct
  * TODO: add check for type string (only registered datatypes should be allowed) in ezpClass::add()
  */
+// __get() and __set() keep their values in properties made on first use
+#[\AllowDynamicProperties]
 class ezpClass
 {
     /**

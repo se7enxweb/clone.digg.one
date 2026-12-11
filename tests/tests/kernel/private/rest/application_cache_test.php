@@ -2,6 +2,7 @@
 /**
  * File containing ezpRestApplicationCacheTest class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -13,10 +14,6 @@
  */
 class ezpRestApplicationCacheTest extends ezpRestTestCase
 {
-    public function __construct( $name = NULL, array $data = array(), $dataName = '' )
-    {
-        parent::__construct( $name, $data, $dataName );
-    }
 
     /**
      * Provides INI settings for enabled application cache
@@ -115,6 +112,9 @@ class ezpRestApplicationCacheTest extends ezpRestTestCase
      * @dataProvider cacheEnabledIniSettingsProvider
      * @param array $iniVariables
      */
+    #[\PHPUnit\Framework\Attributes\Group('restApplicationCache')]
+    #[\PHPUnit\Framework\Attributes\Group('restCache')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('cacheEnabledIniSettingsProvider')]
     public function testIsCacheEnabled( array $iniVariables )
     {
         $this->restINI->setVariables( $iniVariables );
@@ -123,11 +123,8 @@ class ezpRestApplicationCacheTest extends ezpRestTestCase
 
         $refObj = new ReflectionObject( $controller );
         $refINIProperty = $refObj->getProperty( 'restINI' );
-        $refINIProperty->setAccessible( true );
         $refINIProperty->setValue( $controller, $this->restINI ); // Forced to do so as using Reflection API makes the object not to use the same singletons...
         $refMethod = $refObj->getMethod( 'isCacheEnabled' );
-        $refMethod->setAccessible( true );
-
         self::assertTrue( $refMethod->invoke( $controller ), 'Rest application cache should be enabled with provided settings : '.print_r( $iniVariables, true ) );
         $this->restINI->load(); // Be sure to reset INI settings
     }
@@ -138,6 +135,9 @@ class ezpRestApplicationCacheTest extends ezpRestTestCase
      * @dataProvider cacheDisabledIniSettingsProvider
      * @param array $iniVariables
      */
+    #[\PHPUnit\Framework\Attributes\Group('restApplicationCache')]
+    #[\PHPUnit\Framework\Attributes\Group('restCache')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('cacheDisabledIniSettingsProvider')]
     public function testIsCacheDisabled( array $iniVariables )
     {
         $this->restINI->setVariables( $iniVariables );
@@ -146,11 +146,8 @@ class ezpRestApplicationCacheTest extends ezpRestTestCase
 
         $refObj = new ReflectionObject( $controller );
         $refINIProperty = $refObj->getProperty( 'restINI' );
-        $refINIProperty->setAccessible( true );
         $refINIProperty->setValue( $controller, $this->restINI );
         $refMethod = $refObj->getMethod( 'isCacheEnabled' );
-        $refMethod->setAccessible( true );
-
         self::assertFalse( $refMethod->invoke( $controller ), 'Rest application cache should be disabled with provided settings : '.print_r( $iniVariables, true ) );
         $this->restINI->load(); // Be sure to reset INI settings
     }
@@ -200,6 +197,9 @@ class ezpRestApplicationCacheTest extends ezpRestTestCase
      * @dataProvider cacheTTLProvider
      * @param array $iniVariables
      */
+    #[\PHPUnit\Framework\Attributes\Group('restApplicationCache')]
+    #[\PHPUnit\Framework\Attributes\Group('restCache')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('cacheTTLProvider')]
     public function testGetActionTTL( array $iniVariables )
     {
         $this->restINI->setVariables( $iniVariables );
@@ -209,11 +209,8 @@ class ezpRestApplicationCacheTest extends ezpRestTestCase
 
         $refObj = new ReflectionObject( $controller );
         $refINIProperty = $refObj->getProperty( 'restINI' );
-        $refINIProperty->setAccessible( true );
         $refINIProperty->setValue( $controller, $this->restINI ); // Forced to do so as using Reflection API makes the object not to use the same singletons...
         $refMethod = $refObj->getMethod( 'getActionTTL' );
-        $refMethod->setAccessible( true );
-
         $actionSectionName = $routingInfos->controllerClass.'_'.$routingInfos->action.'_CacheSettings';
         $controllerSectionName = $routingInfos->controllerClass.'_CacheSettings';
         if( $this->restINI->hasVariable( $actionSectionName, 'CacheTTL' ) )
@@ -239,6 +236,8 @@ class ezpRestApplicationCacheTest extends ezpRestTestCase
      * @group restApplicationCache
      * @group restCache
      */
+    #[\PHPUnit\Framework\Attributes\Group('restApplicationCache')]
+    #[\PHPUnit\Framework\Attributes\Group('restCache')]
     public function testGetCacheLocation()
     {
         $uri = $this->restINI->variable( 'System', 'ApiPrefix' ).'/test/rest/foo';
@@ -300,6 +299,9 @@ class ezpRestApplicationCacheTest extends ezpRestTestCase
      * @param array $internalVariables
      * @param array $contentVariables
      */
+    #[\PHPUnit\Framework\Attributes\Group('restApplicationCache')]
+    #[\PHPUnit\Framework\Attributes\Group('restCache')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('cacheIdVariableProvider')]
     public function testGenerateCacheId( array $internalVariables, array $contentVariables )
     {
         /*
@@ -340,7 +342,6 @@ class ezpRestApplicationCacheTest extends ezpRestTestCase
 
         $refObj = new ReflectionObject( $controller );
         $refMethod = $refObj->getMethod( 'generateCacheId' );
-        $refMethod->setAccessible( true );
         self::assertSame( $hashedCacheId, $refMethod->invoke( $controller ),
                           'Cache ID algo must take into account : API Name, API Version, Controller class, Action, Internal variables, Content variables' );
 
@@ -355,6 +356,9 @@ class ezpRestApplicationCacheTest extends ezpRestTestCase
      * @group restClusterCache
      * @group restCache
      */
+    #[\PHPUnit\Framework\Attributes\Group('restApplicationCache')]
+    #[\PHPUnit\Framework\Attributes\Group('restClusterCache')]
+    #[\PHPUnit\Framework\Attributes\Group('restCache')]
     public function testClusterCache()
     {
         $this->markTestSkipped( "Cluster cache seems broken, more info in EZPNEXT-217" );
@@ -410,6 +414,9 @@ class ezpRestApplicationCacheTest extends ezpRestTestCase
      * @group restClusterCache
      * @group restCache
      */
+    #[\PHPUnit\Framework\Attributes\Group('restApplicationCache')]
+    #[\PHPUnit\Framework\Attributes\Group('restClusterCache')]
+    #[\PHPUnit\Framework\Attributes\Group('restCache')]
     public function testManageCache()
     {
         $cacheOptions = array( 'ttl' => 2 );

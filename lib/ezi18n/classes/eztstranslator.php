@@ -2,6 +2,7 @@
 /**
  * File containing the eZTSTranslator class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -122,18 +123,29 @@ class eZTSTranslator extends eZTranslatorHandler
 
         if ( !$this->RootCache )
         {
-            $roots = array( $ini->variable( 'RegionalSettings', 'TranslationRepository' ) );
-            $extensionBase = eZExtension::baseDirectory();
-            $translationExtensions = $ini->variable( 'RegionalSettings', 'TranslationExtensions' );
-            foreach ( $translationExtensions as $translationExtension )
-            {
-                $extensionPath = $extensionBase . '/' . $translationExtension . '/translations';
-                if ( !$checkMTime || file_exists( $extensionPath ) )
+            // The directories to look in, and (with TranslationCheckMTime) the newest time of the files of this
+            // locale and its fallbacks in them: worked out from the settings and the files, a few hundred file
+            // checks. A persistent worker keeps them while its settings are kept (expKernelServiceScope::memo());
+            // a deploy or an INI cache clear starts over.
+            $scanFiles = $checkMTime && $this->UseCache;
+            $build = function () use ( $ini, $checkMTime, $scanFiles, $locale, $charset, $filename )
                 {
-                    $roots[] = $extensionPath;
-                }
-            }
-            $this->RootCache = array( 'roots' => $roots );
+                    $roots = array( $ini->variable( 'RegionalSettings', 'TranslationRepository' ) );
+                    $translationExtensions = $ini->variable( 'RegionalSettings', 'TranslationExtensions' );
+                    foreach ( eZExtension::expandedPathList( $translationExtensions, 'translations' ) as $extensionPath )
+                    {
+                        if ( !$checkMTime || file_exists( $extensionPath ) )
+                        {
+                            $roots[] = $extensionPath;
+                        }
+                    }
+                    return array( 'roots' => $roots, 'files' => $scanFiles ? self::newestFileTime( $roots, $locale, $charset, $filename ) : 0 );
+                };
+            $memo = class_exists( 'expKernelServiceScope' )
+                ? expKernelServiceScope::memo( 'ts-roots|' . $locale . '|' . $filename . '|' . $charset . '|' . ( $checkMTime ? 1 : 0 ) . ( $scanFiles ? 1 : 0 ), $build )
+                : $build();
+            $roots = $memo['roots'];
+            $this->RootCache = array( 'roots' => $roots, 'files' => $memo['files'] );
         }
         else
         {
@@ -152,46 +164,24 @@ class eZTSTranslator extends eZTranslatorHandler
                 $globalTsTimeStamp = $expiry->getTimestamp( self::EXPIRY_KEY, 0 );
                 $localeTsTimeStamp = $expiry->getTimestamp( self::EXPIRY_KEY . '-' . $locale, 0 );
                 $tsTimeStamp = max( $globalTsTimeStamp, $localeTsTimeStamp );
-                if ( $checkMTime && $tsTimeStamp < time() )// no need if ts == time()
-                {
-                    // iterate over each known TS file, and get the highest timestamp
-                    // this value will be used to check for cache validity
-                    foreach ( $roots as $root )
-                    {
-                        $path = eZDir::path( array( $root, $locale, $charset, $filename ) );
-                        if ( file_exists( $path ) )
-                        {
-                            $timestamp = filemtime( $path );
-                            if ( $timestamp > $tsTimeStamp )
-                                $tsTimeStamp = $timestamp;
-                        }
-                        else
-                        {
-                            $path = eZDir::path( array( $root, $locale, $filename ) );
-                            if ( file_exists( $path ) )
-                            {
-                                $timestamp = filemtime( $path );
-                                if ( $timestamp > $tsTimeStamp )
-                                    $tsTimeStamp = $timestamp;
-                            }
-                        }
-                    }
-                }
+                // the highest time of the TS files counts too: it decides whether the cache is valid
+                if ( $checkMTime && $this->RootCache['files'] > $tsTimeStamp )
+                    $tsTimeStamp = $this->RootCache['files'];
                 $this->RootCache['timestamp'] = $tsTimeStamp;
             }
 
             $key = 'cachecontexts';
             if ( $this->HasRestoredCache or
-                 eZTranslationCache::canRestoreCache( $key, $tsTimeStamp ) )
+                 eZTranslationCache::canRestoreCache( $key, $tsTimeStamp, $this->Locale ) )
             {
                 eZDebug::accumulatorStart( 'tstranslator_cache_load', 'tstranslator', 'TS cache load' );
                 if ( !$this->HasRestoredCache )
                 {
-                    if ( !eZTranslationCache::restoreCache( $key ) )
+                    if ( !eZTranslationCache::restoreCache( $key, $this->Locale ) )
                     {
                         $this->BuildCache = true;
                     }
-                    $contexts = eZTranslationCache::contextCache( $key );
+                    $contexts = eZTranslationCache::contextCache( $key, $this->Locale );
                     if ( !is_array( $contexts ) )
                         $contexts = array();
                     $this->HasRestoredCache = $contexts;
@@ -204,16 +194,17 @@ class eZTSTranslator extends eZTranslatorHandler
                     if ( !isset( $this->CachedMessages[$contextName] ) )
                     {
                         eZDebug::accumulatorStart( 'tstranslator_context_load', 'tstranslator', 'TS context load' );
-                        if ( eZTranslationCache::canRestoreCache( $contextName, $tsTimeStamp ) )
+                        if ( eZTranslationCache::canRestoreCache( $contextName, $tsTimeStamp, $this->Locale ) )
                         {
-                            if ( !eZTranslationCache::restoreCache( $contextName ) )
+                            if ( !eZTranslationCache::restoreCache( $contextName, $this->Locale ) )
                             {
                                 $this->BuildCache = true;
                             }
                             $this->CachedMessages[$contextName] =
-                                 eZTranslationCache::contextCache( $contextName );
+                                 eZTranslationCache::contextCache( $contextName, $this->Locale );
 
-                            foreach ( $this->CachedMessages[$contextName] as $key => $msg )
+                            // a context that could not be restored (BuildCache) is null until it is rebuilt
+                            foreach ( (array)$this->CachedMessages[$contextName] as $key => $msg )
                             {
                                 $this->Messages[$key] = $msg;
                             }
@@ -243,28 +234,15 @@ class eZTSTranslator extends eZTranslatorHandler
         $triedPaths = array();
         $loadedPaths = array();
 
-        $ini = eZINI::instance( "i18n.ini" );
-        $fallbacks = $ini->variable( 'TranslationSettings', 'FallbackLanguages' );
+        $mergeFallbacks = self::fallbackMode() === 'merge';
 
         foreach ( $localeParts as $localePart )
         {
             $localeCodeToProcess = isset( $localeCodeToProcess ) ? $localeCodeToProcess . '@' . $localePart: $localePart;
 
-            // array with alternative subdirs to check
-            $alternatives = array(
-                array( $localeCodeToProcess, $charset, $filename ),
-                array( $localeCodeToProcess, $filename ),
-            );
-
-            if ( isset( $fallbacks[$localeCodeToProcess] ) && $fallbacks[$localeCodeToProcess] )
-            {
-                if ( $fallbacks[$localeCodeToProcess] === 'eng-GB' ) // Consider eng-GB fallback as "untranslated" since eng-GB does not provide any ts file
-                {
-                    $fallbacks[$localeCodeToProcess] = 'untranslated';
-                }
-                $alternatives[] = array( $fallbacks[$localeCodeToProcess], $charset, $filename );
-                $alternatives[] = array( $fallbacks[$localeCodeToProcess], $filename );
-            }
+            // The locale, then the translations it falls back to (expI18nFallbackResolver: FallbackLanguages[], the
+            // rules of FallbackRules[], the automatic same-language fallback), each in the charset's directory first.
+            $candidates = array_merge( array( $localeCodeToProcess ), self::fallbackChain( $localeCodeToProcess ) );
 
             foreach ( $roots as $root )
             {
@@ -273,63 +251,74 @@ class eZTSTranslator extends eZTranslatorHandler
                     continue;
                 }
 
-                unset( $path );
-
-                foreach ( $alternatives as $alternative )
+                // first: the first file of the chain this root has; merge: every one of them, the most general
+                // first, so the messages a translation lacks come from the next one (an empty translation never
+                // replaces one loaded before, handleMessageNode())
+                $paths = array();
+                foreach ( $candidates as $candidate )
                 {
-                    $pathParts = $alternative;
-                    array_unshift( $pathParts, $root );
-                    $pathToTry = eZDir::path( $pathParts );
-                    $triedPaths[] = $pathToTry;
-
-                    if ( file_exists( $pathToTry ) )
+                    foreach ( array( array( $root, $candidate, $charset, $filename ), array( $root, $candidate, $filename ) ) as $pathParts )
                     {
-                        $path = $pathToTry;
-                        break;
-                    }
-                }
-
-                if ( !isset( $path ) )
-                {
-                    continue;
-                }
-
-                eZDebug::accumulatorStart( 'tstranslator_load', 'tstranslator', 'TS load' );
-
-                $doc = new DOMDocument( '1.0', 'utf-8' );
-                $success = $doc->load( $path );
-
-                if ( !$success )
-                {
-                    eZDebug::writeWarning( "Unable to load XML from file $path", __METHOD__ );
-                    continue;
-                }
-
-                if ( !$this->validateDOMTree( $doc ) )
-                {
-                    eZDebug::writeWarning( "XML text for file $path did not validate", __METHOD__ );
-                    continue;
-                }
-
-                $loadedPaths[] = $path;
-
-                $status = true;
-
-                $treeRoot = $doc->documentElement;
-                $children = $treeRoot->childNodes;
-                for ($i = 0; $i < $children->length; $i++ )
-                {
-                    $child = $children->item( $i );
-
-                    if ( $child->nodeType == XML_ELEMENT_NODE )
-                    {
-                        if ( $child->tagName == "context" )
+                        $pathToTry = eZDir::path( $pathParts );
+                        $triedPaths[] = $pathToTry;
+                        if ( file_exists( $pathToTry ) )
                         {
-                            $this->handleContextNode( $child );
+                            $paths[$candidate] = $pathToTry;
+                            break;
                         }
                     }
+                    if ( $paths && !$mergeFallbacks )
+                        break;
                 }
-                eZDebug::accumulatorStop( 'tstranslator_load' );
+                if ( $mergeFallbacks && count( $paths ) > 1 )
+                    unset( $paths[expI18nFallbackResolver::SOURCE] );
+
+                foreach ( array_reverse( $paths ) as $path )
+                {
+                    eZDebug::accumulatorStart( 'tstranslator_load', 'tstranslator', 'TS load' );
+
+                    $doc = new DOMDocument( '1.0', 'utf-8' );
+                    $useInternal = libxml_use_internal_errors( true );
+                    libxml_clear_errors();
+                    $success = $doc->load( $path );
+                    $loadErrors = array();
+                    foreach ( array_slice( libxml_get_errors(), 0, 5 ) as $error )
+                        $loadErrors[] = 'line ' . $error->line . ': ' . trim( $error->message );
+                    libxml_clear_errors();
+                    libxml_use_internal_errors( $useInternal );
+
+                    if ( !$success )
+                    {
+                        eZDebug::writeWarning( "Unable to load XML from file $path: " . implode( '; ', $loadErrors ), __METHOD__ );
+                        continue;
+                    }
+
+                    if ( !$this->validateDOMTree( $doc ) )
+                    {
+                        eZDebug::writeWarning( "XML text for file $path did not validate: " . implode( '; ', self::validationErrors() ), __METHOD__ );
+                        continue;
+                    }
+
+                    $loadedPaths[] = $path;
+
+                    $status = true;
+
+                    $treeRoot = $doc->documentElement;
+                    $children = $treeRoot->childNodes;
+                    for ($i = 0; $i < $children->length; $i++ )
+                    {
+                        $child = $children->item( $i );
+
+                        if ( $child->nodeType == XML_ELEMENT_NODE )
+                        {
+                            if ( $child->tagName == "context" )
+                            {
+                                $this->handleContextNode( $child );
+                            }
+                        }
+                    }
+                    eZDebug::accumulatorStop( 'tstranslator_load' );
+                }
             }
         }
 
@@ -340,20 +329,23 @@ class eZTSTranslator extends eZTranslatorHandler
         if ( $this->UseCache == true && $this->BuildCache == true )
         {
             eZDebug::accumulatorStart( 'tstranslator_store_cache', 'tstranslator', 'TS store cache' );
-            if ( eZTranslationCache::contextCache( 'cachecontexts' ) == null )
+            // strictly null: a locale without a catalogue caches an empty list of contexts, and array() == null would
+            // set it again for every untranslated message (a warning each time in the debug output)
+            if ( eZTranslationCache::contextCache( 'cachecontexts', $this->Locale ) === null )
             {
                 $contexts = array_keys( $this->CachedMessages );
                 eZTranslationCache::setContextCache( 'cachecontexts',
-                                                     $contexts );
-                eZTranslationCache::storeCache( 'cachecontexts' );
+                                                     $contexts, $this->Locale );
+                eZTranslationCache::storeCache( 'cachecontexts', $this->Locale );
                 $this->HasRestoredCache = $contexts;
             }
 
             foreach ( $this->CachedMessages as $contextName => $context )
             {
-                if ( eZTranslationCache::contextCache( $contextName ) == null )
-                    eZTranslationCache::setContextCache( $contextName, $context );
-                eZTranslationCache::storeCache( $contextName );
+                // strictly null, as for the context list: an empty context is cached already
+                if ( eZTranslationCache::contextCache( $contextName, $this->Locale ) === null )
+                    eZTranslationCache::setContextCache( $contextName, $context, $this->Locale );
+                eZTranslationCache::storeCache( $contextName, $this->Locale );
             }
 
             $this->BuildCache = false;
@@ -361,6 +353,66 @@ class eZTSTranslator extends eZTranslatorHandler
         }
 
         return $status;
+    }
+
+    /**
+     * The translations a locale falls back to, in order (expI18nFallbackResolver::chain()), ending with
+     * 'untranslated' where configured so. Without the resolver (a persistent worker started before the class was
+     * added), the one step of FallbackLanguages[] as before.
+     *
+     * @param string $locale
+     * @return string[]
+     */
+    /**
+     * The newest modification time of the TS files of $locale and of its fallbacks (a changed ger-DE file renews the
+     * cache of ger-AT) in the translation directories $roots, in the charset's directory first; 0 when there is none.
+     *
+     * @param string[] $roots
+     * @param string $locale
+     * @param string $charset
+     * @param string $filename
+     * @return int
+     */
+    static function newestFileTime( array $roots, $locale, $charset, $filename )
+    {
+        $newest = 0;
+        foreach ( $roots as $root )
+        {
+            foreach ( array_merge( array( $locale ), self::fallbackChain( $locale ) ) as $timeLocale )
+            {
+                $path = eZDir::path( array( $root, $timeLocale, $charset, $filename ) );
+                if ( !file_exists( $path ) )
+                    $path = eZDir::path( array( $root, $timeLocale, $filename ) );
+                if ( file_exists( $path ) )
+                {
+                    $timestamp = filemtime( $path );
+                    if ( $timestamp > $newest )
+                        $newest = $timestamp;
+                }
+            }
+        }
+        return $newest;
+    }
+
+    static function fallbackChain( $locale )
+    {
+        if ( class_exists( 'expI18nFallbackResolver' ) )
+            return expI18nFallbackResolver::instance()->chain( $locale );
+        $fallbacks = (array)eZINI::instance( 'i18n.ini' )->variable( 'TranslationSettings', 'FallbackLanguages' );
+        if ( empty( $fallbacks[$locale] ) )
+            return array();
+        // eng-GB has no file: it means the source texts
+        return array( $fallbacks[$locale] === 'eng-GB' ? 'untranslated' : $fallbacks[$locale] );
+    }
+
+    /**
+     * i18n.ini [TranslationSettings] FallbackMode: first (default) or merge.
+     *
+     * @return string
+     */
+    static function fallbackMode()
+    {
+        return class_exists( 'expI18nFallbackResolver' ) ? expI18nFallbackResolver::instance()->mode() : 'first';
     }
 
     /**
@@ -373,10 +425,35 @@ class eZTSTranslator extends eZTranslatorHandler
         if ( !is_object( $tree ) )
             return false;
 
+        // The schema's complaints are collected, not raised as one PHP warning each (a broken file raised
+        // hundreds per request); the caller's warning names the file and validationErrors() the lines.
+        $useInternal = libxml_use_internal_errors( true );
+        libxml_clear_errors();
         $isValid = $tree->RelaxNGValidate( 'schemas/translation/ts.rng' );
+        self::$LastValidationErrors = array();
+        if ( !$isValid )
+        {
+            foreach ( array_slice( libxml_get_errors(), 0, 5 ) as $error )
+                self::$LastValidationErrors[] = 'line ' . $error->line . ': ' . trim( $error->message );
+        }
+        libxml_clear_errors();
+        libxml_use_internal_errors( $useInternal );
 
         return $isValid;
     }
+
+    /**
+     * The first errors (at most five, "line N: message") of the last validateDOMTree() that failed.
+     *
+     * @return string[]
+     */
+    static function validationErrors()
+    {
+        return self::$LastValidationErrors;
+    }
+
+    /** @var string[] see validationErrors() */
+    private static $LastValidationErrors = array();
 
     /**
      * Handles a DOM Context node and the messages it contains
@@ -470,7 +547,7 @@ class eZTSTranslator extends eZTranslatorHandler
                             }
                             else if ( $textEl instanceof DOMElement && $textEl->tagName == 'byte' )
                             {
-                                $source .= chr( intval( '0' . $textEl->getAttribute( 'value' ) ) );
+                                $source .= self::byteValue( $textEl->getAttribute( 'value' ) );
                             }
                         }
                     }
@@ -488,15 +565,16 @@ class eZTSTranslator extends eZTranslatorHandler
                             }
                             else if ( $textEl instanceof DOMElement && $textEl->tagName == 'byte' )
                             {
-                                $translation .= chr( intval( '0' . $textEl->getAttribute( 'value' ) ) );
+                                $translation .= self::byteValue( $textEl->getAttribute( 'value' ) );
                             }
                         }
                     }
                 }
                 else if ( $childName == "comment" )
                 {
+                    // <comment/> is allowed by the schema and has no text node
                     $comment_el = $message_child->firstChild;
-                    $comment = $comment_el->nodeValue;
+                    $comment = $comment_el ? $comment_el->nodeValue : null;
                 }
                 else if ( $childName == "translatorcomment" )
                 {
@@ -517,7 +595,12 @@ class eZTSTranslator extends eZTranslatorHandler
         }
         if ( $translation === null ) // No translation provided, then take the source as a reference
         {
-//             eZDebug::writeError( "No translation, skipping message", __METHOD__ );
+            // An empty translation (Qt's placeholder for a message nobody translated yet) only stands in for the
+            // source. When a catalogue loaded before this one (the kernel's, or an earlier extension's) already has
+            // the message, that translation is kept: extensions ship copies of kernel contexts with empty
+            // placeholders, and these replaced the kernel's German with the English source.
+            if ( isset( $this->Messages[eZTranslatorManager::instance()->createKey( $contextName, $source, $comment )] ) )
+                return true;
             $translation = $source;
         }
         /* we need to convert ourselves if we're using libxml stuff here */
@@ -531,6 +614,21 @@ class eZTSTranslator extends eZTranslatorHandler
 
         $this->insert( $contextName, $source, $translation, $comment );
         return true;
+    }
+
+    /**
+     * The character of a <byte value="..."/> element: Qt writes the value in hexadecimal with an x in front
+     * ("x9"), a plain number is decimal.
+     *
+     * @param string $value
+     * @return string
+     */
+    static function byteValue( $value )
+    {
+        $value = trim( (string)$value );
+        if ( $value !== '' && ( $value[0] === 'x' || $value[0] === 'X' ) )
+            return chr( hexdec( substr( $value, 1 ) ) & 0xff );
+        return chr( (int)$value & 0xff );
     }
 
     /**
@@ -654,8 +752,7 @@ class eZTSTranslator extends eZTranslatorHandler
             $context = "default";
         $man = eZTranslatorManager::instance();
         $key = $man->createKey( $context, $source, $message );
-        if ( isset( $this->Messages[$key] ) )
-            unset( $this->Messages[$key] );
+        return $this->removeKey( $key );
     }
 
     /**
@@ -667,8 +764,10 @@ class eZTSTranslator extends eZTranslatorHandler
      */
     function removeKey( $key )
     {
-        if ( isset( $this->Messages[$key] ) )
-            unset( $this->Messages[$key] );
+        if ( !isset( $this->Messages[$key] ) )
+            return false;
+        unset( $this->Messages[$key] );
+        return true;
     }
 
     /**

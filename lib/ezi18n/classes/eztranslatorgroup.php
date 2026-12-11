@@ -2,6 +2,7 @@
 /**
  * File containing the eZTranslatorGroup class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -32,7 +33,7 @@ class eZTranslatorGroup extends eZTranslatorHandler
     function findKey( $key )
     {
         $num = $this->keyPick( $key );
-        if ( $num >=0 and $num <= count( $this->Handlers ) )
+        if ( $num >=0 and $num < count( $this->Handlers ) )
         {
             $handler = $this->Handlers[$num];
             return $handler->findKey( $key );
@@ -52,7 +53,7 @@ class eZTranslatorGroup extends eZTranslatorHandler
     function findMessage( $context, $source, $comment = null )
     {
         $num = $this->pick( $context, $source, $comment );
-        if ( $num >=0 and $num <= count( $this->Handlers ) )
+        if ( $num >=0 and $num < count( $this->Handlers ) )
         {
             $handler = $this->Handlers[$num];
             return $handler->findMessage( $context, $source, $comment );
@@ -70,7 +71,7 @@ class eZTranslatorGroup extends eZTranslatorHandler
     function translate( $context, $source, $comment = null )
     {
         $num = $this->pick( $context, $source, $comment );
-        if ( $num >=0 and $num <= count( $this->Handlers ) )
+        if ( $num >=0 and $num < count( $this->Handlers ) )
         {
             $handler = $this->Handlers[$num];
             return $handler->translate( $context, $source, $comment );
@@ -88,7 +89,7 @@ class eZTranslatorGroup extends eZTranslatorHandler
     function keyTranslate( $key )
     {
         $num = $this->keyPick( $key );
-        if ( $num >=0 and $num <= count( $this->Handlers ) )
+        if ( $num >=0 and $num < count( $this->Handlers ) )
         {
             $handler = $this->Handlers[$num];
             return $handler->keyTranslate( $key );

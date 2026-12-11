@@ -2,6 +2,7 @@
 /**
  * File containing the eZISBNType class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -32,15 +33,28 @@ class eZISBNType extends eZDataType
      Validates the input and returns true if the input was
      valid for this datatype.
     */
+    /*!
+     \private
+     \return the posted value \a $name as a string, '' for an array or any
+             other non-text value (string functions throw a TypeError on PHP 8
+             for an array, and concatenating one gives "Array"), or \a $missing
+             when it was not posted.
+    */
+    function postedISBNValue( $http, $name, $missing = null )
+    {
+        if ( !$http->hasPostVariable( $name ) )
+            return $missing;
+        $value = $http->postVariable( $name );
+        return is_scalar( $value ) ? (string)$value : '';
+    }
+
     function validateObjectAttributeHTTPInput( $http, $base, $contentObjectAttribute )
     {
         $classAttribute = $contentObjectAttribute->contentClassAttribute();
         $classContent = $classAttribute->content();
         if ( isset( $classContent['ISBN13'] ) and $classContent['ISBN13'] )
         {
-            $number13 = $http->hasPostVariable( $base . "_isbn_13_" . $contentObjectAttribute->attribute( "id" ) )
-                        ? $http->postVariable( $base . "_isbn_13_" . $contentObjectAttribute->attribute( "id" ) )
-                        : false;
+            $number13 = $this->postedISBNValue( $http, $base . "_isbn_13_" . $contentObjectAttribute->attribute( "id" ), false );
 
             if ( $contentObjectAttribute->validateIsRequired() and ( !$number13 or $number13 == '' ) )
             {
@@ -88,10 +102,10 @@ class eZISBNType extends eZDataType
             return eZInputValidator::STATE_INVALID;
         }
 
-        $field1 = $http->postVariable( $base . "_isbn_field1_" . $contentObjectAttribute->attribute( "id" ) );
-        $field2 = $http->postVariable( $base . "_isbn_field2_" . $contentObjectAttribute->attribute( "id" ) );
-        $field3 = $http->postVariable( $base . "_isbn_field3_" . $contentObjectAttribute->attribute( "id" ) );
-        $field4 = $http->postVariable( $base . "_isbn_field4_" . $contentObjectAttribute->attribute( "id" ) );
+        $field1 = $this->postedISBNValue( $http, $base . "_isbn_field1_" . $contentObjectAttribute->attribute( "id" ), '' );
+        $field2 = $this->postedISBNValue( $http, $base . "_isbn_field2_" . $contentObjectAttribute->attribute( "id" ), '' );
+        $field3 = $this->postedISBNValue( $http, $base . "_isbn_field3_" . $contentObjectAttribute->attribute( "id" ), '' );
+        $field4 = $this->postedISBNValue( $http, $base . "_isbn_field4_" . $contentObjectAttribute->attribute( "id" ), '' );
         $isbn = $field1 . '-' . $field2 . '-' . $field3 . '-' . $field4;
 
         $isbn = strtoupper( $isbn );
@@ -100,7 +114,9 @@ class eZISBNType extends eZDataType
             return eZInputValidator::STATE_ACCEPTED;
         }
 
-        if ( preg_match( "#^[0-9]{1,2}\-[0-9]+\-[0-9]+\-[0-9X]{1}$#", $isbn ) )
+        // The registration group of an ISBN-10 has one to five digits (953 is
+        // Croatia, 99936 Bhutan); only one or two were accepted
+        if ( preg_match( "#^[0-9]{1,5}\-[0-9]+\-[0-9]+\-[0-9X]{1}$#", $isbn ) )
         {
             $digits = str_replace( "-", "", $isbn );
             if ( strlen( $digits ) == 10 )
@@ -143,25 +159,19 @@ class eZISBNType extends eZDataType
     */
     function validateISBNChecksum ( $isbnNr )
     {
-        $result = 0;
+        // Ten characters: nine digits and a check digit that may be X (10).
+        // The old loop checked each character only after it had multiplied it,
+        // so a letter among the first five (typed into the ISBN-13 field, which
+        // passes any ten characters here) was a TypeError instead of an error
+        // message
+        if ( !is_string( $isbnNr ) or !preg_match( '/^[0-9]{9}[0-9X]$/', strtoupper( $isbnNr ) ) )
+            return false;
         $isbnNr = strtoupper( $isbnNr );
-        for ( $i = 10; $i > 0; $i-- )
+        $result = 0;
+        for ( $i = 0; $i < 10; $i++ )
         {
-            if ( is_numeric( $isbnNr[$i-1] ) or ( $i == 10  and $isbnNr[$i-1] == 'X' ) )
-            {
-                if ( ( $i == 1 ) and ( $isbnNr[9] == 'X' ) )
-                {
-                    $result += 10 * $i;
-                }
-                else
-                {
-                    $result += $isbnNr[10-$i] * $i;
-                }
-            }
-            else
-            {
-                return false;
-            }
+            $digit = $isbnNr[$i] === 'X' ? 10 : (int)$isbnNr[$i];
+            $result += $digit * ( 10 - $i );
         }
         return ( $result % 11 == 0 );
     }
@@ -216,9 +226,7 @@ class eZISBNType extends eZDataType
         $classContent = $classAttribute->content();
         if ( isset( $classContent['ISBN13'] ) and $classContent['ISBN13'] )
         {
-            $number13 = $http->hasPostVariable( $base . "_isbn_13_" . $contentObjectAttribute->attribute( "id" ) )
-                        ? $http->postVariable( $base . "_isbn_13_" . $contentObjectAttribute->attribute( "id" ) )
-                        : false;
+            $number13 = $this->postedISBNValue( $http, $base . "_isbn_13_" . $contentObjectAttribute->attribute( "id" ), false );
             if ( $number13 === false )
                 return true;
 
@@ -252,10 +260,10 @@ class eZISBNType extends eZDataType
             return true;
         }
 
-        $field1 = $http->postVariable( $base . "_isbn_field1_" . $contentObjectAttribute->attribute( "id" ) );
-        $field2 = $http->postVariable( $base . "_isbn_field2_" . $contentObjectAttribute->attribute( "id" ) );
-        $field3 = $http->postVariable( $base . "_isbn_field3_" . $contentObjectAttribute->attribute( "id" ) );
-        $field4 = $http->postVariable( $base . "_isbn_field4_" . $contentObjectAttribute->attribute( "id" ) );
+        $field1 = $this->postedISBNValue( $http, $base . "_isbn_field1_" . $contentObjectAttribute->attribute( "id" ), '' );
+        $field2 = $this->postedISBNValue( $http, $base . "_isbn_field2_" . $contentObjectAttribute->attribute( "id" ), '' );
+        $field3 = $this->postedISBNValue( $http, $base . "_isbn_field3_" . $contentObjectAttribute->attribute( "id" ), '' );
+        $field4 = $this->postedISBNValue( $http, $base . "_isbn_field4_" . $contentObjectAttribute->attribute( "id" ), '' );
         // If $fields are empty if should not store empty content to db.
         if ( !$field1 and !$field2 and !$field3 and !$field4 )
             return true;
@@ -319,7 +327,9 @@ class eZISBNType extends eZDataType
     */
     function objectAttributeContent( $contentObjectAttribute )
     {
-        $data = $contentObjectAttribute->attribute( self::CONTENT_VALUE );
+        // data_text is NULL for an attribute that was never stored; preg_split()
+        // and str_replace() are deprecated for null on PHP 8
+        $data = (string)$contentObjectAttribute->attribute( self::CONTENT_VALUE );
         $classAttribute = $contentObjectAttribute->contentClassAttribute();
         $classContent = $classAttribute->content();
         if ( isset( $classContent['ISBN13'] ) and $classContent['ISBN13'] )
@@ -411,7 +421,7 @@ class eZISBNType extends eZDataType
     */
     function hasObjectAttributeContent( $contentObjectAttribute )
     {
-        return trim( $contentObjectAttribute->attribute( self::CONTENT_VALUE ) ) != '';
+        return trim( (string)$contentObjectAttribute->attribute( self::CONTENT_VALUE ) ) != '';
     }
 
     /*!

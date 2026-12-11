@@ -53,7 +53,7 @@ jQuery(function( $ )
         open : function( id, save )
         {
             var li = $( '#' + id );
-            if ( li.size() && !li.hasClass('selected') )
+            if ( li.length && !li.hasClass('selected') )
             {
                 if ( NodeTab.timeout !== null )
                 {
@@ -66,6 +66,12 @@ jQuery(function( $ )
                 li.addClass('selected');
                 $( '#' + id + '-content' ).addClass('selected').removeClass('hide');
 
+                var wc = li[0].parentNode.parentNode;
+                if ( wc && wc.id === 'window-controls' )
+                {
+                    $( wc ).toggleClass( 'layouts-active', id === 'node-tab-layouts' );
+                }
+
                 if ( save ) NodeTab.timeout = setTimeout( function(){ NodeTab.saveOpenTab( id ) }, 400 );
             }
         },
@@ -75,8 +81,9 @@ jQuery(function( $ )
         {
             var url = $.ez.url.replace( 'ezjscore/', 'user/preferences/set_and_exit/admin_navigation_content/' ) + intBool;
             var _token = '', _tokenNode = document.getElementById('ezxform_token_js');
-            if ( _tokenNode ) _token = 'ezxform_token=' + _tokenNode.getAttribute('title');
-            $.post( url, _token, function(){} );
+            if ( _tokenNode ) _token = 'ezxform_token=' + encodeURIComponent( _tokenNode.getAttribute('title') );
+            // the server draws the two states with different markup: show the saved state, as the link (a GET) did
+            $.post( url, _token ).always( function(){ window.location.reload(); } );
         },
 
         // save open tab (using cookie)
@@ -84,7 +91,7 @@ jQuery(function( $ )
         {
             if ( id.indexOf( 'node-tab-' ) === 0 )
             {
-                expireDate  = new Date();
+                var expireDate = new Date();
                 expireDate.setTime( expireDate.getTime() + 365 * 86400000 );
                 NodeTab.setCookie( 'adminNavigationTab', id.split('tab-')[1], expireDate );
             }
@@ -108,12 +115,14 @@ jQuery(function( $ )
         }
     };
 
-    $('div.tab-block ul.tabs li a').click( NodeTab.click );
+    $('div.tab-block ul.tabs li a').on( 'click', NodeTab.click );
 
-    $('#maincontent-hide').click( NodeTab.toggleClick );
+    // Both states of the switch: the show link (#maincontent-show) followed its href before, a GET that changed
+    // the preference and reloaded the page; the script changes the id between the two.
+    $('a.show-hide-tabs').on( 'click', NodeTab.toggleClick );
 
     var openTab = NodeTab.getCookie( 'adminNavigationTab' );
-    if ( openTab && $('div.tab-block ul.tabs.tabs-by-cookie #node-tab-' + openTab).size() )
+    if ( openTab && $('div.tab-block ul.tabs.tabs-by-cookie #node-tab-' + openTab).length )
     {
         NodeTab.open( 'node-tab-' + openTab );
     }

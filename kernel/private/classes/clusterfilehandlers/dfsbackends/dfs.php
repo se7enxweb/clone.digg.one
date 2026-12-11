@@ -2,6 +2,7 @@
 /**
  * File containing the eZDFSFileHandlerDFSBackend class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -332,7 +333,7 @@ class eZDFSFileHandlerDFSBackend implements eZDFSFileHandlerDFSBackendInterface
 
     protected function fixPermissions( $filePath )
     {
-        chmod( $filePath, $this->filePermissionMask );
+        chmod( $filePath, eZFile::fileMode( $this->filePermissionMask ) );
     }
 
     /**
@@ -375,7 +376,10 @@ class eZDFSFileHandlerDFSBackend implements eZDFSFileHandlerDFSBackendInterface
      */
     public function getDfsFileSize( $filePath )
     {
-        return filesize( $this->makeDFSPath( $filePath ) );
+        // the shared disk is NFS: a size cached by an earlier stat in this process may be out of date
+        $path = $this->makeDFSPath( $filePath );
+        clearstatcache( true, $path );
+        return @filesize( $path );
     }
 
     /**

@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -20,7 +21,8 @@ if ( file_exists( 'config.cluster.php' ) )
 
 if ( !defined( 'CLUSTER_STORAGE_BACKEND' ) || CLUSTER_STORAGE_BACKEND === null )
 {
-    if ( CLUSTER_ENABLE_DEBUG )
+    // CLUSTER_ENABLE_DEBUG gets its default further down: an undefined constant is an Error in PHP 8
+    if ( defined( 'CLUSTER_ENABLE_DEBUG' ) && CLUSTER_ENABLE_DEBUG )
     {
         $message = "Clustering is disabled";
     }
@@ -37,13 +39,16 @@ if ( !defined( 'CLUSTER_STORAGE_BACKEND' ) || CLUSTER_STORAGE_BACKEND === null )
 <h1>$message</h1>
 </body></html>
 EOF;
-    trigger_error( $message, E_USER_ERROR );
+    // stops the script as a fatal error does; there is no autoloader here
+    if ( !class_exists( 'eZFatalUserError', false ) )
+        require __DIR__ . '/lib/ezutils/classes/ezfatalusererror.php';
+    eZFatalUserError::raise( $message );
 }
 
 // default values
 if ( !defined( 'CLUSTER_ENABLE_HTTP_RANGE' ) )     define( 'CLUSTER_ENABLE_HTTP_RANGE', true );
 if ( !defined( 'CLUSTER_ENABLE_HTTP_CACHE' ) )     define( 'CLUSTER_ENABLE_HTTP_CACHE', true );
-if ( !defined( 'CLUSTER_HEADER_X_POWERED_BY' ) )   define( 'CLUSTER_HEADER_X_POWERED_BY', 'eZ Publish' );
+if ( !defined( 'CLUSTER_HEADER_X_POWERED_BY' ) )   define( 'CLUSTER_HEADER_X_POWERED_BY', 'Exponential' );
 if ( !defined( 'CLUSTER_ENABLE_DEBUG' ) )          define( 'CLUSTER_ENABLE_DEBUG', false );
 if ( !defined( 'CLUSTER_PERSISTENT_CONNECTION' ) ) define( 'CLUSTER_PERSISTENT_CONNECTION', false );
 if ( !defined( 'CLUSTER_STORAGE_USER' ) )          define( 'CLUSTER_STORAGE_USER', '' );
@@ -80,7 +85,10 @@ if ( !file_exists( $clusterGatewayFile ) )
 <h1>$message</h1>
 </body></html>
 EOF;
-    trigger_error( $message, E_USER_ERROR );
+    // stops the script as a fatal error does; there is no autoloader here
+    if ( !class_exists( 'eZFatalUserError', false ) )
+        require __DIR__ . '/lib/ezutils/classes/ezfatalusererror.php';
+    eZFatalUserError::raise( $message );
 }
 
 // We use require_once as the gateway file may have been included before for initialization purpose

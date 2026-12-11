@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentClassPackageHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -162,6 +163,56 @@ class eZContentObjectPackageHandler extends eZPackageHandler
         }
     }
 
+    /**
+     * The languages of every content object of an install item, read from the package without installing anything:
+     * per object its initial language first, then the languages of its translations. Unlike
+     * explainInstallItem(), which lists up to MAX_LISTED_OBJECTS objects, every object is read. The setup uses it
+     * to find content in none of the chosen languages (eZStepCreateSites::contentFallbackLanguages()).
+     *
+     * @param eZPackage $package
+     * @param array $installItem an install item of type ezcontentobject (eZPackage::installItemsList())
+     * @return array[] one list of locales per object
+     */
+    function objectLanguageLists( $package, $installItem )
+    {
+        $this->Package = $package;
+        if ( empty( $installItem['filename'] ) )
+            return array();
+        $filepath = $package->path() . '/' . ( !empty( $installItem['sub-directory'] ) ? $installItem['sub-directory'] . '/' : '' ) .
+                    $installItem['filename'] . '.xml';
+        $dom = $package->fetchDOMFromFile( $filepath );
+        if ( !$dom )
+            return array();
+        $content = $dom->documentElement;
+        $listNode = $content->getElementsByTagName( 'object-list' )->item( 0 );
+        if ( $listNode )
+            $objectNodes = $listNode->getElementsByTagName( 'object' );
+        else
+        {
+            $listNode = $content->getElementsByTagName( 'object-files-list' )->item( 0 );
+            $objectNodes = $listNode ? $listNode->getElementsByTagName( 'object-file' ) : array();
+        }
+        $lists = array();
+        foreach ( $objectNodes as $objectNode )
+        {
+            $realObjectNode = $this->getRealObjectNode( $objectNode );
+            if ( !$realObjectNode )
+                continue;
+            $languages = array();
+            $initial = (string)$realObjectNode->getAttribute( 'initial_language' );
+            if ( $initial !== '' )
+                $languages[] = $initial;
+            foreach ( $realObjectNode->getElementsByTagName( 'object-translation' ) as $translation )
+            {
+                $language = (string)$translation->getAttribute( 'language' );
+                if ( $language !== '' && !in_array( $language, $languages, true ) )
+                    $languages[] = $language;
+            }
+            $lists[] = $languages;
+        }
+        return $lists;
+    }
+
     /*!
      Add Node list to ezcontentobject package handler.
 
@@ -176,10 +227,19 @@ class eZContentObjectPackageHandler extends eZPackageHandler
         if ( $isSubtree )
         {
             $nodeArray = eZContentObjectTreeNode::subTreeByNodeID( array( 'AsObject' => false ), $nodeID );
+            if ( !is_array( $nodeArray ) )
+                $nodeArray = array();
+            $totalCount = count( $nodeArray ) + 1;
+            $i = 1;
             foreach( $nodeArray as $node )
             {
                 $this->NodeIDArray[] = $node['node_id'];
+                ++$i;
+                if ( class_exists( 'expScriptStatus' ) && $i % 100 == 0 )
+                    expScriptStatus::instance()->update( 'Collecting subtree nodes', $i, $totalCount );
             }
+            if ( class_exists( 'expScriptStatus' ) && $i % 100 != 0 )
+                expScriptStatus::instance()->update( 'Collecting subtree nodes', $i, $totalCount );
         }
     }
 
@@ -194,14 +254,28 @@ class eZContentObjectPackageHandler extends eZPackageHandler
         $this->Package = $package;
         $remoteIDArray = array();
         $this->NodeIDArray = array_unique( $this->NodeIDArray );
+        $nodeCount = count( $this->NodeIDArray );
+        if ( class_exists( 'expScriptStatus' ) && $nodeCount > 0 )
+            expScriptStatus::instance()->update( 'Fetching node objects', 0, $nodeCount );
+        $i = 0;
         foreach( $this->NodeIDArray as $nodeID )
         {
-            $this->NodeObjectArray[(string)$nodeID] = eZContentObjectTreeNode::fetch( $nodeID );
+            $node = eZContentObjectTreeNode::fetch( $nodeID );
+            if ( !is_object( $node ) )
+                continue;
+            $this->NodeObjectArray[(string)$nodeID] = $node;
+            ++$i;
+            if ( class_exists( 'expScriptStatus' ) && $i % 100 == 0 )
+                expScriptStatus::instance()->update( 'Fetching node objects', $i, $nodeCount );
         }
+        if ( class_exists( 'expScriptStatus' ) && $i % 100 != 0 && $nodeCount > 0 )
+            expScriptStatus::instance()->update( 'Fetching node objects', $i, $nodeCount );
 
         foreach( $this->RootNodeIDArray as $nodeID )
         {
-            $this->RootNodeObjectArray[(string)$nodeID] = eZContentObjectTreeNode::fetch( $nodeID );
+            $rootNode = eZContentObjectTreeNode::fetch( $nodeID );
+            if ( is_object( $rootNode ) )
+                $this->RootNodeObjectArray[(string)$nodeID] = $rootNode;
         }
 
         $this->generateObjectArray( $options['node_assignment'] );
@@ -275,6 +349,8 @@ class eZContentObjectPackageHandler extends eZPackageHandler
 
         foreach( $this->RootNodeObjectArray as $rootNode )
         {
+            if ( !is_object( $rootNode ) )
+                continue;
             unset( $topNode );
             $topNode = $dom->createElement( 'top-node' );
             $topNode->appendChild( $dom->createTextNode( $rootNode->attribute( 'name' ) ) );
@@ -341,9 +417,21 @@ class eZContentObjectPackageHandler extends eZPackageHandler
 
         $dom->appendChild( $objectListNode );
 
+        $objectCount = count( $this->ObjectArray );
+        $i = 0;
+        if ( class_exists( 'expScriptStatus' ) && $objectCount > 0 )
+            expScriptStatus::instance()->update( 'Serializing content objects', 0, $objectCount );
         foreach( array_keys( $this->ObjectArray ) as $objectID )
         {
+            if ( !is_object( $this->ObjectArray[$objectID] ) )
+                continue;
             $objectNode = $this->ObjectArray[$objectID]->serialize( $this->Package, $version, $options, $this->NodeObjectArray, $this->RootNodeIDArray );
+            ++$i;
+            if ( class_exists( 'expScriptStatus' ) && $i % 100 == 0 )
+                expScriptStatus::instance()->update( 'Serializing content objects', $i, $objectCount );
+
+            if ( !is_object( $objectNode ) )
+                continue;
 
             if ( $storeToMultiple )
             {
@@ -369,6 +457,8 @@ class eZContentObjectPackageHandler extends eZPackageHandler
             }
             unset( $objectNode );
         }
+        if ( class_exists( 'expScriptStatus' ) && $objectCount > 0 && $i % 100 != 0 )
+            expScriptStatus::instance()->update( 'Serializing content objects', $i, $objectCount );
 
         return $objectListNode;
     }
@@ -383,16 +473,22 @@ class eZContentObjectPackageHandler extends eZPackageHandler
     {
         foreach( $this->NodeObjectArray as $contentNode )
         {
+            if ( !is_object( $contentNode ) )
+                continue;
             if ( $nodeAssignment == 'main' )
             {
                 if ( $contentNode->attribute( 'main_node_id' ) == $contentNode->attribute( 'node_id' ) )
                 {
-                    $this->ObjectArray[(string)$contentNode->attribute( 'contentobject_id' )] = $contentNode->object();
+                    $object = $contentNode->object();
+                    if ( is_object( $object ) )
+                        $this->ObjectArray[(string)$contentNode->attribute( 'contentobject_id' )] = $object;
                 }
             }
             else
             {
-                $this->ObjectArray[(string)$contentNode->attribute( 'contentobject_id' )] = $contentNode->object();
+                $object = $contentNode->object();
+                if ( is_object( $object ) )
+                    $this->ObjectArray[(string)$contentNode->attribute( 'contentobject_id' )] = $object;
             }
         }
     }
@@ -971,6 +1067,10 @@ class eZContentObjectPackageHandler extends eZPackageHandler
             $errorCode = false;
         }
 
+        // as drafts only content is written: templates, overrides and fetch aliases would change the site at once
+        if ( !empty( $installParameters['as_drafts'] ) )
+            return true;
+
         if ( !$this->installTemplates( $content->getElementsByTagName( 'template-list' )->item( 0 ),
                                        $package,
                                        $subdirectory,
@@ -1008,6 +1108,11 @@ class eZContentObjectPackageHandler extends eZPackageHandler
         $handlerType = $this->handlerType();
         $firstInstalledID = null;
 
+        $objectCount = $objectNodes instanceof DOMNodeList ? $objectNodes->length : count( $objectNodes );
+        $i = 0;
+        if ( class_exists( 'expScriptStatus' ) && $objectCount > 0 )
+            expScriptStatus::instance()->update( 'Installing content objects', 0, $objectCount );
+
         foreach( $objectNodes as $objectNode )
         {
             $realObjectNode = $this->getRealObjectNode( $objectNode );
@@ -1026,9 +1131,16 @@ class eZContentObjectPackageHandler extends eZPackageHandler
                 $firstInstalledID = $realObjectNode->getAttribute( 'remote_id' );
             }
 
+            $objectRemoteID = $realObjectNode->getAttribute( 'remote_id' );
             $newObject = eZContentObject::unserialize( $this->Package, $realObjectNode, $installParameters, $userID, $handlerType );
             if ( !$newObject )
             {
+                $errorDescription = ezpI18n::tr( 'kernel/package', "Failed to install content object '%remote_id'", false,
+                                                 array( '%remote_id' => $objectRemoteID ) );
+                eZDebug::writeError( $errorDescription, 'eZContentObjectPackageHandler::installContentObjects' );
+                $installParameters['error'] = array( 'error_code' => self::INSTALL_OBJECTS_ERROR_RANGE_FROM,
+                                                     'element_id' => $objectRemoteID,
+                                                     'description' => $errorDescription );
                 return false;
             }
 
@@ -1039,11 +1151,30 @@ class eZContentObjectPackageHandler extends eZPackageHandler
             }
             unset( $realObjectNode );
 
+            ++$i;
+            if ( class_exists( 'expScriptStatus' ) )
+                expScriptStatus::instance()->update( 'Installing content objects', $i, $objectCount );
+            // the caller's own progress (a background install, expPackageInstallJob): ( objects done, objects in all )
+            if ( isset( $installParameters['progress'] ) && is_callable( $installParameters['progress'] ) )
+                call_user_func( $installParameters['progress'], $i, $objectCount );
+
+            // Commit the package-install transaction in batches so a huge object
+            // package does not hold database locks for the entire install.
+            if ( $i > 0 && $i % 50 == 0 )
+            {
+                $db = eZDB::instance();
+                $db->commit();
+                $db->begin();
+            }
+
             if ( isset( $installParameters['error'] ) && count( $installParameters['error'] ) )
             {
                 $installParameters['error'] = array();
             }
         }
+
+        if ( class_exists( 'expScriptStatus' ) && $objectCount > 0 && $i % 100 != 0 )
+            expScriptStatus::instance()->update( 'Installing content objects', $i, $objectCount );
 
         $this->installSuspendedNodeAssignment( $installParameters );
         $this->installSuspendedObjectRelations( $installParameters );
@@ -1057,7 +1188,8 @@ class eZContentObjectPackageHandler extends eZPackageHandler
             }
             else
             {
-                $remoteID = substr( $objectNode->getAttribute( 'filename' ), 7, 32 );
+                // object-<remote id>.xml: a remote id of any length (not only the 32 characters of an md5)
+                $remoteID = preg_replace( '/^object-(.*)\.(xml|json)$/', '$1', (string)$objectNode->getAttribute( 'filename' ) );
             }
 
             // Begin from the object that we started from in the previous cycle
@@ -1093,47 +1225,139 @@ class eZContentObjectPackageHandler extends eZPackageHandler
         {
             return;
         }
-        foreach ( $installParameters['suspended-nodes'] as $parentNodeRemoteID => $suspendedNodeInfo )
+        // Installed as drafts: a parent of the package is a draft too and has no node yet, and nothing may be
+        // published here. The drafts wait for it: listed in 'drafts-waiting' (installing the package again as
+        // drafts after the parent was published gives them their place).
+        if ( !empty( $installParameters['as_drafts'] ) )
         {
-            $parentNode = eZContentObjectTreeNode::fetchByRemoteID( $parentNodeRemoteID );
-            if ( $parentNode !== null )
+            foreach ( $installParameters['suspended-nodes'] as $parentNodeRemoteID => $entries )
             {
-                $nodeInfo = $suspendedNodeInfo['nodeinfo'];
-                $nodeInfo['parent_node'] = $parentNode->attribute( 'node_id' );
-
-                $existNodeAssignment = eZPersistentObject::fetchObject( eZNodeAssignment::definition(),
-                                                           null,
-                                                           $nodeInfo );
-                $nodeInfo['priority'] = $suspendedNodeInfo['priority'];
-                if( !is_object( $existNodeAssignment ) )
+                foreach ( self::suspendedEntries( $entries ) as $suspendedNodeInfo )
                 {
-                    $nodeAssignment = eZNodeAssignment::create( $nodeInfo );
-                    $nodeAssignment->store();
-                }
-
-                $contentObject = eZContentObject::fetch( $nodeInfo['contentobject_id'] );
-                if ( is_object( $contentObject ) && $contentObject->attribute( 'current_version' ) == $nodeInfo['contentobject_version'] )
-                {
-                   eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $nodeInfo['contentobject_id'],
-                                                                              'version' =>  $nodeInfo['contentobject_version'] ) );
-                }
-                if ( isset( $nodeInfo['is_main'] ) && $nodeInfo['is_main'] )
-                {
-                    $existingMainNode = eZContentObjectTreeNode::fetchByRemoteID( $nodeInfo['parent_remote_id'], false );
-                    if ( $existingMainNode )
-                    {
-                        eZContentObjectTreeNode::updateMainNodeID( $existingMainNode['node_id'],
-                                                                   $nodeInfo['contentobject_id'],
-                                                                   $nodeInfo['contentobject_version'],
-                                                                   $nodeInfo['parent_node'] );
-                    }
+                    $installParameters['drafts-waiting'][] = array(
+                        'object_id' => isset( $suspendedNodeInfo['nodeinfo']['contentobject_id'] ) ? (int)$suspendedNodeInfo['nodeinfo']['contentobject_id'] : 0,
+                        'version' => isset( $suspendedNodeInfo['nodeinfo']['contentobject_version'] ) ? (int)$suspendedNodeInfo['nodeinfo']['contentobject_version'] : 0,
+                        'parent_remote_id' => (string)$parentNodeRemoteID );
                 }
             }
-            else
+            $installParameters['suspended-nodes'] = array();
+            return;
+        }
+        // Nodes already in the tree (own remote id, which 'parent_remote_id' holds):
+        // a package carrying base data again, such as the Media folder
+        foreach ( $installParameters['suspended-nodes'] as $parentNodeRemoteID => $entries )
+        {
+            $left = array();
+            foreach ( self::suspendedEntries( $entries ) as $suspendedNodeInfo )
             {
-                eZDebug::writeError( 'Can not find parent node by remote-id ID = ' . $parentNodeRemoteID, __METHOD__ );
+                $ownRemoteID = isset( $suspendedNodeInfo['nodeinfo']['parent_remote_id'] ) ? $suspendedNodeInfo['nodeinfo']['parent_remote_id'] : '';
+                if ( $ownRemoteID === '' || $this->parentNodeIDByRemoteID( $ownRemoteID ) === false )
+                    $left[] = $suspendedNodeInfo;
+            }
+            if ( $left )
+                $installParameters['suspended-nodes'][$parentNodeRemoteID] = $left;
+            else
+                unset( $installParameters['suspended-nodes'][$parentNodeRemoteID] );
+        }
+
+        // A node waits for a parent that may itself be waiting further down the
+        // list: place what can be placed, again, until a pass places nothing.
+        do
+        {
+            $placed = 0;
+            foreach ( $installParameters['suspended-nodes'] as $parentNodeRemoteID => $entries )
+            {
+                $parentNodeID = $this->parentNodeIDByRemoteID( $parentNodeRemoteID );
+                // Not there yet, or node 1 - the virtual root, under which nothing is published
+                if ( $parentNodeID === false || $parentNodeID === 1 )
+                    continue;
+                foreach ( self::suspendedEntries( $entries ) as $suspendedNodeInfo )
+                {
+                    // Already in the tree (its own remote id - 'parent_remote_id' holds
+                    // it): a package that carries base data again, the Media folder
+                    $ownRemoteID = isset( $suspendedNodeInfo['nodeinfo']['parent_remote_id'] ) ? $suspendedNodeInfo['nodeinfo']['parent_remote_id'] : '';
+                    if ( $ownRemoteID === '' || $this->parentNodeIDByRemoteID( $ownRemoteID ) === false )
+                        $this->placeSuspendedNode( $parentNodeID, $suspendedNodeInfo );
+                    ++$placed;
+                }
+                unset( $installParameters['suspended-nodes'][$parentNodeRemoteID] );
+            }
+        }
+        while ( $placed > 0 && $installParameters['suspended-nodes'] );
+
+        foreach ( $installParameters['suspended-nodes'] as $parentNodeRemoteID => $entries )
+        {
+            foreach ( self::suspendedEntries( $entries ) as $suspendedNodeInfo )
+            {
+                $objectID = isset( $suspendedNodeInfo['nodeinfo']['contentobject_id'] ) ? $suspendedNodeInfo['nodeinfo']['contentobject_id'] : '?';
+                eZDebug::writeError( "Object $objectID was not placed: its parent node (remote id $parentNodeRemoteID) is " .
+                                     ( $this->parentNodeIDByRemoteID( $parentNodeRemoteID ) === 1 ? 'the tree root, under which nothing can be published'
+                                                                                                : 'neither installed nor in this package' ), __METHOD__ );
             }
             unset( $installParameters['suspended-nodes'][$parentNodeRemoteID] );
+        }
+    }
+
+    /** The waiting nodes of one parent: a list, or one entry as older code stored it. */
+    static function suspendedEntries( $entries )
+    {
+        return isset( $entries['nodeinfo'] ) ? array( $entries ) : (array)$entries;
+    }
+
+    /**
+     * The node id of the node with this remote id, or false. Read straight from
+     * the tree: placing a child needs only the parent's id, and a fetch through
+     * eZContentObjectTreeNode filters by language - it never returns node 1,
+     * which has no object, nor a node whose object is not yet in the site's
+     * language while the package installs.
+     */
+    function parentNodeIDByRemoteID( $remoteID )
+    {
+        $db = eZDB::instance();
+        $rows = $db->arrayQuery( "SELECT node_id FROM ezcontentobject_tree WHERE remote_id = '" . $db->escapeString( $remoteID ) . "'" );
+        return $rows ? (int)$rows[0]['node_id'] : false;
+    }
+
+    /** Assign and publish a suspended node under $parentNodeID. */
+    function placeSuspendedNode( $parentNodeID, $suspendedNodeInfo )
+    {
+        $nodeInfo = $suspendedNodeInfo['nodeinfo'];
+        $nodeInfo['parent_node'] = $parentNodeID;
+
+        $existNodeAssignment = eZPersistentObject::fetchObject( eZNodeAssignment::definition(),
+                                                   null,
+                                                   $nodeInfo );
+        $nodeInfo['priority'] = $suspendedNodeInfo['priority'];
+        if( !is_object( $existNodeAssignment ) )
+        {
+            $nodeAssignment = eZNodeAssignment::create( $nodeInfo );
+            $nodeAssignment->store();
+        }
+
+        $contentObject = eZContentObject::fetch( $nodeInfo['contentobject_id'] );
+        if ( is_object( $contentObject ) && $contentObject->attribute( 'current_version' ) == $nodeInfo['contentobject_version'] )
+        {
+           eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $nodeInfo['contentobject_id'],
+                                                                      'version' =>  $nodeInfo['contentobject_version'] ) );
+        }
+        // The node keeps the package's remote id, so the nodes waiting for it find it
+        if ( !empty( $nodeInfo['parent_remote_id'] ) )
+        {
+            $db = eZDB::instance();
+            $db->query( "UPDATE ezcontentobject_tree SET remote_id = '" . $db->escapeString( $nodeInfo['parent_remote_id'] ) . "'" .
+                        " WHERE contentobject_id = " . (int)$nodeInfo['contentobject_id'] . " AND parent_node_id = " . (int)$parentNodeID .
+                        " AND remote_id <> '" . $db->escapeString( $nodeInfo['parent_remote_id'] ) . "'" );
+        }
+        if ( isset( $nodeInfo['is_main'] ) && $nodeInfo['is_main'] )
+        {
+            $existingMainNodeID = $this->parentNodeIDByRemoteID( $nodeInfo['parent_remote_id'] );
+            if ( $existingMainNodeID )
+            {
+                eZContentObjectTreeNode::updateMainNodeID( $existingMainNodeID,
+                                                           $nodeInfo['contentobject_id'],
+                                                           $nodeInfo['contentobject_version'],
+                                                           $nodeInfo['parent_node'] );
+            }
         }
     }
 
@@ -1420,13 +1644,15 @@ class eZContentObjectPackageHandler extends eZPackageHandler
 
     function add( $packageType, $package, $cli, $parameters )
     {
+        if ( class_exists( 'expScriptStatus' ) )
+            expScriptStatus::instance()->update( 'Collecting subtree nodes', 0, 0 );
         $options = array();
         foreach ( $parameters['node-list'] as $nodeItem )
         {
             $nodeIDList = $nodeItem['node-id-list'];
             foreach ( $nodeIDList as $nodeIDItem )
             {
-                $this->addNode( $nodeIDItem['id'], $nodeIDItem['subtree'] );
+                $nodeID = $nodeIDItem['id'];
                 unset( $node );
                 $node = false;
                 if ( isset( $nodeIDItem['node'] ) )
@@ -1435,9 +1661,18 @@ class eZContentObjectPackageHandler extends eZPackageHandler
                 }
                 else
                 {
-                    $node = eZContentObjectTreeNode::fetch( $nodeIDItem['id'] );
+                    $node = eZContentObjectTreeNode::fetch( $nodeID );
                 }
-                $cli->notice( "Adding node /" . $node->pathWithNames() . " to package" );
+                if ( !is_object( $node ) )
+                {
+                    $cli->error( "Could not find content-node using ID " . $nodeID );
+                    continue;
+                }
+                $this->addNode( $nodeID, $nodeIDItem['subtree'] );
+                if ( class_exists( 'expScriptStatus' ) )
+                    expScriptStatus::instance()->update( "Adding node /" . $node->pathWithNames() . " to package", 0, 0 );
+                else
+                    $cli->notice( "Adding node /" . $node->pathWithNames() . " to package" );
             }
         }
         $options['include_classes'] = $parameters['include-classes'];
@@ -1572,7 +1807,7 @@ class eZContentObjectPackageHandler extends eZPackageHandler
                     {
                         $error = true;
                         $nodeID = false;
-                        $cli->notice( "Could not find content-node using ID " . $cli->stylize( 'emphasize', $nodeID ) );
+                        $cli->notice( "Could not find content-node using ID " . $cli->stylize( 'emphasize', $argument ) );
                     }
                 }
                 else

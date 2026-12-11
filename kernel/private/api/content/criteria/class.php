@@ -2,6 +2,7 @@
 /**
  * File containing the ezpContentClassCriteria class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -45,7 +46,7 @@ class ezpContentClassCriteria implements ezpContentCriteriaInterface
         else
             return "Content class is one of " .
                 join( ', ', array_slice( $this->classes, 0, -1 ) ) .
-                " or " . join( '', array_slice( $this->classes, 0, -1 ) );
+                " or " . $this->classes[count( $this->classes ) - 1];
     }
 
     public $classes = array();

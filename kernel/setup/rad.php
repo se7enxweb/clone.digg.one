@@ -1,21 +1,12 @@
 <?php
 /**
- * @copyright Copyright (C) eZ Systems AS. All rights reserved.
- * @license For full copyright and license information view LICENSE file distributed with this source code.
- * @version //autogentag//
+ * The RAD tools page: every point this system can be extended at, and the tool
+ * for it where there is one.
+ *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
  * @package kernel
  */
 
-$module = $Params['Module'];
-
-
-$ini = eZINI::instance();
-$tpl = eZTemplate::factory();
-
-$Result = array();
-$Result['content'] = $tpl->fetch( "design:setup/rad.tpl" );
-$Result['path'] = array( array( 'url' => false,
-                                'text' => ezpI18n::tr( 'kernel/setup', 'Rapid Application Development' ) ) );
-
-
-?>
+// The code is in kernel/private/classes/views/setup/rad.php (#207); this file is the entry point.
+return \Exponential\View\Kernel\Setup\Rad::main( __FILE__, get_defined_vars() );

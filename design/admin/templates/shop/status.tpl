@@ -22,7 +22,7 @@
 {section show=$orderstatus_array}
 <table class="list" cellspacing="0">
 <tr>
-    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/status' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/status' )}" onclick="ezjs_toggleCheckboxes( document.OrderStatus, 'orderStatusIDList[]' ); return false;" /></th>
+    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/status' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/status' )}" data-a4-toggle-checkboxes="orderStatusIDList[]" data-a4-form="OrderStatus" /></th>
     <th class="tight">{'Status ID'|i18n( 'design/admin/shop/status' )}</th>
     <th>{'Name'|i18n( 'design/admin/shop/status' )}</th>
     <th class="tight">{'Active'|i18n( 'design/admin/shop/status' )}</th>
@@ -41,6 +41,19 @@
 </tr>
 {/section}
 </table>
+
+{* Paged; the size is admininterface.ini [PaginationSettings]. *}
+{if $orderstatus_count|gt( $limit )}
+<div class="context-toolbar">
+{include name=StatusNavigator
+         uri='design:navigator/google.tpl'
+         page_uri='/shop/status'
+         item_count=$orderstatus_count
+         view_parameters=$view_parameters
+         item_limit=$limit}
+</div>
+{/if}
+
 {section-else}
 <div class="block">
 <p>{'There are no order statuses.'|i18n( 'design/admin/shop/status' )}</p>

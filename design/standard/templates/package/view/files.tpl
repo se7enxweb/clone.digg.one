@@ -9,7 +9,7 @@
     <form method="post" action={concat( 'package/view/files/', $package.name )|ezurl}>
 
     <div class="objectheader">
-        <h2>{$package.name|wash}-{$package.version-number}-{$package.release-number}{if $package.release-timestamp}({$package.release-timestamp|l10n( shortdatetime )}){/if}{if $package.type|wash} [{$package.type}]{/if}
+        <h2>{$package.name|wash}-{$package.version-number|wash}-{$package.release-number|wash}{if $package.release-timestamp}({$package.release-timestamp|l10n( shortdatetime )}){/if}{if $package.type|wash} [{$package.type|wash}]{/if}
         - {if $package.install_type|eq( 'install' )}
             {if $package.is_installed}
                 {'Installed'|i18n('design/standard/package')}
@@ -39,7 +39,7 @@
         <p>
             <a href={concat( $package|ezpackage( fileitempath, $file ) )|ezroot}> {if $file.subdirectory}{$file.subdirectory|wash}/{/if}{$file.name|wash}</a>
             {if $file.variable-name}[{$file.variable-name|wash}]{/if}
-            {if $file.md5}MD5: <em>{$file.md5|wash}</em>{/if}
+            {if $file.md5}{'MD5:'|i18n( 'design/standard/package' )} <em>{$file.md5|wash}</em>{/if}
         </p>
         {/section}
         </div>

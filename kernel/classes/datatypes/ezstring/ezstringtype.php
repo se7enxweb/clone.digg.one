@@ -2,6 +2,7 @@
 /**
  * File containing the eZStringType class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -19,6 +20,9 @@
   It uses the spare field data_text in a content object attribute for storing
   the attribute data.
 
+  The class attribute option "Trim the stored value" (TRIM_FIELD):
+  Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 6a5c7dd23e), Copyright (C) Mugo Web, GPL v2
+
 */
 
 
@@ -30,6 +34,9 @@ class eZStringType extends eZDataType
     const MAX_LEN_VARIABLE = '_ezstring_max_string_length_';
     const DEFAULT_STRING_FIELD = "data_text1";
     const DEFAULT_STRING_VARIABLE = "_ezstring_default_value_";
+    /// 1 when white space at the start and the end of the text is removed before it is stored (off, 0, by default)
+    const TRIM_FIELD = 'data_int2';
+    const TRIM_VARIABLE = '_ezstring_trim_';
 
     /*!
      Initializes with a string id and a description.
@@ -40,6 +47,63 @@ class eZStringType extends eZDataType
                            array( 'serialize_supported' => true,
                                   'object_serialize_map' => array( 'data_text' => 'text' ) ) );
         $this->MaxLenValidator = new eZIntegerValidator();
+    }
+
+    /*!
+     \private
+     \return the posted value of \a $name as a string, or null when it is not one.
+     A request can post an array under any name (name[]=x), and trim(), strlen()
+     and the database layer refuse one, so only a scalar counts as text here.
+    */
+    static function postedString( $http, $name )
+    {
+        $value = $http->postVariable( $name );
+        if ( is_string( $value ) )
+            return $value;
+        if ( is_int( $value ) || is_float( $value ) )
+            return (string)$value;
+        return null;
+    }
+
+    /**
+     * Whether the class attribute removes the white space around the text before it is stored: the class
+     * attribute option "Trim the stored value", off by default.
+     *
+     * @param eZContentClassAttribute|null $classAttribute
+     * @return bool
+     */
+    static function isTrimEnabled( $classAttribute )
+    {
+        return $classAttribute instanceof eZContentClassAttribute && (int)$classAttribute->attribute( self::TRIM_FIELD ) === 1;
+    }
+
+    /**
+     * $string as the class attribute stores it: trimmed when the option is on, as given otherwise.
+     *
+     * @param eZContentClassAttribute|null $classAttribute
+     * @param string $string
+     * @return string
+     */
+    /**
+     * The class attribute of $attribute, or null for an object that has none (a caller's own minimal attribute
+     * object, as in an import): such a value is then stored as given.
+     *
+     * @param mixed $attribute
+     * @return eZContentClassAttribute|null
+     */
+    static function classAttributeOf( $attribute )
+    {
+        if ( !is_object( $attribute ) || !method_exists( $attribute, 'contentClassAttribute' ) )
+            return null;
+        $classAttribute = $attribute->contentClassAttribute();
+        return $classAttribute instanceof eZContentClassAttribute ? $classAttribute : null;
+    }
+
+    static function storedString( $classAttribute, $string )
+    {
+        if ( is_string( $string ) && self::isTrimEnabled( $classAttribute ) )
+            return trim( $string );
+        return $string;
     }
 
     /*!
@@ -97,7 +161,14 @@ class eZStringType extends eZDataType
 
         if ( $http->hasPostVariable( $base . '_ezstring_data_text_' . $contentObjectAttribute->attribute( 'id' ) ) )
         {
-            $data = trim( $http->postVariable( $base . '_ezstring_data_text_' . $contentObjectAttribute->attribute( 'id' ) ) );
+            $data = self::postedString( $http, $base . '_ezstring_data_text_' . $contentObjectAttribute->attribute( 'id' ) );
+            if ( $data === null )
+            {
+                $contentObjectAttribute->setValidationError( ezpI18n::tr( 'kernel/classes/datatypes',
+                                                                     'The input is not a valid text line.' ) );
+                return eZInputValidator::STATE_INVALID;
+            }
+            $data = trim( $data );
 
             if ( $data == "" )
             {
@@ -126,10 +197,16 @@ class eZStringType extends eZDataType
     {
         if ( $http->hasPostVariable( $base . '_ezstring_data_text_' . $contentObjectAttribute->attribute( 'id' ) ) )
         {
-            $data = $http->postVariable( $base . '_ezstring_data_text_' . $contentObjectAttribute->attribute( 'id' ) );
+            $data = self::postedString( $http, $base . '_ezstring_data_text_' . $contentObjectAttribute->attribute( 'id' ) );
             $classAttribute = $contentObjectAttribute->contentClassAttribute();
+            if ( $data === null )
+            {
+                $contentObjectAttribute->setValidationError( ezpI18n::tr( 'kernel/classes/datatypes',
+                                                                     'The input is not a valid text line.' ) );
+                return eZInputValidator::STATE_INVALID;
+            }
 
-            if ( $data == "" )
+            if ( trim( $data ) == "" )
             {
                 if ( $contentObjectAttribute->validateIsRequired() )
                 {
@@ -156,8 +233,11 @@ class eZStringType extends eZDataType
     {
         if ( $http->hasPostVariable( $base . '_ezstring_data_text_' . $contentObjectAttribute->attribute( 'id' ) ) )
         {
-            $data = $http->postVariable( $base . '_ezstring_data_text_' . $contentObjectAttribute->attribute( 'id' ) );
-            $contentObjectAttribute->setAttribute( 'data_text', $data );
+            $data = self::postedString( $http, $base . '_ezstring_data_text_' . $contentObjectAttribute->attribute( 'id' ) );
+            // Validation already refused a value that is not text; never store an array
+            if ( $data === null )
+                return false;
+            $contentObjectAttribute->setAttribute( 'data_text', self::storedString( $contentObjectAttribute->contentClassAttribute(), $data ) );
             return true;
         }
         return false;
@@ -170,8 +250,10 @@ class eZStringType extends eZDataType
     {
         if ( $http->hasPostVariable( $base . "_ezstring_data_text_" . $contentObjectAttribute->attribute( "id" ) ) )
         {
-            $dataText = $http->postVariable( $base . "_ezstring_data_text_" . $contentObjectAttribute->attribute( "id" ) );
-            $collectionAttribute->setAttribute( 'data_text', $dataText );
+            $dataText = self::postedString( $http, $base . "_ezstring_data_text_" . $contentObjectAttribute->attribute( "id" ) );
+            if ( $dataText === null )
+                return false;
+            $collectionAttribute->setAttribute( 'data_text', self::storedString( $contentObjectAttribute->contentClassAttribute(), $dataText ) );
             return true;
         }
         return false;
@@ -202,6 +284,7 @@ class eZStringType extends eZDataType
     {
         $result = array( 'errors' => array(),
                          'require_storage' => true );
+        $string = self::storedString( self::classAttributeOf( $objectAttribute ), $string );
         $objectAttribute->setContent( $string );
         $objectAttribute->setAttribute( 'data_text', $string );
         return true;
@@ -218,9 +301,20 @@ class eZStringType extends eZDataType
     function validateClassAttributeHTTPInput( $http, $base, $classAttribute )
     {
         $maxLenName = $base . self::MAX_LEN_VARIABLE . $classAttribute->attribute( 'id' );
+        $defaultValueName = $base . self::DEFAULT_STRING_VARIABLE . $classAttribute->attribute( 'id' );
+        if ( $http->hasPostVariable( $defaultValueName ) )
+        {
+            // The default is stored in data_text1, a varchar(50) column: a longer
+            // value is cut off or refused by the database, so refuse it here
+            $defaultValue = self::postedString( $http, $defaultValueName );
+            if ( $defaultValue === null or eZTextCodec::instance( false )->strlen( $defaultValue ) > 50 )
+                return eZInputValidator::STATE_INVALID;
+        }
         if ( $http->hasPostVariable( $maxLenName ) )
         {
-            $maxLenValue = $http->postVariable( $maxLenName );
+            $maxLenValue = self::postedString( $http, $maxLenName );
+            if ( $maxLenValue === null )
+                return eZInputValidator::STATE_INVALID;
             $maxLenValue = str_replace(" ", "", $maxLenValue );
             if( ( $maxLenValue == "" ) ||  ( $maxLenValue == 0 ) )
             {
@@ -242,7 +336,9 @@ class eZStringType extends eZDataType
         $maxLenName = $base . self::MAX_LEN_VARIABLE . $classAttribute->attribute( 'id' );
         if ( $http->hasPostVariable( $maxLenName ) )
         {
-            $maxLenValue = $http->postVariable( $maxLenName );
+            $maxLenValue = self::postedString( $http, $maxLenName );
+            if ( $maxLenValue === null )
+                $maxLenValue = '0';
             $this->MaxLenValidator->setRange( 1, false );
             $maxLenValue = $this->MaxLenValidator->fixup( $maxLenValue );
             $http->setPostVariable( $maxLenName, $maxLenValue );
@@ -255,14 +351,23 @@ class eZStringType extends eZDataType
         $defaultValueName = $base . self::DEFAULT_STRING_VARIABLE . $classAttribute->attribute( 'id' );
         if ( $http->hasPostVariable( $maxLenName ) )
         {
-            $maxLenValue = $http->postVariable( $maxLenName );
-            $classAttribute->setAttribute( self::MAX_LEN_FIELD, $maxLenValue );
+            $maxLenValue = self::postedString( $http, $maxLenName );
+            if ( $maxLenValue !== null )
+                $classAttribute->setAttribute( self::MAX_LEN_FIELD, $maxLenValue );
         }
         if ( $http->hasPostVariable( $defaultValueName ) )
         {
-            $defaultValueValue = $http->postVariable( $defaultValueName );
+            $defaultValueValue = self::postedString( $http, $defaultValueName );
 
-            $classAttribute->setAttribute( self::DEFAULT_STRING_FIELD, $defaultValueValue );
+            if ( $defaultValueValue !== null )
+                $classAttribute->setAttribute( self::DEFAULT_STRING_FIELD, $defaultValueValue );
+        }
+        // "Trim the stored value": a checkbox, read only when the form says it shows it (a form without the
+        // option, such as another design's, leaves the setting as it is)
+        $trimName = $base . self::TRIM_VARIABLE . $classAttribute->attribute( 'id' );
+        if ( $http->hasPostVariable( $trimName . '_posted' ) )
+        {
+            $classAttribute->setAttribute( self::TRIM_FIELD, $http->hasPostVariable( $trimName ) ? 1 : 0 );
         }
         return true;
     }
@@ -293,7 +398,7 @@ class eZStringType extends eZDataType
 
     function fromString( $contentObjectAttribute, $string )
     {
-        return $contentObjectAttribute->setAttribute( 'data_text', $string );
+        return $contentObjectAttribute->setAttribute( 'data_text', self::storedString( self::classAttributeOf( $contentObjectAttribute ), $string ) );
     }
 
 
@@ -307,7 +412,8 @@ class eZStringType extends eZDataType
 
     function hasObjectAttributeContent( $contentObjectAttribute )
     {
-        return trim( $contentObjectAttribute->attribute( 'data_text' ) ) != '';
+        // data_text is NULL for an attribute never stored with a value
+        return trim( (string)$contentObjectAttribute->attribute( 'data_text' ) ) != '';
     }
 
     function isIndexable()
@@ -340,19 +446,31 @@ class eZStringType extends eZDataType
         $maxLengthNode->appendChild( $dom->createTextNode( $maxLength ) );
         $attributeParametersNode->appendChild( $maxLengthNode );
         $defaultStringNode = $dom->createElement( 'default-string' );
-        if ( $defaultString )
+        if ( (string)$defaultString !== '' )
         {
             $defaultStringNode->appendChild( $dom->createTextNode( $defaultString ) );
         }
         $attributeParametersNode->appendChild( $defaultStringNode );
+        // Only when on, so a package of a class without the option reads as before
+        if ( self::isTrimEnabled( $classAttribute ) )
+        {
+            $trimNode = $dom->createElement( 'trim' );
+            $trimNode->appendChild( $dom->createTextNode( '1' ) );
+            $attributeParametersNode->appendChild( $trimNode );
+        }
     }
 
     function unserializeContentClassAttribute( $classAttribute, $attributeNode, $attributeParametersNode )
     {
-        $maxLength = $attributeParametersNode->getElementsByTagName( 'max-length' )->item( 0 )->textContent;
-        $defaultString = $attributeParametersNode->getElementsByTagName( 'default-string' )->item( 0 )->textContent;
+        // A package written by hand or by another version can leave either element out
+        $maxLengthNode = $attributeParametersNode->getElementsByTagName( 'max-length' )->item( 0 );
+        $defaultStringNode = $attributeParametersNode->getElementsByTagName( 'default-string' )->item( 0 );
+        $maxLength = $maxLengthNode ? (int)$maxLengthNode->textContent : 0;
+        $defaultString = $defaultStringNode ? $defaultStringNode->textContent : '';
         $classAttribute->setAttribute( self::MAX_LEN_FIELD, $maxLength );
         $classAttribute->setAttribute( self::DEFAULT_STRING_FIELD, $defaultString );
+        $trimNode = $attributeParametersNode->getElementsByTagName( 'trim' )->item( 0 );
+        $classAttribute->setAttribute( self::TRIM_FIELD, $trimNode && trim( $trimNode->textContent ) === '1' ? 1 : 0 );
     }
 
     function diff( $old, $new, $options = false )

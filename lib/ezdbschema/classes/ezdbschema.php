@@ -2,6 +2,7 @@
 /**
  * File containing the eZDbSchema class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -32,6 +33,9 @@ class eZDbSchema
             $params = array( 'instance' => $db );
         }
 
+        if ( !is_array( $params ) )
+            $params = array();
+
         if ( !isset( $params['instance'] ) )
         {
             $db = eZDB::instance();
@@ -55,7 +59,8 @@ class eZDbSchema
         /* Check if we have a handler */
         if ( !isset( $schemaPaths[$dbname] ) or !isset( $schemaHandlerClasses[$dbname] ) )
         {
-            eZDebug::writeError( "No schema handler for database type: $dbname", __METHOD__ );
+            if ( $dbname !== 'mongo' )
+                eZDebug::writeError( "No schema handler for database type: $dbname", __METHOD__ );
             return false;
         }
 

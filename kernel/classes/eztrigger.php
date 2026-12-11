@@ -2,6 +2,7 @@
 /**
  * File containing the eZTrigger class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -253,7 +254,7 @@ class eZTrigger extends eZPersistentObject
             {
                 $tpl = eZTemplate::factory();
                 $result = array();
-                foreach ( array_keys( $workflowProcess->Template['templateVars'] ) as $key )
+                foreach ( array_keys( $workflowProcess->Template['templateVars'] ?? [] ) as $key )
                 {
                     $value = $workflowProcess->Template['templateVars'][$key];
                     $tpl->setVariable( $key, $value );

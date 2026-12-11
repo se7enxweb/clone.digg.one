@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -72,4 +73,36 @@ $FunctionList['edition'] = array( 'name' => 'edition',
                                                           'method' => 'fetchEdition' ),
                                   'parameter_type' => 'standard',
                                   'parameters' => array( ) );
+$FunctionList['extension_counts'] = array( 'name' => 'extension_counts',
+                                           'operation_types' => array( 'read' ),
+                                           'call_method' => array( 'class' => 'eZSetupFunctionCollection',
+                                                                   'method' => 'fetchExtensionCounts' ),
+                                           'parameter_type' => 'standard',
+                                           'parameters' => array( array( 'name' => 'all_siteaccesses',
+                                                                         'type' => 'bool',
+                                                                         'required' => false,
+                                                                         'default' => false ) ) );
+// The cronjob parts paused at Setup > Cronjobs, for the figure of its tile on the Setup overview.
+$FunctionList['cronjob_pauses'] = array( 'name' => 'cronjob_pauses',
+                                         'operation_types' => array( 'read' ),
+                                         'call_method' => array( 'class' => 'eZSetupFunctionCollection',
+                                                                 'method' => 'fetchCronjobPauses' ),
+                                         'parameter_type' => 'standard',
+                                         'parameters' => array( ) );
+// When the cronjob parts last ran and whether one is late, for the dashboard block "cronjobs"; an empty array for a user
+// without setup/managecronjobs (doc/eng-us/bc/6.0/installer-crontab.md).
+$FunctionList['cronjob_status'] = array( 'name' => 'cronjob_status',
+                                         'operation_types' => array( 'read' ),
+                                         'call_method' => array( 'class' => 'eZSetupFunctionCollection',
+                                                                 'method' => 'fetchCronjobStatus' ),
+                                         'parameter_type' => 'standard',
+                                         'parameters' => array( ) );
+// The log files of the log viewer's navigator (Setup > Log files), grouped: kernel, site, extensions, archives; an empty
+// list for a user without setup/logs (doc/eng-us/features/6.0/log-viewer.md).
+$FunctionList['log_files'] = array( 'name' => 'log_files',
+                                    'operation_types' => array( 'read' ),
+                                    'call_method' => array( 'class' => 'eZSetupFunctionCollection',
+                                                            'method' => 'fetchLogFiles' ),
+                                    'parameter_type' => 'standard',
+                                    'parameters' => array( ) );
 ?>

@@ -1,0 +1,117 @@
+---
+title: site.ini
+audience: developer, admin
+category: examples
+order: 10
+summary: The blocks and settings of site.ini.
+keywords: site.ini, examples, reference
+type: generated
+generated: exp:help:examples
+---
+# site.ini
+
+The shipped settings of `settings/site.ini`: 85 blocks, 718 settings.
+
+> Exponential configuration file.  
+>
+> NOTE: It is not recommended to edit this files directly, instead  
+>       a file in override should be created for setting the  
+>       values that is required for your site. Either create  
+>       a file called settings/override/site.ini.append or  
+>       settings/override/site.ini.append.php for more security  
+>       in non-virtualhost modes (the .php file may already be present  
+>       and can be used for this purpose).  
+
+| Block | Settings |
+|---|---|
+| [Cache](Cache.md) | 2 |
+| [Cache_rest](Cache_rest.md) | 5 |
+| [Cache_restRoutes](Cache_restRoutes.md) | 5 |
+| [Cache_exphelpcontent](Cache_exphelpcontent.md) | 5 |
+| [Cache_smarty](Cache_smarty.md) | 4 |
+| [Cache_twig](Cache_twig.md) | 4 |
+| [Cache_searchsuggest](Cache_searchsuggest.md) | 5 |
+| [SiteSearchSuggestSettings](SiteSearchSuggestSettings.md) | 10 |
+| [DatabaseSettings](DatabaseSettings.md) | 32 |
+| [Event](Event.md) | 1 |
+| [RunnableSettings](RunnableSettings.md) | 2 |
+| [ExtensionSettings](ExtensionSettings.md) | 6 |
+| [InformationCollectionSettings](InformationCollectionSettings.md) | 1 |
+| [Session](Session.md) | 14 |
+| [UserSessionSettings](UserSessionSettings.md) | 12 |
+| [DebugSettings](DebugSettings.md) | 17 |
+| [RequestLogSettings](RequestLogSettings.md) | 4 |
+| [HTMLForms](HTMLForms.md) | 2 |
+| [URLTranslator](URLTranslator.md) | 15 |
+| [AppendNodeIDFilterSettings](AppendNodeIDFilterSettings.md) | 1 |
+| [SiteSettings](SiteSettings.md) | 18 |
+| [AdminEnvironment](AdminEnvironment.md) | 7 |
+| [AdminSiteAccessMenu](AdminSiteAccessMenu.md) | 5 |
+| [SiteDataSettings](SiteDataSettings.md) | 1 |
+| [SearchSettings](SearchSettings.md) | 14 |
+| [UserSettings](UserSettings.md) | 45 |
+| [PasswordSettings](PasswordSettings.md) | 11 |
+| [PasswordChangeRequiredSettings](PasswordChangeRequiredSettings.md) | 1 |
+| [SignInSecondFactorSettings](SignInSecondFactorSettings.md) | 2 |
+| [PasskeySettings](PasskeySettings.md) | 21 |
+| [ContentFieldMarkerSettings](ContentFieldMarkerSettings.md) | 1 |
+| [ReauthSettings](ReauthSettings.md) | 8 |
+| [ReauthGroup_account](ReauthGroup_account.md) | 2 |
+| [ReauthGroup_users](ReauthGroup_users.md) | 2 |
+| [ReauthGroup_system](ReauthGroup_system.md) | 2 |
+| [ReauthGroup_export](ReauthGroup_export.md) | 2 |
+| [ReauthGroup_delete](ReauthGroup_delete.md) | 2 |
+| [ReauthGroup_content](ReauthGroup_content.md) | 3 |
+| [SiteAccessSettings](SiteAccessSettings.md) | 40 |
+| [PortAccessSettings](PortAccessSettings.md) | 2 |
+| [RoleSettings](RoleSettings.md) | 13 |
+| [ConfigurationSettings](ConfigurationSettings.md) | 1 |
+| [SiteAccessRules](SiteAccessRules.md) | 2 |
+| [DesignSettings](DesignSettings.md) | 8 |
+| [SetupSettings](SetupSettings.md) | 6 |
+| [RegionalSettings](RegionalSettings.md) | 17 |
+| [UnitSettings](UnitSettings.md) | 2 |
+| [FileSettings](FileSettings.md) | 22 |
+| [PageLayoutHooks](PageLayoutHooks.md) | 1 |
+| [TemplateSettings](TemplateSettings.md) | 26 |
+| [TemplateBridgeSettings](TemplateBridgeSettings.md) | 4 |
+| [ContentSettings](ContentSettings.md) | 20 |
+| [MailSettings](MailSettings.md) | 23 |
+| [ShopSettings](ShopSettings.md) | 4 |
+| [OverrideSettings](OverrideSettings.md) | 1 |
+| [FormProcessSettings](FormProcessSettings.md) | 1 |
+| [RSSSettings](RSSSettings.md) | 8 |
+| [BackwardCompatibilitySettings](BackwardCompatibilitySettings.md) | 3 |
+| [TipAFriend](TipAFriend.md) | 3 |
+| [SSLZoneSettings](SSLZoneSettings.md) | 3 |
+| [HTTPHeaderSettings](HTTPHeaderSettings.md) | 10 |
+| [CacheUntilSettings](CacheUntilSettings.md) | 1 |
+| [ContentSecurityPolicy](ContentSecurityPolicy.md) | 15 |
+| [TimeZoneSettings](TimeZoneSettings.md) | 1 |
+| [eZINISettings](eZINISettings.md) | 2 |
+| [ProxySettings](ProxySettings.md) | 3 |
+| [LinkCheck](LinkCheck.md) | 1 |
+| [SettingsViewSettings](SettingsViewSettings.md) | 5 |
+| [PostgreSQLWireSettings](PostgreSQLWireSettings.md) | 14 |
+| [SQLServerSettings](SQLServerSettings.md) | 18 |
+| [MySQLWireSettings](MySQLWireSettings.md) | 13 |
+| [ODBCSettings](ODBCSettings.md) | 5 |
+| [MSAccessSettings](MSAccessSettings.md) | 6 |
+| [FirebirdSettings](FirebirdSettings.md) | 6 |
+| [Db2Settings](Db2Settings.md) | 10 |
+| [InformixSettings](InformixSettings.md) | 10 |
+| [DuckDBSettings](DuckDBSettings.md) | 10 |
+| [CassandraSettings](CassandraSettings.md) | 21 |
+| [LibSQLSettings](LibSQLSettings.md) | 9 |
+| [CouchbaseSettings](CouchbaseSettings.md) | 13 |
+| [CouchDBSettings](CouchDBSettings.md) | 9 |
+| [MonetDBSettings](MonetDBSettings.md) | 3 |
+| [ClickHouseSettings](ClickHouseSettings.md) | 6 |
+| [HANASettings](HANASettings.md) | 13 |
+| [ASESettings](ASESettings.md) | 10 |
+
+- [All examples](../../README.md)
+
+---
+
+Generated by `./console exp:help:examples` from `settings/site.ini`. Do not edit this page: change the source and generate again ([how](../../README.md#how-the-generated-pages-are-made)). Free documentation: [GFDL 1.3 or later](../../../help/free-documentation.md).

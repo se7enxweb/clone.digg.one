@@ -1,5 +1,6 @@
 <?php
 /**
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -101,6 +102,82 @@ $eZTemplateOperatorArray[] = array( 'class' => 'eZTemplateDigestOperator',
                                     'operator_names' => array( 'crc32',
                                                                'md5',
                                                                'rot13', ) );
+
+$eZTemplateOperatorArray[] = array( 'class' => 'eZTemplateExpInfoOperator',
+                                    'operator_names' => array( 'expinfo' ) );
+
+// Role and policy checks (doc/eng-us/features/6.0/role-and-policy-template-operators.md)
+$eZTemplateOperatorArray[] = array( 'class' => 'eZTemplateRoleOperator',
+                                    'operator_names' => array( 'has_role', 'has_role_id', 'has_any_role',
+                                                               'has_role_by_user', 'has_role_by_user_id',
+                                                               'has_policy', 'has_policy_by_user' ) );
+
+$eZTemplateOperatorArray[] = array( 'class' => 'eZTemplateStringsOperator',
+                                    'operator_names' => array(
+                                        // No-parameter operators (input only)
+                                        'addslashes',
+                                        'bin2hex',
+                                        'convert_uudecode',
+                                        'convert_uuencode',
+                                        'hex2bin',
+                                        'lcfirst',
+                                        'quoted_printable_decode',
+                                        'quoted_printable_encode',
+                                        'quotemeta',
+                                        'soundex',
+                                        'str_shuffle',
+                                        'stripcslashes',
+                                        'strlen',
+                                        'stripslashes',
+                                        // Parameter operators
+                                        'addcslashes',
+                                        'chunk_split',
+                                        'hebrev',
+                                        'html_entity_decode',
+                                        'htmlentities',
+                                        'htmlspecialchars_decode',
+                                        'levenshtein',
+                                        'ltrim',
+                                        'metaphone',
+                                        'number_format',
+                                        'rtrim',
+                                        'similar_text',
+                                        'sprintf',
+                                        'str_contains',
+                                        'str_ends_with',
+                                        'str_getcsv',
+                                        'str_split',
+                                        'str_starts_with',
+                                        'str_word_count',
+                                        'strcasecmp',
+                                        'strcmp',
+                                        'strcoll',
+                                        'strcspn',
+                                        'strip_tags',
+                                        'stripos',
+                                        'stristr',
+                                        'strnatcasecmp',
+                                        'strnatcmp',
+                                        'strncasecmp',
+                                        'strncmp',
+                                        'strpbrk',
+                                        'strpos',
+                                        'strrchr',
+                                        'strripos',
+                                        'strrpos',
+                                        'strspn',
+                                        'strstr',
+                                        'strtok',
+                                        'strtr',
+                                        'substr',
+                                        'substr_compare',
+                                        'substr_count',
+                                        'substr_replace',
+                                        'vsprintf',
+                                        // Creative additions
+                                        'ristring',
+                                        'rstring',
+                                    ) );
 
 
 

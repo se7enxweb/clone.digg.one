@@ -2,6 +2,7 @@
 /**
  * File containing ezpRestDebugPHPFormatter class
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -76,7 +77,8 @@ class ezpRestDebugPHPFormatter implements ezcDebugOutputFormatter
                 foreach ( $group->elements as $name => $element )
                 {
                     $elapsedTime = sprintf( '%.5f', $element->elapsedTime );
-                    $percent = sprintf( '%.2f', (100 * ($element->elapsedTime / $group->elapsedTime ) ) );
+                    // A group that took no measurable time has no shares: 0 %, not a division by zero
+                    $percent = sprintf( '%.2f', $group->elapsedTime > 0 ? 100 * ( $element->elapsedTime / $group->elapsedTime ) : 0 );
                     $average = sprintf( '%.5f', ( $element->elapsedTime / $element->count ) );
                     $groupInfos = new stdClass();
                     $groupInfos->name = $name;
@@ -90,7 +92,7 @@ class ezpRestDebugPHPFormatter implements ezcDebugOutputFormatter
                     {
                         $switchInfos = new stdClass();
                         $elapsedTime = sprintf( '%.5f', $switch->time - $element->startTime );
-                        $percent = sprintf( '%.2f', ( 100 * ( $elapsedTime / $group->elapsedTime ) ) );
+                        $percent = sprintf( '%.2f', $group->elapsedTime > 0 ? 100 * ( $elapsedTime / $group->elapsedTime ) : 0 );
                         $switchInfos->name = $switch->name;
                         $switchInfos->elapsed = $elapsedTime;
                         $switchInfos->percent = $percent.' %';

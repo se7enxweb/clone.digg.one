@@ -2,6 +2,7 @@
 /**
  * File containing the eZModule class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -264,6 +265,111 @@ class eZModule
     }
 
     /**
+     * The function lists the filter module/functionlist gave in this request, per module file: array( 'key' =>
+     * request and listeners, 'list' => the list ). A module is looked up many times per request (every access
+     * check of a view, the role screens), so the listeners run once per module and request, not every time.
+     *
+     * @var array
+     */
+    protected static $filteredFunctionLists = array();
+
+    /**
+     * Passes the $FunctionList of the module $moduleName through the filter module/functionlist, once per module,
+     * request and set of listeners, and keeps what the listeners return only where it has the form of a function
+     * list: an array of functions, each an array of limitations, each an array with a 'name'. A listener that
+     * throws, or returns something else, is logged and its answer left out: the module keeps the list of its
+     * module.php (access checks read the policies, not this list, so nothing is allowed by leaving it out).
+     *
+     * @param array $functionList
+     * @param string $moduleName
+     * @param string $file The module.php the list comes from
+     * @return array
+     */
+    protected static function filterFunctionList( array $functionList, $moduleName, $file )
+    {
+        $event = ezpEvent::getInstance();
+        if ( !$event->hasListeners( 'module/functionlist' ) )
+        {
+            return $functionList;
+        }
+        $key = ( isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? (string)$_SERVER['REQUEST_TIME_FLOAT'] : '' ) . '|' .
+               implode( ',', $event->listenerIds( 'module/functionlist' ) );
+        $slot = $moduleName . '|' . $file;
+        if ( isset( self::$filteredFunctionLists[$slot] ) && self::$filteredFunctionLists[$slot]['key'] === $key )
+        {
+            return self::$filteredFunctionLists[$slot]['list'];
+        }
+        // what belongs to an earlier request or set of listeners goes, so a persistent worker does not collect it
+        foreach ( self::$filteredFunctionLists as $other => $entry )
+        {
+            if ( $entry['key'] !== $key )
+            {
+                unset( self::$filteredFunctionLists[$other] );
+            }
+        }
+
+        try
+        {
+            // written out in full so the RAD survey (Setup > RAD) finds the event
+            $filtered = ezpEvent::getInstance()->filter( 'module/functionlist', $functionList, $moduleName );
+        }
+        catch ( Throwable $e )
+        {
+            if ( is_a( $e, 'Q_WebServer_ExitSignal' ) )
+            {
+                throw $e;
+            }
+            eZDebug::writeError( "A listener of module/functionlist threw " . get_class( $e ) . ' for the module ' . $moduleName . ': ' .
+                                 $e->getMessage() . '; the module keeps the functions of its module.php', __METHOD__ );
+            $filtered = $functionList;
+        }
+
+        if ( !is_array( $filtered ) )
+        {
+            eZDebug::writeError( 'The listeners of module/functionlist returned ' . gettype( $filtered ) . " for the module $moduleName, " .
+                                 'not a function list; the module keeps the functions of its module.php', __METHOD__ );
+            $filtered = $functionList;
+        }
+        $list = array();
+        foreach ( $filtered as $functionName => $limitations )
+        {
+            if ( !is_string( $functionName ) || $functionName === '' || !is_array( $limitations ) )
+            {
+                eZDebug::writeError( "The function '$functionName' that module/functionlist gave the module $moduleName is not a list of limitations; left out", __METHOD__ );
+                if ( isset( $functionList[$functionName] ) )
+                {
+                    $list[$functionName] = $functionList[$functionName];
+                }
+                continue;
+            }
+            $list[$functionName] = array();
+            foreach ( $limitations as $limitationKey => $limitation )
+            {
+                if ( !is_array( $limitation ) || !isset( $limitation['name'] ) || !is_string( $limitation['name'] ) ||
+                     !preg_match( '/^[A-Za-z_][A-Za-z0-9_]*$/', $limitation['name'] ) ||
+                     ( isset( $limitation['class'] ) && ( !is_string( $limitation['class'] ) || !isset( $limitation['function'] ) || !is_string( $limitation['function'] ) ) ) )
+                {
+                    eZDebug::writeError( "The limitation '$limitationKey' of $moduleName/$functionName that module/functionlist gave is not of the form of module.php " .
+                                         "(an array with a 'name' of letters, digits and _, 'values' or 'class' and 'function'); left out", __METHOD__ );
+                    continue;
+                }
+                // the role screens count the values and pass the parameters on
+                if ( !isset( $limitation['values'] ) || !is_array( $limitation['values'] ) )
+                {
+                    $limitation['values'] = array();
+                }
+                if ( isset( $limitation['class'] ) && ( !isset( $limitation['parameter'] ) || !is_array( $limitation['parameter'] ) ) )
+                {
+                    $limitation['parameter'] = array();
+                }
+                $list[$functionName][$limitationKey] = $limitation;
+            }
+        }
+        self::$filteredFunctionLists[$slot] = array( 'key' => $key, 'list' => $list );
+        return $list;
+    }
+
+    /**
      * Initializes the module object.
      *
      * @param string $path
@@ -285,18 +391,18 @@ class eZModule
             unset( $Module );
             unset( $ViewList );
             include( $file );
-            $this->Functions = $ViewList;
-            if ( isset( $FunctionList ) and
-                 is_array( $FunctionList ) and
-                 count( $FunctionList ) > 0 )
+            // a single view module defines no $ViewList
+            $this->Functions = isset( $ViewList ) && is_array( $ViewList ) ? $ViewList : array();
+            if ( !isset( $FunctionList ) || !is_array( $FunctionList ) )
             {
-                ksort( $FunctionList, SORT_STRING );
-                $this->FunctionList = $FunctionList;
+                $FunctionList = array();
             }
-            else
-            {
-                $this->FunctionList = array();
-            }
+            // An extension adds limitations (or functions) to a module of another one through the filter
+            // module/functionlist; a limitation of the content module needs a handler as well
+            // (site.ini [RoleSettings] LimitationHandlers[], see ezpContentLimitation)
+            $FunctionList = self::filterFunctionList( $FunctionList, $moduleName, $file );
+            ksort( $FunctionList, SORT_STRING );
+            $this->FunctionList = $FunctionList;
             if ( empty( $Module ) )
             {
                 $Module = array( "name" => "null",
@@ -592,6 +698,49 @@ class eZModule
      */
     function handleError( $errorCode, $errorType = false, $parameters = array(), $userParameters = false )
     {
+        // A module view refused by policy, by the dispatcher or inside the view (doc/eng-us/bc/6.0/audit.md,
+        // access.permission.refused): the module/view, the node or object when known, the policy that was asked
+        if ( $errorCode == eZError::KERNEL_ACCESS_DENIED && ( $errorType === 'kernel' || $errorType === false ) && class_exists( 'expAuditHook' ) )
+        {
+            $module = $this;
+            expAuditHook::emit( 'access.permission.refused', function () use ( $module, $parameters ) {
+                $view = isset( $GLOBALS['eZRequestedModuleParams']['function_name'] ) && $GLOBALS['eZRequestedModuleParams']['module_name'] === $module->attribute( 'name' )
+                      ? (string)$GLOBALS['eZRequestedModuleParams']['function_name'] : (string)$module->currentView();
+                $after = array();
+                if ( isset( $parameters['AccessList'] ) && is_array( $parameters['AccessList'] ) )
+                {
+                    $list = $parameters['AccessList'];
+                    if ( isset( $list['FunctionRequired'] ) && is_array( $list['FunctionRequired'] ) )
+                        $after['policy'] = ( isset( $list['FunctionRequired']['Module'] ) ? $list['FunctionRequired']['Module'] : $module->attribute( 'name' ) )
+                                           . '/' . ( isset( $list['FunctionRequired']['Function'] ) ? $list['FunctionRequired']['Function'] : '' );
+                    if ( isset( $list['PolicyList'] ) && is_array( $list['PolicyList'] ) )
+                        $after['limitations'] = count( $list['PolicyList'] );
+                }
+                $target = null;
+                if ( isset( $GLOBALS['eZRequestedModuleParams']['parameters'] ) && is_array( $GLOBALS['eZRequestedModuleParams']['parameters'] ) )
+                {
+                    $p = $GLOBALS['eZRequestedModuleParams']['parameters'];
+                    if ( isset( $p['NodeID'] ) && is_numeric( $p['NodeID'] ) )
+                        $target = array( 'type' => 'node', 'id' => (int)$p['NodeID'] );
+                    elseif ( isset( $p['ObjectID'] ) && is_numeric( $p['ObjectID'] ) )
+                        $target = array( 'type' => 'object', 'id' => (int)$p['ObjectID'] );
+                    elseif ( isset( $p['UserID'] ) && is_numeric( $p['UserID'] ) )
+                        $target = array( 'type' => 'object', 'id' => (int)$p['UserID'] );
+                }
+                // content/action names its object in the form (a move, a removal, a new location)
+                if ( $target === null && isset( $_POST['ContentObjectID'] ) && is_numeric( $_POST['ContentObjectID'] ) )
+                    $target = array( 'type' => 'object', 'id' => (int)$_POST['ContentObjectID'] );
+                // The account a refusal was about (an edit, a setting, a move of a user), with its login: who tried to
+                // reach whom (doc/eng-us/bc/6.0/member-management.md)
+                if ( $target !== null && $target['type'] === 'object' && ( $account = eZUser::fetch( $target['id'] ) ) instanceof eZUser )
+                    $target = expAuditHook::user( $account );
+                return array( 'object' => array( 'type' => 'view', 'id' => $module->attribute( 'name' ) . '/' . $view ),
+                              'target' => $target, 'verb' => 'access', 'result' => 'refused',
+                              'reason' => isset( $after['limitations'] ) && $after['limitations'] > 0 ? 'limitation' : 'policy',
+                              'after' => $after ?: null );
+            } );
+        }
+
         if ( self::$useExceptions && $errorType === "kernel" )
         {
             switch ( $errorCode )
@@ -628,6 +777,17 @@ class eZModule
             eZDebug::writeWarning( "No error type specified for error code $errorCode, assuming kernel.\nA specific error type should be supplied, please check your code.", __METHOD__ );
             $errorType = 'kernel';
         }
+
+        // The view that raised the error and its parameters (the node or object it was asked for), for the line of
+        // the request log; the error module's own run replaces them in $GLOBALS['eZRequestedModuleParams']. Only when
+        // the kernel noted none: a persistent worker may still hold the previous request's parameters there
+        if ( class_exists( 'expRequestLog' ) && isset( $GLOBALS['eZRequestedModuleParams']['module_name'] )
+             && $GLOBALS['eZRequestedModuleParams']['module_name'] === $this->Name )
+        {
+            expRequestLog::noteView( $this->Name, (string)$GLOBALS['eZRequestedModuleParams']['function_name'],
+                                     isset( $GLOBALS['eZRequestedModuleParams']['parameters'] ) ? $GLOBALS['eZRequestedModuleParams']['parameters'] : array(), false );
+        }
+
         $errorModule = $this->errorModule();
 
         $module = self::findModule( $errorModule['module'], $this );
@@ -939,7 +1099,7 @@ class eZModule
         if ( $this->singleFunction() )
             $viewData = $this->Module["function"];
         else
-            $viewData = $this->Functions[$viewName];
+            $viewData = $this->Functions[$viewName] ?? null;
         return $viewData;
     }
 
@@ -954,30 +1114,37 @@ class eZModule
      */
     function redirectTo( $uri )
     {
+        // No address (a session variable that was never set) is the empty one, as before, without a deprecation
+        $uri = (string)$uri;
         $originalURI = $uri;
-        $uri = preg_replace( "#(^.*)(/+)$#", "\$1", $uri );
+        $uri = preg_replace( "#/+$#", "", $uri );
         if ( strlen( $originalURI ) != 0 and
              strlen( $uri ) == 0 )
             $uri = '/';
 
-        $urlComponents = parse_url( $uri );
-        // eZSys::hostname() can contain port if present.
-        // So parsing it with parse_url() as well to only get host.
-        $currentHostname = eZSys::hostname();
-        $currentHostnameParsed = parse_url( $currentHostname, PHP_URL_HOST );
-        $currentHostname = $currentHostnameParsed ? $currentHostnameParsed : $currentHostname;
-        if ( isset( $urlComponents['host'] ) && $urlComponents['host'] !== $currentHostname )
+        // The rules of eZRedirectManager::unsafeReason(), the same for every redirect: a host that is neither the
+        // current one nor allowed, a scheme other than http(s) (javascript:, data:), a backslash or a control
+        // character (CR/LF) and their percent-encoded forms are refused with 403.
+        $reason = class_exists( 'eZRedirectManager' ) ? eZRedirectManager::unsafeReason( $uri ) : false;
+        if ( $reason === 'empty' )
+            $reason = false;
+        if ( $reason !== false )
         {
-            $allowedHosts = $this->getAllowedRedirectHosts();
-            if ( !isset( $allowedHosts[$urlComponents['host']] ) )
+            if ( $reason === 'host' || $reason === 'userinfo' )
             {
-                // Non-authorized host, return only the URI (without host) + query string and fragment if present.
-                eZDebug::writeError( "Redirection requested on non-authorized host '{$urlComponents['host']}'" );
-                header( $_SERVER['SERVER_PROTOCOL'] . ' 403 Forbidden' );
-                echo "Redirection requested on non-authorized host";
-                eZDB::checkTransactionCounter();
-                eZExecution::cleanExit();
+                $host = (string)parse_url( strncmp( $uri, '//', 2 ) === 0 ? 'http:' . $uri : $uri, PHP_URL_HOST );
+                eZDebug::writeError( "Redirection requested on non-authorized host '" . addcslashes( $host, "\0..\37" ) . "'" );
+                $message = "Redirection requested on non-authorized host";
             }
+            else
+            {
+                eZDebug::writeError( "Redirection requested to an unsafe address ($reason)" );
+                $message = "Redirection requested to an unsafe address";
+            }
+            header( $_SERVER['SERVER_PROTOCOL'] . ' 403 Forbidden' );
+            echo $message;
+            eZDB::checkTransactionCounter();
+            eZExecution::cleanExit();
         }
 
         $this->RedirectURI = $uri;
@@ -985,11 +1152,13 @@ class eZModule
     }
 
     /**
-     * Returns the set of hosts that are allowed for absolute redirection
+     * Returns the set of hosts that are allowed for absolute redirection, as keys: site.ini [SiteSettings]
+     * AllowedRedirectHosts and the hosts of [SiteAccessSettings] HostMatchMapItems and HostUriMatchMapItems.
+     * The current host is always allowed and not part of it.
      *
      * @return array
      */
-    private function getAllowedRedirectHosts()
+    public static function allowedRedirectHosts()
     {
         $ini = eZINI::instance();
         $allowedHosts = array_fill_keys( $ini->variable( 'SiteSettings', 'AllowedRedirectHosts' ), true );
@@ -1451,6 +1620,8 @@ class eZModule
             ksort( $hookEntries );
             foreach ( $hookEntries as $hookEntry )
             {
+                // a hook that could not be called has no status, not the status of the hook before it
+                $retVal = null;
                 $function = $hookEntry['function'];
                 $expandParameters = $hookEntry['expand_parameters'];
                 if ( is_string( $function ) )
@@ -1488,7 +1659,7 @@ class eZModule
                         {
                             if ( $parameters === null )
                             {
-                                $retVal = $object->$function( $this );
+                                $retVal = $object->$functionName( $this );
                             }
                             else if ( $expandParameters )
                             {
@@ -1654,8 +1825,14 @@ class eZModule
         if ( count( $this->Functions ) > 0 and
              !isset( $this->Functions[$functionName] ) )
         {
-            eZDebug::writeError( "Undefined view: " . $this->Module["name"] . "::$functionName ",
-                                 "eZModule" );
+            // The view the request asked for (the requested module): a page that does not exist, for 404.log while
+            // site.ini [RequestLogSettings] NotFoundLog is enabled. Any other call of an unknown view is a fault.
+            $requested = isset( $GLOBALS['eZRequestedModule'] ) && $GLOBALS['eZRequestedModule'] === $this;
+            if ( !$requested || !class_exists( 'expRequestLog' )
+                 || !expRequestLog::reason( 'view', $this->Module["name"] . '/' . $functionName, null,
+                                            "Undefined view: " . $this->Module["name"] . "::$functionName " ) )
+                eZDebug::writeError( "Undefined view: " . $this->Module["name"] . "::$functionName ",
+                                     "eZModule" );
             $this->setExitStatus( self::STATUS_FAILED );
             $Return = null;
             return $Return;
@@ -1728,10 +1905,12 @@ class eZModule
                 if ( in_array( $urlParamName, $parameters ) )
                 {
                     $pos = array_search( $urlParamName, $parameters );
+                    // the name may end the URL without a value: that is no value, as if it were not given
+                    $value = array_key_exists( $pos + 1, $parameters ) ? $parameters[$pos + 1] : false;
 
-                    $params[$variableParamName] = $parameters[$pos + 1];
-                    $unorderedParameters[$variableParamName] = $parameters[$pos + 1];
-                    $unorderedParametersList[$variableParamName] = $parameters[$pos + 1];
+                    $params[$variableParamName] = $value;
+                    $unorderedParameters[$variableParamName] = $value;
+                    $unorderedParametersList[$variableParamName] = $value;
                 }
                 else
                 {
@@ -1796,6 +1975,9 @@ class eZModule
             $viewStack[] = $currentView;
         $currentView = array( 'view' => $functionName,
                               'module' => $this->Name );
+        // lib/ does not need the kernel: the debug bar's collector only when it is there
+        if ( class_exists( 'expRenderStats' ) )
+            expRenderStats::noteModuleView( $this->Name, $functionName, $this->Path . "/" . $this->Name . "/" . $function["script"] );
         $Return = eZProcess::run( $this->Path . "/" . $this->Name . "/" . $function["script"],
                                   $params,
                                   $params_as_var );
@@ -1811,14 +1993,14 @@ class eZModule
             $currentView = false;
 
         // Check if the module has set the navigation part, if not default to module setting
-        if ( !isset( $Return['navigation_part'] ) )
+        if ( !is_string( $Return ) && !isset( $Return['navigation_part'] ) )
         {
             $Return['is_default_navigation_part'] = true;
             if ( isset( $function['default_navigation_part'] ) )
                 $Return['navigation_part'] = $function['default_navigation_part'];
 
         }
-        else
+        elseif( !is_string( $Return ) )
         {
             $Return['is_default_navigation_part'] = false;
         }
@@ -1902,15 +2084,21 @@ class eZModule
         if ( $useExtensions )
         {
             $extensionRepositories = $moduleINI->variable( 'ModuleSettings', 'ExtensionRepositories' );
-            $extensionDirectory = eZExtension::baseDirectory();
             $activeExtensions = eZExtension::activeExtensions();
             $globalExtensionRepositories = array();
 
             foreach ( $extensionRepositories as $extensionRepository )
             {
-                $extPath = $extensionDirectory . '/' . $extensionRepository;
+                $extensionRepository = eZExtension::extensionName( $extensionRepository );
+                $extPath = eZExtension::extensionPath( $extensionRepository );
                 $modulePath = $extPath . '/modules';
-                if ( !in_array( $extensionRepository, $activeExtensions ) )
+                if ( $extPath === false )
+                {
+                    eZDebug::writeWarning( "Extension '$extensionRepository' was reported to have modules but the extension itself does not exist.\n" .
+                                           "Check the setting ModuleSettings/ExtensionRepositories in module.ini for your extensions.\n" .
+                                           "You should probably remove this extension from the list." );
+                }
+                else if ( !in_array( $extensionRepository, $activeExtensions ) )
                 {
                     eZDebug::writeWarning( "Extension '$extensionRepository' was reported to have modules but has not yet been activated.\n" .
                                            "Check the setting ModuleSettings/ExtensionRepositories in module.ini for your extensions\n" .
@@ -1919,12 +2107,6 @@ class eZModule
                 else if ( file_exists( $modulePath ) )
                 {
                     $globalExtensionRepositories[] = $modulePath;
-                }
-                else if ( !file_exists( $extPath ) )
-                {
-                    eZDebug::writeWarning( "Extension '$extensionRepository' was reported to have modules but the extension itself does not exist.\n" .
-                                           "Check the setting ModuleSettings/ExtensionRepositories in module.ini for your extensions.\n" .
-                                           "You should probably remove this extension from the list." );
                 }
                 else
                 {
@@ -1964,7 +2146,7 @@ class eZModule
      */
     static function addGlobalPathList( $pathList )
     {
-        if ( !is_array( $GLOBALS['eZModuleGlobalPathList'] ) )
+        if ( !isset( $GLOBALS['eZModuleGlobalPathList'] ) || !is_array( $GLOBALS['eZModuleGlobalPathList'] ) )
         {
             $GLOBALS['eZModuleGlobalPathList'] = array();
         }
@@ -2094,6 +2276,19 @@ class eZModule
                         'view_checked' => false );
 
         $ini = eZINI::instance();
+
+        // with site.ini [ConfigurationSettings] ManagedByDeployment=enabled the views that write
+        // settings, templates, code or packages are switched off like a disabled view, whatever the rules say.
+        // Measured before: settings/edit, visual/toolbar and visual/templateedit wrote into settings/ and
+        // design/ of the release on the server, and nothing in version control showed it.
+        if ( class_exists( 'expManagedConfiguration' ) &&
+             expManagedConfiguration::isLockedView( $moduleName, $viewName ) &&
+             expManagedConfiguration::isEnabled( $ini ) )
+        {
+            $check['result'] = false;
+            $check['view_checked'] = true;
+            return $check;
+        }
 
         $access = true;
         $currentAccess = true;

@@ -2,6 +2,7 @@
 /**
  * File containing the eZCurrencyData class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -250,9 +251,23 @@ class eZCurrencyData extends eZPersistentObject
         {
             $db = eZDB::instance();
             $db->begin();
-                eZPersistentObject::removeObject( eZCurrencyData::definition(),
-                                                  array( 'code' => array( $currencyCodeList ) ) );
+            try
+            {
+                    eZPersistentObject::removeObject( eZCurrencyData::definition(),
+                                                      array( 'code' => array( $currencyCodeList ) ) );
+            }
+            catch ( Throwable $e )
+            {
+                // nothing of a transaction that failed half way is committed by a later commit()
+                if ( $db->transactionCounter() > 0 )
+                    $db->rollback();
+                throw $e;
+            }
             $db->commit();
+            // Audit (doc/eng-us/bc/6.0/audit.md, commerce.currency.change)
+            if ( class_exists( 'expAuditHook' ) )
+                expAuditHook::emit( 'commerce.currency.change', array( 'object' => array( 'type' => 'currency', 'id' => implode( ',', array_map( 'strval', $currencyCodeList ) ) ),
+                    'verb' => 'remove', 'before' => array( 'codes' => array_values( array_map( 'strval', $currencyCodeList ) ) ) ) );
         }
     }
 
@@ -307,9 +322,36 @@ class eZCurrencyData extends eZPersistentObject
 
     function store( $fieldFilters = null )
     {
+        // Audit (doc/eng-us/bc/6.0/audit.md, commerce.currency.change): the stored row before
+        $auditBefore = null;
+        if ( class_exists( 'expAuditHook' ) && expAuditHook::on( 'commerce.currency.change' ) )
+        {
+            $row = eZPersistentObject::fetchObject( eZCurrencyData::definition(), null, array( 'code' => (string)$this->attribute( 'code' ) ), false );
+            $auditBefore = is_array( $row ) ? $row : false;
+        }
         // data changed => reset RateValue
         $this->invalidateRateValue();
         parent::store( $fieldFilters );
+        if ( $auditBefore !== null )
+        {
+            $fields = array( 'symbol', 'locale', 'status', 'auto_rate_value', 'custom_rate_value', 'rate_factor' );
+            $before = array();
+            $after = array();
+            foreach ( $fields as $field )
+            {
+                $new = (string)$this->attribute( $field );
+                $old = $auditBefore === false ? null : (string)$auditBefore[$field];
+                if ( $old !== $new && !( is_numeric( $old ) && is_numeric( $new ) && (float)$old == (float)$new ) )
+                {
+                    $before[$field] = $old;
+                    $after[$field] = $new;
+                }
+            }
+            if ( $after )
+                expAuditHook::emit( 'commerce.currency.change', array( 'object' => array( 'type' => 'currency', 'id' => (string)$this->attribute( 'code' ) ),
+                    'verb' => $auditBefore === false ? 'create' : 'change',
+                    'before' => $auditBefore === false ? null : $before, 'after' => $after ) );
+        }
     }
 
     function isActive()

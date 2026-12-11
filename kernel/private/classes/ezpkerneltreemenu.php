@@ -2,6 +2,7 @@
 /**
  * File containing the ezpKernelTreeMenu class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -73,12 +74,18 @@ class ezpKernelTreeMenu implements ezpKernelHandler
         unset( $settings, $injectedSettings, $file, $section, $setting, $keySetting, $injectedSetting );
 
         require_once __DIR__ . '/treemenu_functions.php';
+        // Set every time: a persistent worker may have run another front controller before.
+        eZDebugSettingsMode( 'none' );
         $this->setUseExceptions( $this->settings['use-exceptions'] );
 
-        header( 'X-Powered-By: ' . eZPublishSDK::EDITION . ' (index_treemenu)' );
+        header( 'X-Powered-By: ' . ExponentialSDK::EDITION . ' (index_treemenu)' );
         if ( $this->settings['use-cache-headers'] === true )
         {
-            define( 'MAX_AGE', $this->settings['max-age'] );
+            // Persistent workers run this for every tree menu request: define once.
+            if ( !defined( 'MAX_AGE' ) )
+            {
+                define( 'MAX_AGE', $this->settings['max-age'] );
+            }
             if ( isset( $_SERVER['HTTP_IF_MODIFIED_SINCE'] ) )
             {
                 header( $_SERVER['SERVER_PROTOCOL'] . ' 304 Not Modified' );
@@ -330,6 +337,24 @@ class ezpKernelTreeMenu implements ezpKernelHandler
     }
 
     /**
+     * The HTTP status (code and reason) sent for an error code of exitWithInternalError().
+     *
+     * @param int $errorCode
+     * @return string
+     */
+    public static function statusForErrorCode( $errorCode )
+    {
+        switch ( (int)$errorCode )
+        {
+            case 403:
+                return '403 Forbidden';
+
+            default:
+                return '500 Internal Server Error';
+        }
+    }
+
+    /**
      * Handles an internal error.
      * If not using exceptions, will return an ezpKernelResult object with JSON encoded message.
      *
@@ -358,7 +383,10 @@ class ezpKernelTreeMenu implements ezpKernelHandler
         }
         else
         {
-            header( $_SERVER['SERVER_PROTOCOL'] . ' 500 Internal Server Error' );
+            // The status follows the error code: a visitor without access (a request that
+            // arrives after a logout, for example) is answered 403, not 500.
+            header( $_SERVER['SERVER_PROTOCOL'] . ' ' . self::statusForErrorCode( $errorCode ) );
+            header( 'Content-Type: application/json' );
             eZExecution::cleanup();
             eZExecution::setCleanExit();
 

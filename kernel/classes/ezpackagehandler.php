@@ -2,6 +2,7 @@
 /**
  * File containing the eZPackageHandler class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -189,7 +190,8 @@ class eZPackageHandler
 
     function isErrorElement( $elementID, &$installParameters )
     {
-        if ( $elementID == $installParameters['error']['element_id'] )
+        if ( isset( $installParameters['error']['element_id'] ) &&
+             $elementID == $installParameters['error']['element_id'] )
         {
             // If action not set - skip this element
             if ( !isset( $installParameters['error']['choosen_action'] ) )

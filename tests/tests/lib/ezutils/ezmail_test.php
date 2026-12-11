@@ -2,6 +2,7 @@
 /**
  * File containing the eZMailTest class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -15,7 +16,7 @@ class eZMailTest extends ezpTestCase
         return function_exists( 'imap_open' );
     }
 
-    public function setUp()
+    public function setUp(): void
     {
         parent::setUp();
 
@@ -34,7 +35,7 @@ class eZMailTest extends ezpTestCase
         ezpINIHelper::setINISetting( 'site.ini', 'MailSettings', 'DebugReceiverEmail', $adminEmail );
     }
 
-    public function tearDown()
+    public function tearDown(): void
     {
         ezpINIHelper::restoreINISettings();
 
@@ -728,6 +729,7 @@ class eZMailTest extends ezpTestCase
     /**
      * @dataProvider providerTestValidate
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerTestValidate')]
     public function testValidate( $email, $valid )
     {
         $this->assertEquals( $valid, eZMail::validate( $email ) );
@@ -736,6 +738,7 @@ class eZMailTest extends ezpTestCase
     /**
      * @dataProvider providerTestExtractEmail
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerTestExtractEmail')]
     public function testExtractEmail( $recipient, $name, $email )
     {
         eZMail::extractEmail( $recipient, $extractedEmail, $extractedName );
@@ -746,6 +749,7 @@ class eZMailTest extends ezpTestCase
     /**
      * @dataProvider providerTestStripEmail
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerTestStripEmail')]
     public function testStripEmail( $text, $firstEmailAddress )
     {
     }
@@ -753,6 +757,7 @@ class eZMailTest extends ezpTestCase
     /**
      * @dataProvider providerTestSendEmail
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerTestSendEmail')]
     public function testSendEmail( $sendData, $expectedResult )
     {
         if( empty( $sendData ) )

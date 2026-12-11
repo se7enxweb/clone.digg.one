@@ -2,6 +2,7 @@
 /**
  * File containing the eZWorkflowType class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -196,13 +197,16 @@ class eZWorkflowType
         $group = $typeElements[0];
         $type = $typeElements[1];
 
-        $baseDirectory = eZExtension::baseDirectory();
         $wfINI = eZINI::instance( 'workflow.ini' );
         $repositoryDirectories = $wfINI->variable( 'EventSettings', 'RepositoryDirectories' );
         $extensionDirectories = $wfINI->variable( 'EventSettings', 'ExtensionDirectories' );
         foreach ( $extensionDirectories as $extensionDirectory )
         {
-            $extensionPath = $baseDirectory . '/' . $extensionDirectory . '/eventtypes';
+            $extensionBase = eZExtension::extensionPath( $extensionDirectory );
+            if ( $extensionBase === false )
+                continue;
+
+            $extensionPath = $extensionBase . '/eventtypes';
             if ( file_exists( $extensionPath ) )
                 $repositoryDirectories[] = $extensionPath;
         }
@@ -396,6 +400,11 @@ class eZWorkflowType
                       self::STATUS_DEFERRED_TO_CRON_REPEAT => ezpI18n::tr( 'kernel/classes', 'Event deferred to cron job, event will be rerun' ),
                       self::STATUS_RUN_SUB_EVENT => ezpI18n::tr( 'kernel/classes', 'Event runs a sub event' ),
                       self::STATUS_WORKFLOW_CANCELLED => ezpI18n::tr( 'kernel/classes', 'Canceled whole workflow' ),
+                      self::STATUS_FETCH_TEMPLATE => ezpI18n::tr( 'kernel/classes', 'Event shows a page to the user' ),
+                      self::STATUS_FETCH_TEMPLATE_REPEAT => ezpI18n::tr( 'kernel/classes', 'Event shows a page to the user, event will be rerun' ),
+                      self::STATUS_WORKFLOW_DONE => ezpI18n::tr( 'kernel/classes', 'Workflow done' ),
+                      self::STATUS_REDIRECT => ezpI18n::tr( 'kernel/classes', 'Event redirects the user' ),
+                      self::STATUS_REDIRECT_REPEAT => ezpI18n::tr( 'kernel/classes', 'Event redirects the user, event will be rerun' ),
                       self::STATUS_WORKFLOW_RESET => ezpI18n::tr( 'kernel/classes', 'Workflow was reset for reuse' ) );
     }
 

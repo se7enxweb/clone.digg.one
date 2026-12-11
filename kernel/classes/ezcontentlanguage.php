@@ -2,6 +2,7 @@
 /**
  * File containing the eZContentLanguage class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -35,7 +36,7 @@ class eZContentLanguage extends eZPersistentObject
                                                       'object_count' => 'objectCount' ),
                       'sort' => array( 'name' => 'asc' ),
                       'class_name' => 'eZContentLanguage',
-                      'name' => 'ezcontent_language' );
+                      'name' => "ezcontent_language" );
         return $definition;
     }
 
@@ -293,6 +294,9 @@ class eZContentLanguage extends eZPersistentObject
      */
     static function prioritizedLanguages( $languageList = false )
     {
+        // Rebuilt after expireCache(): the list setPrioritizedLanguages() set, not the INI one
+        if ( !$languageList && !empty( $GLOBALS['eZContentLanguagePrioritizedLanguagesSet'] ) )
+            $languageList = $GLOBALS['eZContentLanguagePrioritizedLanguagesSet'];
         if ( !isset( $GLOBALS['eZContentLanguagePrioritizedLanguages'] ) )
         {
             $GLOBALS['eZContentLanguagePrioritizedLanguages'] = array();
@@ -328,7 +332,8 @@ class eZContentLanguage extends eZPersistentObject
                 {
                     $GLOBALS['eZContentLanguagePrioritizedLanguages'][] = $language;
                 }
-                else
+                // the setup wizard runs before the site's languages exist: nothing to warn about there
+                else if ( !( class_exists( 'eZSiteAccess', false ) && ( eZSiteAccess::current()['name'] ?? '' ) === 'setup' ) )
                 {
                     eZDebug::writeWarning( "Language '$localeCode' does not exist or is not used!", __METHOD__ );
                 }
@@ -380,19 +385,34 @@ class eZContentLanguage extends eZPersistentObject
      */
     static function setPrioritizedLanguages( $languages )
     {
+        // Kept, so clearPrioritizedLanguages() can go back to it
+        $GLOBALS['eZContentLanguagePrioritizedLanguagesStack'][] =
+            isset( $GLOBALS['eZContentLanguagePrioritizedLanguagesSet'] ) ? $GLOBALS['eZContentLanguagePrioritizedLanguagesSet'] : false;
+        $GLOBALS['eZContentLanguagePrioritizedLanguagesSet'] = $languages;
         unset( $GLOBALS['eZContentLanguagePrioritizedLanguages'] );
         eZContentLanguage::prioritizedLanguages( $languages );
     }
 
     /**
-     * Clears the prioritized language list set by eZContentLanguage::setPrioritizedLanguages and reloading
-     * the list from INI settings.
+     * Undoes the last eZContentLanguage::setPrioritizedLanguages(): the list
+     * set before it is back, or, when there was none, the list from the INI
+     * settings.
+     *
+     * Code that sets a language for one fetch and clears it afterwards used to
+     * reload the INI list here, dropping any list set before it - during an
+     * installation the site's own languages, after which node fetches filtered
+     * on the INI default and found nothing.
      *
      * \static
      */
     static function clearPrioritizedLanguages()
     {
-        eZContentLanguage::setPrioritizedLanguages( false );
+        $previous = false;
+        if ( !empty( $GLOBALS['eZContentLanguagePrioritizedLanguagesStack'] ) )
+            $previous = array_pop( $GLOBALS['eZContentLanguagePrioritizedLanguagesStack'] );
+        $GLOBALS['eZContentLanguagePrioritizedLanguagesSet'] = $previous;
+        unset( $GLOBALS['eZContentLanguagePrioritizedLanguages'] );
+        eZContentLanguage::prioritizedLanguages( $previous );
     }
 
     /**
@@ -612,7 +632,11 @@ class eZContentLanguage extends eZPersistentObject
             {
                 if ( $returnLanguageLocale )
                 {
-                    $list[] = eZContentLanguage::fetch( $newMask )->attribute( 'locale' );
+                    // A bit of a language that was removed has no locale; it
+                    // was a fatal error on the false fetch() gives for it
+                    $language = eZContentLanguage::fetch( $newMask );
+                    if ( $language )
+                        $list[] = $language->attribute( 'locale' );
                 }
                 else
                 {
@@ -796,6 +820,14 @@ class eZContentLanguage extends eZPersistentObject
             $whereSQL = "language_mask & $languageID > 0";
         }
 
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentobject', [
+                [ '$match'   => [ '$expr' => [ '$gt' => [ [ '$bitAnd' => [ '$language_mask', (int) $languageID ] ], 0 ] ] ] ],
+                [ '$count'   => 'count' ],
+            ] );
+            return !empty( $rows ) ? (int) $rows[0]['count'] : 0;
+        }
         $count = $db->arrayQuery( "SELECT COUNT(*) AS count FROM ezcontentobject WHERE $whereSQL" );
         return $count[0]['count'];
     }
@@ -817,6 +849,14 @@ class eZContentLanguage extends eZPersistentObject
             $whereSQL = "language_mask & $languageID > 0";
         }
 
+        if ( $db->databaseName() === 'mongo' )
+        {
+            $rows = $db->aggregate( 'ezcontentclass', [
+                [ '$match' => [ '$expr' => [ '$gt' => [ [ '$bitAnd' => [ '$language_mask', (int) $languageID ] ], 0 ] ] ] ],
+                [ '$count' => 'count' ],
+            ] );
+            return !empty( $rows ) ? (int) $rows[0]['count'] : 0;
+        }
         $count = $db->arrayQuery( "SELECT COUNT(*) AS count FROM ezcontentclass WHERE $whereSQL" );
         $count = $count[0]['count'];
 
@@ -849,6 +889,8 @@ class eZContentLanguage extends eZPersistentObject
     /**
      * Switches on the cronjob mode. In this mode, the languages which are not in the list of the prioritized languages
      * will be automatically added to it.
+     *
+     * The mode belongs to the process: it stays when the caches expire and when the process switches siteaccess.
      *
      * \param enable Optional. If false, it will switch off the cronjob mode. True by default.
      */
@@ -910,6 +952,8 @@ class eZContentLanguage extends eZPersistentObject
     /**
      * Removes all caches forcing it to read from database again for next method calls.
      *
+     * The cronjob mode is not a cache: it stays as set by setCronjobMode().
+     *
      * \static
      * @param bool $expireCluster whether expire cluster or not.
      */
@@ -917,8 +961,7 @@ class eZContentLanguage extends eZPersistentObject
     {
         unset( $GLOBALS['eZContentLanguageList'],
                $GLOBALS['eZContentLanguagePrioritizedLanguages'],
-               $GLOBALS['eZContentLanguageMask'],
-               $GLOBALS['eZContentLanguageCronjobMode'] );
+               $GLOBALS['eZContentLanguageMask'] );
 
         // With the solution to #14227 we also need to clear the cached
         // list of languages

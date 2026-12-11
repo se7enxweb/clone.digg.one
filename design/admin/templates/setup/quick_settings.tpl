@@ -2,12 +2,13 @@
 
 {let settings_list=ezini( 'DebugSettings', 'QuickSettingsList', 'site.ini' )}
 
-<form id="quicksettings" action={'setup/settingstoolbar'|ezurl} method="post">
+<form id="{first_set( $form_id, 'quicksettings' )|wash}" action={'setup/settingstoolbar'|ezurl} method="post">
 
 {default ui_context=''}
 
 <div class="block">
 <input type="hidden" name="SiteAccess" value="{$siteaccess|wash}" />
+{if is_set( $redirect_uri )}<input type="hidden" name="RedirectURI" value="{$redirect_uri|wash}" />{/if}
 
 {section show=eq( $siteaccess, 'global_override' )}
    {section loop=$settings_list}
@@ -52,8 +53,8 @@
 {section show=eq( $select_siteaccess, true )}
     {let siteaccesslist=ezini( 'SiteAccessSettings', 'RelatedSiteAccessList' )}
     <div class="block">
-    <label>{'Siteaccess:'|i18n( 'design/admin/pagelayout' )}</label>
-    <select name="siteaccesslist"{eq( $ui_context, 'edit' )|choose( '', ' disabled="disabled"' )} onchange='location.href=this.value'>
+    <label for="quicksettings-siteaccesslist">{'Siteaccess:'|i18n( 'design/admin/pagelayout' )}</label>
+    <select id="quicksettings-siteaccesslist" name="siteaccesslist"{eq( $ui_context, 'edit' )|choose( '', ' disabled="disabled"' )} data-a4-navigate-on-change>
             <option value={'/user/preferences/set/admin_quicksettings_siteaccess/global_override'|ezurl}{if eq( $siteaccess, 'global_override')} selected="selected"{/if}>{'Global (override)'|i18n( 'design/admin/pagelayout' )}</option>
     {section loop=$siteaccesslist}
             <option value={concat( '/user/preferences/set/admin_quicksettings_siteaccess/', $:item )|ezurl}{if eq( $siteaccess, $:item )} selected="selected"{/if}>{$:item|shorten(20, '...', 'middle')|wash}</option>

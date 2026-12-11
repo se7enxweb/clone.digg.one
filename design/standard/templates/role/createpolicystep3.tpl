@@ -69,7 +69,7 @@
      {section-exclude match=$Limitations:item.name|eq('Subtree')}
      {section-exclude match=$Limitations:item.name|eq('Node')}
 <td class="element">
-    <label>{$Limitations:item.name}</label><div class="labelbreak"/>
+    <label>{if is_set( $Limitations:item.label )}{$Limitations:item.label|wash}{else}{$Limitations:item.name|wash}{/if}</label><div class="labelbreak"/>
      <select name="{$Limitations:item.name}[]" size="8" {cond( $Limitations:item.single_select, '', 'multiple="multiple"' )} >
      <option value="-1" {switch match=$current_limitation_list[$Limitations:item.name]}
      {case match=-1} selected="selected"{/case}{case}{/case}{/switch}>{"Any"|i18n("design/standard/role")}</option>
@@ -85,7 +85,7 @@
 {switch match=$Limitations:item.name} 
   {case match="Node"}
    <td class="element">
-    <label>Node</label><div class="labelbreak"></div>
+    <label>{'Node'|i18n( 'design/standard/role' )}</label><div class="labelbreak"></div>
     <table>
      {if $node_list name=NodeList loop=$node_list}
      <tr>
@@ -110,7 +110,7 @@
   {/case}
   {case match="Subtree"}
    <td class="element">
-    <label>Subtree</label><div class="labelbreak"></div>
+    <label>{'Subtree'|i18n( 'design/standard/role' )}</label><div class="labelbreak"></div>
     <table>
      {if $subtree_list name=SubtreeList loop=$subtree_list}
      <tr>

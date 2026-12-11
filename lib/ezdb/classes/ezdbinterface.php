@@ -2,8 +2,10 @@
 /**
  * File containing the eZDBInterface class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
+ * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 3d18f47551), Copyright (C) Mugo Web, GPL v2
  * @version //autogentag//
  * @package lib
  */
@@ -18,6 +20,213 @@
  */
 class eZDBInterface
 {
+    /**
+     * SQL statement profile for this request: null until the first statement
+     * looks for var/tmp/sql_profile.on, then true or false. Off it costs one
+     * file_exists() per request. ezpKernelWeb resets it at the start of every
+     * request (resetSQLProfile()): a persistent worker would otherwise carry
+     * the counters of the process it was started from -- under Velocity every
+     * line repeated the warm-up's statements and its start time.
+     *
+     * @var bool|null
+     */
+    public static $SQLProfileOn = null;
+    protected static $SQLProfile = array( 'total' => 0, 'select' => 0, 'seconds' => 0.0, 'seen' => array(), 'repeats' => 0, 'repeatSeconds' => 0.0, 'started' => 0.0 );
+    /** @var string|false eZExecution::requestKey() of the request writeSQLProfile() is registered for */
+    protected static $SQLProfileRegistered = false;
+
+    /** Starts a new request's profile (ezpKernelWeb, once per request). */
+    public static function resetSQLProfile()
+    {
+        self::$SQLProfileOn = null;
+        self::$SQLProfile = array( 'total' => 0, 'select' => 0, 'seconds' => 0.0, 'seen' => array(), 'repeats' => 0, 'repeatSeconds' => 0.0, 'started' => microtime( true ) );
+    }
+
+    /**
+     * Whether a statement may run on a read replica ([DatabaseSettings] UseSlaveServer). Here: never; a driver that
+     * reads from a replica (eZPostgreSQLDB, eZMySQLiDB, ezoracle's eZOracleDB) answers for its own SQL dialect.
+     *
+     * @param string $sql
+     * @return bool
+     * @since 6.0.15
+     */
+    public static function isReplicaReadable( $sql )
+    {
+        return false;
+    }
+
+    /**
+     * Whether this request may read from a read replica at all: a web request (PHP-FPM, Apache or a Velocity
+     * worker; never cronjobs and scripts), GET or HEAD, of a visitor who is not signed in (no is_logged_in cookie:
+     * editors always read the primary, so they see their own work at once). The same rule for every driver.
+     *
+     * @param array $server $_SERVER
+     * @param array $cookies $_COOKIE
+     * @param bool $isWebProcess
+     * @return bool
+     * @since 6.0.15
+     */
+    public static function requestMayReadReplica( array $server, array $cookies, $isWebProcess )
+    {
+        if ( !$isWebProcess )
+            return false;
+        $method = isset( $server['REQUEST_METHOD'] ) ? strtoupper( (string)$server['REQUEST_METHOD'] ) : '';
+        if ( $method !== 'GET' && $method !== 'HEAD' )
+            return false;
+        return empty( $cookies['is_logged_in'] );
+    }
+
+    /**
+     * Whether this process answers web requests (as eZSQLite3DB::isWebProcess()): a read replica is only ever read
+     * by those.
+     *
+     * @return bool
+     * @since 6.0.15
+     */
+    protected static function isReplicaWebProcess()
+    {
+        return PHP_SAPI !== 'cli' || defined( 'QBIX_WEBSERVER' ) || isset( $_SERVER['QBIX_WORKER'] )
+               || isset( $_SERVER['VELOCITY'] ) || class_exists( 'Q_WebServer', false );
+    }
+
+    /**
+     * A statement that runs on the primary: anything that is not a replica-readable SELECT (a write, BEGIN, a lock,
+     * a session setting, a sequence) pins the rest of the request to the primary, so the request reads what it wrote.
+     *
+     * @param string $sql
+     * @since 6.0.15
+     */
+    protected function notePrimaryStatement( $sql )
+    {
+        if ( $this->UseSlaveServer && !$this->ReplicaPinned && !static::isReplicaReadable( $sql ) )
+            $this->ReplicaPinned = true;
+    }
+
+    /**
+     * A read replica setting of [DatabaseSettings] in site.ini (SlaveServerMaxLag, SlaveServerStatusCheck,
+     * SlaveServerCatchUp, SlaveServerCatchUpWait), read once per connection; $ReplicaSettings answers first.
+     *
+     * @param string $name
+     * @param mixed $default
+     * @return mixed
+     * @since 6.0.15
+     */
+    protected function replicaSetting( $name, $default )
+    {
+        if ( !array_key_exists( $name, $this->ReplicaSettings ) )
+        {
+            $value = $default;
+            if ( class_exists( 'eZINI' ) )
+            {
+                $ini = eZINI::instance();
+                if ( $ini->hasVariable( 'DatabaseSettings', $name ) && trim( (string)$ini->variable( 'DatabaseSettings', $name ) ) !== '' )
+                    $value = $ini->variable( 'DatabaseSettings', $name );
+            }
+            $this->ReplicaSettings[$name] = $value;
+        }
+        return $this->ReplicaSettings[$name];
+    }
+
+    /**
+     * Starts a request afresh (also in a persistent Velocity worker): the replica decision and the pin of the
+     * request before are forgotten; an open replica connection is kept.
+     *
+     * @since 6.0.15
+     */
+    public function resetReplicaState()
+    {
+        $this->ReplicaState = null;
+        $this->ReplicaPinned = false;
+    }
+
+    /**
+     * The request reset hook (expKernelServiceScope 'dbreplica'): resets the replica state of the current database,
+     * whichever driver it is.
+     *
+     * @since 6.0.15
+     */
+    public static function resetReplicaRequest()
+    {
+        if ( isset( $GLOBALS['eZDBGlobalInstance'] ) && $GLOBALS['eZDBGlobalInstance'] instanceof eZDBInterface )
+            $GLOBALS['eZDBGlobalInstance']->resetReplicaState();
+    }
+
+    /**
+     * Records one statement for the profile (see $SQLProfileOn). What a query
+     * cache would save shows as the repeats: a SELECT whose exact text came
+     * earlier in the same request, and the time those took. One line per
+     * request goes to var/tmp/sql_profile.log.
+     *
+     * @param string $sql
+     * @param float $seconds time the statement took
+     */
+    public static function profileSQL( $sql, $seconds )
+    {
+        if ( self::$SQLProfileOn === null )
+        {
+            self::$SQLProfileOn = file_exists( self::sqlProfilePath( 'sql_profile.on' ) );
+            if ( !self::$SQLProfileOn )
+                return;
+            if ( !self::$SQLProfile['started'] )
+                self::$SQLProfile['started'] = microtime( true );
+            if ( self::$SQLProfileRegistered !== eZExecution::requestKey() )
+            {
+                self::$SQLProfileRegistered = eZExecution::requestKey();
+                register_shutdown_function( array( 'eZDBInterface', 'writeSQLProfile' ) );
+            }
+        }
+        if ( !self::$SQLProfileOn )
+            return;
+        $p =& self::$SQLProfile;
+        $p['total']++;
+        $p['seconds'] += $seconds;
+        if ( strncasecmp( ltrim( $sql ), 'select', 6 ) === 0 )
+        {
+            $p['select']++;
+            $hash = md5( $sql );
+            if ( isset( $p['seen'][$hash] ) )
+            {
+                $p['repeats']++;
+                $p['repeatSeconds'] += $seconds;
+                // The shape, values masked, for the top of the log line.
+                $shape = substr( preg_replace( array( "/'[^']*'/", '/\b\d+\b/' ), array( "'?'", '?' ), preg_replace( '/\s+/', ' ', $sql ) ), 0, 90 );
+                $p['shapes'][$shape] = ( $p['shapes'][$shape] ?? 0 ) + 1;
+            }
+            $p['seen'][$hash] = true;
+        }
+    }
+
+    public static function writeSQLProfile()
+    {
+        $p = self::$SQLProfile;
+        // A request that sent nothing to the database writes no line, on every
+        // server alike (a persistent worker stays registered between requests).
+        if ( !self::$SQLProfileOn || $p['total'] === 0 )
+            return;
+        // The request's distinct SELECT texts (as hashes), to compare one
+        // request with the next: what a cache shared across requests answers.
+        if ( file_exists( self::sqlProfilePath( 'sql_profile.hashes' ) ) )
+            @file_put_contents( self::sqlProfilePath( 'sql_profile.hashes.' . sprintf( '%.6f', microtime( true ) ) ), implode( "\n", array_keys( $p['seen'] ) ) );
+        $shapes = $p['shapes'] ?? array();
+        arsort( $shapes );
+        if ( getenv( 'SQL_PROFILE_SHAPES' ) !== false || file_exists( self::sqlProfilePath( 'sql_profile.shapes' ) ) )
+        {
+            foreach ( array_slice( $shapes, 0, 12, true ) as $shape => $n )
+                @file_put_contents( self::sqlProfilePath( 'sql_profile.log' ), sprintf( "      %4dx  %s\n", $n, $shape ), FILE_APPEND );
+        }
+        @file_put_contents( self::sqlProfilePath( 'sql_profile.log' ),
+            sprintf( "%s  %-48s %5d statements %5d selects %5d distinct %5d repeats | db %7.1f ms, repeats %6.1f ms | request %7.1f ms\n",
+                date( 'H:i:s' ), substr( (string)( $_SERVER['REQUEST_URI'] ?? 'cli' ), 0, 48 ),
+                $p['total'], $p['select'], count( $p['seen'] ), $p['repeats'],
+                $p['seconds'] * 1000, $p['repeatSeconds'] * 1000, ( microtime( true ) - $p['started'] ) * 1000 ),
+            FILE_APPEND );
+    }
+
+    private static function sqlProfilePath( $file )
+    {
+        return ( defined( 'EXP_ROOT_DIR' ) && strncmp( __DIR__, 'phar://', 7 ) === 0 ? EXP_ROOT_DIR : dirname( __DIR__, 3 ) ) . '/var/tmp/' . $file;
+    }
+
     const BINDING_NO = 0;
     const BINDING_NAME = 1;
     const BINDING_ORDERED = 2;
@@ -43,18 +252,62 @@ class eZDBInterface
     const SERVER_SLAVE = 2;
 
     /**
-     * Maximal value for int columns
+     * Maximal value for int columns. A driver whose integer columns hold more (SQLite, MongoDB) has its own
+     * value; read it as $db::MAX_INT, or use clampInteger().
      *
      * @var int
      */
     const MAX_INT = 2147483647;
 
     /**
-     * Minimal value for int columns
+     * Minimal value for int columns, see MAX_INT
      *
      * @var int
      */
     const MIN_INT = -2147483648;
+
+    /**
+     * $value as an integer that an integer column of this database can hold: a number above MAX_INT of the
+     * driver becomes MAX_INT, one below MIN_INT becomes MIN_INT, a fraction is cut off, and a value that is not
+     * a number becomes 0. A number written as a float ("1e30") is compared before it is turned into an integer,
+     * so it never wraps around.
+     *
+     * Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 3774a54ead), Copyright (C) Mugo Web, GPL v2
+     *
+     * @param mixed $value
+     * @return int
+     */
+    public function clampInteger( $value )
+    {
+        $max = static::MAX_INT;
+        $min = static::MIN_INT;
+        if ( is_bool( $value ) )
+            return (int)$value;
+        if ( is_string( $value ) )
+            $value = trim( $value );
+        if ( !is_int( $value ) )
+        {
+            if ( !is_numeric( $value ) )
+                return 0;
+            if ( is_string( $value ) && preg_match( '/^[+-]?[0-9]+$/', $value ) )
+            {
+                // Digits only: PHP stops at PHP_INT_MAX / PHP_INT_MIN, so the cast is exact or at the limit
+                $value = (int)$value;
+            }
+            else
+            {
+                $float = (float)$value;
+                if ( is_nan( $float ) )
+                    return 0;
+                if ( $float >= (float)$max )
+                    return $max;
+                if ( $float <= (float)$min )
+                    return $min;
+                $value = (int)$float;
+            }
+        }
+        return max( $min, min( $max, $value ) );
+    }
 
     /**
      * Creates a new eZDBInterface object and connects to the database backend.
@@ -663,6 +916,21 @@ class eZDBInterface
     }
 
     /**
+     * Executes a write that may be left out when the database is busy: a last-seen time, a visit stamp, which the
+     * next request writes again. A driver whose database has one writer at a time (SQLite) waits only briefly for
+     * the lock and answers false instead of failing; the others run it as query() does.
+     *
+     * Never for a write that matters: those wait for the lock as long as query() does.
+     *
+     * @param string $sql
+     * @return bool true when it was written
+     */
+    function queryUnlessBusy( $sql )
+    {
+        return (bool)$this->query( $sql );
+    }
+
+    /**
      * Executes an SQL query and returns the result as an array of accociative arrays.
      *
      * Example:
@@ -811,6 +1079,7 @@ class eZDBInterface
                         $this->RecordError = false;
                         $this->rollbackQuery();
                         $this->RecordError = $oldRecordError;
+                        eZDBQueryCache::afterRollback();
 
                         return false;
                     }
@@ -821,6 +1090,8 @@ class eZDBInterface
                         $this->RecordError = false;
                         $this->commitQuery();
                         $this->RecordError = $oldRecordError;
+                        // What the transaction wrote is visible now: stale in the query cache.
+                        eZDBQueryCache::afterCommit();
                     }
                 }
             }
@@ -886,6 +1157,7 @@ class eZDBInterface
                 $this->rollbackQuery();
                 $this->RecordError = $oldRecordError;
             }
+            eZDBQueryCache::afterRollback();
         }
         return true;
     }
@@ -1052,7 +1324,17 @@ class eZDBInterface
 
             eZDebug::writeError( 'Transaction in progress failed due to DB error, transaction was rollbacked. Transaction ID is ' . $transID . '.', 'eZDBInterface::commit ' . $transID );
 
+            // The error is the failed statement's, not the rollback's: a driver that clears its error state at
+            // every statement (Oracle) would otherwise report the rollback, and the exception below would carry
+            // no error number (eZDBException::getCode() is the driver's error number).
+            $errorNumber = $this->ErrorNumber;
+            $errorMessage = $this->ErrorMessage;
             $this->rollback();
+            if ( $errorNumber )
+            {
+                $this->ErrorNumber = $errorNumber;
+                $this->ErrorMessage = $errorMessage;
+            }
 
             if ( $this->errorHandling == eZDB::ERROR_HANDLING_EXCEPTIONS )
             {
@@ -1069,29 +1351,13 @@ class eZDBInterface
 
                 $ini = eZINI::instance();
                 $adminEmail = $ini->variable( 'MailSettings', 'AdminEmail' );
-                if ( !eZSys::isShellExecution() )
+                // isWebRequest(), not isShellExecution(): a web server running in
+                // the CLI SAPI answers browsers too, and they got an empty page.
+                if ( eZExecution::isWebRequest() )
                 {
-                    if ( !headers_sent() )
-                    {
-                        header("HTTP/1.1 500 Internal Server Error");
-                    }
-                    $site = htmlentities(eZSys::serverVariable( 'HTTP_HOST' ), ENT_QUOTES);
-                    $uri = htmlentities(eZSys::serverVariable( 'REQUEST_URI' ), ENT_QUOTES);
-
-                    print( "<div class=\"fatal-error\" style=\"" );
-                    print( 'margin: 0.5em 0 1em 0; ' .
-                           'padding: 0.25em 1em 0.75em 1em;' .
-                           'border: 4px solid #000000;' .
-                           'background-color: #f8f8f4;' .
-                           'border-color: #f95038;" >' );
-                    print( "<b>Fatal error</b>: A database transaction in eZ Publish failed.<br/>" );
-                    print( "<p>" );
-                    print( "The current execution was stopped to prevent further problems.<br/>\n" .
-                           "You should contact the <a href=\"mailto:$adminEmail?subject=Transaction failed on $site and URI $uri with ID $transID\">System Administrator</a> of this site with the information on this page.<br/>\n" .
-                           "The current transaction ID is <b>$transID</b> and has been logged.<br/>\n" .
-                           "Please include the transaction ID and the current URL when contacting the system administrator.<br/>\n" );
-                    print( "</p>" );
-                    print( "</div>" );
+                    // The site's error page; the transaction ID is the
+                    // reference the visitor can quote, and is in the log.
+                    eZExecution::renderErrorPage( 500, $transID );
 
                     $templateResult = null;
                     if ( function_exists( 'eZDisplayResult' ) )
@@ -1101,7 +1367,7 @@ class eZDBInterface
                 }
                 else
                 {
-                    fputs( STDERR,"Fatal error: A database transaction in eZ Publish failed.\n" );
+                    fputs( STDERR,"Fatal error: A database transaction in Exponential failed.\n" );
                     fputs( STDERR, "\n" );
                     fputs( STDERR, "The current execution was stopped to prevent further problems.\n" .
                            "You should contact the System Administrator ($adminEmail) of this site.\n" .
@@ -1251,17 +1517,17 @@ class eZDBInterface
      */
     function implodeWithTypeCast( $glue, &$pieces, $type )
     {
-        $str = '';
         if ( !is_array( $pieces ) )
-            return $str;
+            return '';
 
+        // joined, not trimmed: rtrim() takes a character list and also cut the last value's own trailing characters
+        $castPieces = array();
         foreach( $pieces as $piece )
         {
             settype( $piece, $type );
-            $str .= $piece.$glue;
+            $castPieces[] = $piece;
         }
-        $str = rtrim( $str, $glue );
-        return $str;
+        return implode( $glue, $castPieces );
     }
 
     /**
@@ -1273,6 +1539,26 @@ class eZDBInterface
      */
     function lastSerialID( $table = false, $column = false )
     {
+    }
+
+    /**
+     * The text a driver logs for a query that failed: the database's reason
+     * first, then the statement on one line (a CREATE TABLE took a dozen lines
+     * of error.log), shortened past $max characters.
+     *
+     * @param string $reason
+     * @param string $sql
+     * @param int $max
+     * @return string
+     */
+    static function failedQueryMessage( $reason, $sql, $max = 2000 )
+    {
+        $sql = trim( preg_replace( '/\s+/', ' ', (string)$sql ) );
+        $length = strlen( $sql );
+        if ( $length > $max )
+            $sql = substr( $sql, 0, $max ) . " ... ($length characters in all)";
+        $reason = trim( (string)$reason );
+        return 'Query failed: ' . ( $reason !== '' ? $reason : 'no reason given by the database' ) . "\nQuery: " . $sql;
     }
 
     /**
@@ -1381,9 +1667,13 @@ class eZDBInterface
     }
 
     /**
-     * Returns the error number
+     * Returns the error number of the last failed statement, as the driver reports it: MySQL's error number
+     * (1062 duplicate entry, 1146 table missing), SQLite's result code (19 constraint, 1 for most others),
+     * Oracle's ORA number (1 unique constraint, 942 table missing), PostgreSQL's SQLSTATE, a string of five
+     * characters ('23505' unique violation, '42P01' table missing), MongoDB's server error code (11000 duplicate
+     * key). It is also the code of the eZDBException thrown for the statement (getCode()).
      *
-     * @return int
+     * @return int|string
      */
     function errorNumber()
     {
@@ -1492,6 +1782,164 @@ class eZDBInterface
         $result = $statement . ' ( ' . $impString . ' )';
 
         return $result;
+    }
+
+    /**
+     * The SQL dialect of the portable helpers below (expDBSQLHelpers): mysql here; a driver that speaks another one
+     * answers for it (postgresql, sqlite, oracle, sqlserver, generic).
+     *
+     * @return string
+     * @since 6.0.15
+     */
+    public function sqlHelperDialect()
+    {
+        return 'mysql';
+    }
+
+    /**
+     * A PHP value as an SQL literal of this database (NULL, 1/0, digits, a float without exponent, escaped text).
+     *
+     * @param mixed $value
+     * @return string
+     * @since 6.0.15
+     */
+    public function sqlLiteral( $value )
+    {
+        return expDBSQLHelpers::literal( array( $this, 'escapeString' ), $value );
+    }
+
+    /**
+     * A table or column name in this database's quotes (a dotted name part by part).
+     *
+     * @param string $name
+     * @return string
+     * @since 6.0.15
+     */
+    public function sqlQuoteIdentifier( $name )
+    {
+        return expDBSQLHelpers::quoteIdentifier( $this->sqlHelperDialect(), $name );
+    }
+
+    /**
+     * A SELECT with LIMIT and OFFSET in this database's words; null when $limit is 0 (no rows: send nothing).
+     *
+     * @param string $sql
+     * @param int|false|null $limit false or null: no limit
+     * @param int $offset
+     * @return string|null
+     * @since 6.0.15
+     */
+    public function sqlLimit( $sql, $limit, $offset = 0 )
+    {
+        return expDBSQLHelpers::limit( $this->sqlHelperDialect(), $sql, $limit, $offset );
+    }
+
+    /**
+     * A SELECT that locks the rows it reads until the end of the transaction (MySQL's SELECT ... FOR UPDATE).
+     *
+     * @param string $sql a SELECT without FOR UPDATE
+     * @return string
+     * @since 6.0.15
+     */
+    public function sqlForUpdate( $sql )
+    {
+        return expDBSQLHelpers::forUpdate( $this->sqlHelperDialect(), $sql );
+    }
+
+    /**
+     * An insert-or-update of one row, atomic in the database, as one statement of this database's words.
+     *
+     * @param string $table
+     * @param array $row column => PHP value
+     * @param string[] $keyColumns the primary key or unique columns that find the row
+     * @param string[]|null $updateColumns the columns to update when the row exists; null: all but the keys;
+     *                                     array(): insert only, leave an existing row as it is
+     * @return string
+     * @throws InvalidArgumentException without columns or keys
+     * @since 6.0.15
+     */
+    public function sqlUpsert( $table, array $row, array $keyColumns, $updateColumns = null )
+    {
+        return expDBSQLHelpers::upsert( $this->sqlHelperDialect(), array( $this, 'sqlLiteral' ), $table, $row, $keyColumns, $updateColumns );
+    }
+
+    /**
+     * The values of a group joined into one text (MySQL's GROUP_CONCAT).
+     *
+     * @param string $expression
+     * @param string $separator
+     * @param string|null $orderBy e.g. "name ASC"
+     * @return string
+     * @since 6.0.15
+     */
+    public function sqlGroupConcat( $expression, $separator = ',', $orderBy = null )
+    {
+        return expDBSQLHelpers::groupConcat( $this->sqlHelperDialect(), array( $this, 'sqlLiteral' ), $expression, $separator, $orderBy );
+    }
+
+    /**
+     * Seconds since 1970 (UTC) of now, or of a date/time expression (MySQL's UNIX_TIMESTAMP()).
+     *
+     * @param string|null $expression
+     * @return string
+     * @since 6.0.15
+     */
+    public function sqlUnixTimestamp( $expression = null )
+    {
+        return expDBSQLHelpers::unixTimestamp( $this->sqlHelperDialect(), $expression );
+    }
+
+    /**
+     * A date/time (UTC) of seconds since 1970 (MySQL's FROM_UNIXTIME()).
+     *
+     * @param string $expression
+     * @return string
+     * @since 6.0.15
+     */
+    public function sqlFromUnixTimestamp( $expression )
+    {
+        return expDBSQLHelpers::fromUnixTimestamp( $this->sqlHelperDialect(), $expression );
+    }
+
+    /**
+     * Whether an error is the refusal of a unique index or primary key, as this driver tells it: true or false when
+     * the driver knows its errors, null (here) when it leaves the answer to the caller, which then reads the error by
+     * the database's name (expUserLoginIntegrity::isDuplicateKeyError()).
+     *
+     * @param int|string $code the error number (errorNumber(), or an eZDBException's code)
+     * @param string $message the error message
+     * @return bool|null
+     * @since 6.0.15
+     */
+    public function isUniqueViolation( $code, $message )
+    {
+        return null;
+    }
+
+    /**
+     * Whether the current schema has a table of this name, as this driver asks its catalogue: true or false when the
+     * driver answers it, null (here) when it leaves the question to the caller (expMailPreferencesService::tableExists()).
+     *
+     * @param string $table
+     * @return bool|null
+     * @since 6.0.15
+     */
+    public function tableExistsInSchema( $table )
+    {
+        return null;
+    }
+
+    /**
+     * Whether the database runs PostgreSQL's UPDATE <table> SET ... FROM ( <subquery> ) <alias> WHERE ..., an update
+     * that joins another relation; false here. PostgreSQL's driver is asked by its name; a driver of another
+     * database that takes the same statement says true.
+     *
+     * @return bool
+     * @since 6.0.15
+     */
+    public function supportsUpdateFrom()
+    {
+        return false;
     }
 
     /**
@@ -1795,6 +2243,39 @@ class eZDBInterface
      * @var string
      */
     public $SlavePassword;
+
+    /**
+     * The read replica's connection (UseSlaveServer, SlaveServerArray ...), opened on first use; false while none.
+     *
+     * @var mixed
+     * @since 6.0.15
+     */
+    public $ReplicaConnection = false;
+
+    /**
+     * This request's decision about the replica: null (not made yet), 'on' or 'off'.
+     *
+     * @var string|null
+     * @since 6.0.15
+     */
+    public $ReplicaState = null;
+
+    /**
+     * Whether this request has run a statement that writes (or locks, or opens a transaction): from then on it reads
+     * from the primary only.
+     *
+     * @var bool
+     * @since 6.0.15
+     */
+    public $ReplicaPinned = false;
+
+    /**
+     * The read replica settings read so far (replicaSetting()), by name.
+     *
+     * @var array
+     * @since 6.0.15
+     */
+    public $ReplicaSettings = array();
 
     /**
      * The transaction counter, 0 means no transaction

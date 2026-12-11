@@ -37,7 +37,7 @@
 {* trashcan. *}
 {if ne( $ui_context, 'browse')}
 <div id="trash">
-<a class="image-text" href={concat( '/content/trash/', ezini( 'NodeSettings', 'RootNode', 'content.ini' ) )|ezurl} title="{'View and manage the contents of the trash bin.'|i18n( 'design/admin/parts/user/menu' )}"><img src={'trash-icon-16x16.gif'|ezimage} width="16" height="16" alt="Trash" />&nbsp;<span>{'Trash'|i18n( 'design/admin/parts/user/menu' )}</span></a>
+<a class="image-text" href={concat( '/content/trash/', ezini( 'NodeSettings', 'RootNode', 'content.ini' ) )|ezurl} title="{'View and manage the contents of the trash bin.'|i18n( 'design/admin/parts/user/menu' )}"><img src={'trash-icon-16x16.gif'|ezimage} width="16" height="16" alt="{'Trash'|i18n( 'design/admin/parts/user/menu' )}" />&nbsp;<span>{'Trash'|i18n( 'design/admin/parts/user/menu' )}</span></a>
 </div>
 {/if}
 
@@ -50,6 +50,9 @@
     'access_controll',    'Access control'|i18n( 'design/admin/parts/user/menu' ),
     'roles_and_policies', 'Roles and policies'|i18n( 'design/admin/parts/user/menu' ),
     'unactivated',        'Unactivated users'|i18n( 'design/admin/parts/user/menu' ),
+    'user_hygiene',       'Check user accounts'|i18n( 'design/admin/parts/user/menu' ),
+    'user_audit',         'User audit log'|i18n( 'design/admin/parts/user/menu' ),
+    'session_report',     'Sign-in report'|i18n( 'design/admin/parts/user/menu' ),
 )}
 
 {* Left menu width control. *}

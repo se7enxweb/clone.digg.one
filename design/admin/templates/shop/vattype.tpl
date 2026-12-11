@@ -24,7 +24,7 @@
 {section show=$vattype_array}
 <table class="list" cellspacing="0">
 <tr>
-    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/vattype' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/vattype' )}" onclick="ezjs_toggleCheckboxes( document.VatType, 'vatTypeIDList[]' ); return false;" /></th>
+    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/vattype' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/vattype' )}" data-a4-toggle-checkboxes="vatTypeIDList[]" data-a4-form="VatType" /></th>
     <th>{'Name'|i18n( 'design/admin/shop/vattype' )}</th>
     <th class="tight">{'Percentage'|i18n( 'design/admin/shop/vattype' )}</th>
 </tr>
@@ -41,6 +41,19 @@
 </tr>
 {/section}
 </table>
+
+{* Paged; the size is admininterface.ini [PaginationSettings]. *}
+{if $vattype_count|gt( $limit )}
+<div class="context-toolbar">
+{include name=VatTypeNavigator
+         uri='design:navigator/google.tpl'
+         page_uri='/shop/vattype'
+         item_count=$vattype_count
+         view_parameters=$view_parameters
+         item_limit=$limit}
+</div>
+{/if}
+
 {section-else}
 <div class="block">
 <p>{'There are no VAT types.'|i18n( 'design/admin/shop/vattype' )}</p>

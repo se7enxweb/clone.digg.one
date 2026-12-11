@@ -5,7 +5,7 @@
 <table width="500" cellspacing="0">
 <tr>
 
-{$:attribute.contentobject_attribute.content.name}
+{$:attribute.contentobject_attribute.content.name|wash}
 
 {section name=Option loop=$:attribute.contentobject_attribute.content.option_list}
 <td>
@@ -37,6 +37,6 @@
 {/section}
 </tr>
 </table>
-Total: {$total_count}
+{'Total:'|i18n( 'design/standard/content/datatype/result/ezoption' )} {$total_count}
 
 {/let}

@@ -1,5 +1,6 @@
 {let can_apply=false()}
-<form name="archivelist" method="post" action={concat( '/shop/archivelist' )|ezurl}>
+{include uri='design:shop/siteaccessfilter.tpl' page_uri='/shop/archivelist' siteaccess_filter=$siteaccess_filter}
+<form name="archivelist" method="post" action={concat( '/shop/archivelist', $siteaccess_filter.suffix )|ezurl}>
 
 <div class="context-block">
 
@@ -47,12 +48,13 @@
 
 <table class="list" cellspacing="0">
 <tr>
-    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/archivelist' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/archivelist' )}" onclick="ezjs_toggleCheckboxes( document.archivelist, 'OrderIDArray[]' ); return false;" /></th>
+    <th class="tight"><img src={'toggle-button-16x16.gif'|ezimage} width="16" height="16" alt="{'Invert selection.'|i18n( 'design/admin/shop/archivelist' )}" title="{'Invert selection.'|i18n( 'design/admin/shop/archivelist' )}" data-a4-toggle-checkboxes="OrderIDArray[]" data-a4-form="archivelist" /></th>
     <th class="tight">{'ID'|i18n( 'design/admin/shop/archivelist' )}</th>
     <th class="wide">{'Customer'|i18n( 'design/admin/shop/archivelist' )}</th>
     <th class="tight">{'Total (ex. VAT)'|i18n( 'design/admin/shop/archivelist' )}</th>
     <th class="tight">{'Total (inc. VAT)'|i18n( 'design/admin/shop/archivelist' )}</th>
     <th class="wide">{'Time'|i18n( 'design/admin/shop/archivelist' )}</th>
+    <th class="wide">{'Siteaccess'|i18n( 'design/admin/content/job' )}</th>
     <th class="wide">{'Status'|i18n( 'design/admin/shop/archivelist' )}</th>
 </tr>
 
@@ -70,7 +72,7 @@
 <tr class="{$Orders.sequence}">
     <td><input type="checkbox" name="OrderIDArray[]" value="{$Orders.item.id}" title="{'Select order for removal.'|i18n( 'design/admin/shop/archivelist' )}" /></td>
     <td><a href={concat( '/shop/orderview/', $Orders.item.id, '/' )|ezurl}>{$Orders.item.order_nr}</a></td>
-    <td><a href={concat( '/shop/customerorderview/', $Orders.item.user_id, '/', $Orders.item.account_email )|ezurl}>{$Orders.item.account_name|wash}</a></td>
+    <td><a href={concat( '/shop/customerorderview/', $Orders.item.user_id, '/', $Orders.item.account_email|rawurlencode )|ezurl}>{$Orders.item.account_name|wash}</a></td> {* Portions derived from LoveStack (mugoweb/ezpublish-legacy, commit 5a17c08bfc), Copyright (C) Mugo Web, GPL v2 *}
 
     {* NOTE: These two attribute calls are slow, they cause the system to generate lots of SQLs.
              The reason is that their values are not cached in the order tables *}
@@ -78,6 +80,7 @@
     <td class="number" align="right">{$Orders.item.total_inc_vat|l10n( 'currency', $locale, $symbol )}</td>
 
     <td>{$Orders.item.created|l10n( shortdatetime )}</td>
+    <td>{if $Orders.item.siteaccess_name}{$Orders.item.siteaccess_name|wash}{if ne( $Orders.item.store_name, $Orders.item.siteaccess_name )} ({$Orders.item.store_name|wash}){/if}{else}<span class="a4-muted">{'Unknown'|i18n( 'design/admin/settings' )}</span>{/if}</td>
     <td>
     {$Orders.status_name|wash}
     </td>

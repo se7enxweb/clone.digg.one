@@ -3,7 +3,6 @@ CREATE TABLE `ezapprove_items` (
 ,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
 ,  `workflow_process_id` integer NOT NULL DEFAULT '0'
 );
-CREATE TABLE sqlite_sequence(name,seq);
 CREATE TABLE `ezbasket` (
   `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
 ,  `order_id` integer NOT NULL DEFAULT '0'
@@ -165,6 +164,26 @@ CREATE TABLE `ezcontentbrowsebookmark` (
 ,  `name` varchar(255) NOT NULL DEFAULT ''
 ,  `node_id` integer NOT NULL DEFAULT '0'
 ,  `user_id` integer NOT NULL DEFAULT '0'
+,  `folder_id` integer NOT NULL DEFAULT '0'
+,  `priority` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `expbookmark_folder` (
+  `created` integer NOT NULL DEFAULT '0'
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `name` varchar(255) NOT NULL DEFAULT ''
+,  `parent_id` integer NOT NULL DEFAULT '0'
+,  `priority` integer NOT NULL DEFAULT '0'
+,  `user_id` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `expbookmark_view` (
+  `bookmark_id` integer NOT NULL DEFAULT '0'
+,  `created` integer NOT NULL DEFAULT '0'
+,  `module_name` varchar(100) NOT NULL DEFAULT ''
+,  `module_uri` longtext
+,  `user_id` integer NOT NULL DEFAULT '0'
+,  `view_name` varchar(100) NOT NULL DEFAULT ''
+,  `view_parameters` longtext
+,  PRIMARY KEY (`bookmark_id`)
 );
 CREATE TABLE `ezcontentbrowserecent` (
   `created` integer NOT NULL DEFAULT '0'
@@ -178,7 +197,7 @@ CREATE TABLE `ezcontentclass` (
 ,  `contentobject_name` varchar(255) DEFAULT NULL
 ,  `created` integer NOT NULL DEFAULT '0'
 ,  `creator_id` integer NOT NULL DEFAULT '0'
-,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `id` integer
 ,  `identifier` varchar(50) NOT NULL DEFAULT ''
 ,  `initial_language_id` integer NOT NULL DEFAULT '0'
 ,  `is_container` integer NOT NULL DEFAULT '0'
@@ -192,6 +211,7 @@ CREATE TABLE `ezcontentclass` (
 ,  `sort_order` integer NOT NULL DEFAULT '1'
 ,  `url_alias_name` varchar(255) DEFAULT NULL
 ,  `version` integer NOT NULL DEFAULT '0'
+,  PRIMARY KEY (`id`,`version`)
 );
 CREATE TABLE `ezcontentclass_attribute` (
   `can_translate` integer DEFAULT '1'
@@ -211,7 +231,7 @@ CREATE TABLE `ezcontentclass_attribute` (
 ,  `data_text4` varchar(255) DEFAULT NULL
 ,  `data_text5` longtext
 ,  `data_type_string` varchar(50) NOT NULL DEFAULT ''
-,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `id` integer
 ,  `identifier` varchar(50) NOT NULL DEFAULT ''
 ,  `is_information_collector` integer NOT NULL DEFAULT '0'
 ,  `is_required` integer NOT NULL DEFAULT '0'
@@ -221,6 +241,7 @@ CREATE TABLE `ezcontentclass_attribute` (
 ,  `serialized_description_list` longtext
 ,  `serialized_name_list` longtext NOT NULL
 ,  `version` integer NOT NULL DEFAULT '0'
+,  PRIMARY KEY (`id`,`version`)
 );
 CREATE TABLE `ezcontentclass_classgroup` (
   `contentclass_id` integer NOT NULL DEFAULT '0'
@@ -268,12 +289,13 @@ CREATE TABLE `ezcontentobject_attribute` (
 ,  `data_int` integer DEFAULT NULL
 ,  `data_text` longtext
 ,  `data_type_string` varchar(50) DEFAULT ''
-,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `id` integer
 ,  `language_code` varchar(20) NOT NULL DEFAULT ''
 ,  `language_id` integer NOT NULL DEFAULT '0'
 ,  `sort_key_int` integer NOT NULL DEFAULT '0'
 ,  `sort_key_string` varchar(255) NOT NULL DEFAULT ''
 ,  `version` integer NOT NULL DEFAULT '0'
+,  PRIMARY KEY (`id`,`version`)
 );
 CREATE TABLE `ezcontentobject_link` (
   `contentclassattribute_id` integer NOT NULL DEFAULT '0'
@@ -309,6 +331,8 @@ CREATE TABLE `ezcontentobject_trash` (
 ,  `sort_field` integer DEFAULT '1'
 ,  `sort_order` integer DEFAULT '1'
 ,  `trashed` integer NOT NULL DEFAULT '0'
+,  `trashed_by` integer NOT NULL DEFAULT '0'
+,  `trashed_via` varchar(100) NOT NULL DEFAULT ''
 ,  PRIMARY KEY (`node_id`)
 );
 CREATE TABLE `ezcontentobject_tree` (
@@ -372,16 +396,19 @@ CREATE TABLE `ezdiscountsubrule_value` (
 CREATE TABLE `ezenumobjectvalue` (
   `contentobject_attribute_id` integer NOT NULL DEFAULT '0'
 ,  `contentobject_attribute_version` integer NOT NULL DEFAULT '0'
-,  `text` NOT NULL DEFAULT ''
+,  `enumelement` varchar(255) NOT NULL DEFAULT ''
 ,  `enumid` integer NOT NULL DEFAULT '0'
-,  PRIMARY KEY (`contentobject_attribute_id`,`contentobject_attribute_version`,`text`)
+,  `enumvalue` varchar(255) NOT NULL DEFAULT ''
+,  PRIMARY KEY (`contentobject_attribute_id`,`contentobject_attribute_version`,`enumid`)
 );
 CREATE TABLE `ezenumvalue` (
   `contentclass_attribute_id` integer NOT NULL DEFAULT '0'
 ,  `contentclass_attribute_version` integer NOT NULL DEFAULT '0'
-,  `text` NOT NULL DEFAULT ''
-,  `id` integer NOT NULL PRIMARY KEY
+,  `enumelement` varchar(255) NOT NULL DEFAULT ''
+,  `enumvalue` varchar(255) NOT NULL DEFAULT ''
+,  `id` integer
 ,  `placement` integer NOT NULL DEFAULT '0'
+,  PRIMARY KEY (`id`,`contentclass_attribute_id`,`contentclass_attribute_version`)
 );
 CREATE TABLE `ezforgot_password` (
   `hash_key` varchar(32) NOT NULL DEFAULT ''
@@ -547,11 +574,12 @@ CREATE TABLE `eznotificationevent` (
 ,  `status` integer NOT NULL DEFAULT '0'
 );
 CREATE TABLE `ezoperation_memento` (
-  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+  `id` integer
 ,  `main` integer NOT NULL DEFAULT '0'
 ,  `main_key` varchar(32) NOT NULL DEFAULT ''
 ,  `memento_data` longtext NOT NULL
 ,  `memento_key` varchar(32) NOT NULL DEFAULT ''
+,  PRIMARY KEY (`id`,`memento_key`)
 );
 CREATE TABLE `ezorder` (
   `account_identifier` varchar(100) NOT NULL DEFAULT 'default'
@@ -565,6 +593,7 @@ CREATE TABLE `ezorder` (
 ,  `is_temporary` integer NOT NULL DEFAULT '1'
 ,  `order_nr` integer NOT NULL DEFAULT '0'
 ,  `productcollection_id` integer NOT NULL DEFAULT '0'
+,  `siteaccess` varchar(255) NOT NULL DEFAULT ''
 ,  `status_id` integer DEFAULT '0'
 ,  `status_modified` integer DEFAULT '0'
 ,  `status_modifier_id` integer DEFAULT '0'
@@ -613,7 +642,7 @@ CREATE TABLE `ezpdf_export` (
 ,  `creator_id` integer DEFAULT NULL
 ,  `export_classes` varchar(255) DEFAULT NULL
 ,  `export_structure` varchar(255) DEFAULT NULL
-,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `id` integer
 ,  `intro_text` longtext
 ,  `modified` integer DEFAULT NULL
 ,  `modifier_id` integer DEFAULT NULL
@@ -623,8 +652,11 @@ CREATE TABLE `ezpdf_export` (
 ,  `source_node_id` integer DEFAULT NULL
 ,  `status` integer DEFAULT NULL
 ,  `sub_text` longtext
+,  `show_footer` integer NOT NULL DEFAULT '1'
+,  `footer_text` varchar(255) NOT NULL DEFAULT ''
 ,  `title` varchar(255) DEFAULT NULL
 ,  `version` integer NOT NULL DEFAULT '0'
+,  PRIMARY KEY (`id`,`version`)
 );
 CREATE TABLE `ezpending_actions` (
   `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
@@ -657,6 +689,8 @@ CREATE TABLE `ezpreferences` (
 );
 CREATE TABLE `ezprest_authcode` (
   `client_id` varchar(200) NOT NULL DEFAULT ''
+,  `code_challenge` varchar(128) DEFAULT NULL
+,  `code_challenge_method` varchar(10) DEFAULT NULL
 ,  `expirytime` integer NOT NULL DEFAULT '0'
 ,  `id` varchar(200) NOT NULL DEFAULT ''
 ,  `scope` varchar(200) DEFAULT NULL
@@ -690,6 +724,367 @@ CREATE TABLE `ezprest_token` (
 ,  `scope` varchar(200) DEFAULT NULL
 ,  `user_id` integer NOT NULL DEFAULT '0'
 ,  PRIMARY KEY (`id`)
+);
+CREATE TABLE `expapikey` (
+  `created` integer NOT NULL DEFAULT '0'
+,  `created_by` integer NOT NULL DEFAULT '0'
+,  `expires` integer NOT NULL DEFAULT '0'
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `key_prefix` varchar(40) NOT NULL DEFAULT ''
+,  `last_ip` varchar(64) NOT NULL DEFAULT ''
+,  `last_used` integer NOT NULL DEFAULT '0'
+,  `name` varchar(255) NOT NULL DEFAULT ''
+,  `revoked` integer NOT NULL DEFAULT '0'
+,  `revoked_by` integer NOT NULL DEFAULT '0'
+,  `salt` varchar(64) NOT NULL DEFAULT ''
+,  `scopes` varchar(255) NOT NULL DEFAULT ''
+,  `secret_hash` varchar(128) NOT NULL DEFAULT ''
+,  `user_id` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `exppasskey` (
+  `aaguid` varchar(36) NOT NULL DEFAULT ''
+,  `algorithm` integer NOT NULL DEFAULT '0'
+,  `backup_eligible` integer NOT NULL DEFAULT '0'
+,  `backup_state` integer NOT NULL DEFAULT '0'
+,  `created` integer NOT NULL DEFAULT '0'
+,  `credential_hash` varchar(64) NOT NULL DEFAULT ''
+,  `credential_id` longtext
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `last_ip` varchar(64) NOT NULL DEFAULT ''
+,  `last_used` integer NOT NULL DEFAULT '0'
+,  `name` varchar(255) NOT NULL DEFAULT ''
+,  `public_key` longtext
+,  `sign_count` integer NOT NULL DEFAULT '0'
+,  `transports` varchar(255) NOT NULL DEFAULT ''
+,  `user_handle` varchar(128) NOT NULL DEFAULT ''
+,  `user_id` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `exp_transfer_run` (
+  `bytes` integer NOT NULL DEFAULT '0'
+,  `created` integer NOT NULL DEFAULT '0'
+,  `detail` longtext
+,  `detail_url` varchar(255) NOT NULL DEFAULT ''
+,  `direction` varchar(10) NOT NULL DEFAULT ''
+,  `duration` integer NOT NULL DEFAULT '0'
+,  `engine` varchar(16) NOT NULL DEFAULT ''
+,  `error` varchar(255) NOT NULL DEFAULT ''
+,  `file_ref` varchar(255) NOT NULL DEFAULT ''
+,  `finished` integer NOT NULL DEFAULT '0'
+,  `format` varchar(32) NOT NULL DEFAULT ''
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `job_ref` varchar(64) NOT NULL DEFAULT ''
+,  `kind` varchar(20) NOT NULL DEFAULT ''
+,  `modified` integer NOT NULL DEFAULT '0'
+,  `rows_done` integer NOT NULL DEFAULT '0'
+,  `rows_failed` integer NOT NULL DEFAULT '0'
+,  `rows_total` integer NOT NULL DEFAULT '0'
+,  `scope` varchar(20) NOT NULL DEFAULT ''
+,  `scope_ref` varchar(255) NOT NULL DEFAULT ''
+,  `siteaccess` varchar(64) NOT NULL DEFAULT ''
+,  `started` integer NOT NULL DEFAULT '0'
+,  `state` varchar(16) NOT NULL DEFAULT ''
+,  `title` varchar(255) NOT NULL DEFAULT ''
+,  `tool` varchar(64) NOT NULL DEFAULT ''
+,  `tool_ref` varchar(64) NOT NULL DEFAULT ''
+,  `user_id` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `exp_data_connection` (
+  `created` integer NOT NULL DEFAULT '0'
+,  `creator_id` integer NOT NULL DEFAULT '0'
+,  `database_name` varchar(255) NOT NULL DEFAULT ''
+,  `description` varchar(255) NOT NULL DEFAULT ''
+,  `engine` varchar(32) NOT NULL DEFAULT ''
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `identifier` varchar(64) NOT NULL DEFAULT ''
+,  `modified` integer NOT NULL DEFAULT '0'
+,  `modifier_id` integer NOT NULL DEFAULT '0'
+,  `name` varchar(255) NOT NULL DEFAULT ''
+,  `options` longtext
+,  `port` integer NOT NULL DEFAULT '0'
+,  `read_only` integer NOT NULL DEFAULT '0'
+,  `secret` varchar(128) NOT NULL DEFAULT ''
+,  `server` varchar(255) NOT NULL DEFAULT ''
+,  `user_name` varchar(255) NOT NULL DEFAULT ''
+);
+CREATE TABLE `exp_secret` (
+  `ciphertext` longtext
+,  `created` integer NOT NULL DEFAULT '0'
+,  `creator_id` integer NOT NULL DEFAULT '0'
+,  `description` varchar(255) NOT NULL DEFAULT ''
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `key_id` varchar(16) NOT NULL DEFAULT ''
+,  `modified` integer NOT NULL DEFAULT '0'
+,  `modifier_id` integer NOT NULL DEFAULT '0'
+,  `name` varchar(128) NOT NULL DEFAULT ''
+,  `scope` varchar(64) NOT NULL DEFAULT ''
+);
+CREATE TABLE `exp_data_sync` (
+  `class_name` varchar(128) NOT NULL DEFAULT ''
+,  `conflict_rule` varchar(16) NOT NULL DEFAULT ''
+,  `content_class` varchar(128) NOT NULL DEFAULT ''
+,  `created` integer NOT NULL DEFAULT '0'
+,  `creator_id` integer NOT NULL DEFAULT '0'
+,  `direction` varchar(16) NOT NULL DEFAULT ''
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `interval_seconds` integer NOT NULL DEFAULT '0'
+,  `key_columns` varchar(255) NOT NULL DEFAULT ''
+,  `last_run` integer NOT NULL DEFAULT '0'
+,  `last_run_id` integer NOT NULL DEFAULT '0'
+,  `map` longtext
+,  `modified` integer NOT NULL DEFAULT '0'
+,  `name` varchar(255) NOT NULL DEFAULT ''
+,  `next_run` integer NOT NULL DEFAULT '0'
+,  `options` longtext
+,  `run_mode` varchar(16) NOT NULL DEFAULT ''
+,  `state` varchar(16) NOT NULL DEFAULT ''
+,  `subtree_node_id` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `exp_data_sync_conflict` (
+  `content_values` longtext
+,  `detected` integer NOT NULL DEFAULT '0'
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `link_id` integer NOT NULL DEFAULT '0'
+,  `object_id` integer NOT NULL DEFAULT '0'
+,  `resolution` varchar(16) NOT NULL DEFAULT ''
+,  `resolved` integer NOT NULL DEFAULT '0'
+,  `resolver_id` integer NOT NULL DEFAULT '0'
+,  `row_key` varchar(255) NOT NULL DEFAULT ''
+,  `row_values` longtext
+,  `state` varchar(16) NOT NULL DEFAULT ''
+,  `sync_id` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `exp_data_sync_link` (
+  `content_hash` varchar(32) NOT NULL DEFAULT ''
+,  `content_modified` integer NOT NULL DEFAULT '0'
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `object_id` integer NOT NULL DEFAULT '0'
+,  `row_hash` varchar(32) NOT NULL DEFAULT ''
+,  `row_key` varchar(255) NOT NULL DEFAULT ''
+,  `row_modified` integer NOT NULL DEFAULT '0'
+,  `sync_id` integer NOT NULL DEFAULT '0'
+,  `synced` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `expuser_session` (
+  `browser` varchar(64) NOT NULL DEFAULT ''
+,  `created` integer NOT NULL DEFAULT '0'
+,  `device_type` varchar(16) NOT NULL DEFAULT ''
+,  `end_reason` varchar(32) NOT NULL DEFAULT ''
+,  `ended` integer NOT NULL DEFAULT '0'
+,  `ended_by` integer NOT NULL DEFAULT '0'
+,  `first_ip` varchar(64) NOT NULL DEFAULT ''
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `last_active` integer NOT NULL DEFAULT '0'
+,  `last_ip` varchar(64) NOT NULL DEFAULT ''
+,  `method` varchar(32) NOT NULL DEFAULT ''
+,  `os` varchar(64) NOT NULL DEFAULT ''
+,  `remember_until` integer NOT NULL DEFAULT '0'
+,  `siteaccess` varchar(64) NOT NULL DEFAULT ''
+,  `token_hash` varchar(64) NOT NULL DEFAULT ''
+,  `user_agent` varchar(512) NOT NULL DEFAULT ''
+,  `user_id` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `expuser_session_info` (
+  `auth_detail` varchar(32) NOT NULL DEFAULT ''
+,  `country` varchar(2) NOT NULL DEFAULT ''
+,  `host` varchar(255) NOT NULL DEFAULT ''
+,  `location` varchar(128) NOT NULL DEFAULT ''
+,  `session_id` integer NOT NULL DEFAULT '0'
+,  `user_id` integer NOT NULL DEFAULT '0'
+,  PRIMARY KEY (`session_id`)
+);
+CREATE TABLE `expuser_audit` (
+  `actor_id` integer NOT NULL DEFAULT '0'
+,  `actor_login` varchar(150) NOT NULL DEFAULT ''
+,  `client_ip` varchar(64) NOT NULL DEFAULT ''
+,  `created` integer NOT NULL DEFAULT '0'
+,  `event_id` varchar(26) NOT NULL DEFAULT ''
+,  `event_name` varchar(128) NOT NULL DEFAULT ''
+,  `host` varchar(255) NOT NULL DEFAULT ''
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `module_view` varchar(128) NOT NULL DEFAULT ''
+,  `reason` varchar(64) NOT NULL DEFAULT ''
+,  `request_id` varchar(40) NOT NULL DEFAULT ''
+,  `result` varchar(16) NOT NULL DEFAULT ''
+,  `siteaccess` varchar(64) NOT NULL DEFAULT ''
+,  `target_id` integer NOT NULL DEFAULT '0'
+,  `target_login` varchar(150) NOT NULL DEFAULT ''
+,  `target_type` varchar(16) NOT NULL DEFAULT ''
+,  `time_ms` integer NOT NULL DEFAULT '0'
+,  `value_after` longtext
+,  `value_before` longtext
+);
+CREATE TABLE `exp_migration` (
+  `caption_id` varchar(150) NOT NULL DEFAULT ''
+,  `checksum` varchar(64) NOT NULL DEFAULT ''
+,  `duration_ms` integer NOT NULL DEFAULT '0'
+,  `engine` varchar(30) NOT NULL DEFAULT ''
+,  `environment` varchar(50) NOT NULL DEFAULT ''
+,  `file_path` varchar(255) NOT NULL DEFAULT ''
+,  `finished_at` integer NOT NULL DEFAULT '0'
+,  `message` varchar(1000) NOT NULL DEFAULT ''
+,  `migration_id` varchar(150) NOT NULL DEFAULT ''
+,  `revision` varchar(64) NOT NULL DEFAULT ''
+,  `run_by` varchar(150) NOT NULL DEFAULT ''
+,  `run_id` varchar(64) NOT NULL DEFAULT ''
+,  `source` varchar(100) NOT NULL DEFAULT ''
+,  `stage` varchar(20) NOT NULL DEFAULT ''
+,  `started_at` integer NOT NULL DEFAULT '0'
+,  `state` varchar(20) NOT NULL DEFAULT ''
+,  `version` varchar(30) NOT NULL DEFAULT ''
+,  PRIMARY KEY (`source`,`migration_id`)
+);
+CREATE TABLE `exp_static_page` (
+  `built_at` integer NOT NULL DEFAULT '0'
+,  `hash` varchar(64) NOT NULL DEFAULT ''
+,  `node_id` integer NOT NULL DEFAULT '0'
+,  `page_bytes` integer NOT NULL DEFAULT '0'
+,  `path` varchar(255) NOT NULL DEFAULT ''
+,  `stale` integer NOT NULL DEFAULT '0'
+,  `target` varchar(50) NOT NULL DEFAULT ''
+,  PRIMARY KEY (`target`,`path`)
+);
+CREATE TABLE `exp_static_run` (
+  `added` integer NOT NULL DEFAULT '0'
+,  `bytes` integer NOT NULL DEFAULT '0'
+,  `changed` integer NOT NULL DEFAULT '0'
+,  `commit_id` varchar(64) NOT NULL DEFAULT ''
+,  `files` integer NOT NULL DEFAULT '0'
+,  `finished_at` integer NOT NULL DEFAULT '0'
+,  `kind` varchar(20) NOT NULL DEFAULT ''
+,  `message` varchar(1000) NOT NULL DEFAULT ''
+,  `pages` integer NOT NULL DEFAULT '0'
+,  `push_state` varchar(20) NOT NULL DEFAULT ''
+,  `removed` integer NOT NULL DEFAULT '0'
+,  `run_by` varchar(150) NOT NULL DEFAULT ''
+,  `run_id` varchar(64) NOT NULL DEFAULT '' PRIMARY KEY
+,  `started_at` integer NOT NULL DEFAULT '0'
+,  `state` varchar(20) NOT NULL DEFAULT ''
+,  `tag_name` varchar(150) NOT NULL DEFAULT ''
+,  `target` varchar(50) NOT NULL DEFAULT ''
+);
+CREATE TABLE `exp_migration_deploy` (
+  `deploy_id` varchar(64) NOT NULL DEFAULT '' PRIMARY KEY
+,  `finished_at` integer NOT NULL DEFAULT '0'
+,  `in_sync` integer NOT NULL DEFAULT '0'
+,  `message` varchar(1000) NOT NULL DEFAULT ''
+,  `mode` varchar(20) NOT NULL DEFAULT ''
+,  `next_stage` integer NOT NULL DEFAULT '0'
+,  `run_by` varchar(150) NOT NULL DEFAULT ''
+,  `stages` integer NOT NULL DEFAULT '0'
+,  `started_at` integer NOT NULL DEFAULT '0'
+,  `state` varchar(20) NOT NULL DEFAULT ''
+);
+CREATE TABLE `exp_migration_deploy_host` (
+  `address` varchar(255) NOT NULL DEFAULT ''
+,  `applied` integer NOT NULL DEFAULT '0'
+,  `caption` varchar(150) NOT NULL DEFAULT ''
+,  `deploy_id` varchar(64) NOT NULL DEFAULT ''
+,  `environment` varchar(50) NOT NULL DEFAULT ''
+,  `message` varchar(1000) NOT NULL DEFAULT ''
+,  `remote_id` varchar(64) NOT NULL DEFAULT ''
+,  `stage` integer NOT NULL DEFAULT '0'
+,  `state` varchar(20) NOT NULL DEFAULT ''
+,  `transport` varchar(20) NOT NULL DEFAULT ''
+,  PRIMARY KEY (`deploy_id`,`remote_id`)
+);
+CREATE TABLE `exp_url_redirect` (
+  `batch_id` integer NOT NULL DEFAULT '0'
+,  `created` integer NOT NULL DEFAULT '0'
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `language` varchar(20) NOT NULL DEFAULT ''
+,  `modified` integer NOT NULL DEFAULT '0'
+,  `siteaccess` varchar(100) NOT NULL DEFAULT ''
+,  `source_key` varchar(32) NOT NULL DEFAULT ''
+,  `source_path` varchar(1000) NOT NULL DEFAULT ''
+,  `source_query` varchar(1000) NOT NULL DEFAULT ''
+,  `status` integer NOT NULL DEFAULT '301'
+,  `target` varchar(2000) NOT NULL DEFAULT ''
+);
+CREATE TABLE `exp_urlmap_batch` (
+  `created` integer NOT NULL DEFAULT '0'
+,  `created_count` integer NOT NULL DEFAULT '0'
+,  `failed_count` integer NOT NULL DEFAULT '0'
+,  `format` varchar(20) NOT NULL DEFAULT ''
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `language` varchar(20) NOT NULL DEFAULT ''
+,  `on_conflict` varchar(20) NOT NULL DEFAULT ''
+,  `rows_total` integer NOT NULL DEFAULT '0'
+,  `siteaccess` varchar(100) NOT NULL DEFAULT ''
+,  `skipped_count` integer NOT NULL DEFAULT '0'
+,  `source_name` varchar(255) NOT NULL DEFAULT ''
+,  `state` varchar(20) NOT NULL DEFAULT ''
+,  `summary` longtext
+,  `undone` integer NOT NULL DEFAULT '0'
+,  `undone_by` integer NOT NULL DEFAULT '0'
+,  `updated_count` integer NOT NULL DEFAULT '0'
+,  `user_id` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `exp_urlmap_batch_item` (
+  `action` varchar(20) NOT NULL DEFAULT ''
+,  `after_image` longtext
+,  `batch_id` integer NOT NULL DEFAULT '0'
+,  `before_image` longtext
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `kind` varchar(30) NOT NULL DEFAULT ''
+,  `line` integer NOT NULL DEFAULT '0'
+,  `old_url` varchar(1000) NOT NULL DEFAULT ''
+,  `seq` integer NOT NULL DEFAULT '0'
+,  `state` varchar(20) NOT NULL DEFAULT ''
+,  `target_key` varchar(255) NOT NULL DEFAULT ''
+,  `target_table` varchar(50) NOT NULL DEFAULT ''
+);
+CREATE TABLE `exp_migration_run` (
+  `caption_post` varchar(150) NOT NULL DEFAULT ''
+,  `caption_pre` varchar(150) NOT NULL DEFAULT ''
+,  `commit_id` varchar(64) NOT NULL DEFAULT ''
+,  `environment` varchar(50) NOT NULL DEFAULT ''
+,  `finished_at` integer NOT NULL DEFAULT '0'
+,  `log_file` varchar(255) NOT NULL DEFAULT ''
+,  `message` varchar(1000) NOT NULL DEFAULT ''
+,  `push_state` varchar(20) NOT NULL DEFAULT ''
+,  `run_by` varchar(150) NOT NULL DEFAULT ''
+,  `run_id` varchar(64) NOT NULL DEFAULT '' PRIMARY KEY
+,  `started_at` integer NOT NULL DEFAULT '0'
+,  `state` varchar(20) NOT NULL DEFAULT ''
+,  `tag_name` varchar(150) NOT NULL DEFAULT ''
+);
+CREATE TABLE `exp_migration_recording` (
+  `environment` varchar(50) NOT NULL DEFAULT ''
+,  `event_count` integer NOT NULL DEFAULT '0'
+,  `kind` varchar(20) NOT NULL DEFAULT ''
+,  `label` varchar(255) NOT NULL DEFAULT ''
+,  `message` varchar(1000) NOT NULL DEFAULT ''
+,  `recording_id` varchar(64) NOT NULL DEFAULT '' PRIMARY KEY
+,  `started_at` integer NOT NULL DEFAULT '0'
+,  `state` varchar(20) NOT NULL DEFAULT ''
+,  `stopped_at` integer NOT NULL DEFAULT '0'
+,  `user_id` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `exp_migration_recording_event` (
+  `actor_id` integer NOT NULL DEFAULT '0'
+,  `audit_name` varchar(100) NOT NULL DEFAULT ''
+,  `event_id` varchar(32) NOT NULL DEFAULT ''
+,  `payload` longtext DEFAULT NULL
+,  `recorded_at` integer NOT NULL DEFAULT '0'
+,  `recording_id` varchar(64) NOT NULL DEFAULT ''
+,  `step_mode` varchar(20) NOT NULL DEFAULT ''
+,  `step_type` varchar(50) NOT NULL DEFAULT ''
+,  `subject` varchar(255) NOT NULL DEFAULT ''
+,  PRIMARY KEY (`recording_id`,`event_id`)
+);
+CREATE TABLE `exphelp_help_id` (
+  `help_id` varchar(80) NOT NULL DEFAULT '' PRIMARY KEY
+,  `object_id` integer NOT NULL DEFAULT '0'
+,  `released` integer NOT NULL DEFAULT '0'
+);
+CREATE TABLE `exphelp_feedback` (
+  `created` integer NOT NULL DEFAULT '0'
+,  `help_id` varchar(80) NOT NULL DEFAULT ''
+,  `helpful` integer NOT NULL DEFAULT '0'
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `language` varchar(20) NOT NULL DEFAULT ''
+,  `object_id` integer NOT NULL DEFAULT '0'
+,  `reason` varchar(32) NOT NULL DEFAULT ''
 );
 CREATE TABLE `ezproductcategory` (
   `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
@@ -738,11 +1133,13 @@ CREATE TABLE `ezrole` (
 );
 CREATE TABLE `ezrss_export` (
   `access_url` varchar(255) DEFAULT NULL
+,  `opml_head` longtext
+,  `podcast_head` longtext
 ,  `active` integer DEFAULT NULL
 ,  `created` integer DEFAULT NULL
 ,  `creator_id` integer DEFAULT NULL
 ,  `description` longtext
-,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `id` integer
 ,  `image_id` integer DEFAULT NULL
 ,  `main_node_only` integer NOT NULL DEFAULT '1'
 ,  `modified` integer DEFAULT NULL
@@ -754,18 +1151,43 @@ CREATE TABLE `ezrss_export` (
 ,  `status` integer NOT NULL DEFAULT '0'
 ,  `title` varchar(255) DEFAULT NULL
 ,  `url` varchar(255) DEFAULT NULL
+,  PRIMARY KEY (`id`,`status`)
 );
 CREATE TABLE `ezrss_export_item` (
   `category` varchar(255) DEFAULT NULL
 ,  `class_id` integer DEFAULT NULL
 ,  `description` varchar(255) DEFAULT NULL
 ,  `enclosure` varchar(255) DEFAULT NULL
-,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `id` integer
 ,  `rssexport_id` integer DEFAULT NULL
 ,  `source_node_id` integer DEFAULT NULL
 ,  `status` integer NOT NULL DEFAULT '0'
 ,  `subnodes` integer NOT NULL DEFAULT '0'
 ,  `title` varchar(255) DEFAULT NULL
+,  PRIMARY KEY (`id`,`status`)
+);
+CREATE TABLE `ezrss_export_opml_item` (
+  `id` integer
+,  `rssexport_id` integer NOT NULL DEFAULT '0'
+,  `parent_id` integer NOT NULL DEFAULT '0'
+,  `priority` integer NOT NULL DEFAULT '0'
+,  `target_export_id` integer NOT NULL DEFAULT '0'
+,  `source_node_id` integer NOT NULL DEFAULT '0'
+,  `subnodes` integer NOT NULL DEFAULT '0'
+,  `outline_type` varchar(50) DEFAULT 'rss'
+,  `outline_text` varchar(255) DEFAULT NULL
+,  `title` varchar(255) DEFAULT NULL
+,  `description` varchar(255) DEFAULT NULL
+,  `category` varchar(255) DEFAULT NULL
+,  `language` varchar(50) DEFAULT NULL
+,  `xml_url` varchar(255) DEFAULT NULL
+,  `html_url` varchar(255) DEFAULT NULL
+,  `url` varchar(255) DEFAULT NULL
+,  `is_comment` integer NOT NULL DEFAULT '0'
+,  `is_breakpoint` integer NOT NULL DEFAULT '0'
+,  `created` integer NOT NULL DEFAULT '0'
+,  `status` integer NOT NULL DEFAULT '0'
+,  PRIMARY KEY (`id`,`status`)
 );
 CREATE TABLE `ezrss_import` (
   `active` integer DEFAULT NULL
@@ -776,7 +1198,7 @@ CREATE TABLE `ezrss_import` (
 ,  `created` integer DEFAULT NULL
 ,  `creator_id` integer DEFAULT NULL
 ,  `destination_node_id` integer DEFAULT NULL
-,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `id` integer
 ,  `import_description` longtext NOT NULL
 ,  `modified` integer DEFAULT NULL
 ,  `modifier_id` integer DEFAULT NULL
@@ -784,6 +1206,7 @@ CREATE TABLE `ezrss_import` (
 ,  `object_owner_id` integer DEFAULT NULL
 ,  `status` integer NOT NULL DEFAULT '0'
 ,  `url` longtext
+,  PRIMARY KEY (`id`,`status`)
 );
 CREATE TABLE `ezscheduled_script` (
   `command` varchar(255) NOT NULL DEFAULT ''
@@ -993,9 +1416,10 @@ CREATE TABLE `ezview_counter` (
 CREATE TABLE `ezwaituntildatevalue` (
   `contentclass_attribute_id` integer NOT NULL DEFAULT '0'
 ,  `contentclass_id` integer NOT NULL DEFAULT '0'
-,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `id` integer
 ,  `workflow_event_id` integer NOT NULL DEFAULT '0'
 ,  `workflow_event_version` integer NOT NULL DEFAULT '0'
+,  PRIMARY KEY (`id`,`workflow_event_id`,`workflow_event_version`)
 );
 CREATE TABLE `ezwishlist` (
   `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
@@ -1005,13 +1429,14 @@ CREATE TABLE `ezwishlist` (
 CREATE TABLE `ezworkflow` (
   `created` integer NOT NULL DEFAULT '0'
 ,  `creator_id` integer NOT NULL DEFAULT '0'
-,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `id` integer
 ,  `is_enabled` integer NOT NULL DEFAULT '0'
 ,  `modified` integer NOT NULL DEFAULT '0'
 ,  `modifier_id` integer NOT NULL DEFAULT '0'
 ,  `name` varchar(255) NOT NULL DEFAULT ''
 ,  `version` integer NOT NULL DEFAULT '0'
 ,  `workflow_type_string` varchar(50) NOT NULL DEFAULT ''
+,  PRIMARY KEY (`id`,`version`)
 );
 CREATE TABLE `ezworkflow_assign` (
   `access_type` integer NOT NULL DEFAULT '0'
@@ -1031,11 +1456,12 @@ CREATE TABLE `ezworkflow_event` (
 ,  `data_text4` varchar(255) DEFAULT NULL
 ,  `data_text5` longtext
 ,  `description` varchar(50) NOT NULL DEFAULT ''
-,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `id` integer
 ,  `placement` integer NOT NULL DEFAULT '0'
 ,  `version` integer NOT NULL DEFAULT '0'
 ,  `workflow_id` integer NOT NULL DEFAULT '0'
 ,  `workflow_type_string` varchar(50) NOT NULL DEFAULT ''
+,  PRIMARY KEY (`id`,`version`)
 );
 CREATE TABLE `ezworkflow_group` (
   `created` integer NOT NULL DEFAULT '0'
@@ -1119,7 +1545,8 @@ CREATE INDEX "idx_ezcontentobject_trash_ezcobj_trash_modified_subnode" ON "ezcon
 CREATE INDEX "idx_ezcontentobject_trash_ezcobj_trash_p_node_id" ON "ezcontentobject_trash" (`parent_node_id`);
 CREATE INDEX "idx_ezcontentobject_trash_ezcobj_trash_path" ON "ezcontentobject_trash" (`path_string`);
 CREATE INDEX "idx_ezcontentobject_trash_ezcobj_trash_path_ident" ON "ezcontentobject_trash" (`path_identification_string`);
-CREATE INDEX "idx_ezuser_ezuser_login" ON "ezuser" (`login`);
+CREATE INDEX "idx_ezcontentobject_trash_ezcobj_trash_trashed_by" ON "ezcontentobject_trash" (`trashed_by`);
+CREATE UNIQUE INDEX "idx_ezuser_ezuser_login" ON "ezuser" (`login`);
 CREATE INDEX "idx_ezcollab_group_ezcollab_group_depth" ON "ezcollab_group" (`depth`);
 CREATE INDEX "idx_ezcollab_group_ezcollab_group_path" ON "ezcollab_group" (`path_string`);
 CREATE INDEX "idx_ezkeyword_ezkeyword_keyword" ON "ezkeyword" (`keyword`);
@@ -1167,11 +1594,54 @@ CREATE INDEX "idx_ezscheduled_script_ezscheduled_script_timestamp" ON "ezschedul
 CREATE INDEX "idx_ezoperation_memento_ezoperation_memento_memento_key_main" ON "ezoperation_memento" (`memento_key`,`main`);
 CREATE INDEX "idx_ezenumvalue_ezenumvalue_co_cl_attr_id_co_class_att_ver" ON "ezenumvalue" (`contentclass_attribute_id`,`contentclass_attribute_version`);
 CREATE INDEX "idx_ezrss_export_item_ezrss_export_rsseid" ON "ezrss_export_item" (`rssexport_id`);
+CREATE INDEX "idx_ezrss_export_opml_item_ezrss_export_opml_rsseid" ON "ezrss_export_opml_item" (`rssexport_id`);
 CREATE INDEX "idx_ezworkflow_event_wid_version_placement" ON "ezworkflow_event" (`workflow_id`,`version`,`placement`);
 CREATE INDEX "idx_ezcontentbrowsebookmark_ezcontentbrowsebookmark_user" ON "ezcontentbrowsebookmark" (`user_id`);
+CREATE INDEX "idx_ezcontentbrowsebookmark_ezcontentbrowsebookmark_folder" ON "ezcontentbrowsebookmark" (`user_id`,`folder_id`);
+CREATE INDEX "idx_expbookmark_folder_expbookmark_folder_user" ON "expbookmark_folder" (`user_id`,`parent_id`);
+CREATE INDEX "idx_expbookmark_view_expbookmark_view_module" ON "expbookmark_view" (`module_name`,`view_name`);
+CREATE INDEX "idx_expbookmark_view_expbookmark_view_user" ON "expbookmark_view" (`user_id`);
 CREATE INDEX "idx_ezcontentobject_link_ezco_link_from" ON "ezcontentobject_link" (`from_contentobject_id`,`from_contentobject_version`,`contentclassattribute_id`);
 CREATE INDEX "idx_ezcontentobject_link_ezco_link_to_co_id" ON "ezcontentobject_link" (`to_contentobject_id`);
 CREATE INDEX "idx_ezprest_token_token_client_id" ON "ezprest_token" (`client_id`);
+CREATE UNIQUE INDEX expapikey_prefix ON expapikey ( key_prefix );
+CREATE INDEX expapikey_user ON expapikey ( user_id );
+CREATE UNIQUE INDEX exppasskey_credential ON exppasskey ( credential_hash );
+CREATE INDEX exppasskey_user ON exppasskey ( user_id );
+CREATE INDEX exp_transfer_run_started ON exp_transfer_run ( started );
+CREATE INDEX exp_transfer_run_tool ON exp_transfer_run ( tool, started );
+CREATE INDEX exp_transfer_run_toolref ON exp_transfer_run ( tool, tool_ref );
+CREATE INDEX exp_transfer_run_user ON exp_transfer_run ( user_id );
+CREATE UNIQUE INDEX exp_data_connection_identifier ON exp_data_connection ( identifier );
+CREATE UNIQUE INDEX exp_secret_name ON exp_secret ( name );
+CREATE INDEX exp_secret_scope ON exp_secret ( scope );
+CREATE INDEX exp_data_sync_mode ON exp_data_sync ( run_mode, state );
+CREATE INDEX exp_data_sync_conflict_state ON exp_data_sync_conflict ( sync_id, state );
+CREATE UNIQUE INDEX exp_data_sync_link_key ON exp_data_sync_link ( sync_id, row_key );
+CREATE INDEX exp_data_sync_link_object ON exp_data_sync_link ( sync_id, object_id );
+CREATE UNIQUE INDEX expuser_session_token ON expuser_session ( token_hash );
+CREATE INDEX expuser_session_user ON expuser_session ( user_id, ended );
+CREATE INDEX expuser_session_active ON expuser_session ( ended, last_active );
+CREATE INDEX expuser_session_info_user ON expuser_session_info ( user_id );
+CREATE UNIQUE INDEX expuser_audit_event ON expuser_audit ( event_id );
+CREATE INDEX expuser_audit_target ON expuser_audit ( target_id, created );
+CREATE INDEX expuser_audit_actor ON expuser_audit ( actor_id, created );
+CREATE INDEX expuser_audit_name ON expuser_audit ( event_name, created );
+CREATE INDEX expuser_audit_created ON expuser_audit ( created );
+CREATE INDEX exphelp_help_id_object ON exphelp_help_id ( object_id );
+CREATE INDEX exphelp_feedback_object ON exphelp_feedback ( object_id, created );
+CREATE INDEX exphelp_feedback_created ON exphelp_feedback ( created );
+CREATE INDEX exp_migration_run_id ON exp_migration ( run_id );
+CREATE INDEX exp_static_page_node ON exp_static_page ( node_id );
+CREATE INDEX exp_static_run_target ON exp_static_run ( target, started_at );
+CREATE INDEX exp_url_redirect_batch ON exp_url_redirect ( batch_id );
+CREATE INDEX exp_url_redirect_source ON exp_url_redirect ( source_key );
+CREATE INDEX exp_urlmap_batch_created ON exp_urlmap_batch ( created );
+CREATE INDEX exp_urlmap_batch_item_batch ON exp_urlmap_batch_item ( batch_id, seq );
+CREATE INDEX exp_migration_run_started ON exp_migration_run ( started_at );
+CREATE INDEX exp_migration_deploy_started ON exp_migration_deploy ( started_at );
+CREATE INDEX exp_migration_deploy_host_remote ON exp_migration_deploy_host ( remote_id );
+CREATE INDEX exp_migration_recording_state ON exp_migration_recording ( state );
 CREATE INDEX "idx_ezorder_status_history_ezorder_status_history_mod" ON "ezorder_status_history" (`modified`);
 CREATE INDEX "idx_ezorder_status_history_ezorder_status_history_oid" ON "ezorder_status_history" (`order_id`);
 CREATE INDEX "idx_ezorder_status_history_ezorder_status_history_sid" ON "ezorder_status_history" (`status_id`);
@@ -1198,6 +1668,7 @@ CREATE INDEX "idx_eznode_assignment_eznode_assignment_parent_node" ON "eznode_as
 CREATE INDEX "idx_ezcontentobject_ezcontentobject_classid" ON "ezcontentobject" (`contentclass_id`);
 CREATE INDEX "idx_ezcontentobject_ezcontentobject_currentversion" ON "ezcontentobject" (`current_version`);
 CREATE INDEX "idx_ezcontentobject_ezcontentobject_lmask" ON "ezcontentobject" (`language_mask`);
+CREATE INDEX "idx_ezcontentobject_ezcontentobject_modified" ON "ezcontentobject" (`modified`);
 CREATE INDEX "idx_ezcontentobject_ezcontentobject_owner" ON "ezcontentobject" (`owner_id`);
 CREATE INDEX "idx_ezcontentobject_ezcontentobject_pub" ON "ezcontentobject" (`published`);
 CREATE INDEX "idx_ezcontentobject_ezcontentobject_status" ON "ezcontentobject" (`status`);
@@ -1210,3 +1681,157 @@ CREATE INDEX "idx_ezsearch_object_word_link_ezsearch_object_word_link_object" ON
 CREATE INDEX "idx_ezsearch_object_word_link_ezsearch_object_word_link_word" ON "ezsearch_object_word_link" (`word_id`);
 CREATE INDEX "idx_ezcontentclass_ezcontentclass_version" ON "ezcontentclass" (`version`);
 CREATE INDEX "idx_ezcontentclass_ezcontentclass_identifier" ON "ezcontentclass" (`identifier`,`version`);
+
+
+--
+-- The audit index (doc/eng-us/bc/6.0/audit.md, "The index"): one row per audit record (expaudit_event), how far
+-- each live channel file has been indexed (expaudit_cursor) and each file's verification state (expaudit_file).
+-- The JSON lines files under var/<site>/log/audit/ are the record; these tables are a copy for the console,
+-- filled by the auditindex cronjob part and rebuilt from the files at any time.
+--
+CREATE TABLE expaudit_cursor (
+  byte_offset bigint(20) NOT NULL DEFAULT '0',
+  channel varchar(32) NOT NULL DEFAULT '',
+  file_name varchar(64) NOT NULL DEFAULT '',
+  last_hash varchar(80) DEFAULT NULL,
+  last_seq INTEGER(11) NOT NULL DEFAULT '0',
+  updated_ms bigint(20) NOT NULL DEFAULT '0',
+  PRIMARY KEY ( channel, file_name )
+);
+CREATE TABLE expaudit_event (
+  channel varchar(32) NOT NULL DEFAULT '',
+  depth INTEGER(4) NOT NULL DEFAULT '0',
+  domain_name varchar(16) NOT NULL DEFAULT '',
+  engine varchar(16) DEFAULT NULL,
+  file_name varchar(64) NOT NULL DEFAULT '',
+  id char(26) NOT NULL DEFAULT '',
+  imported INTEGER(4) NOT NULL DEFAULT '0',
+  ip varchar(64) DEFAULT NULL,
+  job_id varchar(32) DEFAULT NULL,
+  login varchar(150) DEFAULT NULL,
+  module_view varchar(128) DEFAULT NULL,
+  name varchar(128) NOT NULL DEFAULT '',
+  object_id varchar(64) DEFAULT NULL,
+  object_name varchar(255) DEFAULT NULL,
+  object_type varchar(32) DEFAULT NULL,
+  parent_id char(26) DEFAULT NULL,
+  pseudonymised INTEGER(4) NOT NULL DEFAULT '0',
+  reason varchar(32) DEFAULT NULL,
+  record longtext DEFAULT NULL,
+  request_id varchar(40) DEFAULT NULL,
+  result varchar(8) DEFAULT NULL,
+  run_id varchar(40) DEFAULT NULL,
+  search_text longtext DEFAULT NULL,
+  seq INTEGER(11) NOT NULL DEFAULT '0',
+  session_h varchar(24) DEFAULT NULL,
+  severity INTEGER(4) NOT NULL DEFAULT '0',
+  siteaccess varchar(64) DEFAULT NULL,
+  target_id varchar(64) DEFAULT NULL,
+  target_type varchar(32) DEFAULT NULL,
+  time_ms bigint(20) NOT NULL DEFAULT '0',
+  ua varchar(128) DEFAULT NULL,
+  user_id INTEGER(11) DEFAULT NULL,
+  verb varchar(32) DEFAULT NULL,
+  PRIMARY KEY ( id )
+);
+CREATE  INDEX expaudit_event_domain ON expaudit_event  ( domain_name, severity, time_ms );
+CREATE  UNIQUE INDEX expaudit_event_file_seq ON expaudit_event  ( channel, file_name, seq );
+CREATE  INDEX expaudit_event_ip ON expaudit_event  ( ip, time_ms );
+CREATE  INDEX expaudit_event_job ON expaudit_event  ( job_id );
+CREATE  INDEX expaudit_event_name ON expaudit_event  ( name, time_ms );
+CREATE  INDEX expaudit_event_object ON expaudit_event  ( object_type, object_id, time_ms );
+CREATE  INDEX expaudit_event_parent ON expaudit_event  ( parent_id );
+CREATE  INDEX expaudit_event_request ON expaudit_event  ( request_id );
+CREATE  INDEX expaudit_event_result ON expaudit_event  ( result, time_ms );
+CREATE  INDEX expaudit_event_time ON expaudit_event  ( time_ms );
+CREATE  INDEX expaudit_event_user ON expaudit_event  ( user_id, time_ms );
+CREATE TABLE expaudit_file (
+  archive_path varchar(255) DEFAULT NULL,
+  break_line INTEGER(11) NOT NULL DEFAULT '0',
+  channel varchar(32) NOT NULL DEFAULT '',
+  file_name varchar(64) NOT NULL DEFAULT '',
+  records INTEGER(11) NOT NULL DEFAULT '0',
+  state varchar(16) NOT NULL DEFAULT 'live',
+  verified varchar(16) NOT NULL DEFAULT 'unchecked',
+  verified_ms bigint(20) NOT NULL DEFAULT '0',
+  PRIMARY KEY ( channel, file_name )
+);
+
+-- Full-text search: an FTS5 table over search_text (external content; the trigram tokenizer of SQLite 3.34+,
+-- so a search finds a part of a word as LIKE does). Without FTS5 or trigram in the SQLite build,
+-- leave the statement out: search uses LIKE.
+CREATE VIRTUAL TABLE expaudit_event_fts USING fts5(search_text, content='expaudit_event', content_rowid='rowid', tokenize='trigram');
+
+-- E-mail preferences and consent (kernel/classes/mailpreferences): the categories made in the admin
+-- (expmail_category), each person's choices (expmail_preference; recipient_key is 'u:<user id>' or
+-- 'a:<address hash>'), the consent log (expmail_consent_log), the suppression list, stored as salted
+-- sha256 hashes only (expmail_suppression), and double opt-ins waiting for their confirmation (expmail_pending).
+CREATE TABLE expmail_category (
+  created integer NOT NULL DEFAULT 0,
+  default_on integer NOT NULL DEFAULT 0,
+  description text,
+  double_opt_in integer NOT NULL DEFAULT 0,
+  essential integer NOT NULL DEFAULT 0,
+  frequencies varchar(100) NOT NULL DEFAULT '',
+  handler_class varchar(255) NOT NULL DEFAULT '',
+  id integer NOT NULL PRIMARY KEY AUTOINCREMENT,
+  identifier varchar(100) NOT NULL DEFAULT '',
+  modified integer NOT NULL DEFAULT 0,
+  name varchar(255) NOT NULL DEFAULT '',
+  priority integer NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX expmail_category_identifier ON expmail_category ( identifier );
+CREATE TABLE expmail_consent_log (
+  action varchar(30) NOT NULL DEFAULT '',
+  actor_user_id integer NOT NULL DEFAULT 0,
+  anonymised integer NOT NULL DEFAULT 0,
+  category varchar(100) NOT NULL DEFAULT '',
+  created integer NOT NULL DEFAULT 0,
+  email varchar(255) NOT NULL DEFAULT '',
+  id integer NOT NULL PRIMARY KEY AUTOINCREMENT,
+  ip varchar(64) NOT NULL DEFAULT '',
+  new_value varchar(100) NOT NULL DEFAULT '',
+  old_value varchar(100) NOT NULL DEFAULT '',
+  recipient_key varchar(80) NOT NULL DEFAULT '',
+  siteaccess varchar(100) NOT NULL DEFAULT '',
+  source varchar(20) NOT NULL DEFAULT '',
+  user_id integer NOT NULL DEFAULT 0,
+  wording text
+);
+CREATE INDEX expmail_consent_log_created ON expmail_consent_log ( created );
+CREATE INDEX expmail_consent_log_recipient ON expmail_consent_log ( recipient_key, created );
+CREATE INDEX expmail_consent_log_user ON expmail_consent_log ( user_id );
+CREATE TABLE expmail_pending (
+  category varchar(100) NOT NULL DEFAULT '',
+  created integer NOT NULL DEFAULT 0,
+  data text,
+  expires integer NOT NULL DEFAULT 0,
+  id integer NOT NULL PRIMARY KEY AUTOINCREMENT,
+  kind varchar(20) NOT NULL DEFAULT '',
+  recipient_key varchar(80) NOT NULL DEFAULT '',
+  user_id integer NOT NULL DEFAULT 0
+);
+CREATE INDEX expmail_pending_expires ON expmail_pending ( expires );
+CREATE INDEX expmail_pending_recipient ON expmail_pending ( recipient_key, kind );
+CREATE TABLE expmail_preference (
+  category varchar(100) NOT NULL DEFAULT '',
+  created integer NOT NULL DEFAULT 0,
+  frequency varchar(20) NOT NULL DEFAULT '',
+  id integer NOT NULL PRIMARY KEY AUTOINCREMENT,
+  modified integer NOT NULL DEFAULT 0,
+  recipient_key varchar(80) NOT NULL DEFAULT '',
+  state varchar(20) NOT NULL DEFAULT '',
+  user_id integer NOT NULL DEFAULT 0
+);
+CREATE INDEX expmail_preference_category ON expmail_preference ( category, state );
+CREATE UNIQUE INDEX expmail_preference_recipient ON expmail_preference ( recipient_key, category );
+CREATE INDEX expmail_preference_user ON expmail_preference ( user_id );
+CREATE TABLE expmail_suppression (
+  created integer NOT NULL DEFAULT 0,
+  created_by integer NOT NULL DEFAULT 0,
+  email_hash varchar(64) NOT NULL DEFAULT '',
+  id integer NOT NULL PRIMARY KEY AUTOINCREMENT,
+  note text,
+  reason varchar(30) NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX expmail_suppression_hash ON expmail_suppression ( email_hash );

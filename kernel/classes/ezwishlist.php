@@ -2,6 +2,7 @@
 /**
  * File containing the eZWishList class.
  *
+ * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @copyright Copyright (C) eZ Systems AS. All rights reserved.
  * @license For full copyright and license information view LICENSE file distributed with this source code.
  * @version //autogentag//
@@ -151,13 +152,23 @@ class eZWishList extends eZPersistentObject
     }
 
     /*!
+     Removes the item with the given id from this wish list. Items of another
+     product collection (another wish list, a basket or an order) and unknown
+     ids are left alone.
+     \return true if the item was removed, false otherwise
      \note Transaction unsafe. If you call several transaction unsafe methods you must enclose
      the calls within a db transaction; thus within db->begin and db->commit.
      */
-    static function removeItem( $itemID )
+    function removeItem( $itemID )
     {
         $item = eZProductCollectionItem::fetch( $itemID );
+        if ( !is_object( $item ) or
+             (int)$item->attribute( 'productcollection_id' ) !== (int)$this->attribute( 'productcollection_id' ) )
+        {
+            return false;
+        }
         $item->remove();
+        return true;
     }
 
     /*!
@@ -205,17 +216,27 @@ class eZWishList extends eZPersistentObject
     {
         $db = eZDB::instance();
         $db->begin();
-        $rows = $db->arrayQuery( "SELECT productcollection_id FROM ezwishlist" );
-        if ( count( $rows ) > 0 )
+        try
         {
-            $productCollectionIDList = array();
-            foreach ( $rows as $row )
+            $rows = $db->arrayQuery( "SELECT productcollection_id FROM ezwishlist" );
+            if ( count( $rows ) > 0 )
             {
-                $productCollectionIDList[] = $row['productcollection_id'];
+                $productCollectionIDList = array();
+                foreach ( $rows as $row )
+                {
+                    $productCollectionIDList[] = $row['productcollection_id'];
+                }
+                eZProductCollection::cleanupList( $productCollectionIDList );
             }
-            eZProductCollection::cleanupList( $productCollectionIDList );
+            $db->query( "DELETE FROM ezwishlist" );
         }
-        $db->query( "DELETE FROM ezwishlist" );
+        catch ( Throwable $e )
+        {
+            // nothing of a transaction that failed half way is committed by a later commit()
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
         $db->commit();
     }
 
