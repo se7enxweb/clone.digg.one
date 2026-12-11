@@ -5,10 +5,10 @@ DirectoryIndex index.php
 
 RewriteEngine On
 
-# diggClone: short addresses of the story lists (as on clone.digg.one)
+# diggClone: /all leads to the upcoming order of the all list, as on digg.one. /all is the list's own URL alias, so a
+# URL wildcard cannot redirect it; /all/upcoming, /all/upcomming and /news are URL wildcards inside Exponential
+# (Setup > URL wildcards) and need no rule here.
 RewriteRule ^all$ /all/(dir)/1? [L,R=301]
-RewriteRule ^all/upcom?ming$ /all/(dir)/1? [L,R=301]
-RewriteRule ^news$ /c/news? [L,R=301]
 # LiteSpeed (Enterprise and OpenLiteSpeed) stops a PHP request when the client closes the connection, and
 # a client closes it as soon as it has the whole answer: a feed or a download sent with its length was
 # stopped while Exponential still wrote its request log and audit, and was logged as "Fatal error". noabort
