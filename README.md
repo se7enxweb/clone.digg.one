@@ -16,7 +16,7 @@ and accent: rename it in one settings file and it is yours.
 | **Product** | diggClone, the engine of [digg.one](https://digg.one) |
 | **Live demo** | [demo.digg.one](https://demo.digg.one): this repository as installed, on PHP 8.5 and PostgreSQL, rebuilt every night |
 | **Platform** | [Exponential](https://exponential.earth) 6.0.15 (PHP content management system and application platform) |
-| **Shared design** | [sevenx_diggclone](https://github.com/se7enxweb/sevenx_diggclone) (design "digg", lists, spy, categories, members, REST API) and [sevenx_digg](https://github.com/se7enxweb/sevenx_digg) (votes, moderation), from Composer |
+| **Shared design** | [sevenx_diggclone](https://github.com/se7enxweb/sevenx_diggclone) ([Packagist](https://packagist.org/packages/se7enxweb/sevenx_diggclone); design "digg", lists, spy, categories, members, REST API) and [sevenx_digg](https://github.com/se7enxweb/sevenx_digg) ([Packagist](https://packagist.org/packages/se7enxweb/sevenx_digg); votes, moderation), from Composer |
 | **Recommended stack** | PHP 8.5 and PostgreSQL; MariaDB/MySQL supported; SQLite for a quick local try |
 | **Install** | `composer create-project se7enxweb/clone.digg.one` |
 | **License** | GNU General Public License, version 2 or any later version |
@@ -974,7 +974,7 @@ Keep copies off the server and test a restore now and then.
 
 ## Upgrading with xne
 
-Upgrade diggClone with **[xne](https://github.com/se7enxweb/xne)** (Exponential Network), the upgrade tool for
+Upgrade diggClone with **[xne](https://github.com/se7enxweb/xne)** ([Packagist](https://packagist.org/packages/se7enxweb/xne); Exponential Network), the upgrade tool for
 Exponential installations. It detects the installation, plans the upgrade, makes a verified backup of the database
 and of every file that will change, applies the upgrade (kernel, extensions, database steps, autoloads, caches),
 checks the result, and rolls everything back by itself when a step fails.
@@ -1189,10 +1189,10 @@ The stack:
 
 | Component | License | Source |
 |---|---|---|
-| Exponential 6.0.15 | GPL 2.0 or later | [se7enxweb/exponential](https://github.com/se7enxweb/exponential) |
+| Exponential 6.0.15 | GPL 2.0 or later | [GitHub](https://github.com/se7enxweb/exponential), [Packagist](https://packagist.org/packages/se7enxweb/exponential) |
 | sevenx_diggclone | GPL 2.0 or later | [GitHub](https://github.com/se7enxweb/sevenx_diggclone), [Packagist](https://packagist.org/packages/se7enxweb/sevenx_diggclone) |
 | sevenx_digg | GPL 2.0 or later | [GitHub](https://github.com/se7enxweb/sevenx_digg), [Packagist](https://packagist.org/packages/se7enxweb/sevenx_digg) |
-| exp_request_shield | GPL 2.0 or later | [GitHub](https://github.com/se7enxweb/exp_request_shield) |
+| exp_request_shield | GPL 2.0 or later | [GitHub](https://github.com/se7enxweb/exp_request_shield), [Packagist](https://packagist.org/packages/se7enxweb/exp_request_shield) |
 | diggClone (this repository) | GPL 2.0 or later | [GitHub](https://github.com/se7enxweb/clone.digg.one), [Packagist](https://packagist.org/packages/se7enxweb/clone.digg.one) |
 
 **Contributing.** Report bugs as GitHub issues and send pull requests to the repository the change belongs to: the
@@ -1222,9 +1222,9 @@ Bootstrap Icons (MIT). Copyright notices are in [COPYRIGHT.md](COPYRIGHT.md).
 - Extensions: [sevenx_diggclone](https://github.com/se7enxweb/sevenx_diggclone)
   ([Packagist](https://packagist.org/packages/se7enxweb/sevenx_diggclone)),
   [sevenx_digg](https://github.com/se7enxweb/sevenx_digg) ([Packagist](https://packagist.org/packages/se7enxweb/sevenx_digg)),
-  [exp_request_shield](https://github.com/se7enxweb/exp_request_shield)
+  [exp_request_shield](https://github.com/se7enxweb/exp_request_shield) ([Packagist](https://packagist.org/packages/se7enxweb/exp_request_shield))
 - Exponential: [exponential.earth](https://exponential.earth), [documentation](https://doc.exponential.earth),
-  [kernel on GitHub](https://github.com/se7enxweb/exponential), in this tree:
+  [kernel on GitHub](https://github.com/se7enxweb/exponential) ([Packagist](https://packagist.org/packages/se7enxweb/exponential)), in this tree:
   [INSTALL](doc/eng-us/INSTALL.md), [CONFIGURING](doc/eng-us/CONFIGURING.md), [UPDATE](doc/eng-us/UPDATE.md)
-- xne: [github.com/se7enxweb/xne](https://github.com/se7enxweb/xne)
+- xne: [github.com/se7enxweb/xne](https://github.com/se7enxweb/xne) ([Packagist](https://packagist.org/packages/se7enxweb/xne))
 - 7x: [se7enx.com](https://se7enx.com)
