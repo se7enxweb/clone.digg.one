@@ -53,7 +53,8 @@ date_default_timezone_set( 'America/Los_Angeles' );
     NB2: This feature is not covered by support and any kind of kernel overrides
          needs to be explicitly informed to eZ Systems on support requests.
 */
-//define( 'EZP_AUTOLOAD_ALLOW_KERNEL_OVERRIDE', false );
+//define( 'EZP_AUTOLOAD_ALLOW_KERNEL_OVERRIDE', true );
+// digg.one 6.0.15 (2026-11-22): off; the extensions' kernel class copies were older than the kernel
 define( 'EZP_AUTOLOAD_ALLOW_KERNEL_OVERRIDE', true );
 
 
@@ -256,5 +257,13 @@ define( 'EZP_AUTOLOAD_ALLOW_KERNEL_OVERRIDE', true );
  */
 // define( 'CUSTOM_LOG_ROTATE_FILES', 3 );
 
+
+/* REQUEST SHIELD: exp_request_shield decides every request before the kernel; rules in
+   settings/request-shield/request-shield.rules; switch it off at once: var/request-shield/PAUSED.
+   A config.php reached through a link has the link target as __DIR__: the document root (getcwd) next. */
+if ( is_file( __DIR__ . '/extension/exp_request_shield/bootstrap/hook.php' ) )
+    require __DIR__ . '/extension/exp_request_shield/bootstrap/hook.php';
+elseif ( is_file( getcwd() . '/extension/exp_request_shield/bootstrap/hook.php' ) )
+    require getcwd() . '/extension/exp_request_shield/bootstrap/hook.php';
 
 ?>

@@ -5,6 +5,7 @@
 /var/log/
 /var/*/log/
 /var/storage/
+/var/vc/
 /var/test*
 *.DS_Store
 /.project
@@ -14,4 +15,42 @@
 /bin/win32
 /vendor
 /composer.lock
+# Development tools of make devtools (composer.dev.json) and their caches
+/.devtools/
+# The PHPUnit workflow builds these per run from composer.json and resolves them
+# fresh; a committed copy froze every package and broke CI at each repin.
+/composer.ci-phpunit.json
+/composer.ci-phpunit.lock
+/coverage
+/ai/
 
+.aider*
+dist/
+
+# Machine settings, like the EXP_ENV environment name (see config.env.php.example)
+/config.env.php
+# The audit keys an installation generates for itself (expAuditKeys): secret, and different on every installation
+/settings/override/audit.ini.append.php
+
+# Private working notes in the root, never part of the project
+/qbix.md
+/qbix-settings.md
+/var/*/secrets/
+__pycache__/
+*.pyc
+
+# The database password of the docker/compose.*.yml examples
+/docker/db_password.txt
+
+# diggClone: the database login and the keys an installation generates for itself (never committed)
+/settings/override/site.ini
+/settings/override/mailpreferences.ini.append.php
+/settings/override/*.before-*
+# diggClone: extensions are installed by Composer (composer.json); only the kernel's own are part of the tree
+/extension/*
+!/extension/exphelpsite/
+!/extension/expimageeditor/
+!/extension/expservices/
+!/extension/ezformtoken/
+!/extension/ezjscore/
+!/extension/ezoe/
