@@ -1,10 +1,15 @@
 <?php /* #?ini charset="utf-8"?
 
+# The administration, as digg.one's: the Exponential 6.0.15 admin defaults (admin4l design, no debug output, search
+# statistics; Exponential UI (expui) is active through the kernel, site.ini [ExtensionSettings] RequiredExtensions[]),
+# with the site's name, URL, mail addresses, dashboard start page, custom login page, hidden nodes shown, regional
+# settings and view preferences.
+
 [InformationCollectionSettings]
 EmailReceiver=info@example.invalid
 
 [SiteSettings]
-SiteName=clone.digg.one : Web Editor
+SiteName=diggClone : Web Editor
 SiteURL=edit.clone.digg.one
 DefaultPage=content/dashboard
 LoginPage=custom
@@ -14,12 +19,15 @@ RegistrationEmail=info@example.invalid
 
 [SiteAccessSettings]
 RequireUserLogin=true
-RelatedSiteAccessList[]=sevenx_site_user
-RelatedSiteAccessList[]=sevenx_site_admin
+RelatedSiteAccessList[]
+RelatedSiteAccessList[]=edit
+RelatedSiteAccessList[]=clone
 ShowHiddenNodes=true
 
 [DesignSettings]
-SiteDesign=sevenx_site_admin
+SiteDesign=admin4l
+AdditionalSiteDesignList[]
+AdditionalSiteDesignList[]=admin4
 AdditionalSiteDesignList[]=admin3
 AdditionalSiteDesignList[]=admin2
 AdditionalSiteDesignList[]=admin
@@ -42,12 +50,15 @@ TranslationList=
 AdminEmail=info@example.invalid
 EmailSender=info@example.invalid
 
+[SearchSettings]
+LogSearchStats=enabled
+
 [DebugSettings]
 DebugOutput=disabled
 DebugRedirection=disabled
 
 [TemplateSettings]
 Debug=disabled
-ShowXHTMLCode=enabled
+ShowXHTMLCode=disabled
 ShowUsedTemplates=disabled
 */ ?>

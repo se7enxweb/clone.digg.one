@@ -2,7 +2,7 @@
 
 [VersionView]
 AvailableSiteDesignList[]
-AvailableSiteDesignList[]=sevenx_site
+AvailableSiteDesignList[]=digg
 AvailableSiteDesignList[]=admin2
 AvailableSiteDesignList[]=admin
 */ ?>
