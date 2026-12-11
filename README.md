@@ -532,7 +532,7 @@ Velocity without any server rule, and an administrator can change them in the ad
 
 They need `[URLTranslator] WildcardTranslation=enabled` in `site.ini`, the kernel's default. `/all` itself is the
 "all" list's own address: a wildcard applies only where no address of content matches, so `/all` shows that list
-on Velocity and nginx, and the included `.htaccess` sends it to `/all/(dir)/1` on Apache and LiteSpeed, as on
+on Velocity and nginx, and the included `.htaccess` sends it to `/all/(dir)/0` (by diggs) on Apache and LiteSpeed, as on
 digg.one.
 
 #### Others
