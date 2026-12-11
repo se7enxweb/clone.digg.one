@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versión %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Esti campu namás s'amuesa na disposición en llinia.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Un al llau del otru</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Campu</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Compartíu por toles llingües</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Nun ta nesta versión</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Idénticu nes dos llingües</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Les dos llingües amuésense una al llau de la otra, ensin marcar pallabres.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Nun pues lleer la llingua %2 de la versión %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>La versión %1 nun tien la llingua %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Llingua de la versión más antigua</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Llingua de la versión más nueva</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Comparar dos traducciones ta disponible nel diseñu admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Información del oxetu</translation>
     </message>
@@ -14963,6 +15015,14 @@ Nota: los paquetes nun se desinstalarán.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>El conteníu más nuevu, lo que ta retenío pa revisión y aiciones sobre una esbilla.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Los mios canales d&apos;avisos</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Ónde recibes cada triba d&apos;avisu: corréu electrónicu y más.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Si quies unviar comentarios al aprobador o ver l'estáu, usa la URL d'abaxo.</tr
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name ta editando esto dende %since. El bloquéu acaba a les %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Romper el bloquéu y editar</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Un alministrador rompió'l to bloquéu d'edición. Comprueba l'oxetu enantes d'espublizalu.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name tien el bloquéu d'edición hasta %expires. Los tos cambeos queden nel to borrador.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Si quies unviar comentarios al aprobador o ver l'estáu, usa la URL d'abaxo.</tr
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Comparar dos traducciones ta disponible nel diseñu admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Nun se pue crear la versión nueva</translation>
@@ -87493,6 +87576,232 @@ Tendrás de camudar la clas del nodu cola función d'intercambiu.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Fai tamién les variantes WebP y AVIF dempués de publicar.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Avisos</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Tolos avisos</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Nun hai avisos nuevos</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Descartar</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Triba</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Toles tribes</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Condición</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Too</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Ensin lleer</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Lleíos</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>De</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Hasta</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Aplicar el filtru</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count avisos</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Marcar too como lleío</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Estáu</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Títulu</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Testu</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Data</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Aiciones</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Nuevu</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Marcar como ensin lleer</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Marcar como lleíu</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Desaniciar</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>¿Desaniciar esti avisu?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Nun s&apos;alcontraron avisos</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Nada concasa col filtru, o entá nun se t&apos;unvió nada.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Canales d&apos;avisos</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Esti sitiu decide ónde s&apos;unvia cada triba d&apos;avisu. Equí pues desactivar los canales que nun quieras pa la to cuenta. La llista d&apos;avisos na alministración queda siempre activada.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Llista na alministración</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Corréu electrónicu</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Avisu del restolador</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Rexistru</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Charra</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Avisos push</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Guardáronse les tos escoyetes.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Nun se pudieron guardar delles escoyetes. La páxina amuesa lo que ta guardao agora.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Nun hai tribes d&apos;avisu</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Esti sitiu nun unvia avisos nesti momentu.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Nada que camudar nesti momentu: esti sitiu unvia cada triba d&apos;avisu namái a la llista.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Triba d&apos;avisu</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Canales</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Canales pa %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Siempre activáu</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Nun ta configuráu nesti sitiu</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Guardar les mios escoyetes</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Avisos</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Avisos: %count nuevos</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>El conteníu yá nun esiste.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Yá nun tienes permisu pa lleer esti conteníu.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Avisu desconocíu</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Avisu d&apos;un tipu desconocíu</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Abrir</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Canales</translation>
     </message>
 </context>
 </TS>

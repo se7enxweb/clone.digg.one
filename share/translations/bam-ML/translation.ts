@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Wɛrisiyɔn %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Nin sɛbɛnyɔrɔ bɛ jira sɛbɛn kɔnɔ sigicogo la dɔrɔn.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Ɲɔgɔn kɛrɛ fɛ</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Sɛbɛnyɔrɔ</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>A ye kelen ye kanw bɛɛ la</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>A tɛ wɛrisiyɔn nin na</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>A bɛ ɲɔgɔn ɲɔ kan fila bɛɛ la</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Kan fila bɛɛ bɛ jira ɲɔgɔn kɛrɛ fɛ, daɲɛw ma taamasyɛn.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Yamaruya t'i bolo ka wɛrisiyɔn %1 ka kan %2 kalan.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Kan %2 tɛ wɛrisiyɔn %1 na.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Wɛrisiyɔn kɔrɔ ka kan</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Wɛrisiyɔn kura ka kan</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Bayɛlɛmali fila suma ɲɔgɔn na bɛ sɔrɔ admin4 desɛn la.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Objɛ kunnafoni</translation>
     </message>
@@ -14963,6 +15015,14 @@ Ko: pakew tɛna sigili bɔ.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Kɔnɔko kuraw, fɛn minnu minɛna ka lajɛ, ani kɛwalew sugandili kan.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>N ka kunnafoni kanaliw</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>I bɛ kunnafoni suguya kelen-kelen bɛɛ sɔrɔ yɔrɔ min: imɛli ani fɛn wɛrɛw.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ I bɛ se ka i ka bruyɔn dɔ yɛlɛma tugu, walima ka bruyɔn kura dilan.</trans
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name bɛ nin labɛn kabini %since. Datugulan bɛna ban %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Datugulan ci ka labɛn</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Ɲɛmɔgɔ dɔ ye i ka labɛnni datugulan ci. Fɛn in lajɛ sani i k’a bɔ kɛnɛ kan.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name bɛ labɛnni datugulan minɛ fo %expires. I ka yɛlɛmaliw bɛ to i ka sɛbɛnni na.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ I bɛ se ka i ka bruyɔn dɔ yɛlɛma tugu, walima ka bruyɔn kura dilan.</trans
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Bayɛlɛmali fila suma ɲɔgɔn na bɛ sɔrɔ admin4 desɛn la.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Wɛrisiyɔn kura dilan tɛ se ka kɛ</translation>
@@ -87493,6 +87576,232 @@ I ka kan ka nɔdi kilasi yɛlɛma ni falen baarakɛcogo ye.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>WebP ni AVIF suguyaw fana dilan jɛnsɛnni kɔ.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Kunnafoniw</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Kunnafoni bɛɛ</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Kunnafoni kura si t&apos;a la</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Datugu</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Suguya</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Suguya bɛɛ</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Cogoya</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Bɛɛ</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>A ma kalan</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>A kalanna</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Ka bɔ</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Ka taa</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Filtɛri kɛ</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Kunnafoni %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Bɛɛ taamasyɛn a kalanna ye</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Cogoya dɔrɔn</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Tɔgɔ</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Sɛbɛn</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Don</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Kɛwaliw</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Kura</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Taamasyɛn a ma kalan ye</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Taamasyɛn a kalanna ye</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Ka bɔ a la</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>I b&apos;a fɛ ka nin kunnafoni bɔ wa?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Kunnafoni si ma sɔrɔ</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Foyi t&apos;a la min bɛ filtɛri bɛnkan, walima foyi ma ci i ma fɔlɔ.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Kunnafoni kanaliw</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Nin siti de bɛ a latigɛ kunnafoni suguya kelen-kelen bɛɛ bɛ ci yɔrɔ min. Yan, i bɛ se ka kanali minnu tɛ i diya i ka konti kama, olu datugu. Kunnafoni lisi min bɛ marali la, o bɛ to a la tuma bɛɛ.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Lisi marali la</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Imɛli</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Navigatɛri kunnafoni</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Kɛwale sɛbɛn</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Baro</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push kunnafoni</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>I ka sugandiliw maralen don.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>I ka sugandili dɔw ma se ka mara. Ɲɛ in bɛ min maralen don sisan o jira.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Kunnafoni suguya si t&apos;a la</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Nin siti tɛ kunnafoni si ci sisan.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Foyi tɛ yen ka yɛlɛma sisan: nin siti bɛ kunnafoni suguya bɛɛ ci lisi dɔrɔn de ma.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Kunnafoni suguya</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanaliw</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind kanaliw</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>A bɛ baara la tuma bɛɛ</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>A ma labɛn nin siti kan</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>N ka sugandiliw mara</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Kunnafoniw</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Kunnafoniw: %count kura</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Nin kɔnɔna tɛ yen tun.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>I tɛ se ka nin kɔnɔna kalan tun.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Kunnafoni min tɛ dɔn</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Kunnafoni suguya min tɛ dɔn</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Da yɛlɛ</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanaliw</translation>
     </message>
 </context>
 </TS>

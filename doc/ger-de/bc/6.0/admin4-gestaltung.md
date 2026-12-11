@@ -88,7 +88,7 @@ Alle als `var(--a4-...)`, definiert in `components.css`.
 | Gruppe | Tokens |
 |---|---|
 | Akzent | `--a4-accent` (`#f15a28`, das Orange des Logos), `--a4-accent-hover`, `--a4-accent-strong` (gefüllte Bedienelemente mit weißem Text, 5,2:1), `--a4-accent-press` (deren Füllung beim Überfahren), `--a4-accent-text` (der Akzent als Text oder Link), `--a4-accent-soft` (Tönung), `--a4-on-accent`, `--a4-on-accent-hover` (Text auf der Füllung `-press`), `--a4-ring` (Fokusring, deckend: 3:1 auf jeder Fläche) |
-| Neutral | `--a4-ink`, `--a4-muted`, `--a4-line`, `--a4-line-strong`, `--a4-soft`, `--a4-card`, `--a4-surface`, `--a4-zebra` (die geraden Zeilen von Datentabellen), `--a4-field`, `--a4-field-line`, `--a4-disabled`, `--a4-overlay`, `--a4-code-bg`, `--a4-code-ink` |
+| Neutral | `--a4-ink`, `--a4-muted`, `--a4-badge-ink` (der Text eines einfachen Badges), `--a4-line`, `--a4-line-strong`, `--a4-soft`, `--a4-card`, `--a4-surface`, `--a4-zebra` (die geraden Zeilen von Datentabellen), `--a4-field`, `--a4-field-line`, `--a4-disabled`, `--a4-overlay`, `--a4-code-bg`, `--a4-code-ink` |
 | Zustände | `--a4-ok`, `--a4-ok-bg`, `--a4-ok-line`; `--a4-warn`, `--a4-warn-bg`, `--a4-warn-line`; `--a4-bad`, `--a4-bad-bg`, `--a4-bad-line`, `--a4-bad-hover`; `--a4-info`, `--a4-info-bg`, `--a4-info-line` |
 | Diagramme | `--a4-chart-1` bis `--a4-chart-8`, eine kategoriale Palette in dieser Reihenfolge |
 | Tiefe | `--a4-shadow-s`, `--a4-shadow-m`, `--a4-shadow-up` |
@@ -485,6 +485,7 @@ admin4, ein Wert gilt also überall:
 |---|---|---|---|
 | `--a4-ink` | `#1e293b` (slate-800) | `#e2e8f0` (slate-200) | 4,5:1 auf jeder Fläche |
 | `--a4-muted` | `#475569` (slate-600) | `#94a3b8` (slate-400) | 4,5:1 auf Karte, Soft, Zebra, Tabellenkopf und jeder Zustandstönung |
+| `--a4-badge-ink` | `#475569` (slate-600) | `#cbd5e1` (slate-300) | der Text eines einfachen `.a4-badge`: 4,5:1 auf Soft, auch wo sich im dunklen Modus durchscheinende Soft-Flächen stapeln |
 | `--a4-line` | `#cbd5e1` (slate-300) | `#334155` (slate-700) | Trennlinie, ohne Kontrastanforderung |
 | `--a4-line-strong` | `#94a3b8` (slate-400) | `#475569` (slate-600) | Spaltentrenner |
 | `--a4-soft` | `#f1f5f9` (slate-100) | slate-700 zu 60 % über der Karte | weiche Flächen |
@@ -567,6 +568,58 @@ der Regel (2026-11-26) Inline-CSS hatten, stehen in seiner `ALLOWLIST`, die nur 
 ein nicht gelistetes Template mit Inline-CSS schlägt fehl, und ein gelistetes Template ohne Inline-CSS schlägt fehl,
 bis es von der Liste genommen ist. Nie einen Eintrag hinzufügen, damit eine Änderung durchgeht. Erweiterungs- und
 Theme-Repositories mit eigenem Repository prüfen dieselbe Regel in ihrem CI-Workflow.
+
+## Icons für Aktionen
+
+Jede Schaltfläche für eine Aktion trägt ihr Bootstrap Icon. Die Tabelle ist die Regel, und jede Zeile ist
+verbindlich:
+
+| Aktion | Icon-Klasse |
+|---|---|
+| Neu, anlegen, hinzufügen | `.a4-bi-plus-lg` |
+| Bearbeiten | `.a4-bi-pencil` |
+| Entfernen, löschen | `.a4-bi-trash` |
+| Suchen, Filter anwenden | `.a4-bi-search` |
+| Exportieren, herunterladen | `.a4-bi-download` |
+| Importieren, hochladen | `.a4-bi-upload` |
+| Speichern | `.a4-bi-floppy` |
+| Übernehmen, OK, bestätigen | `.a4-bi-check-lg` |
+| Abbrechen, verwerfen, schließen | `.a4-bi-x-lg` |
+| Zurück | `.a4-bi-arrow-left` |
+| Eine Ebene nach oben | `.a4-bi-arrow-90deg-up` |
+| Vorschau | `.a4-bi-eye` |
+| Veröffentlichen | `.a4-bi-send` |
+| Senden (Mail) | `.a4-bi-envelope` |
+| Testmail senden | `.a4-bi-envelope-paper` |
+| Kopieren, duplizieren | `.a4-bi-files` |
+| Verschieben | `.a4-bi-arrows-move` |
+| Sortieren, Reihenfolge ändern | `.a4-bi-arrow-down-up` |
+| Einstellungen, konfigurieren | `.a4-bi-gear` |
+| Aktualisieren, neu berechnen, abgleichen | `.a4-bi-arrow-clockwise` |
+| Rückgängig, zurücksetzen | `.a4-bi-arrow-counterclockwise` |
+| Freigeben | `.a4-bi-person-check` |
+| Ablehnen | `.a4-bi-x-circle-fill` |
+| Starten, fortsetzen | `.a4-bi-play-fill` |
+| Pausieren | `.a4-bi-pause-fill` |
+| Nächster Schritt | `.a4-bi-chevron-right` |
+| Anderswo öffnen | `.a4-bi-box-arrow-up-right` |
+| Statistik | `.a4-bi-bar-chart-line` |
+| Hilfe | `.a4-bi-question-circle` |
+
+Veröffentlichen nimmt `send`, nicht `upload`: `upload` steht schon für Importieren und Hochladen, und ein Icon je
+Aktion hält die Zuordnung eindeutig (eine Schaltfläche „Hochladen“ und eine „Veröffentlichen“
+nebeneinander müssen verschieden aussehen). Mail behält `envelope`. `floppy`, `arrow-left` und `send` liegen in
+`share/icons/bootstrap-icons/svg/`, mit `.a4-bi-floppy` und den übrigen in `components.css`.
+
+Das Icon ist das erste Kind der Schaltfläche, danach folgt der Beschriftungstext (siehe
+`design/admin4/templates/oauthadmin/view.tpl`):
+
+```html
+<button class="a4-btn a4-btn-primary" type="submit" name="EditButton" value="Edit"><span class="a4-icon a4-bi-pencil" aria-hidden="true"></span>Edit</button>
+```
+
+Ein Bedienelement nur mit Icon ist ein `.a4-icon-btn` mit `aria-label` und `title`. Ein
+`<input type="submit" class="a4-btn">` kann kein Icon tragen: Verwenden Sie einen `<button>`.
 
 ## In der CI geprüft
 
@@ -675,6 +728,7 @@ Erweiterung:
       Klassennamen `.a4-<module>-*` (oder denen der Erweiterung), und enthält nur, was die Komponenten nicht können.
 - [ ] Icons sind `.a4-icon` mit einer Klasse `.a4-bi-*`: kein GIF- oder PNG-Icon über `ezimage`, kein Inline-`<svg>`,
       kein `<input type="image">` (`tests/tests/design/AdminIconsTest.php` prüft admin4).
+- [ ] Jede Aktionsschaltfläche trägt das Icon ihrer Aktion (siehe „Icons für Aktionen“).
 - [ ] Ein Popup oder Menü verwendet das Kontextmenü wieder (`ezpopupmenu.js`, `div.popupmenu`): Es erhält dort die
       Menürollen und die Tastaturbedienung; nichts öffnet ein Menü, das nur eine Maus erreicht
       (`AdminContextMenuTest`).

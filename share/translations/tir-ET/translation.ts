@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>ሕታም %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>እዚ ሜዳ ኣብ ኣቀማምጣ ኣብ መስመር ጥራይ ይርአ።</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>ጎኒ ንጎኒ</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>ሜዳ</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>ንኩሉ ቋንቋታት ሓደ</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>ኣብዚ ሕታም የለን</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>ኣብ ክልተ ቋንቋታት ማዕረ</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>እቶም ክልተ ቋንቋታት ብዘይ ምልክት ቃላት ጎኒ ንጎኒ ይርኣዩ።</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>ነቲ ቋንቋ %2 ናይ ሕታም %1 ክትንብቡ ፍቓድ የብልኩምን።</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>ሕታም %1 ቋንቋ %2 የብሉን።</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>ቋንቋ ናይ ኣረጊት ሕታም</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>ቋንቋ ናይ ሓድሽ ሕታም</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ምንጽጽር ክልተ ትርጉማት ኣብ ዲዛይን admin4 ይርከብ።</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>ሓበሬታ ኣቕሓ</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>እቲ ሓድሽ ትሕዝቶ፡ ንግምገማ ዝተታሕዘ፡ ከምኡ'ውን ኣብ ምርጫ ዝግበሩ ተግባራት።</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>ናተይ ቻናላት ኣፍልጦ</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>ነፍሲ ወከፍ ዓይነት ኣፍልጦ ኣበይ ከም ትቕበሎ፡ ኢመይልን ካልእን።</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name ካብ %since ጀሚሩ ነዚ የመሓይሽ ኣሎ። መዕጸዊ ኣብ %expires ይውዳእ።</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>መዕጸዊ ስበርካ ኣመሓይሽ</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>ሓደ ኣመሓዳሪ ናይ ምምሕያሽ መዕጸዊኻ ሰቢሩዎ። ቅድሚ ምዝርጋሕ ነቲ ነገር ኣረጋግጽ።</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name ናይ ምምሕያሽ መዕጸዊ ክሳብ %expires ሒዙ ኣሎ። ለውጥታትካ ኣብ ንድፍካ ይተርፉ።</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ምንጽጽር ክልተ ትርጉማት ኣብ ዲዛይን admin4 ይርከብ።</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>ሓድሽ ሕታም ምፍጣር ኣይተኻእለን</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>ድሕሪ ህትመት ዓይነታት WebP ን AVIF ን እውን ኣዳሉ።</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ኣፍልጦታት</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>ኩሎም ኣፍልጦታት</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>ሓደሽቲ ኣፍልጦታት የለዉን</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>ዕጾ</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>ዓይነት</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>ኩሎም ዓይነታት</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>ኩነታት</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>ኩሉ</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>ዘይተነበበ</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>ዝተነበበ</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>ካብ</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>ክሳብ</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>ጻሪፊ ተግብር</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count ኣፍልጦታት</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>ኩሉ ከም ዝተነበበ ምልክት ግበር</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>ኩነታት</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>ኣርእስቲ</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>ጽሑፍ</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>ዕለት</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>ተግባራት</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>ሓዲሽ</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>ከም ዘይተነበበ ምልክት ግበር</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>ከም ዝተነበበ ምልክት ግበር</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>ደምስስ</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>እዚ ኣፍልጦ ይደምሰስ?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>ዋላ ሓደ ኣፍልጦ ኣይተረኽበን</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>ምስ ጻሪፊ ዝሰማማዕ የለን፡ ወይ ገና ዝተለኣኸ የለን።</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>ቻናላት ኣፍልጦ</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>እዚ መርበብ ነፍሲ ወከፍ ዓይነት ኣፍልጦ ናበይ ከም ዝለኣኽ ይውስን። ኣብዚ ንሕሳብካ ዘይደለኻዮም ቻናላት ከተጥፍኦም ትኽእል ኢኻ። ኣብ ምሕደራ ዘሎ ዝርዝር ኣፍልጦታት ኩሉ ግዜ ወሊዑ ይጸንሕ።</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>ዝርዝር ኣብ ምሕደራ</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ኢመይል</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ኣፍልጦ ብራውዘር</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>መዝገብ</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>ዕላል</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>ኤስኤምኤስ</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>ፑሽ ኣፍልጦ</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>ምርጫታትካ ተቐሚጡ ኣሎ።</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>ገለ ካብ ምርጫታትካ ክቕመጥ ኣይከኣለን። እዚ ገጽ ሕጂ ዝተቐመጠ የርኢ።</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>ዓይነታት ኣፍልጦ የለን</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>እዚ መርበብ ሕጂ ዝኾነ ኣፍልጦ ኣይለኣኽን።</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>ሕጂ ዝቕየር የለን፡ እዚ መርበብ ነፍሲ ወከፍ ዓይነት ኣፍልጦ ናብ ዝርዝር ጥራይ ይልእኽ።</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>ዓይነት ኣፍልጦ</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>ቻናላት</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>ቻናላት፡ %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>ኩሉ ግዜ ወሊዑ</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>ኣብዚ መርበብ ኣይተዳለወን</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>ምርጫታተይ ኣቐምጥ</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ኣፍልጦታት</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>ኣፍልጦታት፡ %count ሓደሽቲ</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>እቲ ትሕዝቶ ኣብዚ የለን።</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>ነዚ ትሕዝቶ ደጊምካ ከተንብቦ ፍቓድ የብልካን።</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>ዘይፍለጥ ኣፍልጦ</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>ዘይፍለጥ ዓይነት ዘለዎ ኣፍልጦ</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>ክፈት</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>ቻናላት</translation>
     </message>
 </context>
 </TS>

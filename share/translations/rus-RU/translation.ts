@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Версия %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Это поле отображается только в макете «В строке».</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Рядом</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Поле</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Общее для всех языков</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Отсутствует в этой версии</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Одинаково на обоих языках</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Два языка показаны рядом, слова не выделяются.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>У вас нет прав на чтение языка %2 версии %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>В версии %1 нет языка %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Язык более старой версии</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Язык более новой версии</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Сравнение двух переводов доступно в оформлении admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Сведения об объекте</translation>
     </message>
@@ -14902,6 +14954,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Новейшие материалы, то, что задержано на проверку, и действия с выбранными элементами.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Мои каналы уведомлений</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Куда вы получаете каждый вид уведомлений: электронная почта и не только.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name редактирует это с %since. Блокировка закончится в %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Снять блокировку и редактировать</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Администратор снял вашу блокировку редактирования. Проверьте объект перед публикацией.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name удерживает блокировку редактирования до %expires. Ваши изменения остаются в вашем черновике.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Сравнение двух переводов доступно в оформлении admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Не удалось создать новую версию</translation>
@@ -87523,6 +87606,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Создавать после публикации и варианты WebP и AVIF.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Уведомления</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Все уведомления</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Нет новых уведомлений</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Все типы</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Состояние</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Все</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Непрочитанные</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Прочитанные</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>От</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>До</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Применить фильтр</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Уведомлений: %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Отметить все как прочитанные</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Статус</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Заголовок</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Текст</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Дата</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Действия</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Новое</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Отметить как непрочитанное</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Отметить как прочитанное</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Удалить это уведомление?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Уведомления не найдены</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Ничего не соответствует фильтру, или вам пока ничего не отправлено.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Каналы уведомлений</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Этот сайт определяет, куда отправляется каждый вид уведомлений. Здесь вы можете отключить ненужные вам каналы для своей учетной записи. Список уведомлений в администрировании всегда остается включенным.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Список в администрировании</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Электронная почта</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Уведомление в браузере</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Протокол</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Чат</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push-уведомления</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Ваш выбор сохранен.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Часть вашего выбора не удалось сохранить. На странице показано то, что сохранено сейчас.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Нет видов уведомлений</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Сейчас этот сайт не отправляет уведомлений.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Сейчас нечего переключать: этот сайт отправляет все виды уведомлений только в список.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Вид уведомления</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Каналы</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Каналы для %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Всегда включено</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Не настроено на этом сайте</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Сохранить мой выбор</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Уведомления</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Уведомления: новых — %count</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Содержимое больше не существует.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Вы больше не можете читать это содержимое.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Неизвестное уведомление</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Уведомление неизвестного типа</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Каналы</translation>
     </message>
 </context>
 </TS>

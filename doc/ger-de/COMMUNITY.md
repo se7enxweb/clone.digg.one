@@ -19,13 +19,13 @@ wie Sie Code, Übersetzungen und Dokumentation beitragen, wie das Projekt veröf
 5. [Einen Fehler gut melden](#5-einen-fehler-gut-melden)
 6. [Ein Sicherheitsproblem melden](#6-ein-sicherheitsproblem-melden)
 7. [Code beitragen](#7-code-beitragen)
-8. [Übersetzungen](#8-ubersetzungen)
+8. [8. Übersetzungen](#8-übersetzungen)
 9. [Dokumentation](#9-dokumentation)
 10. [Erweiterungen, Designs und Pakete](#10-erweiterungen-designs-und-pakete)
 11. [Ihre Rolle in der Community](#11-ihre-rolle-in-der-community)
 12. [Releases, Roadmap und Entscheidungen](#12-releases-roadmap-und-entscheidungen)
 13. [Anerkennung und Urheberrecht](#13-anerkennung-und-urheberrecht)
-14. [Das Projekt unterstützen](#14-das-projekt-unterstutzen)
+14. [14. Das Projekt unterstützen](#14-das-projekt-unterstützen)
 15. [Exponential an anderen Orten im Internet](#15-exponential-an-anderen-orten-im-internet)
 16. [Fragen](#16-fragen)
 
@@ -186,7 +186,8 @@ Die Regeln stehen in [CONTRIBUTING.md](../../CONTRIBUTING.md); kurz:
 - **Programmierstandards:** PSR und [die Programmierstandards des Projekts](standards/programmierstandards.md); neuer
   Kernel-Code verwendet das Präfix `exp`; Templates der Administration folgen
   [Styling der Administration](bc/6.0/admin4-gestaltung.md).
-- **Halten Sie das Manifest aktuell** (`make manifest-fix`) und lassen Sie die Tests laufen, bevor Sie pushen.
+- **Lassen Sie `share/filelist.md5` unverändert** (main frischt es nach dem Merge auf) und lassen Sie die Tests laufen,
+  bevor Sie pushen.
 - **Die CLA.** Ein Beitrag zum Core-Kernel wird übernommen, sobald die unterschriebene Contributor Licensing Agreement
   seines Autors vorliegt; Sie unterschreiben einmal. Ihre eigenen Erweiterungen und Websites sind nicht betroffen
   ([CONTRIBUTING.md, Copyright assignment](../../CONTRIBUTING.md#copyright-assignment-cla),

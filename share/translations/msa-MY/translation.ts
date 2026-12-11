@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versi %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Medan ini hanya dipaparkan dalam susun atur sebaris.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Bersebelahan</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Medan</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Dikongsi oleh semua bahasa</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Tiada dalam versi ini</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Sama dalam kedua-dua bahasa</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Kedua-dua bahasa dipaparkan bersebelahan, tanpa penandaan perkataan.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Anda tidak dibenarkan membaca bahasa %2 bagi versi %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Versi %1 tidak mempunyai bahasa %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Bahasa versi yang lebih lama</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Bahasa versi yang lebih baharu</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Perbandingan dua terjemahan tersedia dalam reka bentuk admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Maklumat objek</translation>
     </message>
@@ -14963,6 +15015,14 @@ Nota: Pakej tersebut tidak akan dinyahpasang.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Kandungan terbaharu, yang ditahan untuk semakan, dan tindakan pada pilihan.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Saluran pemberitahuan saya</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Tempat anda menerima setiap jenis pemberitahuan: e-mel dan banyak lagi.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Jika anda mahu menghantar komen kepada pelulus atau melihat status, gunakan URL 
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name telah menyunting ini sejak %since. Kunci tamat pada %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Pecahkan kunci dan sunting</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Seorang pentadbir telah memecahkan kunci suntingan anda. Semak objek sebelum menerbitkan.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name memegang kunci suntingan sehingga %expires. Perubahan anda kekal dalam draf anda.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Jika anda mahu menghantar komen kepada pelulus atau melihat status, gunakan URL 
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Perbandingan dua terjemahan tersedia dalam reka bentuk admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Tidak dapat mencipta versi baharu</translation>
@@ -87493,6 +87576,232 @@ Anda perlu menukar kelas nod tersebut dengan menggunakan fungsi tukar ganti.</tr
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Buat juga varian WebP dan AVIF selepas penerbitan.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Pemberitahuan</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Semua pemberitahuan</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Tiada pemberitahuan baharu</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Tutup</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Jenis</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Semua jenis</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Semua</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Belum dibaca</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Sudah dibaca</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Daripada</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Hingga</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Guna penapis</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count pemberitahuan</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Tandakan semua sebagai sudah dibaca</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Tajuk</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Teks</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Tarikh</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Tindakan</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Baharu</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Tandakan sebagai belum dibaca</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Tandakan sebagai sudah dibaca</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Padam</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Padam pemberitahuan ini?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Tiada pemberitahuan ditemui</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Tiada yang sepadan dengan penapis, atau belum ada apa-apa dihantar kepada anda.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Saluran pemberitahuan</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Laman ini menentukan ke mana setiap jenis pemberitahuan dihantar. Di sini anda boleh mematikan saluran yang tidak anda mahu untuk akaun anda. Senarai pemberitahuan dalam pentadbiran sentiasa kekal hidup.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Senarai dalam pentadbiran</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-mel</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Notis pelayar</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Log</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Sembang</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Pemberitahuan tolak</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Pilihan anda telah disimpan.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Sebahagian pilihan anda tidak dapat disimpan. Halaman ini menunjukkan apa yang tersimpan sekarang.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Tiada jenis pemberitahuan</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Laman ini tidak menghantar sebarang pemberitahuan pada masa ini.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Tiada apa-apa untuk ditukar pada masa ini: laman ini menghantar setiap jenis pemberitahuan ke senarai sahaja.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Jenis pemberitahuan</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Saluran</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Saluran untuk %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Sentiasa hidup</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Tidak disediakan di laman ini</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Simpan pilihan saya</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Pemberitahuan</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Pemberitahuan: %count baharu</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Kandungan tidak lagi wujud.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Anda tidak lagi dibenarkan membaca kandungan ini.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Pemberitahuan tidak diketahui</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Pemberitahuan berjenis tidak diketahui</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Buka</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Saluran</translation>
     </message>
 </context>
 </TS>

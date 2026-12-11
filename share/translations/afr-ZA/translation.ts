@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Weergawe %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Hierdie veld word slegs in die inlyn-uitleg gewys.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Langs mekaar</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Veld</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Gedeel deur alle tale</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Nie in hierdie weergawe nie</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Identies in albei tale</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Die twee tale word langs mekaar gewys, sonder om woorde te merk.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Die taal %2 van weergawe %1 mag nie gelees word nie.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Weergawe %1 het nie die taal %2 nie.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Taal van die ouer weergawe</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Taal van die nuwer weergawe</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Vergelyking van twee vertalings is beskikbaar in die admin4-ontwerp.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Objekinligting</translation>
     </message>
@@ -14902,6 +14954,14 @@ Let wel: Die pakkette sal nie gedeïnstalleer word nie.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Die nuutste inhoud, wat vir hersiening teruggehou word, en aksies op &apos;n keuse.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>My kennisgewingkanale</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Waar jy elke soort kennisgewing ontvang: e-pos en meer.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ Gebruik die URL hieronder as u opmerkings aan die goedkeurder wil stuur of die s
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name wysig dit sedert %since. Die slot verval om %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Breek die slot en wysig</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Jou wysigingslot is deur 'n administrateur gebreek. Kontroleer die objek voor publikasie.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name hou die wysigingslot tot %expires. Jou veranderinge bly in jou konsep.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ Gebruik die URL hieronder as u opmerkings aan die goedkeurder wil stuur of die s
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Vergelyking van twee vertalings is beskikbaar in die admin4-ontwerp.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Kan nie nuwe weergawe skep nie</translation>
@@ -87523,6 +87606,232 @@ Die klas van die nodus moet met die ruil-funksie verander word.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Maak ook die WebP- en AVIF-variante ná publisering.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Kennisgewings</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Alle kennisgewings</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Geen nuwe kennisgewings</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Maak toe</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tipe</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Alle tipes</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Toestand</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Alles</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Ongelees</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Gelees</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Van</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Tot</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Pas filter toe</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count kennisgewings</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Merk alles as gelees</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Teks</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Aksies</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Nuut</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Merk as ongelees</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Merk as gelees</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Skrap</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Skrap hierdie kennisgewing?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Geen kennisgewings gevind nie</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Niks pas by die filter nie, of niks is nog aan jou gestuur nie.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Kennisgewingkanale</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Hierdie werf besluit waarheen elke soort kennisgewing gestuur word. Hier kan jy die kanale afskakel wat jy nie vir jou rekening wil hê nie. Die lys van kennisgewings in die administrasie bly altyd aan.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Lys in die administrasie</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-pos</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Blaaierkennisgewing</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Logboek</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Klets</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Stootkennisgewing</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Jou keuses is gestoor.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Sommige van jou keuses kon nie gestoor word nie. Die bladsy wys wat nou gestoor is.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Geen soorte kennisgewings nie</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Hierdie werf stuur tans geen kennisgewings nie.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Tans niks om te skakel nie: hierdie werf stuur elke soort kennisgewing slegs na die lys.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Soort kennisgewing</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanale</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanale vir %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Altyd aan</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Nie op hierdie werf opgestel nie</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Stoor my keuses</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Kennisgewings</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Kennisgewings: %count nuut</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Die inhoud bestaan nie meer nie.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Jy mag hierdie inhoud nie meer lees nie.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Onbekende kennisgewing</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Kennisgewing van &apos;n onbekende tipe</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Maak oop</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanale</translation>
     </message>
 </context>
 </TS>

@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>ورژن %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>ایہہ خانہ صرف اندر ای اندر ترتیب وچ ویکھایا جاندا اے۔</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>نال نال</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>خانہ</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>سبھ بولیاں وچ سانجھا</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>اس ورژن وچ نہیں</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>دوواں بولیاں وچ اکو جہے</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>دوویں بولیاں نال نال ویکھائیاں گئیاں نیں، لفظاں نوں نشان کیتے بنا۔</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>تہاڈے کول ورژن %1 دی بولی %2 پڑھن دی اجازت نہیں۔</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>ورژن %1 وچ بولی %2 نہیں۔</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>پرانے ورژن دی بولی</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>نویں ورژن دی بولی</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>دو ترجمیاں دا موازنہ admin4 ڈیزائن وچ حاضر اے۔</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>آبجیکٹ دی جاݨکاری</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>سبھ توں نواں مواد، جو جانچ لئی روکیا گیا اے، تے کسے چوݨ تے کم۔</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>میرے اطلاع چینل</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>تسی ہر قسم دی اطلاع کتھے لیندے او: ای میل تے ہور۔</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name %since توں ایہنوں سودھ رہیا اے۔ تالا %expires تے مُک جاوے گا۔</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>تالا توڑو تے سودھو</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>اِک منتظم نے تہاڈا سودھن والا تالا توڑ دتا۔ چھاپن توں پہلاں شے نوں جانچو۔</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name کول %expires تک سودھن والا تالا اے۔ تہاڈیاں تبدیلیاں تہاڈے مسودے وچ رہندیاں نیں۔</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>دو ترجمیاں دا موازنہ admin4 ڈیزائن وچ حاضر اے۔</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>نواں ورژن بݨاؤݨ ممکن نہیں</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>شائع کرن پچھوں WebP تے AVIF قسماں وی بناؤ۔</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>اطلاعاں</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>ساریاں اطلاعاں</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>کوئی نویں اطلاع نئیں</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>بند کرو</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>قسم</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>ساریاں قسماں</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>حالت</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>سب</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>اَن پڑھیاں</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>پڑھیاں ہوئیاں</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>توں</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>تیکر</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>فلٹر لاگو کرو</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count اطلاعاں</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>سب نوں پڑھیا ہویا نشان زد کرو</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>حالت</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>عنوان</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>متن</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>تریخ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>کاروایاں</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>نواں</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>اَن پڑھیا نشان زد کرو</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>پڑھیا ہویا نشان زد کرو</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>مٹاؤ</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>ایہ اطلاع مٹانی اے؟</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>کوئی اطلاع نئیں لبھی</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>فلٹر نال کجھ نئیں ملدا، یا ہالی تیکر تہانوں کجھ نئیں گھلیا گیا۔</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>اطلاع چینل</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>ایہ سائٹ فیصلہ کردی اے کہ ہر قسم دی اطلاع کتھے گھلی جاوے۔ ایتھے تسی اپنے کھاتے لئی اوہ چینل بند کر سکدے او جیہڑے تسی نئیں چاہندے۔ انتظامیہ وچ اطلاعاں دی لسٹ ہمیشہ چالو رہندی اے۔</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>انتظامیہ وچ لسٹ</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ای میل</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>براؤزر اطلاع</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>لاگ</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>چیٹ</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>ایس ایم ایس</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>پش اطلاعاں</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>تہاڈیاں چوناں محفوظ ہو گئیاں نیں۔</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>تہاڈیاں کجھ چوناں محفوظ نئیں ہو سکیاں۔ صفحہ وکھاندا اے کہ ہن کیہ محفوظ اے۔</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>اطلاع دیاں کوئی قسماں نئیں</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>ایہ سائٹ ایس ویلے کوئی اطلاع نئیں گھلدی۔</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>ایس ویلے بدلن لئی کجھ نئیں: ایہ سائٹ ہر قسم دی اطلاع صرف لسٹ وچ گھلدی اے۔</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>اطلاع دی قسم</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>چینل</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind لئی چینل</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>ہمیشہ چالو</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>ایس سائٹ تے سیٹ اپ نئیں</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>میریاں چوناں محفوظ کرو</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>اطلاعاں</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>اطلاعاں: %count نویاں</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>مواد ہن موجود نئیں۔</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>تسی ہن ایہ مواد نئیں پڑھ سکدے۔</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>انجانی اطلاع</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>انجانی قسم دی اطلاع</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>کھولو</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>چینل</translation>
     </message>
 </context>
 </TS>

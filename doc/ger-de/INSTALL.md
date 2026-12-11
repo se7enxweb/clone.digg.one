@@ -47,6 +47,7 @@ hin, wenn es nötig ist.
 10. [Nach der Installation](#10-nach-der-installation)
 11. [Aktualisierung von einer älteren Version](#11-aktualisierung-von-einer-älteren-version)
 12. [Fehlerbehebung](#12-fehlerbehebung)
+13. [Öffentliche Demos: Demo-Modus](#öffentliche-demos-demo-modus)
 
 ## 1. Was Sie erhalten, und der Schnellstart
 
@@ -151,7 +152,7 @@ Einer der folgenden, gewählt in [Abschnitt 8](#8-die-website-ausliefern-webserv
   Zertifikaten, und benötigt keinen weiteren Webserver.
 - **Apache** mit `mod_rewrite` und PHP-FPM (oder mod_php). Die Rewrite-Regeln werden in `.htaccess_root` mitgeliefert.
 - Jeder andere Server, der eine URL auf `index.php` umschreiben kann (nginx, LiteSpeed, Caddy und andere, aufgeführt in
-  der [README](../../README.md#the-traditional-options)). Diese Anleitung enthält keine Konfiguration für sie.
+  [Introducing Exponential](../eng-us/INTRODUCING.md#the-traditional-options)). Diese Anleitung enthält keine Konfiguration für sie.
 
 ## 3. Den Code beschaffen
 

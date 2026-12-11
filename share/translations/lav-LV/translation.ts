@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versija %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Šis lauks tiek rādīts tikai secīgajā izkārtojumā.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Blakus</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Lauks</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Kopīgs visām valodām</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Nav šajā versijā</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Vienāds abās valodās</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Abas valodas tiek rādītas blakus, bez vārdu atzīmēšanas.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Jums nav atļaujas lasīt valodu %2 versijā %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Versijai %1 nav valodas %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Vecākās versijas valoda</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Jaunākās versijas valoda</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Divu tulkojumu salīdzināšana ir pieejama dizainā admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Informācija par objektu</translation>
     </message>
@@ -14902,6 +14954,14 @@ Piezīme: pakotnes netiks atinstalētas.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Jaunākais saturs, pārskatīšanai aizturētais un darbības ar atlasi.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Mani paziņojumu kanāli</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Kur saņemat katru paziņojumu veidu: e-pasts un citi.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ Ja vēlaties nosūtīt komentārus apstiprinātājam vai skatīt statusu, izmant
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name to rediģē kopš %since. Bloķēšana beidzas %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Atcelt bloķēšanu un rediģēt</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Administrators atcēla jūsu rediģēšanas bloķēšanu. Pārbaudiet objektu pirms publicēšanas.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name tur rediģēšanas bloķēšanu līdz %expires. Jūsu izmaiņas paliek jūsu melnrakstā.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ Ja vēlaties nosūtīt komentārus apstiprinātājam vai skatīt statusu, izmant
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Divu tulkojumu salīdzināšana ir pieejama dizainā admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Neizdevās izveidot jaunu versiju</translation>
@@ -87523,6 +87606,232 @@ Mezgla klase jāmaina, izmantojot apmaiņas funkciju.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Pēc publicēšanas izveidot arī WebP un AVIF variantus.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Paziņojumi</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Visi paziņojumi</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Nav jaunu paziņojumu</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Aizvērt</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Veids</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Visi veidi</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Statuss</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Visi</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Nelasīti</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Lasīti</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>No</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Līdz</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Lietot filtru</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Paziņojumi: %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Atzīmēt visus kā lasītus</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Statuss</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Nosaukums</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Teksts</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datums</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Darbības</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Jauns</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Atzīmēt kā nelasītu</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Atzīmēt kā lasītu</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Dzēst</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Vai dzēst šo paziņojumu?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Paziņojumi nav atrasti</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Filtram nekas neatbilst, vai arī jums vēl nekas nav nosūtīts.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Paziņojumu kanāli</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Šī vietne nosaka, kur tiek sūtīts katrs paziņojumu veids. Šeit varat izslēgt kanālus, kurus nevēlaties savam kontam. Paziņojumu saraksts administrēšanā vienmēr paliek ieslēgts.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Saraksts administrēšanā</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-pasts</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Pārlūka paziņojums</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Žurnāls</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Tērzēšana</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>Īsziņa</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push paziņojums</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Jūsu izvēles ir saglabātas.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Dažas jūsu izvēles nevarēja saglabāt. Lapā redzams, kas pašlaik ir saglabāts.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Nav paziņojumu veidu</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Šī vietne pašlaik nesūta paziņojumus.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Pašlaik nav ko pārslēgt: šī vietne katru paziņojumu veidu sūta tikai uz sarakstu.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Paziņojuma veids</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanāli</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanāli: %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Vienmēr ieslēgts</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Šajā vietnē nav iestatīts</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Saglabāt manas izvēles</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Paziņojumi</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Paziņojumi: %count jauni</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Satura vairs nav.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Jums vairs nav atļauts lasīt šo saturu.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Nezināms paziņojums</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Nezināma veida paziņojums</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Atvērt</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanāli</translation>
     </message>
 </context>
 </TS>

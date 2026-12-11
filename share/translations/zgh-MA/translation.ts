@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>ⵜⵓⵏⵖⵉⵍⵜ %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>ⴰⵏⵙⴰ ⴰ ⵉⵜⵜⵓⵙⵎⴰⵍ ⵖⴰⵙ ⴳ ⵓⵙⵓⴷⵙ ⵏ ⵓⵙⵜⵔ.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>ⵜⴰⵎⴰ ⵖⴼ ⵜⴰⵎⴰ</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>ⴰⵏⵙⴰ</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>ⵉⵜⵜⵓⴱⴹⴰ ⵙ ⴽⵓⵍⵍⵓ ⵜⵓⵜⵍⴰⵢⵉⵏ</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>ⵓⵔ ⵉⵍⵍⵉ ⴳ ⵜⵏⵖⵉⵍⵜ ⴰ</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>ⵉⵎⵙⴰⵙⴰ ⴳ ⵙⵉⵏ ⵜⵓⵜⵍⴰⵢⵉⵏ</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>ⵙⵉⵏ ⵜⵓⵜⵍⴰⵢⵉⵏ ⵜⵜⵓⵙⵎⴰⵍⵏ ⵜⴰⵎⴰ ⵖⴼ ⵜⴰⵎⴰ, ⴱⵍⴰ ⵜⵉⵎⴰⵍⵜ ⵏ ⵉⵡⴰⵍⵏ.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>ⵓⵔ ⵖⵓⵔⴽ ⵜⵓⵔⴰⴳⵜ ⴰⴷ ⵜⵖⵕⴷ ⵜⵓⵜⵍⴰⵢⵜ %2 ⵏ ⵜⵏⵖⵉⵍⵜ %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>ⵜⵓⵏⵖⵉⵍⵜ %1 ⵓⵔ ⵖⵓⵔⵙ ⵜⵓⵜⵍⴰⵢⵜ %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>ⵜⵓⵜⵍⴰⵢⵜ ⵏ ⵜⵏⵖⵉⵍⵜ ⵜⴰⵇⴱⵓⵔⵜ</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>ⵜⵓⵜⵍⴰⵢⵜ ⵏ ⵜⵏⵖⵉⵍⵜ ⵜⴰⵎⴰⵢⵏⵓⵜ</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ⴰⵙⵎⵣⵔⴰⵢ ⵏ ⵙⵉⵏ ⵉⵙⵙⵓⵖⵍⵏ ⵉⵍⵍⴰ ⴳ ⵓⵙⵓⵏⵖ admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>ⵉⵏⵖⵎⵉⵙⵏ ⵏ ⵜⵖⴰⵡⵙⴰ</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>ⴰⴳⴱⵓⵔ ⴰⵎⴰⵢⵏⵓⵜ, ⴰⵢⵏ ⵉⵜⵜⵓⵟⵟⴼⵏ ⵉ ⵡⵙⵍⴽⵏ, ⴷ ⵜⵉⴳⴰⵡⵉⵏ ⵖⴼ ⵜⴼⵔⴰⵏⵜ.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>ⵉⴱⵓⴷⴰ ⵉⵏⵓ ⵏ ⵉⵏⵖⵎⵉⵙⵏ</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>ⴰⵏⵙⴰ ⴳ ⵜⵜⴰⵎⵥⴷ ⴽⵓ ⴰⵏⴰⵡ ⵏ ⵓⵏⵖⵎⵉⵙ: ⵉⵎⴰⵢⵍ ⴷ ⵡⴰⵢⵢⴰⴹ.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name ar issaɣ aya zg %since. Ad ifukk ugdal g %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Rẓ agdal tsniflt</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Yan unbaḍ yerẓa agdal n usnifl nnek. Senqed taɣawsa qbl asuffeɣ.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name ar yeṭṭaf agdal n usnifl ar %expires. Isnifal nnek qqimen g urwway nnek.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ⴰⵙⵎⵣⵔⴰⵢ ⵏ ⵙⵉⵏ ⵉⵙⵙⵓⵖⵍⵏ ⵉⵍⵍⴰ ⴳ ⵓⵙⵓⵏⵖ admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>ⵓⵔ ⵉⵎⴽⵏ ⴰⵙⵏⵓⵍⴼⵓ ⵏ ⵜⵓⵏⵖⵉⵍⵜ ⵜⴰⵎⴰⵢⵏⵓⵜ</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>ⵙⵏⵓⵍⴼⵓ ⴷ ⵜⵏⵓⵖⵍⵉⵏ WebP ⴷ AVIF ⴷⴼⴼⵉⵔ ⵓⵙⵓⵖⵍ.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ⵉⵏⵖⵎⵉⵙⵏ</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>ⴽⵓⵍⵍⵓ ⵉⵏⵖⵎⵉⵙⵏ</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>ⵓⵔ ⵍⵍⵉⵏ ⵉⵏⵖⵎⵉⵙⵏ ⵉⵎⴰⵢⵏⵓⵜⵏ</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>ⵔⴳⵍ</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>ⴰⵏⴰⵡ</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>ⴽⵓⵍⵍⵓ ⵉⵏⴰⵡⵏ</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>ⴰⴷⴷⴰⴷ</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>ⴽⵓⵍⵍⵓ</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>ⵓⵔ ⵜⵜⵓⵖⵔⵉⵏ</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>ⵜⵜⵓⵖⵔⵉⵏ</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>ⵙⴳ</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>ⴰⵔ</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>ⵙⵙⵎⵔⵙ ⴰⵙⵏⴼⵍⵓⵍ</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count ⵉⵏⵖⵎⵉⵙⵏ</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>ⵙⵙⴽⵏ ⴽⵓⵍⵍⵓ ⴰⵎ ⵜⵜⵓⵖⵔⵉⵏ</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>ⴰⵙⵡⵉⵔ</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>ⴰⵣⵡⵍ</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>ⴰⴹⵕⵉⵚ</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>ⴰⵙⴰⴽⵓ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>ⵉⵙⴽⵔⵏ</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>ⴰⵎⴰⵢⵏⵓ</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>ⵙⵙⴽⵏ ⴰⵎ ⵓⵔ ⵜⵜⵓⵖⵔⵉⵏ</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>ⵙⵙⴽⵏ ⴰⵎ ⵜⵜⵓⵖⵔⵉⵏ</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>ⵙⵙⴼⴹ</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>ⵙⵙⴼⴹ ⵜⴰⵏⵖⵎⵉⵙⵜ ⵜⴰⵢⵉ?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>ⵓⵔ ⵜⵜⵓⴼⴰ ⵓⵍⴰ ⴰⵏⵖⵎⵉⵙ</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>ⵓⵔ ⵉⵍⵍⵉ ⵓⵍⴰ ⵎⴰⵢ ⵉⵎⵎⵓⵏⵏ ⴷ ⴰⵙⵏⴼⵍⵓⵍ, ⵏⵖ ⵓⵔ ⴷ ⵜⵜⵓⵣⵏⵏ ⵓⵍⴰ ⵎⴰⵢ ⵖⵔⴽ.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>ⵉⴱⵓⴷⴰ ⵏ ⵉⵏⵖⵎⵉⵙⵏ</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>ⴰⵙⵎⵔ ⴰⴷ ⴰⵢⴷ ⵉⵜⵜⴼⵔⵏ ⴰⵏⵙⴰ ⵙ ⵉⵜⵜⵓⵣⵏ ⴽⵓ ⴰⵏⴰⵡ ⵏ ⵓⵏⵖⵎⵉⵙ. ⵖⵉⴷ ⵜⵣⵎⵔⴷ ⴰⴷ ⵜⵙⵅⵙⵉⴷ ⵉⴱⵓⴷⴰ ⵓⵔ ⵜⵔⵉⴷ ⵉ ⵓⵎⵉⴹⴰⵏ ⵏⵏⴽ. ⵜⴰⵍⴳⴰⵎⵜ ⵏ ⵉⵏⵖⵎⵉⵙⵏ ⴳ ⵜⴰⵏⴱⴰⴹⵜ ⴷⴰ ⵜⵇⵇⵉⵎ ⵜⵔⵎⴷ ⴱⴷⴷ.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>ⵜⴰⵍⴳⴰⵎⵜ ⴳ ⵜⴰⵏⴱⴰⴹⵜ</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ⵉⵎⴰⵢⵍ</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ⴰⵏⵖⵎⵉⵙ ⵏ ⵓⵎⵉⵏⵉⴳ</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>ⴰⵖⵎⵉⵙ</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>ⴰⵎⵙⴰⵡⴰⵍ</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>ⵉⵏⵖⵎⵉⵙⵏ ⵏ ⵓⴷⵎⵎⵔ</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>ⵜⵜⵓⵃⴹⴰⵏⵜ ⵜⴼⵔⴰⵏ ⵏⵏⴽ.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>ⴽⵔⴰ ⵙⴳ ⵜⴼⵔⴰⵏ ⵏⵏⴽ ⵓⵔ ⵜⵜⵓⵃⴹⴰⵏⵜ. ⵜⴰⵙⵏⴰ ⴰⴷ ⵜⵙⵎⴰⵍ ⵎⴰⵢⴷ ⵉⵜⵜⵓⵃⴹⴰⵏ ⴷⵖⵉ.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>ⵓⵔ ⵍⵍⵉⵏ ⵉⵏⴰⵡⵏ ⵏ ⵉⵏⵖⵎⵉⵙⵏ</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>ⴰⵙⵎⵔ ⴰⴷ ⵓⵔ ⵉⵜⵜⴰⵣⵏ ⵉⵏⵖⵎⵉⵙⵏ ⴷⵖⵉ.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>ⵓⵔ ⵉⵍⵍⵉ ⵎⴰ ⵜⵙⵏⴼⵍⴷ ⴷⵖⵉ: ⴰⵙⵎⵔ ⴰⴷ ⵉⵜⵜⴰⵣⵏ ⴽⵓ ⴰⵏⴰⵡ ⵏ ⵓⵏⵖⵎⵉⵙ ⵖⵔ ⵜⵍⴳⴰⵎⵜ ⴽⴰⵏ.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>ⴰⵏⴰⵡ ⵏ ⵓⵏⵖⵎⵉⵙ</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>ⵉⴱⵓⴷⴰ</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>ⵉⴱⵓⴷⴰ ⵏ %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>ⵉⵔⵎⴷ ⴱⴷⴷ</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>ⵓⵔ ⵉⵜⵜⵓⵙⵡⵓⴷⴷⵓ ⴳ ⵓⵙⵎⵔ ⴰⴷ</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>ⵃⴹⵓ ⵜⵉⴼⵔⴰⵏ ⵉⵏⵓ</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ⵉⵏⵖⵎⵉⵙⵏ</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>ⵉⵏⵖⵎⵉⵙⵏ: %count ⵉⵎⴰⵢⵏⵓⵜⵏ</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>ⴰⵎⴰⴹⴰⵍ ⵓⵔ ⴷ ⵉⵍⵍⵉ ⵜⴰⵢ.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>ⵓⵔ ⵜⵣⵎⵔⴷ ⴰⴷ ⵜⵖⵔⴷ ⴰⵎⴰⴹⴰⵍ ⴰⴷ ⵜⴰⵢ.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>ⴰⵏⵖⵎⵉⵙ ⵓⵔ ⵉⵜⵜⵓⵙⵙⵏ</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>ⴰⵏⵖⵎⵉⵙ ⵏ ⵓⵏⴰⵡ ⵓⵔ ⵉⵜⵜⵓⵙⵙⵏ</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>ⵔⵥⵎ</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>ⵉⴱⵓⴷⴰ</translation>
     </message>
 </context>
 </TS>

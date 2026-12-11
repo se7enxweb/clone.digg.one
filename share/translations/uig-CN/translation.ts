@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>نەشر %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>بۇ مەيدان پەقەت قۇر ئىچىدىكى ئورۇنلاشتۇرۇشتىلا كۆرسىتىلىدۇ.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>يانمۇيان</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>مەيدان</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>بارلىق تىللار ئورتاق</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>بۇ نەشرىدە يوق</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>ھەر ئىككى تىلدا ئوخشاش</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>ئىككى تىل يانمۇيان كۆرسىتىلىدۇ، سۆزلەر بەلگە قىلىنمايدۇ.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>%2 تىلىنى ئوقۇش ھوقۇقىڭىز يوق (نەشر %1).</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>نەشر %1 ئۈچۈن %2 تىلى يوق.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>كونا نەشرنىڭ تىلى</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>يېڭى نەشرنىڭ تىلى</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ئىككى تەرجىمىنى سېلىشتۇرۇش admin4 لايىھىسىدە ئىشلەتكىلى بولىدۇ.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>ئوبيېكت ئۇچۇرى</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>ئەڭ يېڭى مەزمۇن، تەكشۈرۈش ئۈچۈن توختىتىلغانلار ۋە تاللانغانلار ئۈستىدىكى مەشغۇلاتلار.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>ئۇقتۇرۇش قاناللىرىم</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>ھەر خىل ئۇقتۇرۇشنى قەيەردىن تاپشۇرۇۋالىسىز: ئېلخەت ۋە باشقىلار.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name بۇنى %since دىن بۇيان تەھرىرلەۋاتىدۇ. قۇلۇپ %expires دا ئاخىرلىشىدۇ.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>قۇلۇپنى بۇزۇپ تەھرىرلەش</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>باشقۇرغۇچى تەھرىرلەش قۇلۇپىڭىزنى بۇزدى. ئېلان قىلىشتىن بۇرۇن ئوبيېكتنى تەكشۈرۈڭ.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name تەھرىرلەش قۇلۇپىنى %expires غىچە تۇتۇپ تۇرىدۇ. ئۆزگەرتىشلىرىڭىز ئارگىنالىڭىزدا قالىدۇ.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ئىككى تەرجىمىنى سېلىشتۇرۇش admin4 لايىھىسىدە ئىشلەتكىلى بولىدۇ.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>يېڭى نەشر قۇرغىلى بولمىدى</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>ئېلان قىلغاندىن كېيىن WebP ۋە AVIF خىللىرىنىمۇ ياسا.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ئۇقتۇرۇشلار</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>بارلىق ئۇقتۇرۇشلار</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>يېڭى ئۇقتۇرۇش يوق</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>يېپىش</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>تۈرى</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>بارلىق تۈرلەر</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>ھالەت</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>ھەممىسى</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>ئوقۇلمىغان</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>ئوقۇلغان</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>دىن</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>غىچە</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>سۈزگۈچنى قوللىنىش</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count ئۇقتۇرۇش</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>ھەممىنى ئوقۇلدى دەپ بەلگىلەش</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>ھالەت</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>ماۋزۇ</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>تېكىست</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>چېسلا</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>مەشغۇلاتلار</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>يېڭى</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>ئوقۇلمىدى دەپ بەلگىلەش</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>ئوقۇلدى دەپ بەلگىلەش</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>ئۆچۈرۈش</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>بۇ ئۇقتۇرۇشنى ئۆچۈرەمسىز؟</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>ئۇقتۇرۇش تېپىلمىدى</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>سۈزگۈچكە ماس كېلىدىغان ھېچنېمە يوق، ياكى سىزگە تېخى ھېچنېمە ئەۋەتىلمىگەن.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>ئۇقتۇرۇش قاناللىرى</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>بۇ تور بېكەت ھەر خىل ئۇقتۇرۇشنىڭ قەيەرگە ئەۋەتىلىدىغانلىقىنى بەلگىلەيدۇ. بۇ يەردە ھېساباتىڭىز ئۈچۈن خالىمايدىغان قاناللارنى تاقىۋېتەلەيسىز. باشقۇرۇشتىكى ئۇقتۇرۇش تىزىملىكى ھەمىشە ئوچۇق تۇرىدۇ.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>باشقۇرۇشتىكى تىزىملىك</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ئېلخەت</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>توركۆرگۈ ئۇقتۇرۇشى</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>خاتىرە</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>پاراڭ</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>قىسقا ئۇچۇر</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>ئىتتىرىش ئۇقتۇرۇشى</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>تاللىشىڭىز ساقلاندى.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>بەزى تاللاشلىرىڭىزنى ساقلىغىلى بولمىدى. بەت ھازىر ساقلانغانلارنى كۆرسىتىدۇ.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>ئۇقتۇرۇش تۈرى يوق</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>بۇ تور بېكەت ھازىر ھېچقانداق ئۇقتۇرۇش ئەۋەتمەيدۇ.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>ھازىر ئالماشتۇرىدىغان نەرسە يوق: بۇ تور بېكەت ھەر خىل ئۇقتۇرۇشنى پەقەت تىزىملىككىلا ئەۋەتىدۇ.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>ئۇقتۇرۇش تۈرى</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>قاناللار</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind قاناللىرى</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>ھەمىشە ئوچۇق</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>بۇ تور بېكەتتە تەڭشەلمىگەن</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>تاللاشلىرىمنى ساقلا</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ئۇقتۇرۇشلار</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>ئۇقتۇرۇشلار: %count يېڭى</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>مەزمۇن ئەمدى مەۋجۇت ئەمەس.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>سىز ئەمدى بۇ مەزمۇننى ئوقۇيالمايسىز.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>نامەلۇم ئۇقتۇرۇش</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>نامەلۇم تۈردىكى ئۇقتۇرۇش</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>ئېچىش</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>قاناللار</translation>
     </message>
 </context>
 </TS>

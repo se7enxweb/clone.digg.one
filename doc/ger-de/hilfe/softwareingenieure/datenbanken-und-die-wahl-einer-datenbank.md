@@ -49,7 +49,7 @@ Die siebte, **Microsoft SQL Server und Azure SQL** (ab 6.0.15), läuft mit `expS
 2025 getestet. Die Datenbanken, die 6.0.15 über die sieben hinaus bringt, vergleicht
 [Eine Datenbank wählen](../datenbank-waehlen.md).
 
-Quelle: [Datenbankunterstützung, auf einen Blick](../datenbankunterstuetzung.md#auf-einen-blick),
+Quelle: [Datenbankunterstützung, die unterstützten Datenbanken in ihrer Reihenfolge](../datenbankunterstuetzung.md#die-unterstützten-datenbanken-in-ihrer-reihenfolge),
 [Standards für Datenbanken und SQL](../../standards/datenbanken-und-sql.md) und
 [Der SQL-Abfrage-Cache](../../bc/6.0/sql-abfrage-cache.md).
 
@@ -63,7 +63,8 @@ Quelle: [Datenbankunterstützung, auf einen Blick](../datenbankunterstuetzung.md
 | Ein MySQL-kompatibler Server ist vorgegeben | MariaDB, dann MySQL | derselbe Treiber (`mysqli`); MySQL wird in der CI getestet |
 | Die Organisation hat sich auf Oracle festgelegt | Oracle 19c oder später | über `ezoracle`, das `composer.json` verlangt |
 
-Gewichten Sie die CI-Spalte: MariaDB und Oracle haben im Kernel-Repository keinen CI-Job, eine für sie spezifische
+Gewichten Sie die CI-Spalte: MariaDB und Oracle haben in der CI des Kernel-Repositorys keine Datenbank-Testsuite
+(MariaDB ist durch Installationen ganzer Sites abgedeckt, Oracle durch sein DFS-Cluster-Backend), eine für sie spezifische
 Regression wird also später gefunden
 ([Standards für Datenbanken und SQL, bekannte Lücken](../../standards/datenbanken-und-sql.md#bekannte-lücken)).
 

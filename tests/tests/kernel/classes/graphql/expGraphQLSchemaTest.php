@@ -41,6 +41,15 @@ class expGraphQLTestLocation extends expGraphQLLocation
     public function sortArray() { return $this->data['sortArray']; }
 }
 
+/** The administrator of the tests: content/read on every class, as the Administrator role gives it. */
+class expGraphQLTestAdminUser extends eZUser
+{
+    public function hasAccessTo( $module, $function = false )
+    {
+        return array( 'accessWord' => 'yes' );
+    }
+}
+
 class expGraphQLTestContent extends expGraphQLContent
 {
     /** @var array */
@@ -290,8 +299,10 @@ class expGraphQLSchemaTest extends PHPUnit\Framework\TestCase
     {
         $builder = $builder ?: self::builder();
         $userId = $authMode === expGraphQLContext::AUTH_ANONYMOUS ? (int)eZINI::instance()->variable( 'UserSettings', 'AnonymousUserID' ) : 14;
-        $user = new eZUser( array( 'contentobject_id' => $userId, 'login' => $userId === 14 ? 'admin' : 'anonymous', 'email' => '', 'password_hash' => '',
-                                   'password_hash_type' => 2 ) );
+        $row = array( 'contentobject_id' => $userId, 'login' => $userId === 14 ? 'admin' : 'anonymous', 'email' => '', 'password_hash' => '',
+                      'password_hash_type' => 2 );
+        // the administrator reads every class (contentClasses lists the classes the user may read; no roles without a database)
+        $user = $userId === 14 ? new expGraphQLTestAdminUser( $row ) : new eZUser( $row );
         $context = new expGraphQLContext( $user, $authMode, self::repository( $builder ), 'https://example.com' );
         $server = new expGraphQLServer( $builder );
         return $server->execute( $query, $variables, null, $context );
@@ -328,6 +339,26 @@ class expGraphQLSchemaTest extends PHPUnit\Framework\TestCase
         $this->assertSame( 'folder', $map->typeName( 'folder' ) );
 
         $this->assertSame( 'identifier', ( new expGraphQLNaming( 'nonsense' ) )->style() );
+    }
+
+    public function testTheShippedSettingsHideTheSecondSignInStep()
+    {
+        // settings/graphql.ini as shipped: the account, the password and the 2FA field of sevenx_authentication_2fa are
+        // never in the schema, even where a site puts the user class back into it (ClassList[])
+        preg_match_all( '/^HiddenDatatypeList\[\]=(\S+)\s*$/m', file_get_contents( dirname( __DIR__, 5 ) . '/settings/graphql.ini' ), $m );
+        $hidden = $m[1];
+        foreach ( array( 'ezuser', 'ezpassword', 'sevenxauthentication2fa' ) as $datatype )
+            $this->assertContains( $datatype, $hidden, "graphql.ini HiddenDatatypeList[]=$datatype" );
+
+        $field = function ( $identifier, $datatype ) {
+            return array( 'id' => crc32( $identifier ), 'identifier' => $identifier, 'datatype' => $datatype, 'name' => ucfirst( $identifier ),
+                          'description' => '', 'required' => false, 'options' => array() );
+        };
+        $classes = array( array( 'id' => 4, 'identifier' => 'user', 'name' => 'User', 'description' => '',
+                                 'attributes' => array( $field( 'first_name', 'ezstring' ), $field( 'user_account', 'ezuser' ),
+                                                        $field( 'two_factor', 'sevenxauthentication2fa' ) ) ) );
+        $catalogue = expGraphQLClassCatalogue::filtered( $classes, array( 'ClassList' => array( 'user' ), 'HiddenDatatypeList' => $hidden ) );
+        $this->assertSame( array( 'first_name' ), array_column( $catalogue->classByIdentifier( 'user' )['attributes'], 'identifier' ) );
     }
 
     public function testTheCatalogueLeavesOutExcludedClassesAndHiddenFields()
@@ -431,6 +462,90 @@ class expGraphQLSchemaTest extends PHPUnit\Framework\TestCase
         $this->assertSame( array( array( 'code' => 'eng-GB' ) ), $answer['data']['translations'] );
         $this->assertSame( self::builder()->schemaHash(), $answer['extensions']['schemaHash'] );
         $this->assertMatchesRegularExpression( '/^[0-9a-f]{16}$/', $answer['extensions']['requestId'] );
+    }
+
+    public function testContentClassesDescribeTheSchemaForCodeGenerators()
+    {
+        $query = '{ contentClasses(identifiers: ["article", "user"]) { identifier typeName name description container '
+               . 'fields { identifier fieldName name datatype graphqlType mapped required translatable searchable options { id name } } } }';
+        $this->assertSame( array( 'INTROSPECTION_DISABLED' ), self::codes( self::query( $query, expGraphQLContext::AUTH_ANONYMOUS ) ),
+                           'the classes are the schema: only where introspection is allowed' );
+        $answer = self::query( $query, expGraphQLContext::AUTH_API_KEY );
+        $this->assertArrayNotHasKey( 'errors', $answer, json_encode( $answer ) );
+        $classes = $answer['data']['contentClasses'];
+        $this->assertSame( array( 'article' ), array_column( $classes, 'identifier' ), 'an excluded class is not listed, even when named' );
+        $this->assertSame( 'article', $classes[0]['typeName'] );
+        $this->assertSame( 'A news article', $classes[0]['description'] );
+        $this->assertFalse( $classes[0]['container'], 'a catalogue without container reads as false' );
+        $fields = array();
+        foreach ( $classes[0]['fields'] as $field )
+            $fields[$field['identifier']] = $field;
+        $this->assertArrayNotHasKey( 'score', $fields, 'a hidden field is not listed' );
+        $this->assertSame( 'String', $fields['title']['graphqlType'] );
+        $this->assertSame( 'RichText', $fields['intro']['graphqlType'] );
+        $this->assertSame( '[SelectionOption!]!', $fields['kind']['graphqlType'] );
+        $this->assertSame( array( array( 'id' => 1, 'name' => 'News' ), array( 'id' => 2, 'name' => 'Opinion' ) ), $fields['kind']['options'] );
+        $this->assertSame( 'ezgmaplocation', $fields['location']['datatype'] );
+        $this->assertSame( 'location_field', $fields['location']['fieldName'] );
+        $this->assertSame( 'GeoLocation', $fields['location']['graphqlType'] );
+        $this->assertTrue( $fields['title']['translatable'] );
+        $this->assertTrue( $fields['title']['searchable'] );
+        $this->assertFalse( $fields['title']['required'] );
+
+        $all = self::query( '{ contentClasses { identifier typeName } }', expGraphQLContext::AUTH_CONSOLE )['data']['contentClasses'];
+        $this->assertSame( array( 'folder', 'article', 'image', 'news-item' ), array_column( $all, 'identifier' ) );
+        $this->assertSame( 'news_item', $all[3]['typeName'] );
+        $pascal = self::query( '{ contentClasses(identifiers: ["image"]) { typeName } }', expGraphQLContext::AUTH_CONSOLE, null, self::builder( 'pascal' ) );
+        $this->assertSame( 'ImageContent', $pascal['data']['contentClasses'][0]['typeName'] );
+    }
+
+    public function testAnAnswerNamesThePurgeTagsOfWhatItShows()
+    {
+        $builder = self::builder();
+        $user = new eZUser( array( 'contentobject_id' => 14, 'login' => 'admin', 'email' => '', 'password_hash' => '', 'password_hash_type' => 2 ) );
+        $context = new expGraphQLContext( $user, expGraphQLContext::AUTH_TOKEN, self::repository( $builder ), 'https://example.com' );
+        $answer = ( new expGraphQLServer( $builder ) )->execute( '{ node(id: 2) { name children(limit: 2) { nodes { name } } } }', null, null, $context );
+        $this->assertArrayNotHasKey( 'errors', $answer, json_encode( $answer ) );
+        $tags = $context->cacheTags();
+        $this->assertSame( 'ez-all', $tags[0], 'ez-all first, as the pages of the HTTP cache' );
+        foreach ( array( 'c1', 's1', 'l2', 'pl1', 'p2', 'c101', 'l11', 'p11', 'c102', 'l12' ) as $tag )
+            $this->assertContains( $tag, $tags );
+        $this->assertNotContains( 'c103', $tags, 'only what the answer shows' );
+        $this->assertSame( count( $tags ), count( array_unique( $tags ) ) );
+
+        $deep = new expGraphQLContext( $user, expGraphQLContext::AUTH_TOKEN, self::repository( $builder ), 'https://example.com' );
+        ( new expGraphQLServer( $builder ) )->execute( '{ children(parentId: 2, depth: 3, limit: 1) { nodes { id } } }', null, null, $deep );
+        $this->assertContains( 'pl2', $deep->cacheTags(), 'a list names its parent' );
+        $this->assertContains( 'p2', $deep->cacheTags(), 'a list deeper than the children names the subtree' );
+
+        $many = new expGraphQLContext( $user, expGraphQLContext::AUTH_TOKEN, self::repository( $builder ), 'https://example.com' );
+        $many->noteCacheTags( array( 'c1', 'BAD', 'x y', 'l2' ) );
+        $this->assertSame( array( 'ez-all', 'c1', 'l2' ), $many->cacheTags(), 'a tag that is not one is left out' );
+        $many->noteCacheTags( array_map( function ( $n ) { return 'c' . $n; }, range( 1, expGraphQLContext::MAX_CACHE_TAGS + 1 ) ) );
+        $this->assertSame( array( 'ez-all' ), $many->cacheTags(), 'too many tags: ez-all only' );
+
+        $this->assertSame( array( 'X-Exponential-Cache-Tags' => 'ez-all c1 l2' ), expGraphQLResponseCache::cacheTagHeaders( array( 'ez-all', 'c1', 'l2' ), '', 'enabled' ) );
+        $this->assertSame( array( 'X-Exponential-Cache-Tags' => 'ez-all c1', 'xkey' => 'ez-all c1' ),
+                           expGraphQLResponseCache::cacheTagHeaders( array( 'ez-all', 'c1' ), 'xkey', 'enabled' ), 'TagHeader of httpcache.ini for a proxy' );
+        $this->assertSame( array(), expGraphQLResponseCache::cacheTagHeaders( array( 'ez-all', 'c1' ), 'xkey', 'disabled' ) );
+        $headers = expGraphQLResponseCache::headers( array( 'etag' => '"e"', 'schemaHash' => 'h',
+            'tagHeaders' => array( 'X-Exponential-Cache-Tags' => 'ez-all c1', 'Bad Name' => 'c1', 'xkey' => "c1\r\nX: y", 'ETag' => 'c1' ) ), 'HIT', true );
+        $this->assertSame( 'ez-all c1', $headers['X-Exponential-Cache-Tags'], 'a cached answer sends the tags it was stored with' );
+        $this->assertArrayNotHasKey( 'Bad Name', $headers );
+        $this->assertArrayNotHasKey( 'xkey', $headers, 'no header value with a line break' );
+        $this->assertSame( '"e"', $headers['ETag'], 'a tag header never replaces one of the answer' );
+
+        $this->setting( 'CacheTags', 'enabled' );
+        $http = ( new expGraphQLServer( $builder ) )->respond( array( 'query' => '{ node(id: 11) { name } }', 'method' => 'POST' ),
+            new expGraphQLContext( $user, expGraphQLContext::AUTH_TOKEN, self::repository( $builder ), 'https://example.com' ), array() );
+        $this->assertContains( 'c101', explode( ' ', $http['headers']['X-Exponential-Cache-Tags'] ) );
+        $mutation = ( new expGraphQLServer( $builder ) )->respond( array( 'query' => 'mutation { nothing }', 'method' => 'POST' ),
+            new expGraphQLContext( $user, expGraphQLContext::AUTH_TOKEN, self::repository( $builder ), 'https://example.com' ), array() );
+        $this->assertArrayNotHasKey( 'X-Exponential-Cache-Tags', $mutation['headers'], 'only a query names tags' );
+        $this->setting( 'CacheTags', 'disabled' );
+        $off = ( new expGraphQLServer( $builder ) )->respond( array( 'query' => '{ node(id: 11) { name } }', 'method' => 'POST' ),
+            new expGraphQLContext( $user, expGraphQLContext::AUTH_TOKEN, self::repository( $builder ), 'https://example.com' ), array() );
+        $this->assertArrayNotHasKey( 'X-Exponential-Cache-Tags', $off['headers'] );
     }
 
     public function testErrorsCarryTheirCode()
@@ -564,5 +679,71 @@ class expGraphQLSchemaTest extends PHPUnit\Framework\TestCase
         $text = new expGraphQLRichText( '<section><paragraph>' . str_repeat( 'word ', 30 ) . '</paragraph></section>' );
         $this->assertSame( 'word word…', $text->excerpt( 12 ) );
         $this->assertNull( $text->html(), 'no field, no HTML' );
+    }
+
+    public function testRichTextListsItsLinks()
+    {
+        $flat = preg_replace( '/\s*"[^"\n]*"\s*|\s+/', ' ', self::builder()->sdl() );
+        $this->assertStringContainsString( 'links: [RichTextLink!]!', $flat );
+        $this->assertStringContainsString( 'type RichTextLink { urlId: Int url: String nodeId: Int objectId: Int nodeRemoteId: String objectRemoteId: String href: String anchor: String }', $flat );
+        $answer = self::query( '{ node(id: 11) { ... on article { intro { links { href } } } } }' );
+        $this->assertArrayNotHasKey( 'errors', $answer );
+        $this->assertSame( array(), $answer['data']['node']['intro']['links'], 'a text without links lists none' );
+        $links = self::builder()->schema()->getType( 'RichText' )->getField( 'links' );
+        $this->assertIsCallable( $links->complexityFn, 'links has a cost of its own' );
+        $this->assertSame( 1 + 2 * expGraphQLConnection::complexityCount( array() ), call_user_func( $links->complexityFn, 2, array() ),
+                           'its fields count as often as a list without a limit' );
+    }
+
+    public function testAnonymousRequestsReadNoEmailAddress()
+    {
+        $attribute = function ( $identifier, $datatype ) {
+            return array( 'id' => crc32( $identifier ), 'identifier' => $identifier, 'datatype' => $datatype, 'name' => ucfirst( $identifier ),
+                          'description' => '', 'required' => false, 'options' => array() );
+        };
+        $classes = array(
+            array( 'id' => 1, 'identifier' => 'folder', 'name' => 'Folder', 'description' => '', 'attributes' => array( $attribute( 'name', 'ezstring' ) ) ),
+            array( 'id' => 6, 'identifier' => 'contact', 'name' => 'Contact', 'description' => '',
+                   'attributes' => array( $attribute( 'name', 'ezstring' ), $attribute( 'email', 'ezemail' ), $attribute( 'public_email', 'ezemail' ) ) ),
+            array( 'id' => 7, 'identifier' => 'feedback_form', 'name' => 'Feedback form', 'description' => '',
+                   'attributes' => array( $attribute( 'subject', 'ezstring' ), $attribute( 'recipient', 'ezemail' ) ) ),
+        );
+
+        // the kernel's graphql.ini: the recipient of a feedback form is not in the schema at all
+        $kernel = expGraphQLClassCatalogue::filtered( $classes, expGraphQLClassCatalogue::settings() );
+        $this->assertSame( array( 'subject' ), array_column( $kernel->classByIdentifier( 'feedback_form' )['attributes'], 'identifier' ),
+                           'HiddenFieldList[]=feedback_form/recipient is a default' );
+        $this->assertFalse( expGraphQLClassCatalogue::isAnonymousReadable( $kernel->classByIdentifier( 'contact' )['attributes'][1] ),
+                            'AnonymousHiddenDatatypeList[]=ezemail is a default' );
+        $this->assertFalse( expGraphQLClassCatalogue::isAnonymousReadable( array( 'identifier' => 'x', 'datatype' => 'ezemail' ) ),
+                            'an attribute filtered() never saw: an e-mail address is still not read anonymously' );
+
+        $settings = array( 'AnonymousAllowedFieldList' => array( 'contact/public_email' ) ) + self::settings();
+        $catalogue = expGraphQLClassCatalogue::filtered( $classes, $settings );
+        $this->assertNotSame( $catalogue->hash(), expGraphQLClassCatalogue::filtered( $classes, array( 'AnonymousHiddenDatatypeList' => array() ) + self::settings() )->hash(),
+                              'the rule is part of the schema hash' );
+        $builder = new expGraphQLSchemaBuilder( $catalogue, new expGraphQLNaming( 'identifier' ) );
+        $run = function ( $authMode ) use ( $builder, $settings ) {
+            $repository = new expGraphQLTestRepository( $builder->catalogue(), $settings );
+            $repository->byNode[40] = new expGraphQLTestContent( array( 'id' => 400, 'class' => 'contact', 'name' => 'Desk',
+                'location' => new expGraphQLTestLocation( array( 'id' => 40, 'parentId' => 2, 'contentId' => 400, 'depth' => 2, 'pathString' => '/1/2/40/', 'urlAlias' => 'desk' ) ),
+                'fields' => array( 'name' => self::field( 'ezstring', array( 'data_text' => 'Desk' ) ),
+                                   'email' => self::field( 'ezemail', array( 'data_text' => 'private@example.com' ) ),
+                                   'public_email' => self::field( 'ezemail', array( 'data_text' => 'desk@example.com' ) ) ) ) );
+            $userId = $authMode === expGraphQLContext::AUTH_ANONYMOUS ? (int)eZINI::instance()->variable( 'UserSettings', 'AnonymousUserID' ) : 14;
+            $user = new eZUser( array( 'contentobject_id' => $userId, 'login' => $userId === 14 ? 'admin' : 'anonymous', 'email' => '', 'password_hash' => '',
+                                       'password_hash_type' => 2 ) );
+            $context = new expGraphQLContext( $user, $authMode, $repository, 'https://example.com' );
+            return ( new expGraphQLServer( $builder ) )->execute( '{ node(id: 40) { ... on contact { name email public_email } } }', null, null, $context );
+        };
+
+        $anonymous = $run( expGraphQLContext::AUTH_ANONYMOUS );
+        $this->assertArrayNotHasKey( 'errors', $anonymous, json_encode( $anonymous ) );
+        $this->assertSame( array( 'name' => 'Desk', 'email' => null, 'public_email' => 'desk@example.com' ), $anonymous['data']['node'],
+                           'anonymous: an e-mail address reads as null unless AnonymousAllowedFieldList[] names it' );
+
+        $signedIn = $run( expGraphQLContext::AUTH_TOKEN );
+        $this->assertArrayNotHasKey( 'errors', $signedIn, json_encode( $signedIn ) );
+        $this->assertSame( array( 'name' => 'Desk', 'email' => 'private@example.com', 'public_email' => 'desk@example.com' ), $signedIn['data']['node'] );
     }
 }

@@ -93,7 +93,7 @@ All `var(--a4-...)`, defined in `components.css`.
 | Group | Tokens |
 |---|---|
 | Accent | `--a4-accent` (`#f15a28`, the logo's orange), `--a4-accent-hover`, `--a4-accent-strong` (filled controls with white text, 5.2:1), `--a4-accent-press` (their hovered fill), `--a4-accent-text` (the accent as text or link), `--a4-accent-soft` (tint), `--a4-on-accent`, `--a4-on-accent-hover` (text on the `-press` fill), `--a4-ring` (focus ring, opaque: 3:1 on every surface) |
-| Neutral | `--a4-ink`, `--a4-muted`, `--a4-line`, `--a4-line-strong`, `--a4-soft`, `--a4-card`, `--a4-surface`, `--a4-zebra` (the even rows of data tables), `--a4-head-bg` (the header row of data tables), `--a4-field`, `--a4-field-line`, `--a4-disabled`, `--a4-overlay`, `--a4-code-bg`, `--a4-code-ink` |
+| Neutral | `--a4-ink`, `--a4-muted`, `--a4-badge-ink` (the text of a plain badge), `--a4-line`, `--a4-line-strong`, `--a4-soft`, `--a4-card`, `--a4-surface`, `--a4-zebra` (the even rows of data tables), `--a4-head-bg` (the header row of data tables), `--a4-field`, `--a4-field-line`, `--a4-disabled`, `--a4-overlay`, `--a4-code-bg`, `--a4-code-ink` |
 | States | `--a4-ok`, `--a4-ok-bg`, `--a4-ok-line`; `--a4-warn`, `--a4-warn-bg`, `--a4-warn-line`; `--a4-bad`, `--a4-bad-bg`, `--a4-bad-line`, `--a4-bad-hover`; `--a4-info`, `--a4-info-bg`, `--a4-info-line` |
 | Charts | `--a4-chart-1` to `--a4-chart-8`, a categorical palette in this order |
 | Depth | `--a4-shadow-s`, `--a4-shadow-m`, `--a4-shadow-up` |
@@ -467,6 +467,7 @@ so a value there is a value everywhere:
 |---|---|---|---|
 | `--a4-ink` | `#1e293b` (slate-800) | `#e2e8f0` (slate-200) | 4.5:1 on every surface |
 | `--a4-muted` | `#475569` (slate-600) | `#94a3b8` (slate-400) | 4.5:1 on card, soft, zebra, head and every state tint |
+| `--a4-badge-ink` | `#475569` (slate-600) | `#cbd5e1` (slate-300) | the text of a plain `.a4-badge`: 4.5:1 on soft, also where translucent soft surfaces stack in dark mode |
 | `--a4-line` | `#cbd5e1` (slate-300) | `#334155` (slate-700) | a divider, no contrast requirement |
 | `--a4-line-strong` | `#94a3b8` (slate-400) | `#475569` (slate-600) | column separators |
 | `--a4-soft` | `#f1f5f9` (slate-100) | slate-700 at 60 % over the card | soft surfaces |
@@ -540,6 +541,56 @@ when the rule was extended (2026-11-26) are in its `ALLOWLIST`, which only shrin
 not on the list with inline CSS fails, and a listed template that no longer has any fails until it is taken off the
 list. Never add an entry to make a change pass. Extension and theme repositories of their own check the same rule in
 their CI workflow.
+
+## Icons for actions
+
+Every action button carries its Bootstrap Icon. The table is the rule, and every row is mandatory:
+
+| Action | Icon class |
+|---|---|
+| New, create, add | `.a4-bi-plus-lg` |
+| Edit | `.a4-bi-pencil` |
+| Remove, delete | `.a4-bi-trash` |
+| Search, apply a filter | `.a4-bi-search` |
+| Export, download | `.a4-bi-download` |
+| Import, upload | `.a4-bi-upload` |
+| Save, store | `.a4-bi-floppy` |
+| Apply, OK, confirm | `.a4-bi-check-lg` |
+| Cancel, discard, close | `.a4-bi-x-lg` |
+| Back | `.a4-bi-arrow-left` |
+| Up one level | `.a4-bi-arrow-90deg-up` |
+| Preview | `.a4-bi-eye` |
+| Publish | `.a4-bi-send` |
+| Send (mail) | `.a4-bi-envelope` |
+| Send a test mail | `.a4-bi-envelope-paper` |
+| Copy, duplicate | `.a4-bi-files` |
+| Move | `.a4-bi-arrows-move` |
+| Sort, change order | `.a4-bi-arrow-down-up` |
+| Settings, configure | `.a4-bi-gear` |
+| Refresh, recalculate, synchronise | `.a4-bi-arrow-clockwise` |
+| Undo, reset | `.a4-bi-arrow-counterclockwise` |
+| Approve | `.a4-bi-person-check` |
+| Reject | `.a4-bi-x-circle-fill` |
+| Start, resume | `.a4-bi-play-fill` |
+| Pause | `.a4-bi-pause-fill` |
+| Next step | `.a4-bi-chevron-right` |
+| Open elsewhere | `.a4-bi-box-arrow-up-right` |
+| Statistics | `.a4-bi-bar-chart-line` |
+| Help | `.a4-bi-question-circle` |
+
+Publish takes `send`, not `upload`: `upload` already means import or upload, and one icon per action keeps the
+mapping unambiguous (an "Upload" and a "Publish" button side by side must look different). Mail keeps
+`envelope`. `floppy`, `arrow-left` and `send` are in `share/icons/bootstrap-icons/svg/`, with `.a4-bi-floppy` and the
+others in `components.css`.
+
+The icon is the first child of the button, then the label text (see `design/admin4/templates/oauthadmin/view.tpl`):
+
+```html
+<button class="a4-btn a4-btn-primary" type="submit" name="EditButton" value="Edit"><span class="a4-icon a4-bi-pencil" aria-hidden="true"></span>Edit</button>
+```
+
+An icon-only control is an `.a4-icon-btn` with `aria-label` and `title`. An `<input type="submit" class="a4-btn">`
+cannot carry an icon: use a `<button>`.
 
 ## Checked in CI
 
@@ -637,6 +688,7 @@ For every template or stylesheet change in an administration design or an extens
       (or the extension's) class names, and holds only what the components cannot do.
 - [ ] Icons are `.a4-icon` with a `.a4-bi-*` class: no GIF or PNG icon through `ezimage`, no inline `<svg>`, no
       `<input type="image">` (`tests/tests/design/AdminIconsTest.php` checks admin4).
+- [ ] Every action button carries the icon of its action (see "Icons for actions").
 - [ ] A popup or menu reuses the context menu (`ezpopupmenu.js`, `div.popupmenu`): it gets the menu roles and the
       keyboard handling there; nothing opens a menu that only a mouse reaches (`AdminContextMenuTest`).
 - [ ] A control that has no visible text has a name (`aria-label`, or `.a4-sr-only` text inside it); a header cell

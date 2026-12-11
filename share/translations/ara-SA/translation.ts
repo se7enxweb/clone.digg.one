@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>الإصدار %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>يُعرض هذا الحقل في التخطيط المضمّن فقط.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>جنبًا إلى جنب</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>الحقل</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>مشترك بين جميع اللغات</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>غير موجود في هذا الإصدار</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>متطابق في اللغتين</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>تُعرض اللغتان جنبًا إلى جنب، دون تمييز الكلمات.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>لا يُسمح بقراءة اللغة %2 من الإصدار %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>لا تتوفر اللغة %2 في الإصدار %1.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>لغة الإصدار الأقدم</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>لغة الإصدار الأحدث</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>المقارنة بين ترجمتين متاحة في تصميم admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>معلومات الكائن</translation>
     </message>
@@ -14902,6 +14954,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>أحدث المحتوى، وما هو محتجز للمراجعة، وإجراءات على تحديد.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>قنوات الإشعارات الخاصة بي</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>أين تتلقى كل نوع من الإشعارات: البريد الإلكتروني وغيره.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>يحرّر %name هذا منذ %since. ينتهي القفل في %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>كسر القفل والتحرير</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>كسر مسؤول قفل التحرير الخاص بك. تحقّق من الكائن قبل النشر.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>يحتفظ %name بقفل التحرير حتى %expires. تبقى تغييراتك في مسودتك.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>المقارنة بين ترجمتين متاحة في تصميم admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>تعذر إنشاء إصدار جديد</translation>
@@ -87523,6 +87606,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>أنشئ متغيّرات WebP وAVIF أيضًا بعد النشر.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>الإشعارات</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>كل الإشعارات</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>لا توجد إشعارات جديدة</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>تجاهل</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>النوع</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>كل الأنواع</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>الوضع</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>الكل</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>غير مقروءة</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>مقروءة</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>من</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>إلى</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>تطبيق التصفية</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count إشعارات</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>تعليم الكل كمقروء</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>الحالة</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>العنوان</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>النص</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>التاريخ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>الإجراءات</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>جديد</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>تعليم كغير مقروء</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>تعليم كمقروء</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>حذف</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>حذف هذا الإشعار؟</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>لم يتم العثور على إشعارات</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>لا شيء يطابق التصفية، أو لم يُرسَل إليك شيء بعد.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>قنوات الإشعارات</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>يحدد هذا الموقع أين يُرسَل كل نوع من الإشعارات. يمكنك هنا إيقاف القنوات التي لا تريدها لحسابك. تبقى قائمة الإشعارات في الإدارة مفعّلة دائمًا.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>القائمة في الإدارة</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>البريد الإلكتروني</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>تنبيه المتصفح</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>السجل</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>الدردشة</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>الرسائل القصيرة</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>الإشعارات الفورية</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>تم حفظ اختياراتك.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>تعذّر حفظ بعض اختياراتك. تعرض الصفحة ما هو محفوظ الآن.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>لا توجد أنواع من الإشعارات</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>لا يرسل هذا الموقع أي إشعارات في الوقت الحالي.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>لا شيء للتبديل حاليًا: يرسل هذا الموقع كل نوع من الإشعارات إلى القائمة فقط.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>نوع الإشعار</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>القنوات</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>القنوات لـ %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>مفعّلة دائمًا</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>غير مُعدّة على هذا الموقع</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>حفظ اختياراتي</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>الإشعارات</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>الإشعارات: %count جديد</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>المحتوى لم يعد موجودًا.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>لم يعد مسموحًا لك بقراءة هذا المحتوى.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>إشعار غير معروف</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>إشعار من نوع غير معروف</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>فتح</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>القنوات</translation>
     </message>
 </context>
 </TS>

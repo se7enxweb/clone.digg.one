@@ -28,6 +28,12 @@
     failOnPhpunitWarning="false"
 >
 
+    <!-- After each test class, its static properties go back to their declared values (the fixtures of
+         setUpBeforeClass() would stay in memory for the rest of the run otherwise): tests/toolkit/exptestreleaseclassstatics.php -->
+    <extensions>
+        <bootstrap class="expTestReleaseClassStatics"/>
+    </extensions>
+
     <testsuites>
 
         <testsuite name="security">
@@ -165,6 +171,7 @@
             <file>tests/tests/lib/ezdb/mongodb/expMongoDBColumnAliasAndCollectionsTest.php</file>
             <file>tests/tests/lib/ezdb/mongodb/expMongoDBSqlFallbackTest.php</file>
             <file>tests/tests/lib/ezdb/mongodb/expMongoDBEscapeStringTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMongoDBQualifiedColumnAndSubqueryTest.php</file>
         </testsuite>
 
         <!--
@@ -411,6 +418,8 @@
             <file>tests/tests/lib/ezdb/mongodb/expMigrationSqlSettingsStepsMongoDBTest.php</file>
             <file>tests/tests/lib/ezdb/mongodb/expMigrationGraphqlMongoDBTest.php</file>
             <file>tests/tests/lib/ezdb/mongodb/expMigrationPerformanceMongoDBTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/expMongoDBQueryTranslationLiveTest.php</file>
+            <file>tests/tests/lib/ezdb/mongodb/eZContentObjectTreeNodeDistinctMongoDBTest.php</file>
         </testsuite>
 
         <!--
@@ -439,6 +448,15 @@
         -->
         <testsuite name="ezjscore">
             <directory suffix="Test.php">tests/tests/extension/ezjscore</directory>
+        </testsuite>
+
+        <!--
+          ezstarrating: the star rating's structured data (schema.org AggregateRating in JSON-LD, no microformat) in
+          the installed extension and the simple theme. No kernel, database or siteaccess.
+          Run: php vendor/bin/phpunit - -testsuite ezstarrating
+        -->
+        <testsuite name="ezstarrating">
+            <directory suffix="Test.php">tests/tests/extension/ezstarrating</directory>
         </testsuite>
 
         <!--

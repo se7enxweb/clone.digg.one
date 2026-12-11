@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Version %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Dem dey show dis field for inline layout only.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Side by side</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Field</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>All di languages dey share am</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>E no dey dis version</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Dem same for di two languages</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Di two languages dey show beside each oda, no mark for di words.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>You no get permission to read language %2 of version %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Version %1 no get language %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Language of di older version</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Language of di newer version</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>You fit compare two translations for di admin4 design.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Object information</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: Dem no go uninstall di packages.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Di newest content, wetin dem hold make dem review am, and actions for di ones wey you choose.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>My notifikeshon channel dem</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Where you dey get each kain notifikeshon: email and oda ones.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you wan send comments to di approver or see di status, use di URL wey dey bel
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name don dey edit dis one since %since. Di lock go end for %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Break di lock make you edit</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>One administrator don break your edit lock. Check di object before you publish am.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name hold di edit lock reach %expires. Your changes still dey your draft.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you wan send comments to di approver or see di status, use di URL wey dey bel
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>You fit compare two translations for di admin4 design.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>E no fit create new version</translation>
@@ -87501,6 +87584,232 @@ You go need change di class of di node wit di swap functionality.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Make di WebP and AVIF variants too afta publishing.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Notifikeshon dem</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>All notifikeshon dem</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>No new notifikeshon</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>All type dem</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>All</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Wey dem never read</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Wey dem don read</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>From</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>To</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Use filter</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count notifikeshon</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Mark all as dem don read</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Title</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Tex</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Date</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Wetin you fit do</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>New</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Mark am as dem never read</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Mark am as dem don read</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Comot am</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Comot dis notifikeshon?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>We no see any notifikeshon</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Nothing match di filter, or dem never send you anything.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Notifikeshon channel dem</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Dis site na im dey decide where each kain notifikeshon go go. For here you fit off di channel dem wey you no want for your account. Di list of notifikeshon for di admin side go always dey on.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>List for di admin side</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Email</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Browser notis</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Log</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Chat</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push notifikeshon</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>We don save wetin you choose.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>We no fit save some of wetin you choose. Di page dey show wetin dey stored now.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>No kain notifikeshon dey</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Dis site no dey send any notifikeshon now.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Nothing to switch now: dis site dey send every kain notifikeshon only go di list.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Kain notifikeshon</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Channel dem</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Channel dem for %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>E dey on every time</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Dem never set am up for dis site</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Save wetin I choose</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Notifikeshon dem</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Notifikeshon dem: %count new</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Di content no dey again.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>You no fit read dis content again.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Notifikeshon wey we no sabi</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Notifikeshon of type wey we no sabi</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Channel dem</translation>
     </message>
 </context>
 </TS>

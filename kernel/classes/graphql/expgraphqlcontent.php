@@ -132,6 +132,14 @@ class expGraphQLContent
     }
 
     /** @return int */
+    public function currentVersion()
+    {
+        return $this->object instanceof eZContentObject ? (int)$this->object->attribute( 'current_version' ) : 0;
+    }
+
+    /**
+     * @return int
+     */
     public function ownerId()
     {
         return (int)$this->object->attribute( 'owner_id' );
@@ -148,6 +156,31 @@ class expGraphQLContent
     public function sectionId()
     {
         return (int)$this->object->attribute( 'section_id' );
+    }
+
+    /** @return int the id of the class (0: not known) */
+    public function classId()
+    {
+        return $this->object instanceof eZContentObject ? (int)$this->object->attribute( 'contentclass_id' ) : 0;
+    }
+
+    /**
+     * The purge tags of the content, as the HTTP cache of the kernel names them for a page that shows it: c<object>,
+     * ct<class>, s<section>, l<location>, pl<parent location> and p<node> for every node of its path (its subtree).
+     *
+     * @return string[]
+     */
+    public function cacheTags()
+    {
+        $tags = array( 'c' . (int)$this->id() );
+        if ( $this->classId() > 0 )
+            $tags[] = 'ct' . $this->classId();
+        if ( (int)$this->sectionId() > 0 )
+            $tags[] = 's' . (int)$this->sectionId();
+        $location = $this->location();
+        if ( $location instanceof expGraphQLLocation )
+            $tags = array_merge( $tags, $location->cacheTags() );
+        return $tags;
     }
 
     /**
@@ -173,6 +206,53 @@ class expGraphQLContent
     {
         $dataMap = $this->dataMap();
         return isset( $dataMap[$identifier] ) ? $dataMap[$identifier] : null;
+    }
+
+    /**
+     * The information collector fields: what a form view (a contact form, a poll) needs to post to content/action
+     * as the PHP design does, with the field names ContentObjectAttribute_*_<attributeId>.
+     *
+     * @param bool $all every field, not only the information collectors (a form view also names fields of its own
+     *                  in its inputs, such as a honeypot's)
+     * @return array[] one array per field, in the order of the class (see formField())
+     */
+    public function formFields( $all = false )
+    {
+        $fields = array();
+        foreach ( $this->dataMap() as $attribute )
+        {
+            if ( !$attribute instanceof eZContentObjectAttribute )
+                continue;
+            $classAttribute = $attribute->contentClassAttribute();
+            if ( !$classAttribute instanceof eZContentClassAttribute || ( !$all && !$classAttribute->attribute( 'is_information_collector' ) ) )
+                continue;
+            $fields[] = self::formField( $attribute, $classAttribute );
+        }
+        return $fields;
+    }
+
+    /**
+     * @param eZContentObjectAttribute $attribute
+     * @param eZContentClassAttribute $classAttribute its class attribute
+     * @return array identifier, attributeId, name, description, datatype, required, collector, rows (a text block's rows),
+     *               value (the stored text of a text field) and checked (a checkbox's stored state)
+     */
+    public static function formField( eZContentObjectAttribute $attribute, eZContentClassAttribute $classAttribute )
+    {
+        $datatype = (string)$classAttribute->attribute( 'data_type_string' );
+        $text = in_array( $datatype, array( 'ezstring', 'eztext', 'ezemail', 'ezinteger', 'ezfloat', 'ezurl' ), true );
+        return array(
+            'identifier' => (string)$classAttribute->attribute( 'identifier' ),
+            'attributeId' => (int)$attribute->attribute( 'id' ),
+            'name' => (string)$classAttribute->name(),
+            'description' => (string)$classAttribute->description(),
+            'datatype' => $datatype,
+            'required' => (bool)$classAttribute->attribute( 'is_required' ),
+            'collector' => (bool)$classAttribute->attribute( 'is_information_collector' ),
+            'rows' => $datatype === 'eztext' ? (int)$classAttribute->attribute( 'data_int1' ) : null,
+            'value' => $text ? (string)$attribute->attribute( 'data_text' ) : null,
+            'checked' => $datatype === 'ezboolean' ? (int)$attribute->attribute( 'data_int' ) === 1 : null,
+        );
     }
 
     /**

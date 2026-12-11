@@ -262,7 +262,7 @@ class expAuditIndexTest extends PHPUnit\Framework\TestCase
         $this->write( 6, 1790942400 + 500 );
         // change the prev of the first new content record (after the cursor)
         $file = expAuditWriter::channelFiles( $this->dir . 'log', 't4content' )[0];
-        $cursor = $this->indexer()->cursors()["t4content\n" . $file];
+        $cursor = $this->indexer()->cursors()["t4content\n" . $this->indexer()->nodeName() . '/' . $file];
         $path = $this->dir . 'log/' . $file;
         $text = file_get_contents( $path );
         $tail = substr( $text, (int)$cursor['byte_offset'] );
@@ -352,7 +352,11 @@ class expAuditIndexTest extends PHPUnit\Framework\TestCase
         $this->assertNotEmpty( $rows );
         $indexed = array_flip( $this->indexedIds() );
         foreach ( $rows as $r )
+        {
             $this->assertArrayNotHasKey( $r['id'], $indexed );
+            // the file key of the source, as run() stores it (not lost to the byte offset of the tail read)
+            $this->assertNotSame( '', $r['file_name'] );
+        }
         $f = expAuditQuery::normalise( array( 'name' => 'content.*' ) );
         foreach ( $this->indexer()->unindexedRows( $f, self::CHANNELS, 50 ) as $r )
             $this->assertStringStartsWith( 'content.', $r['name'] );

@@ -81,6 +81,11 @@ nginx mit PHP-FPM funktionieren weiter wie bisher.
 - [cache_until: Seiten, die pünktlich ablaufen](cache-until.md): ein Template sagt, bis wann seine Ausgabe gilt
   (`{cache_until( 'tomorrow' )}`), und View-Cache, Cache-Blöcke, HTTP-Cache, Velocity, CDN und Browser halten die Seite
   höchstens bis dahin; `seconds_until`, die Zeitzone neuer Installationen
+- [Der Gliederungsbrowser: /layout/set/outline/](gliederungsbrowser.md): jede Seite als Gliederung zum Auf- und
+  Zuklappen, jede Seite darunter öffnet sich in ihre eigene Gliederung, nachgeladen bei Bedarf; Tastatur, ohne JS, hell und dunkel
+- [Direkte Links zu Überschriften und Abschnitten: Seitenanker](page-anchors.md): ids und `#`-Links für jede
+  Überschrift, jeden Abschnitt und jede Karte, eine Liste "On this page", Scrollen unter die Kopfzeile; eine
+  Einstellung je Siteaccess
 - [Generator für den statischen Cache](generator-fuer-den-statischen-cache.md)
 - [Statisches Veröffentlichen: eine statische Kopie einer Website für GitHub Pages und jeden statischen Host](statisches-veroeffentlichen.md)
 - [Request Shield: eine Web Application Firewall vor jeder Anfrage](request-shield.md)
@@ -88,6 +93,9 @@ nginx mit PHP-FPM funktionieren weiter wie bisher.
   der Browser fragt; WebP/AVIF, Vorab-Erzeugung, Staging aus der Produktion, Setup > Bild-Aliase und `exp:image:alias`
 - [Cronjob-Konsole](cronjobs-in-der-konsole.md), [Cronjob-Teile pausieren](cronjobs-pausieren.md),
   [Einen Cronjob-Teil auslassen](filter-fuer-cronjob-teile.md)
+- [Das Ereignis content/hide und die Filter content/show und content/relocate](inhalt-verbergen-ereignis.md):
+  reagieren, wenn ein Knoten verborgen oder angezeigt wird, einen verborgenen Knoten verborgen halten oder ein
+  Verschieben ablehnen
 - [Rotation und Bereinigung der Logs](log-rotation.md), [Der Log-Viewer](log-betrachter.md),
   [Anfrage-Logs: 404.log und security.log](anfrageprotokolle.md)
 - [Einstellungen pro Site in Erweiterungen (Hosting mehrerer Sites)](ini-ueberschreibungen-fuer-mehrere-websites.md)
@@ -251,6 +259,7 @@ nginx mit PHP-FPM funktionieren weiter wie bisher.
 
 ## Sites, Sprachen und Digital Experience
 
+- [Layouts und ganze Websites aus einer Spec, mit oder ohne KI: prüfen, planen, anwenden, exportieren, und eine Website schon bei der Installation](ki-layouts-website-aus-einer-spec.md)
 - [Links zu Inhalten einer anderen Site einer Multisite-Installation](websiteuebergreifende-links-im-multisite.md)
 - [Siteaccess nach Host-Präfix und die Weiterleitung zur Sprache](siteaccess-zuordnung-nach-host-und-sprache.md)
 - [URL-Zuordnungen importieren und exportieren: alte Adressen nach einem Umzug erhalten, mit Rückgängig](url-zuordnungen-importieren-und-exportieren.md)
@@ -276,6 +285,7 @@ nginx mit PHP-FPM funktionieren weiter wie bisher.
 - [Das Prüfprotokoll: wer was getan hat, und der Nachweis, dass niemand den Eintrag geändert hat](pruefprotokoll.md)
 - [Der Geheimnisspeicher: Passwörter und Schlüssel der Werkzeuge, verschlüsselt, nach Namen](geheimnisspeicher.md)
 - [Content Security Policy](content-security-policy.md)
+- [Bearbeitungssperren: ein Redakteur je Objekt und Sprache](bearbeitungssperren.md), auf der Bearbeitungsseite und in der API
 - [Sichere Weiterleitungen und „zurück, woher Sie gekommen sind“](sichere-weiterleitungen.md)
 - [Korrekturen aus den Forks von Opencontent und Mugo Web: Grenzen, einzeilige Logs und sicherere Standards](korrekturen-aus-den-legacy-forks.md):
   `MaxPathDepth`, einzeilige `eZLog`-Einträge, REST-Listener, die Upload-Sperrliste, das `HardLimit` für Teilbäume

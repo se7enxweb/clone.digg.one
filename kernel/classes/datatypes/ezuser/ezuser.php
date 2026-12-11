@@ -857,7 +857,8 @@ WHERE user_id = '" . $userID . "' AND
 
     /*!
      Removes the user from the ezuser table.
-     \note Will also remove any notifications and session related to the user.
+     \note Will also remove any notifications and session related to the user, and its preferences, browse history,
+     bookmarks and API keys.
     */
     static function removeUser( $userID )
     {
@@ -916,6 +917,17 @@ WHERE user_id = '" . $userID . "' AND
         eZForgotPassword::removeByUserID( $userID );
         eZWishList::removeByUserID( $userID );
         eZGeneralDigestUserSettings::removeByUserId( $userID );
+        // the account's own rows of personal data: preferences, browse history, bookmarks with their folders, API
+        // keys; none of them means anything once the account is gone (GDPR: not kept)
+        eZPreferences::removeByUserID( $userID );
+        eZContentBrowseRecent::removeByUserID( $userID );
+        eZContentBrowseBookmark::removeByUserID( $userID );
+        if ( class_exists( 'expApiKey' ) )
+            expApiKey::removeForUser( $userID );
+        // the account's rows in the tables without a removal of their own (expUserRemovalCleanup::tables()): the last
+        // visit, role and discount rule assignments, the collaboration inbox, the user notifications, the OAuth tokens
+        // of the REST API and the service tokens. Removals before it left them; exp:user:purge-leftovers removes those.
+        expUserRemovalCleanup::removeForUser( $userID );
 
         eZPersistentObject::removeObject( eZUser::definition(),
                                           array( 'contentobject_id' => $userID ) );
@@ -2011,16 +2023,19 @@ WHERE user_id = '" . $userID . "' AND
     static function generateUserCacheForFile( $filePath, $userId )
     {
         $failuresBefore = eZRole::$accessReadFailures;
+        $before = eZExpiryHandler::currentValues( array( 'user-info-cache', 'user-info-cache-sequence' ) );
         $cacheData = self::generateUserCacheData( $userId );
 
         if ( $cacheData !== null )
         {
             // A read of the roles, policies, limitations or values failed: the access array denies what it could not
-            // read, and is used for this request only, never stored, so the next request builds it again
+            // read, and is used for this request only, never stored, so the next request builds it again.
+            // The same holds when the rights changed or their cache was cleared meanwhile: the data may predate it.
             $cacheData = array( 'content'  => $cacheData,
                                 'scope'    => 'user-info-cache',
                                 'datatype' => 'php',
-                                'store'    => eZRole::$accessReadFailures === $failuresBefore );
+                                'store'    => eZRole::$accessReadFailures === $failuresBefore
+                                          && !eZExpiryHandler::changedSince( $before ) );
         }
 
         return $cacheData;
@@ -3535,6 +3550,7 @@ WHERE user_id = '" . $userID . "' AND
     {
         // the users kept by accessUser() for this request carry the old roles
         self::resetAccessUsers();
+        eZExpiryHandler::increment( 'user-info-cache-sequence' );
         $handler = eZExpiryHandler::instance();
         $handler->setTimestamp( 'user-info-cache', time() );
         $handler->store();

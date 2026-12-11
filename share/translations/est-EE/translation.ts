@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versioon %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>See väli kuvatakse ainult ridasisese paigutusega.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Kõrvuti</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Väli</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Ühine kõigile keeltele</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Pole selles versioonis</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Mõlemas keeles identne</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Kaks keelt kuvatakse kõrvuti, sõnu märkimata.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Teil pole õigust lugeda versiooni %1 keelt %2.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Versioonil %1 pole keelt %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Vanema versiooni keel</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Uuema versiooni keel</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Kahe tõlke võrdlemine on saadaval kujunduses admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Objekti teave</translation>
     </message>
@@ -14902,6 +14954,14 @@ Märkus: pakette ei desinstallita.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Uusim sisu, ülevaatuseks kinni peetud sisu ja toimingud valikuga.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Minu teavituskanalid</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Kuhu saad iga liiki teavitused: e-post ja muu.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ Kui soovite kinnitajale kommentaare saata või olekut vaadata, kasutage allpool 
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name muudab seda alates %since. Lukk lõpeb %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Murra lukk ja muuda</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Administraator murdis teie muutmislukustuse. Kontrollige objekti enne avaldamist.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name hoiab muutmislukku kuni %expires. Teie muudatused jäävad teie mustandisse.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ Kui soovite kinnitajale kommentaare saata või olekut vaadata, kasutage allpool 
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Kahe tõlke võrdlemine on saadaval kujunduses admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Uut versiooni ei saa luua</translation>
@@ -87523,6 +87606,232 @@ Peate sõlme klassi vahetamisfunktsiooniga muutma.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Tee pärast avaldamist ka WebP ja AVIF variandid.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Teavitused</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Kõik teavitused</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Uusi teavitusi pole</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Sulge</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tüüp</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Kõik tüübid</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Olek</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Kõik</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Lugemata</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Loetud</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Alates</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Kuni</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Rakenda filter</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count teavitust</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Märgi kõik loetuks</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Staatus</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Pealkiri</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Tekst</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Kuupäev</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Toimingud</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Uus</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Märgi lugemata</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Märgi loetuks</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Kustuta</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Kas kustutada see teavitus?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Teavitusi ei leitud</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Ükski ei vasta filtrile või sulle pole veel midagi saadetud.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Teavituskanalid</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>See sait otsustab, kuhu iga liiki teavitus saadetakse. Siin saad välja lülitada kanalid, mida sa oma konto jaoks ei soovi. Halduses olev teavituste loend jääb alati sisse.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Loend halduses</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-post</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Brauseri teade</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Logi</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Vestlus</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>Tekstisõnum</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Tõuketeavitus</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Sinu valikud on salvestatud.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Mõnda sinu valikut ei õnnestunud salvestada. Lehel on näha, mis on praegu salvestatud.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Teavituste liike pole</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>See sait ei saada praegu ühtegi teavitust.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Praegu pole midagi ümber lülitada: see sait saadab iga liiki teavitused ainult loendisse.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Teavituse liik</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanalid</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanalid: %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Alati sees</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Sellel saidil seadistamata</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Salvesta minu valikud</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Teavitused</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Teavitused: %count uut</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Sisu pole enam olemas.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Sul pole enam õigust seda sisu lugeda.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Tundmatu teavitus</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Tundmatut tüüpi teavitus</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ava</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanalid</translation>
     </message>
 </context>
 </TS>

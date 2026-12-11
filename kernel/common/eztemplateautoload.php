@@ -91,11 +91,23 @@ $eZTemplateOperatorArray[] = array( 'class' => 'expContentSecurityPolicyOperator
 $eZTemplateOperatorArray[] = array( 'class' => 'expViewParameterOperator',
                                     'operator_names' => array( 'view_parameter' ) );
 
+// The print and outline layouts (/layout/set/print, /layout/set/opml): the content made ready for paper, the content
+// as an OPML outline (doc/eng-us/guides/layout-sets.md)
+$eZTemplateOperatorArray[] = array( 'class' => 'expPageOutlineOperator',
+                                    'operator_names' => array( 'page_outline', 'print_link_notes' ) );
+
 $eZTemplateOperatorArray[] = array( 'class' => 'expCacheUntilOperator',
                                     'operator_names' => array( 'cache_until', 'seconds_until' ) );
 
+$eZTemplateOperatorArray[] = array( 'class' => 'expPageAnchorsOperator',
+                                    'operator_names' => array( 'anchors', 'anchor_id' ) );
+
 $eZTemplateOperatorArray[] = array( 'class' => 'expKernelTransferOperator',
                                     'operator_names' => array( 'transfer_tools', 'transfer_actions', 'transfer_related', 'transfer_tool' ) );
+
+// The outline browser, /layout/set/outline/<path> (settings/layout.ini [outline])
+$eZTemplateOperatorArray[] = array( 'class' => 'expPageOutlineTreeOperator',
+                                    'operator_names' => array( 'page_outline_tree' ) );
 
 // Function autoloading
 

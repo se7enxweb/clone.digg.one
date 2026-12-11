@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Верси %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Хӏара арена инлайн макетехь бен гуш яц.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Юххе-юххе</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Арена</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Массо меттанашна цхьаъ ду</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Хӏокху версехь яц</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Шина маттахь а цхьатерра ду</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Шиъ мотт юххе-юххе гойту, дешнаш билгалдоккхуш доцуш.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Шун %1 версин %2 мотт ешийта бакъо яц.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>%1 версехь %2 мотт яц.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Хьалхарчу версин мотт</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Керлачу версин мотт</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Шина гочдар дустар admin4 дизайнехь йиш ю.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Объектах лаьцна хаамаш</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Уггар керла чулацам, талламна сацийнарг, харжинчуьнца гӀуллакхаш.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Сан хаамийн каналаш</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Хаамийн хӀора тайп хьайна мича кхочу: электронан пошт а, кхин а.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name хӀара тадош ву %since дуьйна. ДӀакъовлар чекхдолу %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>ДӀакъовлар дохий тадан</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Администраторо дохийна хьан тадаран дӀакъовлар. Арахеца хьалха объект хьажа.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name латтош ду тадаран дӀакъовлар %expires кхаччалц. Хьан хийцамаш хьан черновикехь буьсу.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Шина гочдар дустар admin4 дизайнехь йиш ю.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Керла верси кхолла таро ца хилла</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Зорбатоьхначул тӀаьхьа WebP а, AVIF а варианташ а йе.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Хаамаш</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Массо а хаамаш</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Керла хаамаш яц</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Дlакъовла</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Тайп</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Массо а тайпаш</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Хьал</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Массо а</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Ешна доцу</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Ешна</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Дуьйна</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Кхаччалца</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Фильтр дlахlотто</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Хаамаш: %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Массо а ешна санна билгалдаха</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Статус</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Корта</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Йоза</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Терахь</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Гlуллакхаш</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Керла</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Ешна доцуш санна билгалдаха</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Ешна санна билгалдаха</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>ДIадаккха</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Хаам дlадаккха?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Хаамаш ца карийна</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Фильтрна хуьлуш цхьа а хlума яц, я хьуна лахара хlумма а ца дахийтина.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Хаамийн каналаш</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>ХӀокху сайто къастадо хаамийн хӀора тайп мича дохуьйту. Кхузахь хьайн аккаунтана ца оьшу каналаш дӀайайа йиш ю хьан. Урхаллехь хаамийн могӀам гуттар а латийна лаьтта.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Урхаллехь могӀам</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Электронан пошт</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Браузеран хаам</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Журнал</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Чат</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push-хаамаш</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Хьан харжамаш Ӏалашбина.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Хьан цхьадолу харжамаш Ӏалашбан ца белира. АгӀо тӀехь гойту хӀинца Ӏалашдинарг.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Хаамийн тайпанаш дац</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>ХӀокху сайто хӀинца хаамаш ца дохуьйту.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>ХӀинца хийца хӀумма а дац: хӀокху сайто хаамийн хӀора тайп могӀаме бен ца дохуьйту.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Хаамийн тайп</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Каналаш</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Каналаш: %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Гуттар а латийна</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>ХӀокху сайтехь нисбина дац</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Сан харжамаш Ӏалашдан</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Хаамаш</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Хаамаш: %count керла</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Чулацам кхин яц.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Хьуна кхин а ишта чулацам еша бакъо яц.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Ца девза хаам</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Тайп ца девза хаам</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Схьаоьллий</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Каналаш</translation>
     </message>
 </context>
 </TS>

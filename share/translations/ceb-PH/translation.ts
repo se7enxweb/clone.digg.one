@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Bersyon %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Kini nga field makita lang sa inline nga layout.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Tupad-tupad</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Field</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Ipaambit sa tanang pinulongan</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Wala sa niini nga bersyon</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Parehas sa duha ka pinulongan</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Ang duha ka pinulongan gipakita nga magkatupad, nga walay marka sa mga pulong.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Wala kay pagtugot nga mabasa ang pinulongan %2 sa bersyon %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Ang bersyon %1 walay pinulongan nga %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Pinulongan sa mas karaang bersyon</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Pinulongan sa mas bag-ong bersyon</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Ang pagtandi sa duha ka hubad anaa sa admin4 nga disenyo.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Impormasyon sa butang</translation>
     </message>
@@ -14963,6 +15015,14 @@ Hinumdomi: Dili i-uninstall ang mga pakete.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Ang pinakabag-ong sulod, ang gipugngan alang sa pagrepaso, ug mga aksyon sa usa ka pinili.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Akong mga kanal sa pahibalo</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Asa nimo madawat ang matag matang sa pahibalo: e-mail ug uban pa.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Kon gusto nimong magpadala og mga komento sa tigpaluyo o tan-awon ang status gam
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>Gi-edit ni %name kini sukad %since. Matapos ang kandado sa %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Gubaa ang kandado ug i-edit</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Giguba sa usa ka administrador ang imong kandado sa pag-edit. Susiha ang butang sa dili pa imantala.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>Gikuptan ni %name ang kandado sa pag-edit hangtod %expires. Ang imong mga kausaban magpabilin sa imong draft.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Kon gusto nimong magpadala og mga komento sa tigpaluyo o tan-awon ang status gam
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Ang pagtandi sa duha ka hubad anaa sa admin4 nga disenyo.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Dili makahimo ug bag-ong bersyon</translation>
@@ -87493,6 +87576,232 @@ Kinahanglan nimong usbon ang klase sa node gamit ang swap functionality.</transl
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Himoa usab ang mga lahi nga WebP ug AVIF human sa pagmantala.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Mga pahibalo</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Tanang pahibalo</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Walay bag-ong pahibalo</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Isalikway</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Matang</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Tanang matang</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Kahimtang</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Tanan</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Wala pa mabasa</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Nabasa na</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Gikan sa</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Hangtod sa</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Ipadapat ang filter</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count ka pahibalo</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Markahi tanan nga nabasa na</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titulo</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Teksto</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Petsa</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Mga aksyon</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Bag-o</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Markahi nga wala pa mabasa</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Markahi nga nabasa na</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Papasa</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Papason kini nga pahibalo?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Walay nakitang pahibalo</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Walay motakdo sa filter, o wala pay gipadala kanimo.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Mga kanal sa pahibalo</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Kini nga site ang modesisyon kon asa ipadala ang matag matang sa pahibalo. Dinhi mahimo nimong i-off ang mga kanal nga dili nimo gusto para sa imong account. Ang listahan sa mga pahibalo sa administrasyon kanunay nga naka-on.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Listahan sa administrasyon</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Pahibalo sa browser</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Talaan</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Pag-chat</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push nga pahibalo</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Natipigan na ang imong mga pili.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Ang uban sa imong mga pili wala matipigi. Gipakita sa panid kon unsa ang natipigan karon.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Walay matang sa pahibalo</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Kini nga site walay gipadala nga pahibalo karon.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Walay ilisan karon: kini nga site nagpadala sa matag matang sa pahibalo ngadto lamang sa listahan.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Matang sa pahibalo</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Mga kanal</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Mga kanal para sa %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Kanunay naka-on</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Wala ma-set up niini nga site</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Tipigi ang akong mga pili</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Mga pahibalo</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Mga pahibalo: %count bag-o</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Wala na ang sulod.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Dili ka na makabasa niini nga sulod.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Wala mailhing pahibalo</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Pahibalo nga wala mailhing matang</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ablihi</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Mga kanal</translation>
     </message>
 </context>
 </TS>

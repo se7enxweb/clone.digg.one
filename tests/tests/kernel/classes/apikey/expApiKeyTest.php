@@ -18,6 +18,8 @@
  *  AK-09 the key is read from "Bearer" or "OAuth" in the Authorization header only
  *  AK-10 basic authentication checks every password hash type the way the sign-in does
  *  AK-11 the scope catalogue comes from rest.ini, malformed entries left out
+ *  AK-12 siteaccess limits: stored as siteaccess:<name> entries, never shown as scopes, empty means every siteaccess
+ *  AK-13 public read keys: only graphql:read, at least one siteaccess, an owner who only reads; stored as the entry public
  *
  * @copyright Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
  * @license GNU General Public License v2.0 (or any later version)
@@ -157,6 +159,21 @@ class expApiKeyTest extends ezpTestCase
     }
 
     /** AK-08 */
+    /**
+     * A public read key is not limited per minute by the REST layer: graphql.ini RateLimitPublicKey limits it (it
+     * serves every visitor of a front end); every other key keeps rest.ini RateLimitPerMinute.
+     */
+    public function testAPublicKeyIsLimitedByRateLimitPublicKeyNotPerMinute()
+    {
+        $public = new expApiKey( array( 'id' => 1, 'user_id' => 14, 'scopes' => 'graphql:read siteaccess:site public' ) );
+        $server = new expApiKey( array( 'id' => 2, 'user_id' => 14, 'scopes' => 'graphql:read siteaccess:site' ) );
+        $this->assertTrue( $public->isPublic() );
+        $this->assertSame( 0, expApiKey::perMinuteLimit( $public, 120 ), 'no per-minute limit for a public key' );
+        $this->assertSame( 120, expApiKey::perMinuteLimit( $server, 120 ) );
+        $this->assertSame( 0, expApiKey::perMinuteLimit( $server, 0 ), '0 stays no limit' );
+        $this->assertSame( 0, expApiKey::perMinuteLimit( $server, -5 ) );
+    }
+
     public function testRouteScope()
     {
         $routes = array( 'ezp7xRestContentController_CreateContentNode' => 'publish',
@@ -220,7 +237,80 @@ class expApiKeyTest extends ezpTestCase
         $this->assertSame( 'content/create', $catalogue['publish']['policy'] );
         $this->assertNotSame( '', $catalogue['read']['name'] );
         foreach ( $catalogue as $id => $scope )
-            $this->assertMatchesRegularExpression( '#^[a-z0-9_]+/[a-z0-9_*]+$#i', $scope['policy'], $id );
+            $this->assertMatchesRegularExpression( '#^[a-z0-9_]+/[a-z0-9_*]+(?:,[a-z0-9_]+/[a-z0-9_*]+)*$#i', $scope['policy'], $id );
         $this->assertSame( 'read', $ini->variable( 'ApiKeySettings', 'DefaultReadScope' ) );
+        $this->assertSame( 'webhook/manage,graphql/administrate', $catalogue['webhooks']['policy'], 'graphql/administrate keeps the scope (the upgrade path)' );
+    }
+
+    /**
+     * A scope's policy may name alternatives: one of them is enough, when the key is made and on every request.
+     */
+    public function testAScopeWithAlternativePolicies()
+    {
+        $catalogue = array( 'webhooks' => array( 'id' => 'webhooks', 'policy' => 'webhook/manage,graphql/administrate', 'name' => 'Manage the webhooks' ) );
+        $legacy = function ( $module, $function ) { return $module === 'graphql' && $function === 'administrate'; };
+        $manager = function ( $module, $function ) { return $module === 'webhook' && $function === 'manage'; };
+        $reader = function ( $module, $function ) { return $module === 'webhook' && $function === 'read'; };
+        $this->assertSame( array( 'webhooks' ), expApiKey::allowedScopes( $catalogue, $legacy ) );
+        $this->assertSame( array( 'webhooks' ), expApiKey::allowedScopes( $catalogue, $manager ) );
+        $this->assertSame( array(), expApiKey::allowedScopes( $catalogue, $reader ) );
+        $this->assertFalse( expApiKey::policyHeld( 'webhook/manage,', $reader ) );
+    }
+
+    /** AK-12 */
+    public function testSiteAccessLimit()
+    {
+        $this->assertSame( array( 'siteaccess:site', 'siteaccess:eng_us' ),
+                           expApiKey::siteAccessEntries( array( 'site', ' eng_us ', 'site', '', 'a b', 'x:y', '../admin', null ) ),
+                           'names a siteaccess may have, once each' );
+        $this->assertSame( array(), expApiKey::siteAccessEntries( array() ) );
+        $this->assertSame( array( 'site', 'eng_us' ), expApiKey::siteAccessesOf( 'read siteaccess:site publish,siteaccess:eng_us siteaccess: siteaccess:site' ) );
+        $this->assertSame( array(), expApiKey::siteAccessesOf( 'read publish' ), 'a key made before the limit existed' );
+
+        $key = new expApiKey( array( 'scopes' => 'read publish siteaccess:site siteaccess:eng_us' ) );
+        $this->assertSame( array( 'read', 'publish' ), $key->scopeList(), 'the limit is not a scope' );
+        $this->assertSame( array( 'site', 'eng_us' ), $key->siteAccessList() );
+        $this->assertSame( array( 'site', 'eng_us' ), $key->attribute( 'siteaccess_list' ) );
+        $this->assertSame( array(), ( new expApiKey( array( 'scopes' => 'read' ) ) )->siteAccessList() );
+
+        $this->assertTrue( expApiKey::siteAccessAllowed( array(), 'admin' ), 'no limit: every siteaccess' );
+        $this->assertTrue( expApiKey::siteAccessAllowed( array( 'site', 'eng_us' ), 'eng_us' ) );
+        $this->assertFalse( expApiKey::siteAccessAllowed( array( 'site' ), 'admin' ) );
+        $this->assertFalse( expApiKey::siteAccessAllowed( array( 'site' ), '' ), 'no siteaccess known: refused' );
+        $this->assertFalse( expApiKey::siteAccessAllowed( array( 'site' ), 'Site' ), 'names are compared exactly' );
+    }
+
+    /** AK-13 */
+    public function testPublicReadKeys()
+    {
+        $this->assertSame( '', expApiKey::publicProblem( array( 'graphql:read' ), array( 'site' ) ) );
+        $this->assertSame( '', expApiKey::publicProblem( array( 'graphql:read', 'graphql:read' ), array( 'site', 'eng_us' ) ) );
+        $this->assertStringContainsString( 'graphql:read', expApiKey::publicProblem( array( 'graphql:read', 'graphql:write' ), array( 'site' ) ), 'never a write scope' );
+        $this->assertStringContainsString( 'graphql:read', expApiKey::publicProblem( array( 'read' ), array( 'site' ) ), 'never a REST scope' );
+        $this->assertStringContainsString( 'graphql:read', expApiKey::publicProblem( array(), array( 'site' ) ) );
+        $this->assertStringContainsString( 'siteaccess', expApiKey::publicProblem( array( 'graphql:read' ), array() ), 'at least one siteaccess' );
+        $this->assertStringContainsString( 'siteaccess', expApiKey::publicProblem( array( 'graphql:read' ), array( '../x' ) ), 'a name a siteaccess may have' );
+
+        $key = new expApiKey( array( 'scopes' => 'graphql:read siteaccess:site public' ) );
+        $this->assertTrue( $key->isPublic() );
+        $this->assertTrue( $key->attribute( 'is_public' ) );
+        $this->assertSame( array( 'graphql:read' ), $key->scopeList(), 'public is not a scope' );
+        $this->assertSame( array( 'site' ), $key->siteAccessList() );
+        $this->assertFalse( ( new expApiKey( array( 'scopes' => 'graphql:read siteaccess:site' ) ) )->isPublic() );
+        $this->assertFalse( ( new expApiKey( array( 'scopes' => 'graphql:read publicity' ) ) )->isPublic(), 'the whole entry only' );
+
+        // create() refuses a public key with other scopes or without a siteaccess before it stores anything
+        foreach ( array( array( array( 'graphql:read', 'graphql:write' ), array( 'site' ) ), array( array( 'graphql:read' ), array() ) ) as $case )
+        {
+            try
+            {
+                expApiKey::create( 14, 'x', $case[0], 0, 14, $case[1], true );
+                $this->fail( 'a public key with ' . json_encode( $case ) );
+            }
+            catch ( InvalidArgumentException $e )
+            {
+                $this->assertNotSame( '', $e->getMessage() );
+            }
+        }
     }
 }

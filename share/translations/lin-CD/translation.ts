@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Version %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Esika oyo emonisami kaka na ndenge ya kotya na molongo.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Pembeni na pembeni</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Esika</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Ezali moko mpo na nkóta nyɔ́nsɔ</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Ezali te na version oyo</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Ekokani na nkóta mibale</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Nkóta mibale emonisami pembeni na pembeni, na maloba ezalaka na elembo te.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Ozali na ndingisa te ya kotánga lokóta %2 ya version %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Version %1 ezali na lokóta %2 te.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Lokóta ya version ya kala</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Lokóta ya version ya sika</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Kokokanisa mabongoli mibale ekoki na design admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Mateya ya eloko</translation>
     </message>
@@ -14963,6 +15015,14 @@ Nkomba: Ba-paquet ekolongolama na système te.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Makambo ya sika koleka, oyo esimbami mpo na botaleli, mpe misala na oyo eponami.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Ba canal na ngai ya bilobeli</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Esika ozwaka lolenge moko na moko ya sango: e-mail mpe mosusu.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Soki olingi kotinda makanisi epai ya mondimisi to komona ezalela salelá URL oyo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name azali kobongisa yango banda %since. Kokanga ekosila na %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Bebisa kokanga mpe bongisa</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Moyangeli moko abebisi kokanga na yo ya kobongisa. Talá eloko liboso ya kobimisa yango.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name azali na kokanga ya kobongisa tii %expires. Mbongwana na yo etikali na brouillon na yo.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Soki olingi kotinda makanisi epai ya mondimisi to komona ezalela salelá URL oyo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Kokokanisa mabongoli mibale ekoki na design admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Ekoki kosala version ya sika te</translation>
@@ -87493,6 +87576,232 @@ Osengeli kobongola kalasi ya nœud na kosalela mosala ya swap.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Salá mpe ba-variante WebP mpe AVIF nsima ya kopanza.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Bilobeli</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Bilobeli nyonso</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Bilobeli ya sika ezali te</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Kokanga</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Lolenge</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Bolingo nyonso</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Ndenge ezali</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Nyonso</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Elongo te</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Elongi</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Uta na</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Kino</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Salela filtre</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Bilobeli %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Tia elembo ete nyonso elongi</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Ndenge ezali</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Moto</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Mokanda</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Mokolo</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Misala</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Ya sika</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Tia elembo ete elongi te</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Tia elembo ete elongi</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Kolongola</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Kolongola elobeli oyo?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Bilobeli emonani te</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Eloko moko ekokani na filtre te, to eloko moko etindami na yo naino te.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Ba canal ya bilobeli</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Site oyo ezali kokata esika nini lolenge moko na moko ya sango etindamaka. Awa okoki kokanga ba canal oyo olingi te mpo na compte na yo. Liste ya bilobeli na bokambi etikalaka ntango nyonso ya kofungwama.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Liste na bokambi</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Sango ya navigateur</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Journal</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Lisolo</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Bilobeli ya push</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Maponi na yo ebombami.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Maponi na yo mosusu ekokaki kobombama te. Lokasa elakisi oyo ebombami sikoyo.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Lolenge ya sango ezali te</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Site oyo etindaka bilobeli te sikoyo.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Eloko ya kobongola ezali te sikoyo: site oyo etindaka lolenge nyonso ya sango kaka na liste.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Lolenge ya sango</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Ba canal</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Ba canal mpo na %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Ntango nyonso efungwami</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Ebongisami te na site oyo</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Bomba maponi na ngai</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Bilobeli</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Bilobeli: %count ya sika</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Makambo yango ezali lisusu te.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Okoki lisusu kotánga makambo oyo te.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Elobeli oyo eyebani te</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Elobeli ya lolenge oyo eyebani te</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Kofungola</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Ba canal</translation>
     </message>
 </context>
 </TS>

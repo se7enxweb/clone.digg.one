@@ -27,7 +27,7 @@ use GraphQL\Type\Schema;
 class expGraphQLSchemaBuilder
 {
     /** The kernel's own schema: raised when its types or the mapping of a datatype change, so the hash does. */
-    const VERSION = 3;
+    const VERSION = 4;
 
     /** @var expGraphQLClassCatalogue */
     protected $catalogue;
@@ -99,9 +99,14 @@ class expGraphQLSchemaBuilder
     public function schemaHash()
     {
         $hashed = self::VERSION . '|' . $this->catalogue->hash() . '|' . $this->naming->style() . '|' . json_encode( $this->typeNames )
-                  . ( expGraphQLMutations::enabled() ? '|mutations' : '' ) . ( expGraphQLSubscriptions::enabled() ? '|subscriptions' : '' );
+                  . ( expGraphQLMutations::enabled() ? '|mutations' . ( expGraphQLMutations::draftEditingEnabled() ? '|drafts' : '' ) : '' )
+                  . ( expGraphQLSubscriptions::enabled() ? '|subscriptions' : '' );
         if ( $this->extensions )
             $hashed .= '|' . implode( ',', expGraphQLSchemaExtensions::names( $this->extensions ) );
+        // a new version of a package can add an event kind under the same extension name
+        $events = $this->types->eventKinds()->hashPart();
+        if ( $events !== '' )
+            $hashed .= '|events:' . $events;
         return substr( sha1( $hashed ), 0, 12 );
     }
 
@@ -111,6 +116,14 @@ class expGraphQLSchemaBuilder
     public function extensions()
     {
         return $this->extensions;
+    }
+
+    /**
+     * @return expGraphQLTypes the shared types of this schema
+     */
+    public function types()
+    {
+        return $this->types;
     }
 
     /**
@@ -226,7 +239,9 @@ class expGraphQLSchemaBuilder
                                   + $types->listArguments() + $byArgs,
                         'resolve' => function ( $root, $args, expGraphQLContext $ctx ) {
                             $language = isset( $args['language'] ) ? (string)$args['language'] : false;
-                            return new expGraphQLConnection( $ctx->repository, $ctx->repository->locationById( $args['parentId'], $language ), $args );
+                            $parent = $ctx->repository->locationById( $args['parentId'], $language );
+                            expGraphQLTypes::noteListTags( $ctx, $parent, $args );
+                            return new expGraphQLConnection( $ctx->repository, $parent, $args );
                         },
                     ) + $types->childrenField( function ( $root ) { return null; }, 'The content below a location (the user must be allowed to read the location).' ),
                     'search' => array(
@@ -253,6 +268,8 @@ class expGraphQLSchemaBuilder
                                  && empty( $args['publishedAfter'] ) && empty( $args['publishedBefore'] ) )
                                 throw new expGraphQLError( expGraphQLMessage::tr( 'search needs a text or a filter (classes, subtree, sections, publishedAfter, publishedBefore).' ),
                                                            expGraphQLError::BAD_USER_INPUT );
+                            // what a search finds can change with any content: dq, purged by every change
+                            $ctx->noteCacheTags( array( 'dq' ) );
                             return new expGraphQLSearchConnection( $ctx->repository, $args );
                         },
                     ),
@@ -282,6 +299,33 @@ class expGraphQLSchemaBuilder
                         'type' => Type::nonNull( Type::listOf( Type::nonNull( $types->language() ) ) ),
                         'description' => 'The content languages of the installation.',
                         'resolve' => function ( $root, $args, expGraphQLContext $ctx ) { return $ctx->repository->languages(); },
+                    ),
+                    'contentClasses' => array(
+                        'type' => Type::nonNull( Type::listOf( Type::nonNull( $types->contentClass() ) ) ),
+                        'description' => 'The content classes of the schema with their types, fields and datatypes, for code generators; '
+                                         . 'allowed where introspection is (graphql.ini Introspection).',
+                        'args' => array( 'identifiers' => array( 'type' => Type::listOf( Type::nonNull( Type::string() ) ),
+                                                                 'description' => 'Only these class identifiers.' ) ),
+                        'resolve' => function ( $root, $args, expGraphQLContext $ctx ) use ( $builder ) {
+                            if ( !$ctx->allowsIntrospection() )
+                                throw new expGraphQLError( expGraphQLMessage::tr( 'This request may not read the schema (introspection).' ),
+                                                           expGraphQLError::INTROSPECTION_DISABLED );
+                            $classes = $builder->summary()['classes'];
+                            // only the classes this user may read (the rule of the OpenAPI document of the content API)
+                            $readable = array_flip( $builder->catalogue()->readableBy( $ctx->authMode === expGraphQLContext::AUTH_CONSOLE ? null : $ctx->user,
+                                                                                       $ctx->isPublic() )->identifiers() );
+                            $classes = array_values( array_filter( $classes, function ( $class ) use ( $readable ) {
+                                return isset( $readable[$class['identifier']] );
+                            } ) );
+                            if ( isset( $args['identifiers'] ) && is_array( $args['identifiers'] ) )
+                            {
+                                $wanted = array_flip( $args['identifiers'] );
+                                $classes = array_values( array_filter( $classes, function ( $class ) use ( $wanted ) {
+                                    return isset( $wanted[$class['identifier']] );
+                                } ) );
+                            }
+                            return $classes;
+                        },
                     ),
                 ) + $builder->extensionQueryFields();
             },
@@ -329,9 +373,12 @@ class expGraphQLSchemaBuilder
     }
 
     /**
-     * What the schema is made of, for exp:graphql:schema --format=json and exp:graphql:status.
+     * What the schema is made of, for exp:graphql:schema --format=summary, exp:graphql:status and the root query
+     * contentClasses (the classes a code generator writes types from).
      *
-     * @return array schemaHash, naming, classes (identifier, type, fields: attribute, field, datatype, mapped)
+     * @return array schemaHash, naming, extensions, classes (identifier, type, name, description, container, fields:
+     *               attribute, field, datatype, mapped, name, description, required, translatable, searchable,
+     *               graphqlType, options (id, name))
      */
     public function summary()
     {
@@ -339,6 +386,7 @@ class expGraphQLSchemaBuilder
         foreach ( $this->typeNames as $typeName => $identifier )
         {
             $class = $this->catalogue->classByIdentifier( $identifier );
+            $type = $this->classType( $identifier );
             $fields = array();
             $used = array_flip( expGraphQLNaming::CONTENT_FIELDS );
             foreach ( $class['attributes'] as $attribute )
@@ -348,10 +396,24 @@ class expGraphQLSchemaBuilder
                 for ( $n = 2; isset( $used[$unique] ); $n++ )
                     $unique = $name . '_' . $n;
                 $used[$unique] = true;
+                $options = array();
+                foreach ( isset( $attribute['options'] ) ? (array)$attribute['options'] : array() as $id => $optionName )
+                    $options[] = array( 'id' => (int)$id, 'name' => (string)$optionName );
                 $fields[] = array( 'attribute' => $attribute['identifier'], 'field' => $unique, 'datatype' => $attribute['datatype'],
-                                   'mapped' => $this->mapper->maps( $attribute['datatype'] ) );
+                                   'mapped' => $this->mapper->maps( $attribute['datatype'] ),
+                                   'name' => isset( $attribute['name'] ) ? (string)$attribute['name'] : '',
+                                   'description' => isset( $attribute['description'] ) ? (string)$attribute['description'] : '',
+                                   'required' => !empty( $attribute['required'] ),
+                                   'translatable' => !isset( $attribute['translatable'] ) || $attribute['translatable'],
+                                   'searchable' => !isset( $attribute['searchable'] ) || $attribute['searchable'],
+                                   'graphqlType' => $type !== null && $type->hasField( $unique ) ? $type->getField( $unique )->getType()->toString() : null,
+                                   'options' => $options );
             }
-            $classes[] = array( 'identifier' => $identifier, 'type' => $typeName, 'fields' => $fields );
+            $classes[] = array( 'identifier' => $identifier, 'type' => $typeName,
+                                'name' => isset( $class['name'] ) ? (string)$class['name'] : '',
+                                'description' => isset( $class['description'] ) ? (string)$class['description'] : '',
+                                'container' => !empty( $class['container'] ),
+                                'fields' => $fields );
         }
         return array( 'schemaHash' => $this->schemaHash(), 'naming' => $this->naming->style(),
                       'extensions' => expGraphQLSchemaExtensions::names( $this->extensions ), 'classes' => $classes );

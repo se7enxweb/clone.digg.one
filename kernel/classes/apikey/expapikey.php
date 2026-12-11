@@ -78,6 +78,8 @@ class expApiKey extends eZPersistentObject
                 'function_attributes' => array(
                     'status' => 'status',
                     'scope_list' => 'scopeList',
+                    'siteaccess_list' => 'siteAccessList',
+                    'is_public' => 'isPublic',
                     'owner' => 'owner',
                     'owner_name' => 'ownerName',
                     'owner_login' => 'ownerLogin',
@@ -264,6 +266,8 @@ class expApiKey extends eZPersistentObject
 
     /**
      * The scope catalogue from rest.ini [ApiKeySettings]: id => array( policy => module/function, name => label ).
+     * A policy may name alternatives, comma separated (webhook/manage,graphql/administrate): one of them is enough
+     * (policyHeld()).
      *
      * @param eZINI|null $ini
      * @return array
@@ -277,7 +281,7 @@ class expApiKey extends eZPersistentObject
         $catalogue = array();
         foreach ( $scopes as $id => $policy )
         {
-            if ( !is_string( $id ) || !preg_match( '/^[a-z][a-z0-9_]*(?::[a-z][a-z0-9_]*)?$/', $id ) || !preg_match( '#^[a-z0-9_]+/[a-z0-9_*]+$#i', (string)$policy ) )
+            if ( !is_string( $id ) || !preg_match( '/^[a-z][a-z0-9_]*(?::[a-z][a-z0-9_]*)?$/', $id ) || !preg_match( '#^[a-z0-9_]+/[a-z0-9_*]+(?:,[a-z0-9_]+/[a-z0-9_*]+)*$#i', (string)$policy ) )
                 continue;
             $catalogue[$id] = array( 'id' => $id,
                                      'policy' => (string)$policy,
@@ -337,11 +341,28 @@ class expApiKey extends eZPersistentObject
         {
             if ( is_array( $limitation ) && !in_array( $id, $limitation, true ) )
                 continue;
-            list( $module, $function ) = explode( '/', $scope['policy'], 2 );
-            if ( call_user_func( $hasPolicy, $module, $function ) )
+            if ( self::policyHeld( $scope['policy'], $hasPolicy ) )
                 $allowed[] = $id;
         }
         return $allowed;
+    }
+
+    /**
+     * Whether the policy of a scope is held: module/function, or alternatives comma separated, one of them enough.
+     *
+     * @param string $policy the policy of a scope (scopeCatalogue())
+     * @param callable $hasPolicy function( $module, $function ) returning bool
+     * @return bool
+     */
+    public static function policyHeld( $policy, $hasPolicy )
+    {
+        foreach ( explode( ',', (string)$policy ) as $one )
+        {
+            $parts = explode( '/', trim( $one ), 2 );
+            if ( count( $parts ) === 2 && call_user_func( $hasPolicy, $parts[0], $parts[1] ) )
+                return true;
+        }
+        return false;
     }
 
     /**
@@ -481,6 +502,21 @@ class expApiKey extends eZPersistentObject
         return array_values( array_unique( $out ) );
     }
 
+    /**
+     * The lifetime the key page offers first: [ApiKeySettings] DefaultExpiryDays when it is one of expiryChoices(),
+     * else the first choice (0 when there is none).
+     *
+     * @return int days
+     */
+    public static function defaultExpiryDays()
+    {
+        $choices = self::expiryChoices();
+        $days = (int)self::setting( 'DefaultExpiryDays', 90 );
+        if ( !in_array( $days, $choices, true ) )
+            $days = $choices ? $choices[0] : 0;
+        return $days;
+    }
+
     // ------------------------------------------------------------------------------------------------------------
     // Rows
     // ------------------------------------------------------------------------------------------------------------
@@ -492,6 +528,20 @@ class expApiKey extends eZPersistentObject
     public static function fetch( $id )
     {
         return eZPersistentObject::fetchObject( self::definition(), null, array( 'id' => (int)$id ), true );
+    }
+
+    /**
+     * Removes every key of a user. eZUser::removeUser() calls it, so a removed account leaves no key (and no
+     * secret hash) behind; an installation whose database has no expapikey table yet removes nothing.
+     *
+     * @param int $userID
+     */
+    public static function removeForUser( $userID )
+    {
+        $userID = (int)$userID;
+        if ( $userID <= 0 || expApiKeySchema::exists() !== true )
+            return;
+        eZPersistentObject::removeObject( self::definition(), array( 'user_id' => $userID ) );
     }
 
     /**
@@ -684,10 +734,19 @@ class expApiKey extends eZPersistentObject
      * @param string[] $scopes already checked against what the owner may give
      * @param int $expires timestamp, 0 = never
      * @param int $createdBy the user who made it (the owner, or an administrator)
+     * @param string[] $siteAccesses the only siteaccesses it works in (empty: every one), stored as siteaccess:<name>
+     * @param bool $public a public read key (publicProblem() of its scopes and siteaccesses must be ''), stored as public
      * @return array key (expApiKey), token (string, the only copy of the secret)
+     * @throws InvalidArgumentException a public key with other scopes or without a siteaccess
      */
-    public static function create( $userID, $name, array $scopes, $expires, $createdBy )
+    public static function create( $userID, $name, array $scopes, $expires, $createdBy, array $siteAccesses = array(), $public = false )
     {
+        if ( $public )
+        {
+            $problem = self::publicProblem( $scopes, $siteAccesses );
+            if ( $problem !== '' )
+                throw new InvalidArgumentException( $problem );
+        }
         $new = self::newToken();
         $key = new expApiKey( array(
             'user_id' => (int)$userID,
@@ -695,7 +754,7 @@ class expApiKey extends eZPersistentObject
             'key_prefix' => $new['prefix'],
             'secret_hash' => $new['secret_hash'],
             'salt' => $new['salt'],
-            'scopes' => implode( ' ', $scopes ),
+            'scopes' => implode( ' ', array_merge( $scopes, self::siteAccessEntries( $siteAccesses ), $public ? array( self::PUBLIC_ENTRY ) : array() ) ),
             'created' => time(),
             'created_by' => (int)$createdBy,
             'expires' => (int)$expires,
@@ -749,7 +808,108 @@ class expApiKey extends eZPersistentObject
      */
     public function scopeList()
     {
-        return preg_split( '/[\s,]+/', (string)$this->attribute( 'scopes' ), -1, PREG_SPLIT_NO_EMPTY );
+        return array_values( array_filter( preg_split( '/[\s,]+/', (string)$this->attribute( 'scopes' ), -1, PREG_SPLIT_NO_EMPTY ),
+                                           function ( $scope ) { return strpos( $scope, self::SITEACCESS_PREFIX ) !== 0 && $scope !== self::PUBLIC_ENTRY; } ) );
+    }
+
+    /** The entry of the scope string that marks a public read key. */
+    const PUBLIC_ENTRY = 'public';
+
+    /** The one scope a public read key has. */
+    const PUBLIC_SCOPE = 'graphql:read';
+
+    /**
+     * @return bool a public read key: one a front end may ship in its pages (only graphql:read, only its
+     *              siteaccesses, its own rate limit graphql.ini RateLimitPublicKey)
+     */
+    public function isPublic()
+    {
+        return in_array( self::PUBLIC_ENTRY, preg_split( '/[\s,]+/', (string)$this->attribute( 'scopes' ), -1, PREG_SPLIT_NO_EMPTY ), true );
+    }
+
+    /**
+     * Why a key with these scopes, siteaccesses and owner cannot be public ('' when it can): exactly the scope
+     * graphql:read, at least one siteaccess, and an owner whose roles only read (no content/create, content/edit or
+     * content/remove of any kind): whoever reads the pages of the front end has the key.
+     *
+     * @param string[] $scopes
+     * @param string[] $siteAccesses
+     * @param eZUser|null $owner null: the owner is not checked (create() checks the rest)
+     * @return string
+     */
+    public static function publicProblem( array $scopes, array $siteAccesses, $owner = null )
+    {
+        if ( array_values( array_unique( $scopes ) ) !== array( self::PUBLIC_SCOPE ) )
+            return 'a public key has the scope ' . self::PUBLIC_SCOPE . ' and no other';
+        if ( !self::siteAccessEntries( $siteAccesses ) )
+            return 'a public key names at least one siteaccess';
+        if ( $owner instanceof eZUser )
+        {
+            foreach ( array( 'create', 'edit', 'remove' ) as $function )
+            {
+                $access = $owner->hasAccessTo( 'content', $function );
+                if ( !isset( $access['accessWord'] ) || $access['accessWord'] !== 'no' )
+                    return 'the owner of a public key may only read: it may content/' . $function;
+            }
+        }
+        return '';
+    }
+
+    /** The prefix of the entries of the scope string that limit a key to siteaccesses (siteaccess:site). */
+    const SITEACCESS_PREFIX = 'siteaccess:';
+
+    /**
+     * The siteaccesses the key is limited to: the siteaccess:<name> entries of its scope string. Empty: every
+     * siteaccess (every key made before the limit existed).
+     *
+     * @return string[]
+     */
+    public function siteAccessList()
+    {
+        return self::siteAccessesOf( (string)$this->attribute( 'scopes' ) );
+    }
+
+    /**
+     * @param string $scopes a stored scope string
+     * @return string[] the siteaccesses of its siteaccess:<name> entries
+     */
+    public static function siteAccessesOf( $scopes )
+    {
+        $out = array();
+        foreach ( preg_split( '/[\s,]+/', (string)$scopes, -1, PREG_SPLIT_NO_EMPTY ) as $entry )
+        {
+            if ( strpos( $entry, self::SITEACCESS_PREFIX ) === 0 && strlen( $entry ) > strlen( self::SITEACCESS_PREFIX ) )
+                $out[] = substr( $entry, strlen( self::SITEACCESS_PREFIX ) );
+        }
+        return array_values( array_unique( $out ) );
+    }
+
+    /**
+     * @param string[] $siteAccesses the limit of a key (empty: none)
+     * @param string $siteAccess the siteaccess a request is answered in
+     * @return bool the key may be used there
+     */
+    public static function siteAccessAllowed( array $siteAccesses, $siteAccess )
+    {
+        return !$siteAccesses || in_array( (string)$siteAccess, $siteAccesses, true );
+    }
+
+    /**
+     * The scope entries of siteaccesses for create(): only names a siteaccess may have, once each.
+     *
+     * @param string[] $siteAccesses
+     * @return string[] siteaccess:<name>
+     */
+    public static function siteAccessEntries( array $siteAccesses )
+    {
+        $out = array();
+        foreach ( $siteAccesses as $name )
+        {
+            $name = trim( (string)$name );
+            if ( preg_match( '/^[A-Za-z0-9_-]+$/', $name ) )
+                $out[self::SITEACCESS_PREFIX . $name] = true;
+        }
+        return array_keys( $out );
     }
 
     /**
@@ -869,6 +1029,21 @@ class expApiKey extends eZPersistentObject
     // ------------------------------------------------------------------------------------------------------------
     // Rate limit
     // ------------------------------------------------------------------------------------------------------------
+
+    /**
+     * The requests per minute rest.ini [ApiKeySettings] RateLimitPerMinute allows a key: none for a public read key,
+     * which graphql.ini [GraphQLSettings] RateLimitPublicKey limits instead.
+     *
+     * @param expApiKey $key
+     * @param int $configured RateLimitPerMinute
+     * @return int 0 = no limit
+     */
+    public static function perMinuteLimit( expApiKey $key, $configured )
+    {
+        // a public read key serves every visitor of a front end: graphql.ini [GraphQLSettings] RateLimitPublicKey counts
+        // it (expGraphQLRateLimiter), and the per-key limit of the REST layer would cut it at a few visitors' traffic
+        return $key->isPublic() ? 0 : max( 0, (int)$configured );
+    }
 
     /**
      * Counts a request of a key in the current minute and says whether it is over the limit. The count lives in

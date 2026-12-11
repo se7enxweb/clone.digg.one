@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Vēsiona %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>ʻOku fakahā pē ʻa e funga tohi ni ʻi he fōtunga ʻi he laine.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Tafaʻaki ki he tafaʻaki</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Funga tohi</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Vahevahe ʻe he ngaahi lea kotoa</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>ʻIkai ʻi he vēsiona ni</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Tatau ʻi he lea ʻe ua</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>ʻOku fakahā ʻa e lea ʻe ua ʻi he tafaʻaki ki he tafaʻaki, taʻe fakamaʻu ʻa e ngaahi foʻi lea.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>ʻOku ʻikai haʻo ngofua ke lau ʻa e lea %2 ʻo e vēsiona %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>ʻOku ʻikai ha lea %2 ʻi he vēsiona %1.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Lea ʻo e vēsiona motuʻa ange</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Lea ʻo e vēsiona foʻou ange</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ʻOku lava ʻa e fakahoa ʻo e liliu lea ʻe ua ʻi he tisaini admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Fakamatala ʻo e ʻōpeki</translation>
     </message>
@@ -14963,6 +15015,14 @@ Fakatokanga: ʻE ʻikai toʻo ʻa e fokotuʻu ʻo e ngaahi pēkeisi.</translatio
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Ko e ngaahi meʻa foʻou taha, ko e meʻa kuo taʻofi ke vakaiʻi, mo e ngaahi ngāue ki ha fili.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Ko hoku ngaahi ala fakaʻilo</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Ko e feituʻu ʻoku ke maʻu ai ʻa e faʻahinga fakaʻilo kotoa pē: ʻīmeili mo e ngaahi meʻa kehe.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Kapau ʻokú ke loto ke fekau ha ngaahi fakakaukau ki he tokotaha fakangofua pe 
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>ʻOku fakatonutonu ʻe %name ʻeni talu mei %since. ʻE ngata ʻa e loka ʻi he %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Maumauʻi ʻa e loka pea fakatonutonu</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Kuo maumauʻi ʻe ha pule hoʻo loka fakatonutonu. Siviʻi ʻa e meʻa ki muʻa pea pulusi.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>ʻOku puke ʻe %name ʻa e loka fakatonutonu ʻo aʻu ki he %expires. ʻOku nofo hoʻo ngaahi liliu ʻi hoʻo tohi fakatātā.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Kapau ʻokú ke loto ke fekau ha ngaahi fakakaukau ki he tokotaha fakangofua pe 
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ʻOku lava ʻa e fakahoa ʻo e liliu lea ʻe ua ʻi he tisaini admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>ʻOku ʻikai lava ke faʻu ha vēsiona foʻou</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Ngaohi foki ʻa e ngaahi fōmeti WebP mo e AVIF hili e pulusi.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Ngaahi fakaʻilo</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Ngaahi fakaʻilo kotoa</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>ʻOku ʻikai ha fakaʻilo foʻou</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Tāpuni</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Faʻahinga</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Faʻahinga kotoa</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Tuʻunga</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Kotoa</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>ʻIkai ke lau</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Kuo lau</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Mei</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Ki</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Fakaʻaongaʻi e filitā</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count fakaʻilo</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Fakaʻilonga kotoa ko e kuo lau</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Tuʻunga</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Hingoa</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Tohi</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>ʻAho</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Ngaahi ngāue</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Foʻou</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Fakaʻilonga ko e ʻikai lau</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Fakaʻilonga ko e kuo lau</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Holoki</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Holoki ʻa e fakaʻilo ni?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>ʻIkai ha fakaʻilo ʻe maʻu</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>ʻOku ʻikai ha meʻa ʻoku tatau mo e filitā, pe ʻoku teʻeki ke fekau mai ha meʻa kiate koe.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Ngaahi ala fakaʻilo</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>ʻOku fili ʻe he uepisaiti ni ʻa e feituʻu ʻoku ʻave ki ai ʻa e faʻahinga fakaʻilo takitaha. ʻI heni ʻe lava ke ke tamateʻi ʻa e ngaahi ala ʻoku ʻikai te ke loto ki ai ki hoʻo ʻakauni. ʻOku ngāue maʻu pē ʻa e lisi ʻo e ngaahi fakaʻilo ʻi he pule.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Lisi ʻi he pule</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ʻĪmeili</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Fakaʻilo ʻa e palausa</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Lēkooti</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Talanoa</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>Pōpoaki nounou</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Fakaʻilo tulaki</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Kuo tauhi hoʻo ngaahi fili.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Naʻe ʻikai lava ke tauhi ʻa e niʻihi ʻo hoʻo ngaahi fili. ʻOku fakahaaʻi ʻe he peesi ʻa e meʻa ʻoku tauhi he taimi ni.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>ʻIkai ha faʻahinga fakaʻilo</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>ʻOku ʻikai ʻave ʻe he uepisaiti ni ha fakaʻilo he taimi ni.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>ʻIkai ha meʻa ke liliu he taimi ni: ʻoku ʻave ʻe he uepisaiti ni ʻa e faʻahinga fakaʻilo kotoa pē ki he lisi pē.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Faʻahinga fakaʻilo</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Ngaahi ala</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Ngaahi ala ki he %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Ngāue maʻu pē</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>ʻIkai fokotuʻutuʻu ʻi he uepisaiti ni</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Tauhi ʻeku ngaahi fili</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Ngaahi fakaʻilo</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Ngaahi fakaʻilo: %count foʻou</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Kuo ʻikai toe ʻi ai e ngaahi meʻa ʻi loto.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Kuo ʻikai te ke toe lava ʻo lau ʻa e ngaahi meʻa ni.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Fakaʻilo ʻoku ʻikai ʻiloa</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Fakaʻilo ʻo ha faʻahinga ʻoku ʻikai ʻiloa</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Fakaava</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Ngaahi ala</translation>
     </message>
 </context>
 </TS>

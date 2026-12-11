@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>ورزن %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>هي فيلڊ صرف ان لائين لي آئوٽ ۾ ڏيکاريو ويندو آهي.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>ڀرسان ڀرسان</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>فيلڊ</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>سڀني ٻولين ۾ گڏيل</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>هن ورزن ۾ ناهي</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>ٻنهي ٻولين ۾ هڪ جهڙو</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>ٻئي ٻوليون هڪ ٻئي جي ڀرسان ڏيکاريل آهن، لفظن کي نشانبند ڪرڻ کانسواءِ.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>توهان ورزن %1 جي ٻولي %2 نٿا پڙهي سگهو.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>ورزن %1 ۾ ٻولي %2 ناهي.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>پراڻي ورزن جي ٻولي</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>نئين ورزن جي ٻولي</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ٻن ترجمن جو مقابلو admin4 ڊزائن ۾ موجود آهي.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>شيءِ جي معلومات</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>سڀ کان تازو مواد، جيڪو جائزي لاءِ روڪيو ويو آهي، ۽ ڪنهن چونڊ تي عمل.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>منهنجا اطلاع چينل</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>توهان کي هر قسم جو اطلاع ڪٿي ملي ٿو: اي ميل ۽ ٻيو.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name %since کان هن کي ايڊٽ ڪري رهيو آهي. تالو %expires تي ختم ٿيندو.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>تالو ٽوڙي ايڊٽ ڪريو</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>هڪ منتظم توهان جو ايڊٽ تالو ٽوڙي ڇڏيو. شايع ڪرڻ کان اڳ شيءِ چيڪ ڪريو.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name وٽ %expires تائين ايڊٽ تالو آهي. توهان جون تبديليون توهان جي مسودي ۾ رهن ٿيون.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ٻن ترجمن جو مقابلو admin4 ڊزائن ۾ موجود آهي.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>نئون ورزن ٺاهي نه سگهيو</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>شايع ڪرڻ کانپوءِ WebP ۽ AVIF قسم به ٺاهيو.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>اطلاعون</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>سڀ اطلاعون</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>ڪي نيون اطلاعون ناهن</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>بند ڪريو</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>قسم</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>سڀ قسم</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>حالت</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>سڀ</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>اڻ پڙهيل</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>پڙهيل</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>کان</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>تائين</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>فلٽر لاڳو ڪريو</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count اطلاعون</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>سڀ کي پڙهيل نشان ڪريو</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>حالت</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>عنوان</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>متن</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>تاريخ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>عمل</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>نئون</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>اڻ پڙهيل نشان ڪريو</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>پڙهيل نشان ڪريو</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>ختم ڪريو</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>هي اطلاع ختم ڪريون؟</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>ڪا اطلاع نه ملي</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>فلٽر سان ڪجهه به نه ٿو ملي، يا اڃا توهان ڏانهن ڪجهه به نه موڪليو ويو آهي.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>اطلاع چينل</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>هي سائيٽ طئي ڪري ٿي ته هر قسم جو اطلاع ڪٿي موڪليو وڃي. هتي توهان پنهنجي اڪائونٽ لاءِ اهي چينل بند ڪري سگهو ٿا جيڪي توهان نٿا چاهيو. انتظام ۾ اطلاعن جي فهرست هميشه چالو رهي ٿي.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>انتظام ۾ فهرست</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>اي ميل</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>برائوزر اطلاع</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>لاگ</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>چيٽ</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>ايس ايم ايس</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>پش اطلاع</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>توهان جون چونڊون محفوظ ٿي ويون.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>توهان جون ڪجهه چونڊون محفوظ نه ٿي سگهيون. صفحو ڏيکاري ٿو ته هاڻي ڇا محفوظ آهي.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>اطلاع جا ڪي به قسم ناهن</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>هي سائيٽ هن وقت ڪي به اطلاع نٿي موڪلي.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>هن وقت بدلائڻ لاءِ ڪجهه ناهي: هي سائيٽ هر قسم جو اطلاع صرف فهرست ۾ موڪلي ٿي.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>اطلاع جو قسم</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>چينل</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind لاءِ چينل</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>هميشه چالو</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>هن سائيٽ تي سيٽ اپ ناهي</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>منهنجون چونڊون محفوظ ڪريو</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>اطلاعون</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>اطلاعون: %count نيون</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>مواد هاڻي موجود ناهي.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>توهان کي هاڻي هي مواد پڙهڻ جي اجازت ناهي.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>اڻڄاتل اطلاع</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>اڻڄاتل قسم جو اطلاع</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>کوليو</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>چينل</translation>
     </message>
 </context>
 </TS>

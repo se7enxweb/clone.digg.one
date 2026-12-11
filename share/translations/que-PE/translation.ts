@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versiyun %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Kay qillqanaqa qillqa ukhupi churasqallapi rikuchisqa.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Ladu ladupi</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Qillqana</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Llapa simikunawan rakisqa</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Kay versiyunpi mana kan</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Iskay simipi kikin</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Iskay simikuna ladu ladupi rikuchisqa kachkan, mana simikunata unanchaspa.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>%1 versiyunpa %2 simita ñawiriypaq mana saqillayniyki kanchu.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>%1 versiyunpiqa mana kanchu %2 simi.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Aswan ñawpa versiyunpa simin</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Aswan musuq versiyunpa simin</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Iskay t'ikrasqakunata tupuyqa admin4 rikch'aypi kan.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Objetup willaynin</translation>
     </message>
@@ -14963,6 +15015,14 @@ Yuyay: q'ipikunaqa manam churasqata hurqusqa kanqachu.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Aswan musuq willakuykuna, qhawarinapaq hark'asqa, akllasqapaq ruwaykunapas.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Willakuy ñanniykuna</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Maypi sapa rikch&apos;aq willakuyta chaskinki: antañiqi hinallataq aswan.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Chaskiqman rimariykunata kachayta icha kaynin qhawayta munaspaqa uraypi URL-ta a
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name kayta %since-manta allichachkan. Wichqayqa %expires-pi tukukunqa.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Wichqayta pakiy hinaspa allichay</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Huk kamachiq allichanaykipaq wichqayniykita pakirqan. Manaraq rikuchispa imatapas qhaway.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name allichana wichqayta %expires-kama hapin. Tikraykunaykiqa qillqaykipi qhepan.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Chaskiqman rimariykunata kachayta icha kaynin qhawayta munaspaqa uraypi URL-ta a
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Iskay t'ikrasqakunata tupuyqa admin4 rikch'aypi kan.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Mana atikunchu musuq versiyunta paqarichiyta</translation>
@@ -87493,6 +87576,232 @@ Khipup t'aqanta t'ikrachiy rurayta llamk'achispa hukchanayki.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Pawblikasqamanta qhipa WebP hinaspa AVIF hukniraykunatapas ruway.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Willakuykuna</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Llapan willakuykuna</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Mana musuq willakuykuna kanchu</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Wichqay</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Rikch&apos;aq</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Llapan rikch&apos;aykuna</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Kayniyuq</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Llapan</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Mana ñawinchasqa</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Ñawinchasqa</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Manta</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Kama</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Sullq&apos;ana churay</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count willakuykuna</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Llapanta ñawinchasqata unanchay</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Kayniyuq</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Sutin</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Qillqa</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>P&apos;unchaw</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Ruwaykuna</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Musuq</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Mana ñawinchasqata unanchay</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Ñawinchasqata unanchay</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Qulluy</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Kay willakuytachu qulluyta munanki?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Mana willakuykuna tarikurqanchu</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Mana imapas sullq&apos;anawan rikch&apos;akunchu, icha manaraq imapas qanman kachasqachu.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Willakuy ñankuna</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Kay llika tiyanan sapa rikch&apos;aq willakuy maymanchus kachasqa kananta akllan. Kaypi kuwintaykipaq mana munasqayki ñankunata wañuchiyta atinki. Kamachiypi willakuykunap sutisqan sapa kuti hap&apos;ichisqa qhepan.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Kamachiypi sutisqa</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Antañiqi</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Maskaqpa willakuynin</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Pasakuy qillqa</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Rimanakuy</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>Pisi qillqa willakuy</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Tanqasqa willakuy</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Akllasqaykikuna waqaychasqañam.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Wakin akllasqaykikunaqa mana waqaychasqachu karqan. Kay p&apos;anqa kunan waqaychasqata rikuchin.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Mana ima rikch&apos;aq willakuypas kanchu</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Kay llika tiyanan kunanqa mana ima willakuytapas kachanchu.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Kunanqa mana imatapas tikranapaqchu: kay llika tiyanan sapa rikch&apos;aq willakuyta sutisqallaman kachan.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Willakuy rikch&apos;aq</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Ñankuna</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind ñankuna</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Sapa kuti hap&apos;ichisqa</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Kay llika tiyananpi mana churasqachu</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Akllasqayta waqaychay</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Willakuykuna</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Willakuykuna: %count musuq</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Chay ukhu manaña kanchu.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Kay ukhuta manaña ñawinchayta atinkichu.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Mana riqsisqa willakuy</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Mana riqsisqa rikch&apos;aq willakuy</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Kichay</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Ñankuna</translation>
     </message>
 </context>
 </TS>

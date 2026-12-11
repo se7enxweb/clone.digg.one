@@ -3874,6 +3874,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>מפקתא %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>הנא חקלא מתחזיא בלחוד בתרתיבא דבשורתא.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>גנב גנב</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>חקלא</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>שותפא לכל לשנא</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>לית בהדא מפקתא</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>שויא בתרתיהון לשנא</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>תרין לשנא מתחזין גנב גנב דלא סימתא דמלא.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>לא מציתון למקרא ללשנא %2 דמפקתא %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>מפקתא %1 לית לה לשנא %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>לשנא דמפקתא עתיקתא</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>לשנא דמפקתא חדתא</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>פוחמא דתרין תורגמא אית בצורתא admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>ידעתא דצבותא</translation>
     </message>
@@ -14964,6 +15016,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>מליותא חדתתא, מדם דכליא לבוחנא, וסוערנא על גביתא.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>קניי מודענותא דידי</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>היכא דמטיא לך כל סוגא דמודענותא: ברידא אלקטרוניא ועוד.</translation>
     </message>
 </context>
 <context>
@@ -44816,6 +44876,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name מתקן להדא מן %since. כילא שלם ב%expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>תבר לכילא ותקן</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>מדברנא תבר לכילא דתקונך. בצי לצבותא קדם פרסומא.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name אחיד לכילא דתקונא עדמא ל%expires. שוחלפיך פישין בטיוטתך.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44909,6 +44988,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>פוחמא דתרין תורגמא אית בצורתא admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>לא מצא דמתבריא מפקתא חדתא</translation>
@@ -87502,6 +87585,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>עבד אף טופסא ד WebP ו AVIF בתר נשרא.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>מודענותא</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>כולה מודענותא</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>ליתלה מודענותא חדתא</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>סגורי</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>סוגא</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>כולה סוגא</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>מצבא</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>כולא</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>ללא קריא</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>קריא</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>מן</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>עד</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>בעדי פלטרא</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count מודענותא</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>סמני כולא קריא</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>מצבא</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>כותרא</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>כתבא</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>תאריכא</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>פעולתא</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>חדתא</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>סמני ללא קריא</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>סמני קריא</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>שיפא</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>שיפא להדא מודענתא?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>לא אשכחלה מודענותא</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>ליתלה מידי דמתאם לפלטרא, או עד השתא ליתלה מידי דשדיר לך.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>קניי מודענותא</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>אתרא הדין פסיק להיכא משתדרא כל סוגא דמודענותא. הכא מצית לבטולי קניי דלא בעית לחושבנא דילך. רשימתא דמודענותא בדוברא תמיד פתיחא קיימא.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>רשימתא בדוברא</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ברידא אלקטרוניא</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>מודענותא דדפדפנא</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>רושמא</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>משתעיתא</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>מסרונא</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>מודענותא דחיפא</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>בחירות דילך אתנטרו.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>מקצת מבחירות דילך לא אתנטרו. דפא מחוי מה דנטיר השתא.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>לית סוגי מודענותא</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>אתרא הדין לא משדר מודענותא השתא.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>לית מידי לשנויי השתא: אתרא הדין משדר כל סוגא דמודענותא לרשימתא בלחוד.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>סוגא דמודענותא</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>קניי</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>קניי ל־%kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>תמיד פתיחא</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>לא מתקן באתרא הדין</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>נטור בחירות דילי</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>מודענותא</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>מודענותא: %count חדתא</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>תוכנא ליתלה עוד.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>ליתלך עוד רשותא לקריי תוכנא הדא.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>מודענתא לא ידיעתא</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>מודענתא מן סוגא לא ידיעא</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>פתחי</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>קניי</translation>
     </message>
 </context>
 </TS>

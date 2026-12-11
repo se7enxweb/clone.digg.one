@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Έκδοση %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Αυτό το πεδίο εμφανίζεται μόνο στην ενσωματωμένη διάταξη.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Δίπλα δίπλα</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Πεδίο</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Κοινό για όλες τις γλώσσες</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Δεν υπάρχει σε αυτήν την έκδοση</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Πανομοιότυπο και στις δύο γλώσσες</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Οι δύο γλώσσες εμφανίζονται η μία δίπλα στην άλλη, χωρίς επισήμανση λέξεων.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Δεν έχετε δικαίωμα ανάγνωσης της γλώσσας %2 της έκδοσης %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Η έκδοση %1 δεν διαθέτει τη γλώσσα %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Γλώσσα της παλαιότερης έκδοσης</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Γλώσσα της νεότερης έκδοσης</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Η σύγκριση δύο μεταφράσεων είναι διαθέσιμη στον σχεδιασμό admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Πληροφορίες αντικειμένου</translation>
     </message>
@@ -14902,6 +14954,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Το νεότερο περιεχόμενο, ό,τι κρατείται για έλεγχο, και ενέργειες σε μια επιλογή.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Τα κανάλια ειδοποιήσεών μου</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Πού λαμβάνετε κάθε είδος ειδοποίησης: e-mail και άλλα.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>Ο χρήστης %name το επεξεργάζεται από %since. Το κλείδωμα λήγει στις %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Άρση κλειδώματος και επεξεργασία</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Ένας διαχειριστής ήρε το κλείδωμα επεξεργασίας σας. Ελέγξτε το αντικείμενο πριν από τη δημοσίευση.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>Ο χρήστης %name κρατά το κλείδωμα επεξεργασίας έως %expires. Οι αλλαγές σας μένουν στο πρόχειρό σας.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Η σύγκριση δύο μεταφράσεων είναι διαθέσιμη στον σχεδιασμό admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Δεν ήταν δυνατή η δημιουργία νέας έκδοσης</translation>
@@ -87523,6 +87606,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Δημιουργία και των παραλλαγών WebP και AVIF μετά τη δημοσίευση.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Ειδοποιήσεις</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Όλες οι ειδοποιήσεις</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Καμία νέα ειδοποίηση</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Απόρριψη</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Τύπος</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Όλοι οι τύποι</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Κατάσταση</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Όλες</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Μη αναγνωσμένες</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Αναγνωσμένες</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Από</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Έως</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Εφαρμογή φίλτρου</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count ειδοποιήσεις</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Επισήμανση όλων ως αναγνωσμένων</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Κατάσταση</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Τίτλος</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Κείμενο</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Ημερομηνία</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Ενέργειες</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Νέα</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Επισήμανση ως μη αναγνωσμένης</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Επισήμανση ως αναγνωσμένης</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Διαγραφή</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Να διαγραφεί αυτή η ειδοποίηση;</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Δεν βρέθηκαν ειδοποιήσεις</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Τίποτα δεν ταιριάζει με το φίλτρο ή δεν σας έχει σταλεί ακόμη τίποτα.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Κανάλια ειδοποιήσεων</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Αυτός ο ιστότοπος αποφασίζει πού αποστέλλεται κάθε είδος ειδοποίησης. Εδώ μπορείτε να απενεργοποιήσετε τα κανάλια που δεν θέλετε για τον λογαριασμό σας. Η λίστα ειδοποιήσεων στη διαχείριση παραμένει πάντα ενεργή.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Λίστα στη διαχείριση</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Ειδοποίηση προγράμματος περιήγησης</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Αρχείο καταγραφής</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Συνομιλία</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Ειδοποίηση push</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Οι επιλογές σας αποθηκεύτηκαν.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Ορισμένες από τις επιλογές σας δεν ήταν δυνατό να αποθηκευτούν. Η σελίδα δείχνει τι είναι αποθηκευμένο τώρα.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Κανένα είδος ειδοποίησης</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Αυτός ο ιστότοπος δεν στέλνει ειδοποιήσεις αυτή τη στιγμή.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Τίποτα για αλλαγή αυτή τη στιγμή: αυτός ο ιστότοπος στέλνει κάθε είδος ειδοποίησης μόνο στη λίστα.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Είδος ειδοποίησης</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Κανάλια</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Κανάλια για %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Πάντα ενεργό</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Δεν έχει ρυθμιστεί σε αυτόν τον ιστότοπο</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Αποθήκευση των επιλογών μου</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Ειδοποιήσεις</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Ειδοποιήσεις: %count νέες</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Το περιεχόμενο δεν υπάρχει πλέον.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Δεν μπορείτε πλέον να διαβάσετε αυτό το περιεχόμενο.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Άγνωστη ειδοποίηση</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Ειδοποίηση άγνωστου τύπου</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Άνοιγμα</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Κανάλια</translation>
     </message>
 </context>
 </TS>

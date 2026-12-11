@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Хувилбар %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Энэ талбарыг зөвхөн мөр доторх зохион байгуулалтаар харуулна.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Зэрэгцээ</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Талбар</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Бүх хэлэнд нийтлэг</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Энэ хувилбарт байхгүй</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Хоёр хэлэнд ижил</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Хоёр хэлийг үг тэмдэглэхгүйгээр зэрэгцүүлэн харуулж байна.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Танд %1 хувилбарын %2 хэлийг унших эрх байхгүй.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>%1 хувилбарт %2 хэл байхгүй.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Илүү хуучин хувилбарын хэл</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Илүү шинэ хувилбарын хэл</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Хоёр орчуулгыг харьцуулах боломж admin4 дизайнд байна.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Объектын мэдээлэл</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Хамгийн шинэ агуулга, хянуулахаар саатуулсан зүйлс болон сонголт дээрх үйлдлүүд.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Миний мэдэгдлийн сувгууд</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Мэдэгдлийн төрөл бүрийг хаана хүлээн авах: имэйл болон бусад.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name үүнийг %since-с хойш засварлаж байна. Түгжээ %expires-д дуусна.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Түгжээг эвдэж засварлах</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Админ таны засварлах түгжээг эвдсэн. Нийтлэхээс өмнө объектыг шалгана уу.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name засварлах түгжээг %expires хүртэл барьж байна. Таны өөрчлөлтүүд ноорогт тань үлдэнэ.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Хоёр орчуулгыг харьцуулах боломж admin4 дизайнд байна.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Шинэ хувилбар үүсгэх боломжгүй</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Нийтэлсний дараа WebP ба AVIF хувилбаруудыг мөн үүсгэх.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Мэдэгдлүүд</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Бүх мэдэгдэл</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Шинэ мэдэгдэл алга</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Хаах</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Төрөл</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Бүх төрөл</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Төлөв</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Бүгд</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Уншаагүй</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Уншсан</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Хэнээс</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Хүртэл</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Шүүлтүүр хэрэглэх</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count мэдэгдэл</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Бүгдийг уншсан гэж тэмдэглэх</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Төлөв</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Гарчиг</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Текст</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Огноо</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Үйлдлүүд</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Шинэ</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Уншаагүй гэж тэмдэглэх</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Уншсан гэж тэмдэглэх</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Устгах</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Энэ мэдэгдлийг устгах уу?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Мэдэгдэл олдсонгүй</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Шүүлтүүрт тохирох зүйл алга, эсвэл танд одоогоор юу ч илгээгдээгүй байна.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Мэдэгдлийн сувгууд</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Энэ сайт мэдэгдлийн төрөл бүрийг хаашаа илгээхийг шийддэг. Энд та бүртгэлдээ хүсэхгүй байгаа сувгуудаа унтрааж болно. Удирдлага дахь мэдэгдлийн жагсаалт үргэлж асаалттай байна.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Удирдлага дахь жагсаалт</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Имэйл</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Хөтчийн мэдэгдэл</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Бүртгэл</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Чат</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push мэдэгдэл</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Таны сонголтыг хадгаллаа.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Таны зарим сонголтыг хадгалж чадсангүй. Хуудас одоо хадгалагдсан байгааг харуулж байна.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Мэдэгдлийн төрөл байхгүй</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Энэ сайт одоогоор мэдэгдэл илгээхгүй байна.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Одоогоор солих зүйл алга: энэ сайт мэдэгдлийн төрөл бүрийг зөвхөн жагсаалт руу илгээдэг.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Мэдэгдлийн төрөл</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Сувгууд</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Сувгууд: %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Үргэлж асаалттай</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Энэ сайт дээр тохируулаагүй</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Сонголтоо хадгалах</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Мэдэгдлүүд</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Мэдэгдэл: %count шинэ</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Агуулга байхгүй болсон.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Та энэ агуулгыг дахин унших эрхгүй.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Үл мэдэгдэх мэдэгдэл</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Үл мэдэгдэх төрлийн мэдэгдэл</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Нээх</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Сувгууд</translation>
     </message>
 </context>
 </TS>

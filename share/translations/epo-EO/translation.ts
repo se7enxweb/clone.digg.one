@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versio %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Ĉi tiu kampo estas montrata nur en la enlinia aranĝo.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Flanko ĉe flanko</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Kampo</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Komuna al ĉiuj lingvoj</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Ne en ĉi tiu versio</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Identa en ambaŭ lingvoj</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>La du lingvoj estas montrataj unu apud la alia, sen markado de vortoj.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Vi ne rajtas legi la lingvon %2 de la versio %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>La versio %1 ne havas la lingvon %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Lingvo de la pli malnova versio</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Lingvo de la pli nova versio</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Komparo de du tradukoj disponeblas en la dezajno admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Informo pri objekto</translation>
     </message>
@@ -14963,6 +15015,14 @@ Noto: La pakoj ne estos malinstalitaj.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>La plej nova enhavo, kio estas retenita por revizio, kaj agoj pri elekto.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Miaj sciigaj kanaloj</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Kie vi ricevas ĉiun specon de sciigo: retpoŝto kaj pli.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Se vi volas sendi komentojn al la aprobanto aŭ vidi la staton, uzu la suban URL
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name redaktas ĉi tion ekde %since. La ŝloso finiĝas je %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Rompi la ŝloson kaj redakti</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Administranto rompis vian redaktan ŝloson. Kontrolu la objekton antaŭ publikigo.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name tenas la redaktan ŝloson ĝis %expires. Viaj ŝanĝoj restas en via malneto.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Se vi volas sendi komentojn al la aprobanto aŭ vidi la staton, uzu la suban URL
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Komparo de du tradukoj disponeblas en la dezajno admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Ne eblas krei novan version</translation>
@@ -87493,6 +87576,232 @@ Vi devos ŝanĝi la klason de la nodo per la interŝanĝa funkcio.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Krei ankaŭ la variantojn WebP kaj AVIF post publikigo.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Sciigoj</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Ĉiuj sciigoj</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Neniu nova sciigo</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Fermi</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tipo</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Ĉiuj tipoj</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Stato</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Ĉiuj</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Nelegitaj</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Legitaj</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>De</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Ĝis</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Apliki filtrilon</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count sciigoj</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Marki ĉion kiel legitan</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Statuso</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titolo</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Teksto</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Dato</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Agoj</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Nova</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Marki kiel nelegitan</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Marki kiel legitan</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Forigi</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Ĉu forigi ĉi tiun sciigon?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Neniu sciigo trovita</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Nenio kongruas kun la filtrilo, aŭ ankoraŭ nenio estis sendita al vi.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Sciigaj kanaloj</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Ĉi tiu retejo decidas, kien ĉiu speco de sciigo estas sendata. Ĉi tie vi povas malŝalti la kanalojn, kiujn vi ne volas por via konto. La listo de sciigoj en la administrado ĉiam restas ŝaltita.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Listo en la administrado</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Retpoŝto</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Retumila avizo</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Protokolo</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Babilo</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>Tekstmesaĝo</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Puŝsciigo</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Viaj elektoj estas konservitaj.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Kelkaj el viaj elektoj ne povis esti konservitaj. La paĝo montras, kio estas nun konservita.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Neniuj specoj de sciigo</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Ĉi tiu retejo nuntempe sendas neniujn sciigojn.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Nenio ŝaltebla nuntempe: ĉi tiu retejo sendas ĉiun specon de sciigo nur al la listo.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Speco de sciigo</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanaloj</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanaloj por %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Ĉiam ŝaltita</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Ne agordita en ĉi tiu retejo</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Konservi miajn elektojn</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Sciigoj</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Sciigoj: %count novaj</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>La enhavo ne plu ekzistas.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Vi ne plu rajtas legi ĉi tiun enhavon.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Nekonata sciigo</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Sciigo de nekonata tipo</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Malfermi</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanaloj</translation>
     </message>
 </context>
 </TS>

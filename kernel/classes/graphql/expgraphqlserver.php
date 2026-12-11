@@ -176,8 +176,11 @@ class expGraphQLServer
                 {
                     $cache->writeCredential( $credential, array( 'roleHash' => $context->roleHash(),
                         'identity' => $context->apiKeyId ? 'key:' . (int)$context->apiKeyId : 'user:' . ( $context->user instanceof eZUser ? (int)$context->user->id() : 0 ),
-                        'rateLimit' => (int)expGraphQL::setting( 'RateLimit', 600 ), 'rateWindow' => expGraphQL::intSetting( 'RateLimitWindow', 60 ),
-                        'ttl' => (int)expGraphQL::setting( 'CredentialCacheTtl', 60 ) ) );
+                        'rateLimit' => $context->apiKeyPublic && $context->apiKeyId ? expGraphQLRateLimiter::publicKeyLimit() : (int)expGraphQL::setting( 'RateLimit', 600 ),
+                        'rateWindow' => expGraphQL::intSetting( 'RateLimitWindow', 60 ),
+                        'ttl' => (int)expGraphQL::setting( 'CredentialCacheTtl', 60 ),
+                        // a key limited to siteaccesses: the early answer serves it entries of those only
+                        'siteaccesses' => is_array( $context->apiKeySiteAccesses ) ? array_values( $context->apiKeySiteAccesses ) : array() ) );
                 }
             }
             if ( $key === null )
@@ -195,6 +198,8 @@ class expGraphQLServer
                              'extensions' => array( 'requestId' => $context->requestId, 'schemaHash' => $this->builder->schemaHash() ) );
         else
             $answer = $this->execute( $resolved['query'], $request['variables'], $request['operationName'], $context );
+        // the purge tags of what a query answered (never of a mutation, whose answer is not kept anywhere)
+        $tagHeaders = $context->operationType === 'query' ? expGraphQLResponseCache::cacheTagHeaders( $context->cacheTags() ) : array();
         if ( $cache !== null && expGraphQLResponseCache::storable( $answer, $resolved['query'], !$anonymous, $request['operationName'] ) )
         {
             // the same body for every request it answers: the request id is in the header X-Request-Id only
@@ -205,8 +210,10 @@ class expGraphQLServer
                                                'ttl' => (int)expGraphQL::setting( 'ResponseCacheTtl', 86400 ),
                                                'rateLimit' => $anonymous ? (int)expGraphQL::setting( 'RateLimitAnonymous', 120 ) : 0,
                                                'rateWindow' => expGraphQL::intSetting( 'RateLimitWindow', 60 ),
-                                               'cors' => self::corsHeaders( $server ) ) );
-            return self::httpAnswer( $body, $etag, $headers + expGraphQLResponseCache::headers( array( 'etag' => $etag, 'schemaHash' => $this->builder->schemaHash() ),
+                                               'cors' => self::corsHeaders( $server ), 'tagHeaders' => $tagHeaders,
+                                               'siteaccess' => expGraphQL::currentSiteAccess() ) );
+            return self::httpAnswer( $body, $etag, $headers + expGraphQLResponseCache::headers( array( 'etag' => $etag, 'schemaHash' => $this->builder->schemaHash(),
+                                                                                                          'tagHeaders' => $tagHeaders ),
                                                                                                    'MISS', $anonymous ), $server );
         }
         $body = expGraphQLRestResponse::encode( $answer );
@@ -215,6 +222,7 @@ class expGraphQLServer
         unset( $withoutId['extensions']['requestId'] );
         $etag = 'W/' . expGraphQLResponseCache::etag( expGraphQLRestResponse::encode( $withoutId ) );
         $headers += array( 'Content-Type' => 'application/json; charset=UTF-8', 'ETag' => $etag, 'Cache-Control' => 'private, no-store' );
+        $headers += $tagHeaders;
         if ( $cache !== null )
             $headers['X-GraphQL-Cache'] = 'BYPASS';
         return self::httpAnswer( $body, $etag, $headers, $server );
@@ -353,6 +361,7 @@ class expGraphQLServer
         // The operation it runs: a mutation is checked before anything runs (expGraphQLMutations::refusal()). A query
         // that cannot be parsed goes to the library as text, which answers its syntax error.
         $source = $query;
+        $operation = null;
         try
         {
             $document = \GraphQL\Language\Parser::parse( $query );
@@ -366,7 +375,10 @@ class expGraphQLServer
         }
         if ( $context->operationType === 'mutation' )
         {
-            $refusal = expGraphQLMutations::refusal( $context );
+            // an anonymous operation whose every root field a schema extension opens to anonymous callers
+            $open = !$context->isSignedIn() && expGraphQL::setting( 'AnonymousMutations', 'disabled' ) !== 'enabled'
+                    && expGraphQLMutations::openToAnonymous( $operation, $this->builder->types() );
+            $refusal = expGraphQLMutations::refusal( $context, $open );
             if ( $refusal !== null )
                 return array( 'errors' => array( self::error( $refusal[0], $refusal[1], $context ) ), 'extensions' => $extensions );
         }

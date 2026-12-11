@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versioun %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Dëst Feld gëtt nëmmen an der Inline-Mise en page ugewisen.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Niewentenee</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Feld</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Vun alle Sproochen gedeelt</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Net an dëser Versioun</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Identesch an deenen zwou Sproochen</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Déi zwou Sproochen ginn niewentenee ugewisen, ouni Wierder ze markéieren.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Dir däerft d'Sprooch %2 vun der Versioun %1 net liesen.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>D'Versioun %1 huet d'Sprooch %2 net.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Sprooch vun der méi ale Versioun</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Sprooch vun der méi neier Versioun</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>De Verglach vun zwou Iwwersetzunge ass am Design admin4 verfügbar.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Objetsinformatioun</translation>
     </message>
@@ -14963,6 +15015,14 @@ Hiweis: D'Packagen ginn net desinstalléiert.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Déi neist Inhalter, wat fir d'Iwwerpréiwung zréckgehal gëtt, an Aktiounen op eng Auswiel.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Meng Notifikatiounskanäl</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Wou Dir all Zort vu Notifikatioun kritt: E-Mail a méi.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Wann Dir dem Approbateur e Kommentar schécke wëllt oder de Status gesinn wëll
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name ännert dat zënter %since. D’Spär hält op um %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Spär briechen an änneren</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>En Administrateur huet Är Ännerungsspär gebrach. Kontrolléiert den Objet virum Verëffentlechen.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name hält d’Ännerungsspär bis %expires. Är Ännerungen bleiwen an Ärem Entworf.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Wann Dir dem Approbateur e Kommentar schécke wëllt oder de Status gesinn wëll
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>De Verglach vun zwou Iwwersetzunge ass am Design admin4 verfügbar.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Eng nei Versioun kann net erstallt ginn</translation>
@@ -87493,6 +87576,232 @@ Dir musst d'Klass vum Knuet mat der Tauschfunktioun änneren.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Nom Verëffentlechen och d'WebP- an AVIF-Varianten erstellen.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Notifikatiounen</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>All Notifikatiounen</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Keng nei Notifikatiounen</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Zoumaachen</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>All Typen</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Alles</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Net gelies</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Gelies</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Vun</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Bis</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Filter uwenden</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count Notifikatiounen</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Alles als gelies markéieren</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Aktiounen</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Nei</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Als net gelies markéieren</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Als gelies markéieren</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Läschen</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Dës Notifikatioun läschen?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Keng Notifikatioune fonnt</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Näischt passt zum Filter, oder et gouf iech nach näischt geschéckt.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Notifikatiounskanäl</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Dëse Site decidéiert, wouhinner all Zort vu Notifikatioun geschéckt gëtt. Hei kënnt Dir d&apos;Kanäl ausschalten, déi Dir fir Äre Kont net wëllt. D&apos;Lëscht vun den Notifikatiounen an der Administratioun bleift ëmmer ageschalt.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Lëscht an der Administratioun</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-Mail</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Browsernotifikatioun</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Protokoll</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Chat</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push-Notifikatioun</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Är Choixe goufe gespäichert.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>E puer vun Äre Choixe konnten net gespäichert ginn. D&apos;Säit weist, wat elo gespäichert ass.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Keng Zorte vu Notifikatiounen</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Dëse Site schéckt de Moment keng Notifikatiounen.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>De Moment ass näischt ze schalten: dëse Site schéckt all Zort vu Notifikatioun nëmmen op d&apos;Lëscht.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Zort vu Notifikatioun</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanäl</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanäl fir %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Ëmmer ageschalt</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Op dësem Site net ageriicht</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Meng Choixe späicheren</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Notifikatiounen</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Notifikatiounen: %count nei</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Den Inhalt existéiert net méi.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Dir däerft dësen Inhalt net méi liesen.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Onbekannte Notifikatioun</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Notifikatioun vun engem onbekannten Typ</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Opmaachen</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanäl</translation>
     </message>
 </context>
 </TS>

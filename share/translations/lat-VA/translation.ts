@@ -3874,6 +3874,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versio %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Hic campus tantum in dispositione in serie ostenditur.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Iuxta</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Campus</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Omnibus linguis communis</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Non in hac versione</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Idem in utraque lingua</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Duae linguae iuxta se ostenduntur, sine verbis notatis.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Linguam %2 versionis %1 legere tibi non licet.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Versio %1 linguam %2 non habet.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Lingua versionis prioris</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Lingua versionis recentioris</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Comparatio duarum translationum in designatione admin4 praesto est.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Notitia de re</translation>
     </message>
@@ -14905,6 +14957,14 @@ Nota: institutio sarcinarum non revocabitur.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Contentum novissimum, quae ad recognitionem retinentur, et actiones in selectionem.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Mei canales notificationum</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Ubi quodque genus notificationis accipis: epistula electronica et alia.</translation>
     </message>
 </context>
 <context>
@@ -44757,6 +44817,25 @@ Si commentaria approbatori mittere aut statum inspicere vis, URL infra adhibe.</
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name hoc ab %since emendat. Sera desinit %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Seram frange et emenda</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Administrator seram tuam emendandi fregit. Rem inspice antequam edas.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name seram emendandi tenet usque ad %expires. Mutationes tuae in exemplari tuo manent.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44850,6 +44929,10 @@ Si commentaria approbatori mittere aut statum inspicere vis, URL infra adhibe.</
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Comparatio duarum translationum in designatione admin4 praesto est.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Nova versio creari non potuit</translation>
@@ -87526,6 +87609,232 @@ Classem nodi functione permutandi mutare debebis.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Variantes WebP et AVIF quoque post publicationem fac.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Notificationes</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Omnes notificationes</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Nullae novae notificationes</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Claude</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Genus</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Omnia genera</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Omnia</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Non lectae</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Lectae</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>A</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Ad</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Filtrum applica</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count notificationes</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Omnes ut lectas nota</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titulus</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Textus</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Dies</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Actiones</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Novum</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Ut non lectam nota</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Ut lectam nota</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Dele</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Hanc notificationem delere?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Nullae notificationes inventae</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Nihil cum filtro congruit, aut nihil adhuc tibi missum est.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Canales notificationum</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Hic situs decernit quo quodque genus notificationis mittatur. Hic canales quos rationi tuae non vis exstinguere potes. Index notificationum in administratione semper activus manet.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Index in administratione</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Epistula electronica</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Monitio navigatri</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Acta</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Colloquium</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>Nuntius brevis</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Notificatio impulsa</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Electiones tuae servatae sunt.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Quaedam electiones tuae servari non potuerunt. Pagina ostendit quae nunc servata sunt.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Nulla genera notificationum</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Hic situs nullas notificationes nunc mittit.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Nihil nunc mutandum: hic situs omne genus notificationis tantum ad indicem mittit.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Genus notificationis</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Canales</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Canales pro %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Semper activus</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>In hoc situ non constitutus</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Electiones meas servare</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Notificationes</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Notificationes: %count novae</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Contentum iam non exstat.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Hoc contentum iam legere non licet.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Notificatio ignota</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Notificatio generis ignoti</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Aperi</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Canales</translation>
     </message>
 </context>
 </TS>

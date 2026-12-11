@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>ווערסיע %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>דאָס פֿעלד ווערט געוויזן נאָר אין שורה־אויסלייג.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>איינס לעבן צווייטן</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>פֿעלד</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>געמיינזאַם פֿאַר אַלע שפּראַכן</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>ניטאָ אין דער ווערסיע</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>גלייַך אין ביידע שפּראַכן</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>די צוויי שפּראַכן ווערן געוויזן איינע לעבן דער אַנדערער, אָן אָפּצייכענונג פֿון ווערטער.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>איר מעגט ניט לייענען די שפּראַך %2 פֿון ווערסיע %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>ווערסיע %1 האָט ניט קיין שפּראַך %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>שפּראַך פֿון דער עלטערער ווערסיע</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>שפּראַך פֿון דער נייַערער ווערסיע</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>דער פֿאַרגלייַך פֿון צוויי איבערזעצונגען איז צוטריטלעך אין דיזיין admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>אינפֿאָרמאַציע וועגן דעם אָביעקט</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>דער נייַסטער אינהאַלט, וואָס ווערט אָפּגעהאַלטן צו דורכקוקן, און אַקציעס אויף אַן אויסקלייַב.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>מײַנע מעלדונג־קאַנאַלן</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>וווּ דו באַקומסט יעדן סאָרט מעלדונג: בליצפּאָסט און מער.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name רעדאַקטירט דאָס זינט %since. דער שלאָס ענדיקט זיך %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>צעברעכן דעם שלאָס און רעדאַקטירן</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>אַן אַדמיניסטראַטאָר האָט צעבראָכן אײַער רעדאַקטיר־שלאָס. קאָנטראָלירט דעם אָביעקט פֿאַרן פֿאַרעפֿנטלעכן.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name האַלט דעם רעדאַקטיר־שלאָס ביז %expires. אײַערע ענדערונגען בלײַבן אין אײַער פּראָיעקט.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>דער פֿאַרגלייַך פֿון צוויי איבערזעצונגען איז צוטריטלעך אין דיזיין admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>מען קען ניט שאַפֿן קיין נייַע ווערסיע</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>מאַך אױך די WebP־ און AVIF־װאַריאַנטן נאָך פּובליקירן.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>מעלדונגען</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>אלע מעלדונגען</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>קיין נײַע מעלדונגען</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>פֿאַרמאַכן</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>סאָרט</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>אלע סאָרטן</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>מצב</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>אלע</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>אומגעלייענט</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>געלייענט</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>פֿון</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>ביז</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>באַנוץ דעם פֿילטער</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count מעלדונגען</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>צייכן אלע ווי געלייענט</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>סטאַטוס</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>קעפּל</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>טעקסט</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>דאַטע</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>אַקציעס</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>נײַ</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>צייכן ווי אומגעלייענט</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>צייכן ווי געלייענט</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>אויסמעקן</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>אויסמעקן די מעלדונג?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>קיין מעלדונגען נישט געפֿונען</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>גאָרנישט שטימט מיטן פֿילטער, אָדער מען האָט דיר נאָך גאָרנישט געשיקט.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>מעלדונג־קאַנאַלן</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>דער דאָזיקער וועבזײַט באַשליסט וווּהין יעדער סאָרט מעלדונג ווערט געשיקט. דאָ קענסטו אויסלעשן די קאַנאַלן וואָס דו ווילסט נישט פֿאַר דײַן קאָנטע. די רשימה פֿון מעלדונגען אין דער אַדמיניסטראַציע בלײַבט שטענדיק אָנגעצונדן.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>רשימה אין דער אַדמיניסטראַציע</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>בליצפּאָסט</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>בלעטערער־מעלדונג</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>זשורנאַל</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>שמועס</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>עס־עם־עס</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>פּוש־מעלדונג</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>דײַנע ברירות זענען אויפֿגעהיט געוואָרן.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>עטלעכע פֿון דײַנע ברירות האָבן נישט געקענט אויפֿגעהיט ווערן. דער בלאַט ווײַזט וואָס איז איצט אויפֿגעהיט.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>קיין סאָרטן מעלדונגען</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>דער דאָזיקער וועבזײַט שיקט איצט נישט קיין מעלדונגען.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>גאָרנישט צו איבערשטעלן איצט: דער דאָזיקער וועבזײַט שיקט יעדן סאָרט מעלדונג נאָר צו דער רשימה.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>סאָרט מעלדונג</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>קאַנאַלן</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>קאַנאַלן פֿאַר %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>שטענדיק אָנגעצונדן</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>נישט אײַנגעשטעלט אויף דעם וועבזײַט</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>אויפֿהיטן מײַנע ברירות</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>מעלדונגען</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>מעלדונגען: %count נײַע</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>דער אינהאַלט עקזיסטירט מער נישט.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>דו מעגסט מער נישט לייענען דעם אינהאַלט.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>אומבאַקאַנטע מעלדונג</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>מעלדונג פֿון אַן אומבאַקאַנטן סאָרט</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>עפֿענען</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>קאַנאַלן</translation>
     </message>
 </context>
 </TS>

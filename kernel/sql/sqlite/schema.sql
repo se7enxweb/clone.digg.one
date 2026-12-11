@@ -818,6 +818,27 @@ CREATE TABLE `exp_secret` (
 ,  `name` varchar(128) NOT NULL DEFAULT ''
 ,  `scope` varchar(64) NOT NULL DEFAULT ''
 );
+CREATE TABLE `exp_webhook_endpoint` (
+  `created` integer NOT NULL DEFAULT '0'
+,  `creator_id` integer NOT NULL DEFAULT '0'
+,  `enabled` integer NOT NULL DEFAULT '1'
+,  `id` integer NOT NULL PRIMARY KEY AUTOINCREMENT
+,  `modified` integer NOT NULL DEFAULT '0'
+,  `modifier_id` integer NOT NULL DEFAULT '0'
+,  `name` varchar(40) NOT NULL DEFAULT ''
+,  `secret` varchar(128) NOT NULL DEFAULT ''
+,  `settings` longtext
+,  `url` varchar(1000) NOT NULL DEFAULT ''
+);
+CREATE TABLE `ezcontentobject_lock` (
+  `acquired` integer NOT NULL DEFAULT '0'
+,  `broken_by` integer NOT NULL DEFAULT '0'
+,  `contentobject_id` integer NOT NULL DEFAULT '0'
+,  `expires` integer NOT NULL DEFAULT '0'
+,  `language_code` varchar(20) NOT NULL DEFAULT ''
+,  `user_id` integer NOT NULL DEFAULT '0'
+,  PRIMARY KEY (`contentobject_id`,`language_code`)
+);
 CREATE TABLE `exp_data_sync` (
   `class_name` varchar(128) NOT NULL DEFAULT ''
 ,  `conflict_rule` varchar(16) NOT NULL DEFAULT ''
@@ -1615,6 +1636,9 @@ CREATE INDEX exp_transfer_run_user ON exp_transfer_run ( user_id );
 CREATE UNIQUE INDEX exp_data_connection_identifier ON exp_data_connection ( identifier );
 CREATE UNIQUE INDEX exp_secret_name ON exp_secret ( name );
 CREATE INDEX exp_secret_scope ON exp_secret ( scope );
+CREATE UNIQUE INDEX exp_webhook_endpoint_name ON exp_webhook_endpoint ( name );
+CREATE INDEX ezcontentobject_lock_expires ON ezcontentobject_lock ( expires );
+CREATE INDEX ezcontentobject_lock_user ON ezcontentobject_lock ( user_id );
 CREATE INDEX exp_data_sync_mode ON exp_data_sync ( run_mode, state );
 CREATE INDEX exp_data_sync_conflict_state ON exp_data_sync_conflict ( sync_id, state );
 CREATE UNIQUE INDEX exp_data_sync_link_key ON exp_data_sync_link ( sync_id, row_key );
@@ -1835,3 +1859,43 @@ CREATE TABLE expmail_suppression (
   reason varchar(30) NOT NULL DEFAULT ''
 );
 CREATE UNIQUE INDEX expmail_suppression_hash ON expmail_suppression ( email_hash );
+
+-- Stored user notifications (expusernotif) and their queued deliveries (expusernotif_delivery).
+CREATE TABLE expusernotif (
+  browser_pending integer NOT NULL DEFAULT 0,
+  contentobject_id integer NOT NULL DEFAULT 0,
+  created integer NOT NULL DEFAULT 0,
+  data text,
+  event_key varchar(64) NOT NULL DEFAULT '',
+  id integer NOT NULL PRIMARY KEY AUTOINCREMENT,
+  is_pending integer NOT NULL DEFAULT 0,
+  listed integer NOT NULL DEFAULT 0,
+  owner_id integer NOT NULL DEFAULT 0,
+  read_at integer NOT NULL DEFAULT 0,
+  reference varchar(100) NOT NULL DEFAULT '',
+  source varchar(50) NOT NULL DEFAULT '',
+  type varchar(100) NOT NULL DEFAULT ''
+);
+CREATE INDEX expusernotif_owner ON expusernotif ( owner_id, listed, is_pending, created );
+CREATE INDEX expusernotif_event ON expusernotif ( owner_id, type, event_key );
+CREATE INDEX expusernotif_created ON expusernotif ( created );
+CREATE INDEX expusernotif_object ON expusernotif ( contentobject_id );
+CREATE INDEX expusernotif_ref ON expusernotif ( source, reference );
+CREATE TABLE expusernotif_delivery (
+  attempts integer NOT NULL DEFAULT 0,
+  channel varchar(20) NOT NULL DEFAULT '',
+  created integer NOT NULL DEFAULT 0,
+  id integer NOT NULL PRIMARY KEY AUTOINCREMENT,
+  modified integer NOT NULL DEFAULT 0,
+  notification_id integer NOT NULL DEFAULT 0,
+  payload text,
+  reason varchar(100) NOT NULL DEFAULT '',
+  reference varchar(100) NOT NULL DEFAULT '',
+  siteaccess varchar(100) NOT NULL DEFAULT '',
+  source varchar(50) NOT NULL DEFAULT '',
+  state varchar(20) NOT NULL DEFAULT '',
+  transport varchar(50) NOT NULL DEFAULT '',
+  type varchar(100) NOT NULL DEFAULT ''
+);
+CREATE INDEX expusernotif_dlv_state ON expusernotif_delivery ( state, siteaccess, created );
+CREATE INDEX expusernotif_dlv_notif ON expusernotif_delivery ( notification_id );

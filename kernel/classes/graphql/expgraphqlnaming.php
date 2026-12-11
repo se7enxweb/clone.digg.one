@@ -27,19 +27,23 @@ class expGraphQLNaming
 
     /** The types of the schema itself, and GraphQL's: no class type may take these names. */
     const RESERVED_TYPES = array( 'Query', 'Mutation', 'Subscription', 'Content', 'Location', 'ContentConnection', 'ContentEdge',
-                                  'PageInfo', 'ContentSortField', 'SortOrder', 'Image', 'ImageVariation', 'RichText', 'BinaryFile',
+                                  'PageInfo', 'ContentSortField', 'SortOrder', 'Image', 'ImageVariation', 'RichText', 'RichTextLink', 'BinaryFile',
                                   'Price', 'Link', 'SelectionOption', 'Country', 'Author', 'Matrix', 'User', 'SiteAccess', 'Language',
                                   'Int', 'Float', 'String', 'Boolean', 'ID',
                                   'GeoLocation', 'Rating', 'Metadata', 'EnhancedLink', 'Option', 'OptionList', 'OptionGroup', 'Range',
                                   'CurrencyPrice', 'EnumValue', 'SearchResult', 'SearchFacet', 'SearchFacetValue', 'Tag', 'Layout',
-                                  'LayoutZone', 'LayoutBlock', 'LayoutBlockParameter',
+                                  'LayoutZone', 'LayoutBlock', 'LayoutBlockParameter', 'LayoutDraft', 'LayoutDraftPayload', 'LayoutBlockPayload',
+                                  'LayoutBlockParameterInput', 'LayoutPreviewToken', 'PreviewVersion', 'PreviewVersionInput',
                                   'Upload', 'FieldInput', 'FieldFormat', 'MutationStatus', 'ContentPayload', 'PreviewToken',
-                                  'ContentEvent', 'ContentEventKind', 'Migration', 'MigrationStatus', 'MigrationRun', 'MigrationRunEntry' );
+                                  'ContentEvent', 'ContentEventKind', 'ContentEventDatum', 'ContentClass', 'ContentClassField', 'Migration', 'MigrationStatus', 'MigrationRun', 'MigrationRunEntry',
+                                  'JSONValue', 'OperationsSet', 'OperationsOperation', 'OperationsList', 'OperationsDetail', 'FormField',
+                                  'AccountForms', 'AccountLoginForm', 'AccountProfile', 'AccountMenu', 'AccountLinks',
+                                  'AccountRegisterForm', 'AccountFormAttribute', 'AccountMailCategory' );
 
     /** The fields every content type has (the interface Content): an attribute of the same name gets _field. */
     const CONTENT_FIELDS = array( 'id', 'remoteId', 'name', 'classIdentifier', 'className', 'published', 'modified', 'language',
                                   'languages', 'mainLanguage', 'ownerId', 'ownerName', 'sectionId', 'url', 'urlAlias', 'location',
-                                  'mainLocation', 'locations', 'parent', 'children' );
+                                  'mainLocation', 'locations', 'parent', 'children', 'currentVersion', 'formFields' );
 
     /** @var string */
     protected $style;

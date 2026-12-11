@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>সংস্কৰণ %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>এই ক্ষেত্ৰটো কেৱল ইনলাইন বিন্যাসতহে দেখুওৱা হয়।</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>কাষে কাষে</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>ক্ষেত্ৰ</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>সকলো ভাষাৰ বাবে একে</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>এই সংস্কৰণত নাই</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>দুয়োটা ভাষাত একে</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>দুয়োটা ভাষা কাষে কাষে দেখুওৱা হৈছে, শব্দ চিহ্নিত নকৰাকৈ।</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>%1 নম্বৰ সংস্কৰণৰ %2 ভাষা পঢ়িবলৈ আপোনাৰ অনুমতি নাই।</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>%1 নম্বৰ সংস্কৰণত %2 ভাষা নাই।</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>পুৰণি সংস্কৰণৰ ভাষা</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>নতুন সংস্কৰণৰ ভাষা</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>admin4 ডিজাইনত দুটা অনুবাদৰ তুলনা উপলব্ধ।</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>বস্তুৰ তথ্য</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>নতুন সমল, পৰ্যালোচনাৰ বাবে যি ধৰি ৰখা হৈছে, আৰু বাছনিৰ ওপৰত কাৰ্য।</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>মোৰ জাননী চেনেল</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>প্ৰতিটো প্ৰকাৰৰ জাননী আপুনি ক&apos;ত পায়: ই-মেইল আৰু অধিক।</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name এ %since ৰ পৰা ইয়াক সম্পাদনা কৰি আছে। লকটো %expires ত শেষ হ’ব।</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>লক ভাঙি সম্পাদনা কৰক</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>এজন প্ৰশাসকে আপোনাৰ সম্পাদনা লক ভাঙিছে। প্ৰকাশ কৰাৰ আগতে বস্তুটো পৰীক্ষা কৰক।</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name এ %expires লৈকে সম্পাদনা লকটো ধৰি আছে। আপোনাৰ সলনিবোৰ আপোনাৰ খচৰাত থাকিব।</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>admin4 ডিজাইনত দুটা অনুবাদৰ তুলনা উপলব্ধ।</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>নতুন সংস্কৰণ সৃষ্টি কৰিব পৰা নগ'ল</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>প্ৰকাশৰ পিছত WebP আৰু AVIF ভেৰিয়েন্টো বনাওক।</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>জাননী</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>সকলো জাননী</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>কোনো নতুন জাননী নাই</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>বন্ধ কৰক</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>প্ৰকাৰ</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>সকলো প্ৰকাৰ</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>অৱস্থা</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>সকলো</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>অপঠিত</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>পঠিত</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>ইয়াৰ পৰা</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>লৈ</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>ফিল্টাৰ প্ৰয়োগ কৰক</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count টা জাননী</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>সকলোবোৰ পঠিত হিচাপে চিহ্নিত কৰক</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>স্থিতি</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>শিৰোনাম</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>লিখনি</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>তাৰিখ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>কাৰ্য</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>নতুন</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>অপঠিত হিচাপে চিহ্নিত কৰক</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>পঠিত হিচাপে চিহ্নিত কৰক</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>মচি পেলাওক</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>এই জাননীটো মচিব নেকি?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>কোনো জাননী পোৱা নগ&apos;ল</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>ফিল্টাৰৰ লগত একো মিল নাখায়, বা আপোনালৈ এতিয়ালৈকে একো পঠোৱা হোৱা নাই।</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>জাননী চেনেল</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>এই চাইটে প্ৰতিটো প্ৰকাৰৰ জাননী ক&apos;লৈ পঠোৱা হ&apos;ব সেয়া নিৰ্ধাৰণ কৰে। ইয়াত আপুনি আপোনাৰ একাউণ্টৰ বাবে নিবিচৰা চেনেলসমূহ বন্ধ কৰিব পাৰে। প্ৰশাসনত থকা জাননীৰ তালিকা সদায় অন হৈ থাকে।</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>প্ৰশাসনত তালিকা</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ই-মেইল</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ব্ৰাউজাৰ জাননী</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>লগ</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>চেট</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>এছএমএছ</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>পুশ জাননী</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>আপোনাৰ পছন্দসমূহ সঞ্চয় কৰা হ&apos;ল।</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>আপোনাৰ কিছুমান পছন্দ সঞ্চয় কৰিব পৰা নগ&apos;ল। পৃষ্ঠাখনে এতিয়া কি সঞ্চিত আছে দেখুৱাইছে।</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>জাননীৰ কোনো প্ৰকাৰ নাই</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>এই চাইটে এই মুহূৰ্তত কোনো জাননী নপঠায়।</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>এই মুহূৰ্তত সলনি কৰিবলৈ একো নাই: এই চাইটে সকলো প্ৰকাৰৰ জাননী কেৱল তালিকালৈহে পঠায়।</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>জাননীৰ প্ৰকাৰ</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>চেনেল</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind ৰ বাবে চেনেল</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>সদায় অন</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>এই চাইটত ছেট আপ কৰা হোৱা নাই</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>মোৰ পছন্দসমূহ সঞ্চয় কৰক</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>জাননী</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>জাননী: %count টা নতুন</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>বিষয়বস্তু আৰু নাই।</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>আপুনি আৰু এই বিষয়বস্তু পঢ়িব নোৱাৰে।</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>অজ্ঞাত জাননী</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>অজ্ঞাত প্ৰকাৰৰ জাননী</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>খোলক</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>চেনেল</translation>
     </message>
 </context>
 </TS>

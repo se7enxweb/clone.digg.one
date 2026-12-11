@@ -823,12 +823,6 @@ parameters:
 			path: kernel/classes/eztrigger.php
 
 		-
-			message: '#^Undefined variable\: \$pathData$#'
-			identifier: variable.undefined
-			count: 1
-			path: kernel/classes/ezurlaliasml.php
-
-		-
 			message: '#^Variable \$redirectOffset might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1
@@ -1320,11 +1314,6 @@ parameters:
 			count: 8
 			path: kernel/private/classes/clusterfilehandlers/ezdfsfilehandler.php
 
-		-
-			message: '#^Undefined variable\: \$cli$#'
-			identifier: variable.undefined
-			count: 1
-			path: kernel/private/classes/cronjobs/basket_cleanup.php
 
 		-
 			message: '#^Undefined variable\: \$cli$#'
@@ -1365,7 +1354,7 @@ parameters:
 		-
 			message: '#^Undefined variable\: \$cli$#'
 			identifier: variable.undefined
-			count: 6
+			count: 7
 			path: kernel/private/classes/cronjobs/indexcontent.php
 
 		-
@@ -1395,7 +1384,7 @@ parameters:
 		-
 			message: '#^Undefined variable\: \$cli$#'
 			identifier: variable.undefined
-			count: 6
+			count: 7
 			path: kernel/private/classes/cronjobs/rssimport.php
 
 		-
@@ -2169,7 +2158,7 @@ parameters:
 		-
 			message: '#^Undefined variable\: \$Result$#'
 			identifier: variable.undefined
-			count: 6
+			count: 7
 			path: kernel/private/classes/views/content/collectinformation.php
 
 		-
@@ -2187,13 +2176,13 @@ parameters:
 		-
 			message: '#^Variable \$Result in isset\(\) is never defined\.$#'
 			identifier: isset.variable
-			count: 6
+			count: 7
 			path: kernel/private/classes/views/content/collectinformation.php
 
 		-
 			message: '#^Variable \$navigationPartIdentifier might not be defined\.$#'
 			identifier: variable.undefined
-			count: 3
+			count: 2
 			path: kernel/private/classes/views/content/collectinformation.php
 
 		-
@@ -2205,13 +2194,13 @@ parameters:
 		-
 			message: '#^Undefined variable\: \$Result$#'
 			identifier: variable.undefined
-			count: 6
+			count: 7
 			path: kernel/private/classes/views/content/copy.php
 
 		-
 			message: '#^Variable \$Result in isset\(\) is never defined\.$#'
 			identifier: isset.variable
-			count: 6
+			count: 7
 			path: kernel/private/classes/views/content/copy.php
 
 		-
@@ -2808,11 +2797,6 @@ parameters:
 			count: 1
 			path: kernel/private/classes/views/content/urlalias_global.php
 
-		-
-			message: '#^Anonymous function has an unused use \$Module\.$#'
-			identifier: closure.unusedUse
-			count: 1
-			path: kernel/private/classes/views/content/urlalias_wildcard.php
 
 		-
 			message: '#^Undefined variable\: \$Params$#'
@@ -2901,7 +2885,7 @@ parameters:
 		-
 			message: '#^Undefined variable\: \$Params$#'
 			identifier: variable.undefined
-			count: 7
+			count: 4
 			path: kernel/private/classes/views/error/view.php
 
 		-
@@ -4261,24 +4245,6 @@ parameters:
 			path: kernel/private/classes/views/shop/checkout.php
 
 		-
-			message: '#^Undefined variable\: \$Result$#'
-			identifier: variable.undefined
-			count: 4
-			path: kernel/private/classes/views/shop/checkout.php
-
-		-
-			message: '#^Variable \$Result in isset\(\) always exists and is not nullable\.$#'
-			identifier: isset.variable
-			count: 4
-			path: kernel/private/classes/views/shop/checkout.php
-
-		-
-			message: '#^Variable \$Result in isset\(\) is never defined\.$#'
-			identifier: isset.variable
-			count: 4
-			path: kernel/private/classes/views/shop/checkout.php
-
-		-
 			message: '#^Undefined variable\: \$Params$#'
 			identifier: variable.undefined
 			count: 1
@@ -4287,13 +4253,13 @@ parameters:
 		-
 			message: '#^Undefined variable\: \$Result$#'
 			identifier: variable.undefined
-			count: 5
+			count: 4
 			path: kernel/private/classes/views/shop/confirmorder.php
 
 		-
 			message: '#^Variable \$Result in isset\(\) is never defined\.$#'
 			identifier: isset.variable
-			count: 5
+			count: 4
 			path: kernel/private/classes/views/shop/confirmorder.php
 
 		-
@@ -4641,7 +4607,7 @@ parameters:
 		-
 			message: '#^Undefined variable\: \$Result$#'
 			identifier: variable.undefined
-			count: 2
+			count: 1
 			path: kernel/private/classes/views/shop/orderview.php
 
 		-
@@ -4653,7 +4619,7 @@ parameters:
 		-
 			message: '#^Variable \$Result in isset\(\) is never defined\.$#'
 			identifier: isset.variable
-			count: 2
+			count: 1
 			path: kernel/private/classes/views/shop/orderview.php
 
 		-
@@ -6719,12 +6685,6 @@ parameters:
 			identifier: staticMethod.void
 			count: 1
 			path: lib/ezutils/classes/ezexecution.php
-
-		-
-			message: '#^Variable \$Timestamps might not be defined\.$#'
-			identifier: variable.undefined
-			count: 1
-			path: lib/ezutils/classes/ezexpiryhandler.php
 
 		-
 			message: '#^Variable \$fileDir might not be defined\.$#'

@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Ʋɛsiɔn %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Wokpɔa nuŋɔŋlɔteƒe sia le inline ɖoɖonɔnɔme me ɖeka koe.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Ɖeka ɖe bubua gbɔ</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Nuŋɔŋlɔteƒe</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Nye ɖeka na gbewo katã</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Mele ʋɛsiɔn sia me o</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Ɖeka le gbe eveawo me</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Woɖe gbe eveawo ɖe ɖeka gbɔ, evɔ womede nyawo dzesi o.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Mɔɖeɖe mele asiwò be nàxlẽ gbe %2 le ʋɛsiɔn %1 me o.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Gbe %2 mele ʋɛsiɔn %1 me o.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Ʋɛsiɔn xoxo wu ƒe gbe</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Ʋɛsiɔn yeye wu ƒe gbe</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Gbegɔmeɖeɖe eveawo sɔsɔ li le admin4 dizain me.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Nu ƒe nyatakaka</translation>
     </message>
@@ -14963,6 +15015,14 @@ Nyabiala: Womaɖe agbawo ɖa le ɖoɖoɖi me o.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Nyatakaka yeyetɔwo, nu siwo wolé ɖi hena dzodzro, kple dɔwɔwɔwo le esiwo wotia ŋu.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Nye gbeƒãɖeɖe mɔwo</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Afi si nèxɔa gbeƒãɖeɖe ƒomevi ɖe sia ɖe le: e-meil kple bubuwo.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Ne èdi be yeaɖo nyaɖeɖewo ɖe lɔlɔ̃ɖeedzila ŋu alo yeakpɔ ɖoƒea la, 
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name le esia trɔm tso %since. Ʋɔtunua awu enu le %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Gbã ʋɔtunua eye nàtrɔe</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Dzikpɔla aɖe gbã wò trɔtrɔ ʋɔtunua. Kpɔ nu la hafi nàta ɖe go.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name lé trɔtrɔ ʋɔtunua va se ɖe %expires. Wò tɔtrɔwo gakpɔtɔ le wò ŋɔŋlɔ gbãtɔ me.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Ne èdi be yeaɖo nyaɖeɖewo ɖe lɔlɔ̃ɖeedzila ŋu alo yeakpɔ ɖoƒea la, 
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Gbegɔmeɖeɖe eveawo sɔsɔ li le admin4 dizain me.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Mete ŋu wɔ ʋɛsiɔn yeye o</translation>
@@ -87493,6 +87576,232 @@ Ele be nàtrɔ kadodoƒe la ƒe hatsotso to trɔtrɔ dɔwɔnu zãzã me.</transl
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Wɔ WebP kple AVIF fɔmat bubuwo hã le ɖeɖefia megbe.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Gbeƒãɖeɖewo</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Gbeƒãɖeɖe katã</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Gbeƒãɖeɖe yeye aɖeke meli o</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Tu</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Ƒoƒoe</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Ƒoƒoe katã</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Nɔnɔme</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Katã</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Menya xexlẽ o</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Xexlẽ</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Tso</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Va ɖo</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Zã nutsɔxɔ</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Gbeƒãɖeɖe %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Dze dzesi katã be woxlẽ</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Nɔnɔme</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Ŋkɔdodo</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Nyagbe</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Ŋkeke</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Nuwɔwɔwo</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Yeye</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Dze dzesi be menya xexlẽ o</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Dze dzesi be woxlẽ</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Tutu ɖa</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Atutu gbeƒãɖeɖe sia ɖa?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Megakpɔ gbeƒãɖeɖe aɖeke o</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Naneke mesɔ kple nutsɔxɔ la o, alo womedɔ naneke ɖe ŋuwò haɖe o.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Gbeƒãɖeɖe mɔwo</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Nyatakakadzraɖoƒe sia tia afi si woaɖo gbeƒãɖeɖe ƒomevi ɖe sia ɖe ɖo. Afi sia àte ŋu atsi mɔ siwo mèdi na wò akɔnta o. Gbeƒãɖeɖewo ƒe ŋkɔŋlɔ le dziɖuɖu me nɔa dɔ wɔm ɣesiaɣi.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Ŋkɔŋlɔ le dziɖuɖu me</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-meil</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Mɔfiala ƒe gbeƒãɖeɖe</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Ŋutinya</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Dzeɖoɖo</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push gbeƒãɖeɖe</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Wodzra wò tiatiawo ɖo.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Womete ŋu dzra wò tiatia aɖewo ɖo o. Axa la ɖe nu si wodzra ɖo fifia la fia.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Gbeƒãɖeɖe ƒomevi aɖeke meli o</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Nyatakakadzraɖoƒe sia meɖoa gbeƒãɖeɖe aɖeke fifia o.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Naneke meli be nàtrɔ fifia o: nyatakakadzraɖoƒe sia ɖoa gbeƒãɖeɖe ƒomevi ɖe sia ɖe ɖe ŋkɔŋlɔ la ko me.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Gbeƒãɖeɖe ƒomevi</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Mɔwo</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Mɔwo na %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Enɔa dɔ wɔm ɣesiaɣi</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Womeɖoe ɖo le nyatakakadzraɖoƒe sia o</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Dzra nye tiatiawo ɖo</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Gbeƒãɖeɖewo</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Gbeƒãɖeɖewo: %count yeye</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Nu la meli azɔ o.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Mele ɖaseɖiɖi na wò be nàxlẽ nu sia azɔ o.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Gbeƒãɖeɖe si womenya o</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Gbeƒãɖeɖe ƒoƒo si womenya o</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ʋu</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Mɔwo</translation>
     </message>
 </context>
 </TS>

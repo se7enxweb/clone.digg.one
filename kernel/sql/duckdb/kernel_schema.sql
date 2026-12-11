@@ -193,6 +193,65 @@ CREATE TABLE IF NOT EXISTS expmail_suppression (
 CREATE UNIQUE INDEX expmail_suppression_hash ON expmail_suppression ( email_hash );
 
 
+CREATE SEQUENCE IF NOT EXISTS expusernotif_id_seq
+  START 1
+  INCREMENT 1
+  MAXVALUE 9223372036854775807
+  MINVALUE 1;
+CREATE TABLE IF NOT EXISTS expusernotif (
+  browser_pending integer DEFAULT 0 NOT NULL,
+  contentobject_id integer DEFAULT 0 NOT NULL,
+  created integer DEFAULT 0 NOT NULL,
+  data text DEFAULT NULL,
+  event_key character varying(64) DEFAULT ''::character varying NOT NULL,
+  id integer DEFAULT nextval('expusernotif_id_seq'::text) NOT NULL,
+  is_pending integer DEFAULT 0 NOT NULL,
+  listed integer DEFAULT 0 NOT NULL,
+  owner_id integer DEFAULT 0 NOT NULL,
+  read_at integer DEFAULT 0 NOT NULL,
+  reference character varying(100) DEFAULT ''::character varying NOT NULL,
+  source character varying(50) DEFAULT ''::character varying NOT NULL,
+  "type" character varying(100) DEFAULT ''::character varying NOT NULL,
+  PRIMARY KEY ( id )
+);
+CREATE INDEX expusernotif_created ON expusernotif ( created );
+
+CREATE INDEX expusernotif_event ON expusernotif ( owner_id, "type", event_key );
+
+CREATE INDEX expusernotif_object ON expusernotif ( contentobject_id );
+
+CREATE INDEX expusernotif_owner ON expusernotif ( owner_id, listed, is_pending, created );
+
+CREATE INDEX expusernotif_ref ON expusernotif ( source, reference );
+
+
+CREATE SEQUENCE IF NOT EXISTS expusernotif_delivery_id_seq
+  START 1
+  INCREMENT 1
+  MAXVALUE 9223372036854775807
+  MINVALUE 1;
+CREATE TABLE IF NOT EXISTS expusernotif_delivery (
+  attempts integer DEFAULT 0 NOT NULL,
+  channel character varying(20) DEFAULT ''::character varying NOT NULL,
+  created integer DEFAULT 0 NOT NULL,
+  id integer DEFAULT nextval('expusernotif_delivery_id_seq'::text) NOT NULL,
+  modified integer DEFAULT 0 NOT NULL,
+  notification_id integer DEFAULT 0 NOT NULL,
+  payload text DEFAULT NULL,
+  reason character varying(100) DEFAULT ''::character varying NOT NULL,
+  reference character varying(100) DEFAULT ''::character varying NOT NULL,
+  siteaccess character varying(100) DEFAULT ''::character varying NOT NULL,
+  source character varying(50) DEFAULT ''::character varying NOT NULL,
+  state character varying(20) DEFAULT ''::character varying NOT NULL,
+  transport character varying(50) DEFAULT ''::character varying NOT NULL,
+  "type" character varying(100) DEFAULT ''::character varying NOT NULL,
+  PRIMARY KEY ( id )
+);
+CREATE INDEX expusernotif_dlv_notif ON expusernotif_delivery ( notification_id );
+
+CREATE INDEX expusernotif_dlv_state ON expusernotif_delivery ( state, siteaccess, created );
+
+
 CREATE SEQUENCE IF NOT EXISTS ezapprove_items_id_seq
   START 1
   INCREMENT 1
@@ -1672,6 +1731,41 @@ CREATE TABLE IF NOT EXISTS exp_secret (
 CREATE UNIQUE INDEX exp_secret_name ON exp_secret ( name );
 
 CREATE INDEX exp_secret_scope ON exp_secret ( scope );
+
+
+CREATE SEQUENCE IF NOT EXISTS exp_webhook_endpoint_id_seq
+  START 1
+  INCREMENT 1
+  MAXVALUE 9223372036854775807
+  MINVALUE 1;
+CREATE TABLE IF NOT EXISTS exp_webhook_endpoint (
+  created integer DEFAULT 0 NOT NULL,
+  creator_id integer DEFAULT 0 NOT NULL,
+  enabled integer DEFAULT 1 NOT NULL,
+  id integer DEFAULT nextval('exp_webhook_endpoint_id_seq'::text) NOT NULL,
+  modified integer DEFAULT 0 NOT NULL,
+  modifier_id integer DEFAULT 0 NOT NULL,
+  name character varying(40) DEFAULT ''::character varying NOT NULL,
+  secret character varying(128) DEFAULT ''::character varying NOT NULL,
+  settings text,
+  url character varying(1000) DEFAULT ''::character varying NOT NULL,
+  PRIMARY KEY ( id )
+);
+CREATE UNIQUE INDEX exp_webhook_endpoint_name ON exp_webhook_endpoint ( name );
+
+
+CREATE TABLE IF NOT EXISTS ezcontentobject_lock (
+  acquired integer DEFAULT 0 NOT NULL,
+  broken_by integer DEFAULT 0 NOT NULL,
+  contentobject_id integer DEFAULT 0 NOT NULL,
+  expires integer DEFAULT 0 NOT NULL,
+  language_code character varying(20) DEFAULT ''::character varying NOT NULL,
+  user_id integer DEFAULT 0 NOT NULL,
+  PRIMARY KEY ( contentobject_id, language_code )
+);
+CREATE INDEX ezcontentobject_lock_expires ON ezcontentobject_lock ( expires );
+
+CREATE INDEX ezcontentobject_lock_user ON ezcontentobject_lock ( user_id );
 
 
 CREATE SEQUENCE IF NOT EXISTS exp_data_sync_id_seq

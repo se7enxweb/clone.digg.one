@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>संस्करण %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>यो फिल्ड इनलाइन लेआउटमा मात्र देखाइन्छ।</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>छेउछेउमा</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>फिल्ड</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>सबै भाषाहरूद्वारा साझा</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>यस संस्करणमा छैन</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>दुवै भाषामा समान</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>दुई भाषा शब्दहरू चिन्ह नलगाई छेउछेउमा देखाइएका छन्।</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>तपाईंसँग संस्करण %1 को भाषा %2 पढ्ने अनुमति छैन।</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>संस्करण %1 मा भाषा %2 छैन।</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>पुरानो संस्करणको भाषा</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>नयाँ संस्करणको भाषा</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>दुई अनुवादको तुलना admin4 डिजाइनमा उपलब्ध छ।</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>वस्तु जानकारी</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>नयाँ सामग्री, समीक्षाका लागि के रोकिएको छ, र चयनमा कार्यहरू।</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>मेरा सूचना च्यानलहरू</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>तपाईंले हरेक प्रकारको सूचना कहाँ पाउनुहुन्छ: इमेल र अन्य।</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name ले %since देखि यसलाई सम्पादन गरिरहेका छन्। लक %expires मा समाप्त हुन्छ।</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>लक तोडेर सम्पादन गर्नुहोस्</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>एक प्रशासकले तपाईंको सम्पादन लक तोड्नुभयो। प्रकाशित गर्नुअघि वस्तु जाँच गर्नुहोस्।</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name सँग %expires सम्म सम्पादन लक छ। तपाईंका परिवर्तनहरू तपाईंको मस्यौदामा रहन्छन्।</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>दुई अनुवादको तुलना admin4 डिजाइनमा उपलब्ध छ।</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>नयाँ संस्करण सिर्जना गर्न सकिएन</translation>
@@ -87501,6 +87584,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>प्रकाशनपछि WebP र AVIF संस्करण पनि बनाउनुहोस्।</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>सूचनाहरू</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>सबै सूचनाहरू</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>कुनै नयाँ सूचना छैन</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>बन्द गर्नुहोस्</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>प्रकार</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>सबै प्रकार</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>स्थिति</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>सबै</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>नपढिएको</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>पढिएको</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>देखि</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>सम्म</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>फिल्टर लागू गर्नुहोस्</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count सूचनाहरू</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>सबैलाई पढिएको चिन्ह लगाउनुहोस्</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>स्थिति</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>शीर्षक</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>पाठ</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>मिति</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>कार्यहरू</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>नयाँ</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>नपढिएको चिन्ह लगाउनुहोस्</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>पढिएको चिन्ह लगाउनुहोस्</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>मेट्नुहोस्</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>यो सूचना मेट्ने हो?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>कुनै सूचना फेला परेन</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>फिल्टरसँग कुनै कुरा मेल खाँदैन, वा तपाईंलाई अहिलेसम्म केही पठाइएको छैन।</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>सूचना च्यानलहरू</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>यो साइटले हरेक प्रकारको सूचना कहाँ पठाइन्छ भनेर निर्णय गर्छ। यहाँ तपाईं आफ्नो खाताका लागि नचाहेका च्यानलहरू बन्द गर्न सक्नुहुन्छ। प्रशासनमा रहेको सूचनाहरूको सूची सधैँ सक्रिय रहन्छ।</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>प्रशासनमा सूची</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>इमेल</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ब्राउजर सूचना</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>लग</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>च्याट</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>एसएमएस</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>पुस सूचना</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>तपाईंका छनोटहरू सुरक्षित गरिए।</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>तपाईंका केही छनोटहरू सुरक्षित गर्न सकिएन। पृष्ठले अहिले के सुरक्षित छ भनेर देखाउँछ।</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>सूचनाका कुनै प्रकार छैनन्</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>यो साइटले अहिले कुनै सूचना पठाउँदैन।</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>अहिले बदल्नुपर्ने केही छैन: यो साइटले हरेक प्रकारको सूचना सूचीमा मात्र पठाउँछ।</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>सूचनाको प्रकार</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>च्यानलहरू</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind का लागि च्यानलहरू</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>सधैँ सक्रिय</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>यो साइटमा सेटअप गरिएको छैन</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>मेरा छनोटहरू सुरक्षित गर्नुहोस्</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>सूचनाहरू</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>सूचनाहरू: %count नयाँ</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>सामग्री अब अस्तित्वमा छैन।</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>तपाईंले अब यो सामग्री पढ्न पाउनुहुन्न।</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>अज्ञात सूचना</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>अज्ञात प्रकारको सूचना</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>खोल्नुहोस्</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>च्यानलहरू</translation>
     </message>
 </context>
 </TS>

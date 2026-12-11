@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>संस्करणम् %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>इदं क्षेत्रं पङ्क्तिमध्ये विन्यासे एव दर्श्यते।</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>पार्श्वपार्श्वम्</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>क्षेत्रम्</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>सर्वासु भाषासु साधारणम्</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>अस्मिन् संस्करणे नास्ति</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>उभयोः भाषयोः समानम्</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>द्वे भाषे पार्श्वपार्श्वं दर्श्येते, शब्दचिह्नीकरणं विना।</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>संस्करणे %1 भाषां %2 पठितुं न शक्यते।</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>संस्करणे %1 भाषा %2 नास्ति।</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>पुरातनसंस्करणस्य भाषा</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>नूतनसंस्करणस्य भाषा</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>द्वयोः अनुवादयोः तुलना admin4 स्वरूपे उपलभ्यते।</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>पदार्थसूचना</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>नवीनतमा विषयवस्तु, समीक्षार्थं किं निरुद्धम्, चयने क्रियाः च।</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>मम सूचनावाहिन्यः</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>भवान् प्रत्येकं सूचनाप्रकारं कुत्र प्राप्नोति: विद्युत्पत्रम् अन्यत् च।</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name %since आरभ्य एतत् सम्पादयति। तालकं %expires समये समाप्यते।</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>तालकं भङ्क्त्वा सम्पादयतु</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>एकः प्रशासकः भवतः सम्पादनतालकम् अभनक्। प्रकाशनात् पूर्वं वस्तु परीक्षताम्।</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name %expires पर्यन्तं सम्पादनतालकं धारयति। भवतः परिवर्तनानि भवतः प्रारूपे तिष्ठन्ति।</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>द्वयोः अनुवादयोः तुलना admin4 स्वरूपे उपलभ्यते।</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>नूतनं संस्करणं निर्मातुं न शक्यते</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>प्रकाशनानन्तरं WebP AVIF भेदान् अपि निर्मातु।</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>सूचनाः</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>सर्वाः सूचनाः</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>नूतनाः सूचनाः न सन्ति</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>पिधेहि</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>प्रकारः</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>सर्वे प्रकाराः</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>स्थितिः</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>सर्वाः</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>अपठिताः</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>पठिताः</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>तः</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>पर्यन्तम्</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>छन्नकं प्रयोजय</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count सूचनाः</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>सर्वाः पठिताः इति चिह्नय</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>स्थितिः</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>शीर्षकम्</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>पाठः</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>दिनाङ्कः</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>क्रियाः</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>नूतनम्</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>अपठितम् इति चिह्नय</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>पठितम् इति चिह्नय</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>मार्जय</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>इमां सूचनां मार्जयेत्?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>काचित् सूचना न प्राप्ता</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>छन्नकेन किमपि न मिलति, अथवा भवते अद्यापि किमपि न प्रेषितम्।</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>सूचनावाहिन्यः</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>इदं जालस्थानं निश्चिनोति यत् प्रत्येकः सूचनाप्रकारः कुत्र प्रेष्यते। अत्र भवान् स्वखातस्य कृते अनपेक्षिताः वाहिनीः निष्क्रियाः कर्तुं शक्नोति। प्रशासने सूचनानां सूची सर्वदा सक्रिया तिष्ठति।</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>प्रशासने सूची</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>विद्युत्पत्रम्</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>विचरकसूचना</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>अभिलेखः</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>संवादः</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>लघुसन्देशः</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>प्रेरितसूचना</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>भवतः विकल्पाः संरक्षिताः।</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>भवतः केचन विकल्पाः संरक्षितुं न शक्ताः। पृष्ठम् इदानीं यत् संरक्षितं तत् दर्शयति।</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>सूचनाप्रकाराः न सन्ति</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>इदं जालस्थानं सम्प्रति काः अपि सूचनाः न प्रेषयति।</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>सम्प्रति परिवर्तनीयं किमपि नास्ति: इदं जालस्थानं प्रत्येकं सूचनाप्रकारं केवलं सूच्यां प्रेषयति।</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>सूचनाप्रकारः</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>वाहिन्यः</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind इत्यस्य वाहिन्यः</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>सर्वदा सक्रियम्</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>अस्मिन् जालस्थाने न विन्यस्तम्</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>मम विकल्पान् संरक्षतु</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>सूचनाः</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>सूचनाः: %count नूतनाः</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>विषयः इदानीं नास्ति।</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>भवान् इमं विषयं पुनः पठितुं न अर्हति।</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>अज्ञाता सूचना</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>अज्ञातप्रकारस्य सूचना</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>उद्घाटय</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>वाहिन्यः</translation>
     </message>
 </context>
 </TS>

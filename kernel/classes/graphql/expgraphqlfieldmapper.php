@@ -7,7 +7,7 @@
  *   ezstring eztext ezemail ezisbn ezidentifier   String
  *   ezinteger Int, ezfloat Float, ezboolean Boolean
  *   ezdate (2026-10-29), ezdatetime (ISO 8601), eztime (13:45:00)   String
- *   ezxmltext RichText (html, text, xml, excerpt), ezimage Image (url(alias:), variations)
+ *   ezxmltext RichText (html, text, xml, excerpt, links), ezimage Image (url(alias:), variations)
  *   ezbinaryfile ezmedia BinaryFile, ezprice Price, ezurl Link, ezselection [SelectionOption], ezcountry [Country],
  *   ezkeyword [String], ezauthor [Author], ezmatrix Matrix
  *   ezobjectrelation Content, ezobjectrelationlist [Content] (only what the user may read)
@@ -16,6 +16,9 @@
  *   ezoption OptionList, ezmultioption [OptionGroup], ezrangeoption Range, ezmultiprice [CurrencyPrice],
  *   ezenum [EnumValue], ezsubtreesubscription Boolean, ezinisetting ezpackage ezproductcategory String
  *   a datatype of a schema extension (graphql.ini SchemaExtensionList[]): its own type (eztags [Tag])
+ *
+ * A field of a datatype in graphql.ini AnonymousHiddenDatatypeList[] (ezemail by default) that AnonymousAllowedFieldList[]
+ * does not name reads as null for an anonymous request (expGraphQLClassCatalogue::isAnonymousReadable()).
  *
  * Loaded only after webonyx/graphql-php.
  *
@@ -136,7 +139,22 @@ class expGraphQLFieldMapper
             };
         };
         $config = $this->mapping( $attribute );
-        return array( 'type' => $config[0], 'description' => $description, 'resolve' => $read( $config[1] ) );
+        if ( !expGraphQLClassCatalogue::isAnonymousReadable( $attribute ) )
+        {
+            // graphql.ini AnonymousHiddenDatatypeList[] (an e-mail address by default): null for an anonymous request
+            $resolver = $config[1];
+            $config[1] = function ( eZContentObjectAttribute $f, expGraphQLContext $ctx, $args = array() ) use ( $resolver ) {
+                return $ctx->isSignedIn() ? $resolver( $f, $ctx, $args ) : null;
+            };
+            if ( $config[0] instanceof \GraphQL\Type\Definition\NonNull )
+                $config[0] = $config[0]->getWrappedType();
+            $description .= ' Read by signed-in requests only (null for an anonymous request).';
+        }
+        $field = array( 'type' => $config[0], 'description' => $description, 'resolve' => $read( $config[1] ) );
+        // graphql.ini DeprecatedFieldList[]: @deprecated here, deprecated: true in the OpenAPI document
+        if ( isset( $attribute['deprecated'] ) && $attribute['deprecated'] !== '' )
+            $field['deprecationReason'] = (string)$attribute['deprecated'];
+        return $field;
     }
 
     /**
@@ -196,8 +214,12 @@ class expGraphQLFieldMapper
                     if ( !is_object( $file ) )
                         return null;
                     $name = (string)$file->attribute( 'original_filename' );
+                    $stored = (string)$file->attribute( 'filename' );
+                    $path = (string)$file->attribute( 'filepath' );
                     return array( 'fileName' => $name, 'mimeType' => (string)$file->attribute( 'mime_type' ),
                                   'size' => (int)$file->attribute( 'filesize' ),
+                                  // the file's name and place in the storage, as a design links it (/var/site/storage/original/image/<name>)
+                                  'storedName' => $stored !== '' ? $stored : null, 'path' => $path !== '' ? '/' . ltrim( $path, '/' ) : null,
                                   'url' => $ctx->siteUrl( 'content/download/' . (int)$f->attribute( 'contentobject_id' ) . '/' . (int)$f->attribute( 'id' ) . '/file/' . rawurlencode( $name ) ) );
                 } );
             case 'ezprice':
@@ -206,7 +228,10 @@ class expGraphQLFieldMapper
                     if ( !is_object( $price ) )
                         return null;
                     return array( 'price' => (float)$price->attribute( 'price' ), 'incVat' => (float)$price->attribute( 'inc_vat_price' ),
-                                  'exVat' => (float)$price->attribute( 'ex_vat_price' ), 'vatPercent' => (float)$price->attribute( 'vat_percent' ) );
+                                  'exVat' => (float)$price->attribute( 'ex_vat_price' ), 'vatPercent' => (float)$price->attribute( 'vat_percent' ),
+                                  // the discount of the reader (eZDiscount rules of the current user), as a design's price shows it
+                                  'hasDiscount' => (bool)$price->attribute( 'has_discount' ), 'discountPercent' => (float)$price->attribute( 'discount_percent' ),
+                                  'discountIncVat' => (float)$price->attribute( 'discount_price_inc_vat' ), 'discountExVat' => (float)$price->attribute( 'discount_price_ex_vat' ) );
                 } );
             case 'ezurl':
                 return array( $types->link(), function ( eZContentObjectAttribute $f ) {

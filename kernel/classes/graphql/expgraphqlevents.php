@@ -21,7 +21,8 @@
  * An event (record()) is a flat array of scalars and lists of scalars: event, id, time, objectId, remoteId, version,
  * classIdentifier, classId, sectionId, ownerId, name, language, languages, nodeIds, mainNodeId, parentNodeIds,
  * pathStrings, stateIds, userId, siteaccess, mutation, oldParentNodeId, newParentNodeId, migration (the id of the
- * migration that made the change), objectIds (the objects of a migration's summary event).
+ * migration that made the change), objectIds (the objects of a migration's summary event), data (the declared fields
+ * of an event of a package kind, expGraphQLEventKinds).
  *
  * Plain PHP and files only: no kernel class is needed to read the journal (tests run it without a database).
  *
@@ -44,8 +45,14 @@ class expGraphQLEvents
     /** A webhook's test event (exp:graphql:webhooks --test, the Test button); never in the journal. */
     const PING = 'ping';
 
-    /** Every event a webhook or a subscription may ask for. */
+    /** The content caches were cleared as a whole (data.scope: content or graphql); no content object. */
+    const CLEAR = 'clear';
+
+    /** The kernel's kinds a receiver that names no events gets (a webhook without Events[], contentEvents without events). */
     const ALL = array( self::PUBLISH, self::UPDATE, self::TRASH, self::DELETE, self::MOVE, self::HIDE, self::REVEAL, self::MUTATION );
+
+    /** The kernel's kinds a receiver gets only when it names them: they concern no content, and older receivers never asked. */
+    const EXPLICIT = array( self::CLEAR );
 
     /** The JSON of a journal line: version 1. */
     const VERSION = 1;
@@ -110,7 +117,66 @@ class expGraphQLEvents
      */
     public static function isEvent( $event )
     {
-        return in_array( (string)$event, self::ALL, true );
+        return in_array( (string)$event, self::ALL, true ) || in_array( (string)$event, self::EXPLICIT, true );
+    }
+
+    /**
+     * Whether a kind of the kernel is sent only where it is named (EXPLICIT).
+     *
+     * @param string $event
+     * @return bool
+     */
+    public static function isExplicitKind( $event )
+    {
+        return in_array( (string)$event, self::EXPLICIT, true );
+    }
+
+    /**
+     * Whether a text is one of the kernel's own kinds (ALL; ping is a test event, never in the journal).
+     *
+     * @param string $event
+     * @return bool
+     */
+    public static function isCoreKind( $event )
+    {
+        return self::isEvent( $event );
+    }
+
+    /**
+     * Whether a text has the form of a kind a package registers (expGraphQLEventKinds): at least two dot-separated
+     * segments of lower-case letters and digits, each starting with a letter, at most 64 characters. A core kind has
+     * no dot, so the two never collide.
+     *
+     * @param string $event
+     * @return bool
+     */
+    public static function isPackageKind( $event )
+    {
+        $event = (string)$event;
+        return strlen( $event ) <= 64 && preg_match( '/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/', $event ) === 1;
+    }
+
+    /**
+     * Whether a text names a namespace of package kinds: one or more segments and .* (newsletter.*), covering every
+     * kind that starts with the segments and a dot.
+     *
+     * @param string $pattern
+     * @return bool
+     */
+    public static function isNamespacePattern( $pattern )
+    {
+        return preg_match( '/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*\.\*$/', (string)$pattern ) === 1;
+    }
+
+    /**
+     * @param string $event
+     * @param string $pattern a namespace pattern (newsletter.*)
+     * @return bool the event is a package kind of that namespace
+     */
+    public static function inNamespace( $event, $pattern )
+    {
+        return self::isPackageKind( $event ) && self::isNamespacePattern( $pattern )
+               && strpos( (string)$event, substr( (string)$pattern, 0, -1 ) ) === 0;
     }
 
     /**
@@ -133,7 +199,7 @@ class expGraphQLEvents
      */
     public static function record( array $data )
     {
-        $ints = array( 'objectId', 'version', 'classId', 'sectionId', 'ownerId', 'mainNodeId', 'userId', 'oldParentNodeId', 'newParentNodeId' );
+        $ints = array( 'objectId', 'version', 'classId', 'sectionId', 'ownerId', 'mainNodeId', 'userId', 'oldParentNodeId', 'newParentNodeId', 'recipientId' );
         $intLists = array( 'nodeIds', 'parentNodeIds', 'stateIds', 'objectIds' );
         $strings = array( 'remoteId', 'classIdentifier', 'name', 'language', 'siteaccess', 'mutation', 'migration' );
         $stringLists = array( 'languages', 'pathStrings' );
@@ -153,7 +219,51 @@ class expGraphQLEvents
         foreach ( $stringLists as $key )
             if ( isset( $data[$key] ) )
                 $record[$key] = array_values( array_unique( array_map( 'strval', (array)$data[$key] ) ) );
+        if ( isset( $data['data'] ) && is_array( $data['data'] ) )
+        {
+            $fields = self::dataFields( $data['data'] );
+            if ( $fields )
+                $record['data'] = $fields;
+        }
+        // the purge tags a package names for an event of its kind (lay<id> of layout.publish): tags as the answers name them
+        if ( isset( $data['tags'] ) && is_array( $data['tags'] ) )
+        {
+            $tags = array();
+            foreach ( $data['tags'] as $tag )
+            {
+                if ( is_string( $tag ) && preg_match( '/^[a-z-]+\d*$/', $tag ) && count( $tags ) < 100 )
+                    $tags[$tag] = true;
+            }
+            if ( $tags )
+                $record['tags'] = array_keys( $tags );
+        }
         return $record;
+    }
+
+    /**
+     * The data of an event of a package kind (its declared fields, already filtered by expGraphQLEventKinds): names
+     * like listId, each an int, a string, a bool or a list of ints or of strings; anything else is left out.
+     *
+     * @param array $data
+     * @return array
+     */
+    public static function dataFields( array $data )
+    {
+        $fields = array();
+        foreach ( $data as $name => $value )
+        {
+            if ( !is_string( $name ) || !preg_match( '/^[a-z][A-Za-z0-9]*$/', $name ) )
+                continue;
+            if ( is_int( $value ) || is_string( $value ) || is_bool( $value ) )
+                $fields[$name] = $value;
+            else if ( is_array( $value ) )
+            {
+                $list = array_values( $value );
+                if ( !$list || count( array_filter( $list, 'is_int' ) ) === count( $list ) || count( array_filter( $list, 'is_string' ) ) === count( $list ) )
+                    $fields[$name] = $list;
+            }
+        }
+        return $fields;
     }
 
     /**
@@ -369,6 +479,9 @@ class expGraphQLEvents
         $name = isset( $event['event'] ) ? (string)$event['event'] : '';
         if ( !empty( $filter['events'] ) && !in_array( $name, (array)$filter['events'], true ) )
             return false;
+        // a whole cache clear concerns every content: no filter by class, place or language leaves it out
+        if ( $name === self::CLEAR )
+            return true;
         if ( !empty( $filter['classes'] )
              && !( isset( $event['classIdentifier'] ) && in_array( (string)$event['classIdentifier'], (array)$filter['classes'], true ) ) )
             return false;
@@ -436,7 +549,80 @@ class expGraphQLEvents
         foreach ( array( 'objectId', 'remoteId', 'version', 'classIdentifier', 'name', 'language', 'languages', 'nodeIds', 'mainNodeId',
                          'parentNodeIds', 'oldParentNodeId', 'newParentNodeId', 'mutation', 'migration', 'objectIds' ) as $key )
             $public[$key] = isset( $event[$key] ) ? $event[$key] : ( in_array( $key, array( 'languages', 'nodeIds', 'parentNodeIds', 'objectIds' ), true ) ? array() : null );
+        // what a receiver purges: computed from the record, which also knows the paths the public fields leave out
+        $public['purgeTags'] = self::purgeTags( $event );
+        // the fields of a package event; a core event's payload stays as it was
+        if ( self::isPackageKind( $public['event'] ) || $public['event'] === self::CLEAR )
+            $public['data'] = isset( $event['data'] ) && is_array( $event['data'] ) && $event['data'] ? $event['data'] : new stdClass();
         return $public;
+    }
+
+    /** The kinds that change content, so every search answer (tag dq) may have changed. */
+    const CONTENT_KINDS = array( self::PUBLISH, self::UPDATE, self::TRASH, self::DELETE, self::MOVE, self::HIDE, self::REVEAL, self::MUTATION );
+
+    /**
+     * The purge tags of the answers an event may have made stale, in the vocabulary of the cache tags the API sends
+     * (X-Exponential-Cache-Tags): c<object> (every answer that showed it, lists included), l<node> of its locations,
+     * pl<parent> and l<parent> of their parents and of both parents of a move (the lists of children), p<node> of every
+     * node of its paths and of both parents of a move (the lists deeper than the children, which name the ancestor
+     * they list below), dq (search answers) and exp-routing (the answers about addresses). A cache clear is ez-all; a ping purges nothing, an event of a package
+     * kind the tags its package named when it noted it (lay<id> of layout.publish), else nothing.
+     *
+     * @param array $event a record of the journal (the paths make the p tags), or the public fields of one
+     * @return string[]
+     */
+    public static function purgeTags( array $event )
+    {
+        $kind = isset( $event['event'] ) ? (string)$event['event'] : '';
+        if ( $kind === self::CLEAR )
+            return array( 'ez-all' );
+        if ( self::isPackageKind( $kind ) )
+            return isset( $event['tags'] ) && is_array( $event['tags'] ) ? array_values( array_map( 'strval', $event['tags'] ) ) : array();
+        if ( !in_array( $kind, self::CONTENT_KINDS, true ) )
+            return array();
+        $tags = array();
+        $ints = function ( $key ) use ( $event ) {
+            return isset( $event[$key] ) && is_array( $event[$key] ) ? array_map( 'intval', $event[$key] ) : array();
+        };
+        foreach ( array_merge( !empty( $event['objectId'] ) ? array( (int)$event['objectId'] ) : array(), $ints( 'objectIds' ) ) as $objectId )
+        {
+            if ( $objectId > 0 )
+                $tags['c' . $objectId] = true;
+        }
+        foreach ( array_merge( $ints( 'nodeIds' ), !empty( $event['mainNodeId'] ) ? array( (int)$event['mainNodeId'] ) : array() ) as $nodeId )
+        {
+            if ( $nodeId > 0 )
+                $tags['l' . $nodeId] = true;
+        }
+        $parents = $ints( 'parentNodeIds' );
+        foreach ( array( 'oldParentNodeId', 'newParentNodeId' ) as $key )
+        {
+            if ( !empty( $event[$key] ) )
+                $parents[] = (int)$event[$key];
+        }
+        foreach ( $parents as $parentId )
+        {
+            if ( $parentId > 0 )
+            {
+                $tags['pl' . $parentId] = true;
+                $tags['l' . $parentId] = true;
+                $tags['p' . $parentId] = true;
+            }
+        }
+        foreach ( isset( $event['pathStrings'] ) && is_array( $event['pathStrings'] ) ? $event['pathStrings'] : array() as $path )
+        {
+            foreach ( explode( '/', trim( (string)$path, '/' ) ) as $nodeId )
+            {
+                if ( ctype_digit( $nodeId ) && (int)$nodeId > 1 )
+                    $tags['p' . (int)$nodeId] = true;
+            }
+        }
+        $tags['dq'] = true;
+        // the answers about addresses (view.resolve, seo.resolve, the sitemap: exp-routing): a content event can give a
+        // node an address, take one away or change it, and an address that answered "not found" before has to be asked
+        // again (a 404 kept by a front end would otherwise stay until its cache expires)
+        $tags['exp-routing'] = true;
+        return array_keys( $tags );
     }
 
     /**

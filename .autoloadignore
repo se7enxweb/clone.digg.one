@@ -32,8 +32,9 @@ var
 # ("No method 'fetchViewBookmark' in class 'eZContentFunctionCollection'").
 extension/nxc_powercontent/modules
 #
-# sevenx_smarty was the Smarty extension; its classes are lib/smarty now (same names), so the generator must not
-# map its copies. The directory stays until it is deleted.
+# sevenx_smarty is the Smarty extension, installed by default (composer.json). Its engine is lib/smarty in this
+# kernel (same class names), so the generator must never map a copy of it from the extension: with this entry the
+# kernel's classes are the only ones, whatever a release of the extension ships for installations without lib/smarty.
 extension/sevenx_smarty
 
 # exp_request_shield (in the default installation) bundles request-shield as single files in lib/requestshield/,
@@ -48,3 +49,10 @@ extension/exp_request_shield/lib
 # the generator reports the cancel exception as a second declaration of a kernel class on every autoload run. The
 # test files load themselves; nothing needs their classes in the array.
 extension/bccie/tests
+
+# ezpostgresqlcluster (deprecated since 1.1.4) ships its own eZDFSFileHandlerPostgresqlBackend, the extension's old
+# pg_* backend. The kernel has its own PostgreSQL DFS backend (expDFSFileHandlerPostgresqlBackend, and
+# eZDFSFileHandlerPostgresqlBackend as its earlier name, which exp:cluster:enable writes into file.ini). Walked, the
+# extension's copy is mapped as a kernel override and replaces the kernel's backend on every installation that still
+# has the extension folder, active or not.
+extension/ezpostgresqlcluster/clustering

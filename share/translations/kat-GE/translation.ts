@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>ვერსია %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>ეს ველი მხოლოდ ერთსტრიქონიან განლაგებაშია ნაჩვენები.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>გვერდიგვერდ</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>ველი</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>საერთოა ყველა ენისთვის</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>ამ ვერსიაში არ არის</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>იდენტურია ორივე ენაზე</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>ორი ენა ნაჩვენებია ერთმანეთის გვერდით, სიტყვების მონიშვნის გარეშე.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>თქვენ არ გაქვთ უფლება, წაიკითხოთ ენა %2 (ვერსია %1).</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>ვერსიას %1 ენა %2 არ აქვს.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>ძველი ვერსიის ენა</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>ახალი ვერსიის ენა</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ორი თარგმანის შედარება ხელმისაწვდომია admin4 დიზაინში.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>ინფორმაცია ობიექტის შესახებ</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>უახლესი შიგთავსი, რაც შემოწმებისთვის არის შეჩერებული, და მოქმედებები მონიშნულზე.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>ჩემი შეტყობინებების არხები</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>სად იღებთ თითოეული სახის შეტყობინებას: ელფოსტა და სხვა.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name ამას არედაქტირებს %since-დან. დაბლოკვა მთავრდება %expires-ზე.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>დაბლოკვის მოხსნა და რედაქტირება</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>ადმინისტრატორმა მოხსნა თქვენი რედაქტირების დაბლოკვა. გამოქვეყნებამდე შეამოწმეთ ობიექტი.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name ფლობს რედაქტირების დაბლოკვას %expires-მდე. თქვენი ცვლილებები რჩება თქვენს მონახაზში.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ორი თარგმანის შედარება ხელმისაწვდომია admin4 დიზაინში.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>ახალი ვერსიის შექმნა ვერ მოხერხდა</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>გამოქვეყნების შემდეგ WebP და AVIF ვარიანტებიც შეიქმნას.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>შეტყობინებები</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>ყველა შეტყობინება</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>ახალი შეტყობინებები არ არის</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>დახურვა</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>ტიპი</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>ყველა ტიპი</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>სტატუსი</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>ყველა</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>წაუკითხავი</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>წაკითხული</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>დან</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>მდე</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>ფილტრის გამოყენება</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count შეტყობინება</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>ყველას წაკითხულად მონიშვნა</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>სტატუსი</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>სათაური</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>ტექსტი</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>თარიღი</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>მოქმედებები</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>ახალი</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>წაუკითხავად მონიშვნა</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>წაკითხულად მონიშვნა</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>წაშლა</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>წაიშალოს ეს შეტყობინება?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>შეტყობინებები არ მოიძებნა</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>ფილტრს არაფერი შეესაბამება ან თქვენთვის ჯერ არაფერი გამოგზავნილა.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>შეტყობინებების არხები</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>ეს საიტი წყვეტს, სად გაიგზავნება თითოეული სახის შეტყობინება. აქ შეგიძლიათ გამორთოთ არხები, რომლებიც თქვენი ანგარიშისთვის არ გსურთ. შეტყობინებების სია ადმინისტრირებაში ყოველთვის ჩართული რჩება.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>სია ადმინისტრირებაში</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ელფოსტა</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ბრაუზერის შეტყობინება</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>ჟურნალი</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>ჩატი</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push-შეტყობინებები</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>თქვენი არჩევანი შენახულია.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>თქვენი არჩევანის ნაწილის შენახვა ვერ მოხერხდა. გვერდზე ნაჩვენებია ის, რაც ახლა შენახულია.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>შეტყობინებების სახეები არ არის</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>ეს საიტი ამჟამად შეტყობინებებს არ აგზავნის.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>ამჟამად გადასართავი არაფერია: ეს საიტი ყველა სახის შეტყობინებას მხოლოდ სიაში აგზავნის.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>შეტყობინების სახე</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>არხები</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>არხები: %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>ყოველთვის ჩართულია</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>ამ საიტზე არ არის დაყენებული</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>ჩემი არჩევანის შენახვა</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>შეტყობინებები</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>შეტყობინებები: %count ახალი</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>შინაარსი აღარ არსებობს.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>ამ შინაარსის წაკითხვის უფლება აღარ გაქვთ.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>უცნობი შეტყობინება</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>უცნობი ტიპის შეტყობინება</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>გახსნა</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>არხები</translation>
     </message>
 </context>
 </TS>

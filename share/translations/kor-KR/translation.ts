@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>버전 %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>이 필드는 인라인 레이아웃에서만 표시됩니다.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>나란히 보기</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>필드</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>모든 언어에서 공유</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>이 버전에 없음</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>두 언어에서 동일</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>두 언어를 단어 표시 없이 나란히 표시합니다.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>이 버전(%1)의 %2 언어를 읽을 권한이 없습니다.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>이 버전(%1)에는 %2 언어가 없습니다.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>이전 버전의 언어</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>최신 버전의 언어</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>두 번역의 비교는 admin4 디자인에서 사용할 수 있습니다.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>개체 정보</translation>
     </message>
@@ -14902,6 +14954,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>최신 콘텐츠, 검토를 위해 보류된 것, 선택 항목에 대한 작업.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>내 알림 채널</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>알림 종류별 수신 위치: 이메일 등.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name 님이 %since부터 편집 중입니다. 잠금은 %expires에 종료됩니다.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>잠금 해제 후 편집</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>관리자가 편집 잠금을 해제했습니다. 게시하기 전에 객체를 확인하세요.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name 님이 %expires까지 편집 잠금을 보유하고 있습니다. 변경 내용은 초안에 남아 있습니다.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>두 번역의 비교는 admin4 디자인에서 사용할 수 있습니다.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>새 버전을 만들 수 없습니다</translation>
@@ -87523,6 +87606,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>게시 후 WebP 및 AVIF 변형도 만듭니다.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>알림</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>모든 알림</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>새 알림 없음</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>닫기</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>유형</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>모든 유형</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>상태</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>전체</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>읽지 않음</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>읽음</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>보낸 사람</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>까지</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>필터 적용</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>알림 %count개</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>모두 읽음으로 표시</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>상태</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>제목</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>내용</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>날짜</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>작업</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>새 알림</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>읽지 않음으로 표시</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>읽음으로 표시</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>삭제</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>이 알림을 삭제하시겠습니까?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>알림이 없습니다</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>필터에 맞는 항목이 없거나 아직 받은 알림이 없습니다.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>알림 채널</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>이 사이트는 알림 종류별로 전송 위치를 정합니다. 여기에서 계정에 원하지 않는 채널을 끌 수 있습니다. 관리 화면의 알림 목록은 항상 켜져 있습니다.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>관리 화면 목록</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>이메일</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>브라우저 알림</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>로그</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>채팅</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>문자 메시지</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>푸시 알림</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>선택 사항이 저장되었습니다.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>일부 선택 사항을 저장하지 못했습니다. 이 페이지에는 현재 저장된 내용이 표시됩니다.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>알림 종류 없음</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>이 사이트는 현재 알림을 보내지 않습니다.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>현재 전환할 항목이 없습니다: 이 사이트는 모든 종류의 알림을 목록으로만 보냅니다.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>알림 종류</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>채널</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind 채널</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>항상 켜짐</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>이 사이트에서 설정되지 않음</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>선택 사항 저장</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>알림</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>알림: 새 알림 %count개</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>해당 콘텐츠가 더 이상 존재하지 않습니다.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>이 콘텐츠를 더 이상 읽을 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>알 수 없는 알림</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>알 수 없는 유형의 알림</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>열기</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>채널</translation>
     </message>
 </context>
 </TS>

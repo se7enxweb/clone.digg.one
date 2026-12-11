@@ -533,8 +533,15 @@ class expGraphQLResponseCache
         $cache = new self( self::directoryOf( dirname( __DIR__, 3 ) ) );
         $cache->clear();
         $catalogues = class_exists( 'eZSys', false ) ? eZSys::cacheDirectory() . '/graphql' : null;
-        foreach ( $catalogues !== null && is_dir( $catalogues ) ? (array)glob( $catalogues . '/catalogue-*.php' ) : array() as $file )
-            @unlink( $file );
+        // the class catalogues, and what is made from them: the OpenAPI documents and the SDLs of the content API
+        foreach ( array( 'catalogue-*.php', 'openapi-*.php', 'sdl-*.graphql' ) as $pattern )
+        {
+            foreach ( $catalogues !== null && is_dir( $catalogues ) ? (array)glob( $catalogues . '/' . $pattern ) : array() as $file )
+                @unlink( $file );
+        }
+        // front ends that cache the API hear that its answers were dropped
+        if ( class_exists( 'expGraphQLEventListener' ) )
+            expGraphQLEventListener::cacheCleared( 'graphql' );
     }
 
     /**
@@ -583,6 +590,10 @@ class expGraphQLResponseCache
             return false;
         $entry = $cache->read( $key );
         if ( $entry === null )
+            return false;
+        // a key limited to siteaccesses is never answered from an entry another siteaccess made (the kernel refuses it)
+        if ( isset( $known ) && is_array( $known ) && !empty( $known['siteaccesses'] ) && is_array( $known['siteaccesses'] )
+             && !in_array( isset( $entry['siteaccess'] ) ? (string)$entry['siteaccess'] : '', $known['siteaccesses'], true ) )
             return false;
         if ( $rate === null )
             $rate = array( !empty( $entry['rateLimit'] ) ? (int)$entry['rateLimit'] : 0, isset( $entry['rateWindow'] ) ? (int)$entry['rateWindow'] : 60 );
@@ -633,12 +644,57 @@ class expGraphQLResponseCache
      */
     public static function headers( array $entry, $state, $anonymous )
     {
-        return array( 'Content-Type' => 'application/json; charset=UTF-8',
-                      'ETag' => (string)$entry['etag'],
-                      'Cache-Control' => $anonymous ? 'public, max-age=0, must-revalidate' : 'private, no-cache',
-                      'X-GraphQL-Schema' => (string)$entry['schemaHash'],
-                      'X-GraphQL-Cache' => (string)$state,
-                      'Vary' => 'Origin, Authorization' );
+        $headers = array( 'Content-Type' => 'application/json; charset=UTF-8',
+                          'ETag' => (string)$entry['etag'],
+                          'Cache-Control' => $anonymous ? 'public, max-age=0, must-revalidate' : 'private, no-cache',
+                          'X-GraphQL-Schema' => (string)$entry['schemaHash'],
+                          'X-GraphQL-Cache' => (string)$state,
+                          'Vary' => 'Origin, Authorization' );
+        // the purge tags of the answer (cacheTagHeaders()), kept with it so the early answer sends them too
+        foreach ( isset( $entry['tagHeaders'] ) && is_array( $entry['tagHeaders'] ) ? $entry['tagHeaders'] : array() as $name => $value )
+        {
+            if ( is_string( $name ) && preg_match( '/^[A-Za-z0-9-]+$/', $name ) && is_string( $value ) && preg_match( '/^[a-z0-9 -]*$/', $value )
+                 && !isset( $headers[$name] ) )
+                $headers[$name] = $value;
+        }
+        return $headers;
+    }
+
+    /** The header that names the purge tags of an answer for clients (the SDK, a front end that tags its own cache). */
+    const TAG_HEADER = 'X-Exponential-Cache-Tags';
+
+    /**
+     * The purge-tag headers of an answer: X-Exponential-Cache-Tags while graphql.ini [GraphQLSettings] CacheTags is
+     * enabled (the default), and the header httpcache.ini [HttpCacheSettings] TagHeader names for a purging proxy in
+     * front (xkey, Surrogate-Key, Cache-Tag; none by default). The tags are those of the kernel's HTTP cache (ez-all,
+     * c<object>, ct<class>, s<section>, l<location>, pl<parent>, p<node of the path>, dq), separated by spaces.
+     *
+     * @param string[] $tags
+     * @param string|null $proxyHeader the TagHeader name ('' for none; null: read from httpcache.ini)
+     * @param string|null $enabled CacheTags (null: read from graphql.ini)
+     * @return array name => value
+     */
+    public static function cacheTagHeaders( array $tags, $proxyHeader = null, $enabled = null )
+    {
+        $enabled = $enabled === null ? (string)expGraphQL::setting( 'CacheTags', 'enabled' ) : (string)$enabled;
+        if ( $enabled !== 'enabled' || !$tags )
+            return array();
+        $value = implode( ' ', $tags );
+        $headers = array( self::TAG_HEADER => $value );
+        if ( $proxyHeader === null )
+        {
+            $proxyHeader = '';
+            if ( class_exists( 'ezpHttpCacheContract' ) )
+            {
+                $ini = eZINI::instance( 'httpcache.ini' );
+                $proxyHeader = ezpHttpCacheContract::tagHeaderName(
+                    $ini->hasVariable( 'HttpCacheSettings', 'TagHeader' ) ? $ini->variable( 'HttpCacheSettings', 'TagHeader' ) : '',
+                    $ini->hasVariable( 'HttpCacheSettings', 'ProxyHeaders' ) ? $ini->variable( 'HttpCacheSettings', 'ProxyHeaders' ) : '' );
+            }
+        }
+        if ( $proxyHeader !== '' && strcasecmp( $proxyHeader, self::TAG_HEADER ) !== 0 )
+            $headers[$proxyHeader] = $value;
+        return $headers;
     }
 
     /**

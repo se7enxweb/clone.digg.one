@@ -3,13 +3,13 @@ title: graphql.ini [GraphQLSettings]
 audience: developer, admin
 category: examples
 summary: "The settings of [GraphQLSettings] in graphql.ini: Enabled, SiteAccessList, LibraryPath, NamingStyle, ClassList, ExcludedClassList, HiddenFieldList, HiddenDatatypeList ..."
-keywords: graphql.ini, GraphQLSettings, INI, setting, Enabled, SiteAccessList, LibraryPath, NamingStyle, ClassList, ExcludedClassList, HiddenFieldList, HiddenDatatypeList, Introspection, MaxDepth, MaxComplexity, MaxListLimit, DefaultListLimit, PersistedQueries, AutomaticPersistedQueries, MaxPersistedQueries, PersistedQueriesOnly, PersistedQueryDirectoryList, MaxQueryLength, ResponseCache, ResponseCacheTtl, CredentialCacheTtl, RateLimit, RateLimitAnonymous, RateLimitWindow, SchemaExtensionList, ImageAliasList, MutationsEnabled, AnonymousMutations, MaxUploadSize
+keywords: graphql.ini, GraphQLSettings, INI, setting, Enabled, SiteAccessList, LibraryPath, NamingStyle, ClassList, ExcludedClassList, HiddenFieldList, HiddenDatatypeList, Introspection, MaxDepth, MaxComplexity, MaxListLimit, DefaultListLimit, PersistedQueries, AutomaticPersistedQueries, MaxPersistedQueries, PersistedQueriesOnly, PersistedQueryDirectoryList, MaxQueryLength, ResponseCache, ResponseCacheTtl, CredentialCacheTtl, CacheTags, RateLimit, RateLimitAnonymous, RateLimitWindow, RateLimitPublicKey, SchemaExtensionList, ImageAliasList, MutationsEnabled
 type: generated
 generated: exp:help:examples
 ---
 # graphql.ini [GraphQLSettings]
 
-The block `[GraphQLSettings]` of `settings/graphql.ini`, with 45 setting(s).
+The block `[GraphQLSettings]` of `settings/graphql.ini`, with 49 setting(s).
 
 Never edit `settings/graphql.ini` itself: an update replaces it. Put the settings you change in an override, which wins over the shipped file:
 
@@ -379,6 +379,25 @@ CredentialCacheTtl=60
 */ ?>
 ```
 
+## CacheTags
+
+> Cache tags: the answer of a query names the purge tags of what it shows, as the kernel's HTTP cache names them  
+> (ez-all, c<object>, ct<class>, s<section>, l<location>, pl<parent location>, p<node of the path>, dq for search),  
+> separated by spaces, in the header X-Exponential-Cache-Tags, so a client (the TypeScript SDK, a Next.js front end,  
+> a CDN worker) can tag its own cache and purge it on the events of the API. When httpcache.ini \[HttpCacheSettings\]  
+> TagHeader names a header for a purging proxy (xkey, Surrogate-Key, Cache-Tag), the same tags go there too. A  
+> mutation names none. enabled (the default) or disabled.  
+
+Default: `enabled`.
+
+```ini
+<?php /* #?ini charset="utf-8"?
+# settings/override/graphql.ini.append.php
+[GraphQLSettings]
+CacheTags=enabled
+*/ ?>
+```
+
 ## RateLimit
 
 > Rate limits: the requests one signed-in user or one personal API key (RateLimit), or one IP address of anonymous  
@@ -420,6 +439,21 @@ RateLimitWindow=60
 */ ?>
 ```
 
+## RateLimitPublicKey
+
+> The requests one public read key (exp:graphql:keys --create --public) may send in RateLimitWindow seconds: it  
+> serves every visitor of a front end, so it has a limit of its own; 0: no limit.  
+
+Default: `3000`.
+
+```ini
+<?php /* #?ini charset="utf-8"?
+# settings/override/graphql.ini.append.php
+[GraphQLSettings]
+RateLimitPublicKey=3000
+*/ ?>
+```
+
 ## SchemaExtensionList
 
 > Schema extensions: classes implementing expGraphQLSchemaExtension that add root queries, fields of Location and the  
@@ -427,7 +461,8 @@ RateLimitWindow=60
 > of eztags (the root queries tag and tags, the eztags fields as \[Tag\]), the one of explayouts (the root query  
 > layout, Location.layout) and the one of the migrations (the read-only root queries migrationStatus, migrations,  
 > migrationRuns and migrationRun, for users with migration/read). An extension adds its own in its  
-> settings/graphql.ini.append.php.  
+> settings/graphql.ini.append.php. A schema extension that also implements expGraphQLEventExtension registers event  
+> kinds of its package for the event journal (\[GraphQLEvents\]); exp:graphql:status lists them.  
 
 Default: a list of 3: `expGraphQLTagsExtension`, `expGraphQLLayoutsExtension`, `expMigrationGraphQLExtension`.
 
@@ -496,6 +531,43 @@ Default: `disabled`.
 # settings/override/graphql.ini.append.php
 [GraphQLSettings]
 AnonymousMutations=disabled
+*/ ?>
+```
+
+## DraftEditing
+
+> The drafts of one editor (6.0.15): enabled adds the mutations updateDraft (fields written into a draft of the user's  
+> own, the same version) and discardDraft (a draft removed) to the schema; disabled (the default) leaves them out.  
+> Content.currentVersion and publishDraft(expectedVersion:), which answers CONFLICT when another version was published  
+> in between, are there either way. Needs MutationsEnabled=enabled. Switch on with  
+> ./console exp:graphql:enable --draft-editing \[--siteaccess=<name>\] --apply.  
+
+Default: `disabled`.
+
+```ini
+<?php /* #?ini charset="utf-8"?
+# settings/override/graphql.ini.append.php
+[GraphQLSettings]
+DraftEditing=disabled
+*/ ?>
+```
+
+## LayoutEditor
+
+> The layout editor of Exponential Layouts in the API (6.0.15; explayouts and explayouts\_core active): enabled adds  
+> the queries layoutDraft and layoutPreview, the mutations createLayoutDraft, updateLayoutBlock, publishLayout,  
+> discardLayoutDraft and createLayoutPreviewToken (each needs the policy explayouts\_ui\_api/edit), and the event kind  
+> layout.publish; disabled (the default) leaves them all out. A publish notes layout.publish in the siteaccess it runs  
+> in: switch it on there too (the administration's, for the layout editor), or for every siteaccess. Switch on with  
+> ./console exp:graphql:enable --layout-editor \[--siteaccess=<name>\] --apply.  
+
+Default: `disabled`.
+
+```ini
+<?php /* #?ini charset="utf-8"?
+# settings/override/graphql.ini.append.php
+[GraphQLSettings]
+LayoutEditor=disabled
 */ ?>
 ```
 

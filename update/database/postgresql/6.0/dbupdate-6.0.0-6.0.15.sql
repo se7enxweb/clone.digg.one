@@ -725,6 +725,65 @@ BEGIN
 END
 $$;
 
+--
+-- Webhook end points kept in the database (doc/eng-us/headless/webhooks-api.md, "End points in the database").
+--
+-- One row per end point, beside the end points of graphql.ini: its name, its address, its filters as JSON
+-- (settings), the NAME of its signing secret in the secret store (never the secret) and whether it is on. The set
+-- webhooks of the API and Setup > GraphQL create end points here; ./console exp:graphql:webhooks --import moves
+-- the ones of settings/override here.
+-- Created only when the table is missing (a DO block, PostgreSQL 9.0 or newer), so running this block again
+-- changes nothing.
+DO $$
+BEGIN
+    IF NOT EXISTS ( SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'exp_webhook_endpoint' ) THEN
+        IF NOT EXISTS ( SELECT 1 FROM information_schema.sequences WHERE sequence_schema = current_schema() AND sequence_name = 'exp_webhook_endpoint_id_seq' ) THEN
+            CREATE SEQUENCE exp_webhook_endpoint_id_seq START 1 INCREMENT 1 MAXVALUE 9223372036854775807 MINVALUE 1 CACHE 1;
+        END IF;
+        CREATE TABLE exp_webhook_endpoint (
+          created integer DEFAULT 0 NOT NULL,
+          creator_id integer DEFAULT 0 NOT NULL,
+          enabled integer DEFAULT 1 NOT NULL,
+          id integer DEFAULT nextval('exp_webhook_endpoint_id_seq'::text) NOT NULL,
+          modified integer DEFAULT 0 NOT NULL,
+          modifier_id integer DEFAULT 0 NOT NULL,
+          name character varying(40) DEFAULT ''::character varying NOT NULL,
+          secret character varying(128) DEFAULT ''::character varying NOT NULL,
+          settings text,
+          url character varying(1000) DEFAULT ''::character varying NOT NULL
+        );
+        ALTER TABLE ONLY exp_webhook_endpoint ADD CONSTRAINT exp_webhook_endpoint_pkey PRIMARY KEY ( id );
+        CREATE UNIQUE INDEX exp_webhook_endpoint_name ON exp_webhook_endpoint USING btree ( name );
+    END IF;
+END
+$$;
+
+--
+-- Content edit locks (doc/eng-us/features/6.0/content-edit-locks.md).
+--
+-- One row per object and language held for editing: who holds it, since when and until when, and who broke it
+-- (broken_by, so the holder is told at the next store). Written only with content.ini [EditLockSettings]
+-- Enabled=true; expired rows are removed by the cronjob part unlock.
+-- Created only when the table is missing (a DO block, PostgreSQL 9.0 or newer), so running this block again
+-- changes nothing.
+DO $$
+BEGIN
+    IF NOT EXISTS ( SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'ezcontentobject_lock' ) THEN
+        CREATE TABLE ezcontentobject_lock (
+          acquired integer DEFAULT 0 NOT NULL,
+          broken_by integer DEFAULT 0 NOT NULL,
+          contentobject_id integer DEFAULT 0 NOT NULL,
+          expires integer DEFAULT 0 NOT NULL,
+          language_code character varying(20) DEFAULT ''::character varying NOT NULL,
+          user_id integer DEFAULT 0 NOT NULL
+        );
+        ALTER TABLE ONLY ezcontentobject_lock ADD CONSTRAINT ezcontentobject_lock_pkey PRIMARY KEY ( contentobject_id, language_code );
+        CREATE INDEX ezcontentobject_lock_expires ON ezcontentobject_lock USING btree ( expires );
+        CREATE INDEX ezcontentobject_lock_user ON ezcontentobject_lock USING btree ( user_id );
+    END IF;
+END
+$$;
+
 -- The synchronisation between content and data tables (doc/eng-us/features/6.0/data-tables.md, "Synchronisation").
 --
 -- exp_data_sync holds the definitions (class, content class, node, map, key, direction, mode, conflict rule),
@@ -1305,6 +1364,69 @@ BEGIN
         );
         ALTER TABLE ONLY exp_urlmap_batch_item ADD CONSTRAINT exp_urlmap_batch_item_pkey PRIMARY KEY ( id );
         CREATE INDEX exp_urlmap_batch_item_batch ON exp_urlmap_batch_item USING btree ( batch_id, seq );
+    END IF;
+END
+$$;
+
+-- Stored user notifications and their queued deliveries.
+--
+-- New tables only; nothing existing changes. Each block creates its table only when it is missing, so running
+-- this statement again changes nothing.
+DO $$
+BEGIN
+    IF NOT EXISTS ( SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'expusernotif' ) THEN
+        IF NOT EXISTS ( SELECT 1 FROM information_schema.sequences WHERE sequence_schema = current_schema() AND sequence_name = 'expusernotif_id_seq' ) THEN
+            CREATE SEQUENCE expusernotif_id_seq START 1 INCREMENT 1 MAXVALUE 9223372036854775807 MINVALUE 1 CACHE 1;
+        END IF;
+        CREATE TABLE expusernotif (
+          browser_pending integer DEFAULT 0 NOT NULL,
+          contentobject_id integer DEFAULT 0 NOT NULL,
+          created integer DEFAULT 0 NOT NULL,
+          data text,
+          event_key character varying(64) DEFAULT ''::character varying NOT NULL,
+          id integer DEFAULT nextval('expusernotif_id_seq'::text) NOT NULL,
+          is_pending integer DEFAULT 0 NOT NULL,
+          listed integer DEFAULT 0 NOT NULL,
+          owner_id integer DEFAULT 0 NOT NULL,
+          read_at integer DEFAULT 0 NOT NULL,
+          reference character varying(100) DEFAULT ''::character varying NOT NULL,
+          source character varying(50) DEFAULT ''::character varying NOT NULL,
+          type character varying(100) DEFAULT ''::character varying NOT NULL
+        );
+        ALTER TABLE ONLY expusernotif ADD CONSTRAINT expusernotif_pkey PRIMARY KEY ( id );
+        CREATE INDEX expusernotif_owner ON expusernotif USING btree ( owner_id, listed, is_pending, created );
+        CREATE INDEX expusernotif_event ON expusernotif USING btree ( owner_id, type, event_key );
+        CREATE INDEX expusernotif_created ON expusernotif USING btree ( created );
+        CREATE INDEX expusernotif_object ON expusernotif USING btree ( contentobject_id );
+        CREATE INDEX expusernotif_ref ON expusernotif USING btree ( source, reference );
+    END IF;
+END
+$$;
+DO $$
+BEGIN
+    IF NOT EXISTS ( SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'expusernotif_delivery' ) THEN
+        IF NOT EXISTS ( SELECT 1 FROM information_schema.sequences WHERE sequence_schema = current_schema() AND sequence_name = 'expusernotif_delivery_id_seq' ) THEN
+            CREATE SEQUENCE expusernotif_delivery_id_seq START 1 INCREMENT 1 MAXVALUE 9223372036854775807 MINVALUE 1 CACHE 1;
+        END IF;
+        CREATE TABLE expusernotif_delivery (
+          attempts integer DEFAULT 0 NOT NULL,
+          channel character varying(20) DEFAULT ''::character varying NOT NULL,
+          created integer DEFAULT 0 NOT NULL,
+          id integer DEFAULT nextval('expusernotif_delivery_id_seq'::text) NOT NULL,
+          modified integer DEFAULT 0 NOT NULL,
+          notification_id integer DEFAULT 0 NOT NULL,
+          payload text,
+          reason character varying(100) DEFAULT ''::character varying NOT NULL,
+          reference character varying(100) DEFAULT ''::character varying NOT NULL,
+          siteaccess character varying(100) DEFAULT ''::character varying NOT NULL,
+          source character varying(50) DEFAULT ''::character varying NOT NULL,
+          state character varying(20) DEFAULT ''::character varying NOT NULL,
+          transport character varying(50) DEFAULT ''::character varying NOT NULL,
+          type character varying(100) DEFAULT ''::character varying NOT NULL
+        );
+        ALTER TABLE ONLY expusernotif_delivery ADD CONSTRAINT expusernotif_delivery_pkey PRIMARY KEY ( id );
+        CREATE INDEX expusernotif_dlv_state ON expusernotif_delivery USING btree ( state, siteaccess, created );
+        CREATE INDEX expusernotif_dlv_notif ON expusernotif_delivery USING btree ( notification_id );
     END IF;
 END
 $$;

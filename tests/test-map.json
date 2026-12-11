@@ -33,7 +33,11 @@
       "tests/tests/bin/CopyrightNoticeTest.php"
     ],
     "bin/php/checkmanifest.php": [
-      "tests/tests/bin/githooks/CheckManifestStagedTest.php"
+      "tests/tests/bin/githooks/CheckManifestStagedTest.php",
+      "tests/tests/bin/githooks/CheckManifestRefreshTest.php"
+    ],
+    "bin/shell/refreshmanifest.sh": [
+      "tests/tests/bin/githooks/CheckManifestRefreshTest.php"
     ],
     "bin/php/console": [
       "tests/tests/bin/ConsoleExtensionAliasTest.php",
@@ -58,7 +62,8 @@
       "tests/tests/design/ExtensionInlineScriptsTest.php",
       "tests/tests/extension/ezflow/ezflowEditScriptTest.php",
       "tests/tests/kernel/private/classes/commands/expApplyFlagDeployCommandsTest.php",
-      "tests/tests/bin/CopyrightNoticeTest.php"
+      "tests/tests/bin/CopyrightNoticeTest.php",
+      "tests/tests/kernel/NoNodeInDefaultInstallTest.php"
     ],
     "kernel/classes/mail/expmailtemplatebody.php": [
       "tests/tests/kernel/classes/mail/expMailTemplateBodyTest.php",
@@ -310,7 +315,9 @@
     ],
     "kernel/classes/ezcontentobjecttreenode.php": [
       "tests/tests/kernel/classes/eZContentObjectTreeNodeMissingPathLogTest.php",
-      "tests/tests/kernel/classes/eZContentObjectTreeNodeMongoAttributeFilterTest.php"
+      "tests/tests/kernel/classes/eZContentObjectTreeNodeMongoAttributeFilterTest.php",
+      "tests/tests/kernel/classes/eZContentObjectTreeNodeDistinctTest.php",
+      "tests/tests/kernel/classes/eZContentObjectTreeNodeDistinctSqliteTest.php"
     ],
     "kernel/common/ezpi18n.php": [
       "tests/tests/kernel/common/ezpI18nMissingTranslationLogTest.php"
@@ -2117,7 +2124,8 @@
       "tests/tests/kernel/classes/user/expDemoModeTest.php"
     ],
     "kernel/classes/ezscript.php": [
-      "tests/tests/kernel/classes/user/expDemoModeTest.php"
+      "tests/tests/kernel/classes/user/expDemoModeTest.php",
+      "tests/tests/kernel/classes/eZScriptOwnSiteAccessOptionTest.php"
     ],
     "extension/expservices/classes/users/expusersbase.php": [
       "tests/tests/kernel/classes/user/expDemoModeTest.php",
@@ -2247,7 +2255,8 @@
       "tests/tests/kernel/private/classes/commands/expApplyFlagInstallerCommandsTest.php"
     ],
     "bin/php/kickstarter.php": [
-      "tests/tests/kernel/private/classes/commands/expApplyFlagInstallerCommandsTest.php"
+      "tests/tests/kernel/private/classes/commands/expApplyFlagInstallerCommandsTest.php",
+      "tests/tests/kernel/NoNodeInDefaultInstallTest.php"
     ],
     "kernel/classes/expvelocitydeploy.php": [
       "tests/tests/kernel/private/classes/commands/expApplyFlagDeployCommandsTest.php",
@@ -2458,7 +2467,8 @@
       "tests/tests/kernel/classes/graphql/expGraphQLRestTest.php",
       "tests/tests/kernel/private/classes/commands/expGraphQLCommandContractTest.php",
       "tests/tests/kernel/classes/migration/expMigrationGraphqlIntegrationTest.php",
-      "tests/tests/kernel/classes/graphql/expMigrationGraphQLExtensionTest.php"
+      "tests/tests/kernel/classes/graphql/expMigrationGraphQLExtensionTest.php",
+      "tests/tests/kernel/classes/contentapi/expContentApiOpenApiTest.php"
     ],
     "kernel/private/classes/commands/expgraphql*": [
       "tests/tests/kernel/private/classes/commands/expGraphQLCommandContractTest.php"
@@ -2965,7 +2975,8 @@
       "tests/tests/lib/ezdb/mongodb/expMigrationSqlSettingsStepsMongoDBTest.php"
     ],
     "settings/rest.ini": [
-      "tests/tests/kernel/classes/migration/expMigrationGraphqlIntegrationTest.php"
+      "tests/tests/kernel/classes/migration/expMigrationGraphqlIntegrationTest.php",
+      "tests/tests/kernel/classes/contentapi/expContentApiOpenApiTest.php"
     ],
     "kernel/classes/migration/expmigrationyamlwriter.php": [
       "tests/tests/kernel/classes/migration/expMigrationGeneratorTest.php"
@@ -3593,6 +3604,36 @@
     ],
     "kernel/private/classes/commands/exphelp.php": [
       "tests/tests/kernel/classes/help/expHelpPageDateTest.php"
+    ],
+    "kernel/classes/contentapi/*": [
+      "tests/tests/kernel/classes/contentapi/expContentApiOpenApiTest.php"
+    ],
+    "kernel/private/classes/commands/expapi*": [
+      "tests/tests/kernel/classes/contentapi/expContentApiOpenApiTest.php"
+    ],
+    "bin/php/expapi*": [
+      "tests/tests/kernel/classes/contentapi/expContentApiOpenApiTest.php"
+    ],
+    "kernel/private/classes/commands/expgraphqlschemaexport.php": [
+      "tests/tests/kernel/classes/contentapi/expContentApiOpenApiTest.php"
+    ],
+    "bin/php/expgraphqlschemaexport.php": [
+      "tests/tests/kernel/classes/contentapi/expContentApiOpenApiTest.php"
+    ],
+    "share/api/*": [
+      "tests/tests/kernel/classes/contentapi/expContentApiOpenApiTest.php"
+    ],
+    "kernel/classes/ezcontentclassoperations.php": [
+      "tests/tests/kernel/classes/contentapi/expContentApiOpenApiTest.php"
+    ],
+    "kernel/private/rest/classes/auth/apikey_rest.php": [
+      "tests/tests/kernel/classes/contentapi/expContentApiOpenApiTest.php"
+    ],
+    "kernel/setup/*": [
+      "tests/tests/kernel/NoNodeInDefaultInstallTest.php"
+    ],
+    "docker/Dockerfile": [
+      "tests/tests/kernel/NoNodeInDefaultInstallTest.php"
     ]
   },
   "generated": {
@@ -4113,7 +4154,8 @@
       "tests/tests/kernel/classes/runnable/ServicesTest.php"
     ],
     "kernel/private/classes/services/trash.php": [
-      "tests/tests/kernel/classes/runnable/ServicesTest.php"
+      "tests/tests/kernel/classes/runnable/ServicesTest.php",
+      "tests/tests/kernel/classes/trash/TrashPurgeOnlyTrashedTest.php"
     ],
     "kernel/private/classes/services/trashlist.php": [
       "tests/tests/kernel/classes/trash/TrashedByColumnsTest.php"
@@ -4130,6 +4172,9 @@
     ],
     "kernel/private/classes/views/content/search.php": [
       "tests/tests/kernel/private/classes/ContentSearchPathPrefixSubTreeTest.php"
+    ],
+    "kernel/private/classes/views/content/trash.php": [
+      "tests/tests/kernel/classes/trash/TrashPurgeOnlyTrashedTest.php"
     ],
     "kernel/private/classes/views/content/versionview.php": [
       "tests/tests/kernel/private/expAdminViewsDebugCleanTest.php"

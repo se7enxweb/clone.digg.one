@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>ເວີຊັນ %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>ຊ່ອງຂໍ້ມູນນີ້ສະແດງໃນຮູບແບບໃນແຖວເທົ່ານັ້ນ.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>ຂ້າງກັນ</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>ຊ່ອງຂໍ້ມູນ</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>ໃຊ້ຮ່ວມກັນທຸກພາສາ</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>ບໍ່ມີໃນເວີຊັນນີ້</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>ຄືກັນທັງສອງພາສາ</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>ສະແດງສອງພາສາຂ້າງກັນ ໂດຍບໍ່ໄດ້ໝາຍຄຳ.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>ທ່ານບໍ່ມີສິດອ່ານພາສາ %2 ຂອງເວີຊັນ %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>ເວີຊັນ %1 ບໍ່ມີພາສາ %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>ພາສາຂອງເວີຊັນເກົ່າ</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>ພາສາຂອງເວີຊັນໃໝ່</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ການປຽບທຽບການແປສອງລາຍການມີໃຫ້ໃຊ້ໃນດີໄຊ admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>ຂໍ້ມູນອອບເຈັກ</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>ເນື້ອຫາໃໝ່ສຸດ, ສິ່ງທີ່ຖືກກັກໄວ້ເພື່ອກວດສອບ, ແລະ ການກະທຳກັບລາຍການທີ່ເລືອກ.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>ຊ່ອງການແຈ້ງເຕືອນຂອງຂ້ອຍ</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>ບ່ອນທີ່ທ່ານໄດ້ຮັບການແຈ້ງເຕືອນແຕ່ລະປະເພດ: ອີເມວ ແລະ ອື່ນໆ.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name ກຳລັງແກ້ໄຂສິ່ງນີ້ຕັ້ງແຕ່ %since. ການລັອກຈະສິ້ນສຸດເວລາ %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>ທຳລາຍການລັອກ ແລະ ແກ້ໄຂ</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>ຜູ້ດູແລລະບົບໄດ້ທຳລາຍການລັອກແກ້ໄຂຂອງທ່ານ. ກວດສອບວັດຖຸກ່ອນເຜີຍແຜ່.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name ຖືການລັອກແກ້ໄຂຈົນຮອດ %expires. ການປ່ຽນແປງຂອງທ່ານຍັງຢູ່ໃນຮ່າງຂອງທ່ານ.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ການປຽບທຽບການແປສອງລາຍການມີໃຫ້ໃຊ້ໃນດີໄຊ admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>ບໍ່ສາມາດສ້າງເວີຊັນໃໝ່ໄດ້</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>ສ້າງຮູບແບບ WebP ແລະ AVIF ນຳຫຼັງເຜີຍແຜ່.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ການແຈ້ງເຕືອນ</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>ການແຈ້ງເຕືອນທັງໝົດ</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>ບໍ່ມີການແຈ້ງເຕືອນໃໝ່</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>ປິດ</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>ປະເພດ</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>ທຸກປະເພດ</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>ສະຖານະ</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>ທັງໝົດ</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>ຍັງບໍ່ໄດ້ອ່ານ</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>ອ່ານແລ້ວ</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>ຈາກ</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>ເຖິງ</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>ໃຊ້ຕົວກອງ</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count ການແຈ້ງເຕືອນ</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>ໝາຍວ່າອ່ານແລ້ວທັງໝົດ</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>ສະຖານະ</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>ຫົວຂໍ້</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>ຂໍ້ຄວາມ</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>ວັນທີ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>ການດຳເນີນການ</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>ໃໝ່</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>ໝາຍວ່າຍັງບໍ່ໄດ້ອ່ານ</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>ໝາຍວ່າອ່ານແລ້ວ</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>ລຶບ</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>ລຶບການແຈ້ງເຕືອນນີ້ບໍ?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>ບໍ່ພົບການແຈ້ງເຕືອນ</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>ບໍ່ມີຫຍັງກົງກັບຕົວກອງ, ຫຼື ຍັງບໍ່ມີຫຍັງຖືກສົ່ງຫາທ່ານເທື່ອ.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>ຊ່ອງການແຈ້ງເຕືອນ</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>ເວັບໄຊນີ້ກຳນົດວ່າການແຈ້ງເຕືອນແຕ່ລະປະເພດຈະຖືກສົ່ງໄປບ່ອນໃດ. ຢູ່ທີ່ນີ້ທ່ານສາມາດປິດຊ່ອງທີ່ທ່ານບໍ່ຕ້ອງການສຳລັບບັນຊີຂອງທ່ານ. ລາຍການການແຈ້ງເຕືອນໃນສ່ວນຜູ້ເບິ່ງແຍງລະບົບຈະເປີດຢູ່ສະເໝີ.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>ລາຍການໃນສ່ວນຜູ້ເບິ່ງແຍງລະບົບ</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ອີເມວ</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ການແຈ້ງເຕືອນຂອງບຣາວເຊີ</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>ບັນທຶກເຫດການ</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>ແຊັດ</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>ການແຈ້ງເຕືອນແບບພຸຊ</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>ບັນທຶກການເລືອກຂອງທ່ານແລ້ວ.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>ບໍ່ສາມາດບັນທຶກການເລືອກບາງຢ່າງຂອງທ່ານໄດ້. ໜ້ານີ້ສະແດງສິ່ງທີ່ບັນທຶກໄວ້ໃນຕອນນີ້.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>ບໍ່ມີປະເພດການແຈ້ງເຕືອນ</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>ເວັບໄຊນີ້ບໍ່ສົ່ງການແຈ້ງເຕືອນໃດໆໃນຕອນນີ້.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>ບໍ່ມີຫຍັງໃຫ້ປ່ຽນໃນຕອນນີ້: ເວັບໄຊນີ້ສົ່ງການແຈ້ງເຕືອນທຸກປະເພດໄປທີ່ລາຍການເທົ່ານັ້ນ.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>ປະເພດການແຈ້ງເຕືອນ</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>ຊ່ອງ</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>ຊ່ອງສຳລັບ %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>ເປີດຢູ່ສະເໝີ</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>ບໍ່ໄດ້ຕັ້ງຄ່າໃນເວັບໄຊນີ້</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>ບັນທຶກການເລືອກຂອງຂ້ອຍ</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ການແຈ້ງເຕືອນ</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>ການແຈ້ງເຕືອນ: ໃໝ່ %count</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>ເນື້ອຫານີ້ບໍ່ມີອີກແລ້ວ.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>ທ່ານບໍ່ສາມາດອ່ານເນື້ອຫານີ້ໄດ້ອີກແລ້ວ.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>ການແຈ້ງເຕືອນທີ່ບໍ່ຮູ້ຈັກ</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>ການແຈ້ງເຕືອນປະເພດທີ່ບໍ່ຮູ້ຈັກ</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>ເປີດ</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>ຊ່ອງ</translation>
     </message>
 </context>
 </TS>

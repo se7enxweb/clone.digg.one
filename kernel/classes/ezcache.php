@@ -30,6 +30,96 @@ class eZCache
     protected static $cacheList = null;
 
     /**
+     * Caches cleared only when asked for by their id (or by a clear of every cache), never by a tag, each with the
+     * caches that are cleared right after it in the same run.
+     *
+     * ezjscore-packer: the packed scripts and style sheets. On a cluster they are on the storage every node shares,
+     * while the pages that link to them by name are cached per node; a clear by the tag template or content on one
+     * node removed them for every node, and the pages the other nodes had cached then linked to files that no
+     * longer existed (a site without any style sheet). When it is cleared by its id, the caches that hold pages
+     * naming packed files (content, exphttpcache, template-block) are cleared right after it, so no page made
+     * before the clear is kept.
+     *
+     * @var array id => list of ids cleared right after it
+     */
+    protected static $explicitOnly = array(
+        'ezjscore-packer' => array( 'content', 'exphttpcache', 'template-block' ),
+    );
+
+    /**
+     * Whether a cache is cleared only by its id or by a clear of every cache, never by a tag.
+     *
+     * @param array|string $cacheItem a cache item of fetchList() or its id
+     * @return bool
+     */
+    static function isExplicitOnly( $cacheItem )
+    {
+        $id = is_array( $cacheItem ) ? ( isset( $cacheItem['id'] ) ? $cacheItem['id'] : '' ) : $cacheItem;
+        return isset( self::$explicitOnly[(string)$id] );
+    }
+
+    /**
+     * The ids to clear for a clear by id: the ids asked for, and after each cache that is cleared only by its id
+     * the caches that have to be cleared right after it (self::$explicitOnly). Such a follower asked for itself
+     * is moved behind the cache it follows, so it is not cleared before it; every id is named once.
+     *
+     * @param array|string $idList ids, or one id or a comma separated list
+     * @return array
+     */
+    static function withFollowingIDs( $idList )
+    {
+        $ids = array();
+        foreach ( (array)$idList as $part )
+        {
+            foreach ( explode( ',', (string)$part ) as $id )
+            {
+                $id = trim( $id );
+                if ( $id !== '' && !in_array( $id, $ids, true ) )
+                    $ids[] = $id;
+            }
+        }
+        $followers = array();
+        foreach ( $ids as $id )
+        {
+            if ( isset( self::$explicitOnly[$id] ) )
+                $followers = array_merge( $followers, self::$explicitOnly[$id] );
+        }
+        if ( !$followers )
+            return $ids;
+        $out = array();
+        foreach ( $ids as $id )
+        {
+            if ( in_array( $id, $followers, true ) && !isset( self::$explicitOnly[$id] ) )
+                continue;
+            $out[] = $id;
+            if ( !isset( self::$explicitOnly[$id] ) )
+                continue;
+            foreach ( self::$explicitOnly[$id] as $follower )
+            {
+                $at = array_search( $follower, $out, true );
+                if ( $at !== false )
+                    array_splice( $out, $at, 1 );
+                $out[] = $follower;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Paths the last clearItem() call could not remove.
+     *
+     * @var string[]
+     */
+    private static $failedPaths = array();
+
+    /**
+     * Paths the last clearAll(), clearByTag() or clearByID() call could not remove.
+     *
+     * @var string[]
+     */
+    private static $lastRunFailedPaths = array();
+
+    /**
      * Return a list of all cache items in the system.
      *
      * @return array The list of cache items
@@ -92,7 +182,9 @@ class eZCache
                                        'id' => 'ini',
                                        'tag' => array( 'ini' ),
                                        'enabled' => true,
-                                       'path' => 'ini' ),
+                                       'path' => 'ini',
+                                       'function' => array( 'eZCache', 'clearSiteINICache' ),
+                                       'purge-function' => array( 'eZCache', 'clearSiteINICache' ) ),
                                 array( 'name' => ezpI18n::tr( 'kernel/cache', 'Codepage cache' ),
                                        'id' => 'codepage',
                                        'tag' => array( 'codepage' ),
@@ -290,6 +382,9 @@ class eZCache
                     $cacheItem['tag'] = $ini->variable( $name, 'tags' );
                 else
                     $cacheItem['tag'] = array();
+                // never reached by a tag, even when an older settings override still gives it tags
+                if ( self::isExplicitOnly( $cacheItem ) )
+                    $cacheItem['tag'] = array();
 
                 if ( $ini->hasVariable( $name, 'expiryKey' ) )
                     $cacheItem['expiry-key'] = $ini->variable( $name, 'expiryKey' );
@@ -333,7 +428,7 @@ class eZCache
         foreach ( $cacheInfoList as $cacheInfo )
         {
             $tagList = $cacheInfo['tag'];
-            if ( $tagList !== false )
+            if ( $tagList !== false && !self::isExplicitOnly( $cacheInfo ) )
                 $tagEntries = array_merge( $tagEntries, $tagList );
         }
         return array_unique( $tagEntries );
@@ -376,7 +471,8 @@ class eZCache
         $tagList = explode( ',', $tagName );
         foreach ( $cacheInfoList as $cacheInfo )
         {
-            if ( !is_array( $cacheInfo['tag'] ) )
+            // a cache cleared only by its id is never reached by a tag (self::$explicitOnly)
+            if ( !is_array( $cacheInfo['tag'] ) || self::isExplicitOnly( $cacheInfo ) )
                 continue;
 
             $matchingTags = array_intersect( $tagList, $cacheInfo['tag'] );
@@ -432,7 +528,8 @@ class eZCache
      * Clears all cache items.
      *
      * @param bool $cacheList
-     * @return bool True
+     * @return bool False when a cache could not be cleared; the others are cleared nonetheless,
+     *              the paths of the failed ones are in lastRunFailedPaths()
      */
     static function clearAll( $cacheList = false )
     {
@@ -440,13 +537,17 @@ class eZCache
         if ( !$cacheList )
             $cacheList = eZCache::fetchList();
 
+        $success = true;
+        self::$lastRunFailedPaths = array();
         // Every cache moved aside before any of them is deleted
         eZCacheTrash::begin();
         try
         {
             foreach ( $cacheList as $cacheItem )
             {
-                eZCache::clearItem( $cacheItem );
+                if ( !eZCache::clearItem( $cacheItem ) )
+                    $success = false;
+                self::$lastRunFailedPaths = array_merge( self::$lastRunFailedPaths, self::$failedPaths );
             }
         }
         finally
@@ -455,7 +556,7 @@ class eZCache
             eZCacheTrash::end();
         }
         self::auditCleared( 'all', array(), $cacheList, $auditStart );
-        return true;
+        return $success;
     }
 
     /**
@@ -488,6 +589,7 @@ class eZCache
      *
      * @param string $tagName The tag name
      * @param bool|array $cacheList The list of caches, default false
+     * @return bool False when a cache could not be cleared, see clearAll()
      */
     static function clearByTag( $tagName, $cacheList = false )
     {
@@ -498,15 +600,19 @@ class eZCache
         $cacheItems = array();
         foreach ( $cacheList as $cacheItem )
         {
-            if ( in_array( $tagName, $cacheItem['tag'] ) )
+            if ( in_array( $tagName, $cacheItem['tag'] ) && !self::isExplicitOnly( $cacheItem ) )
                 $cacheItems[] = $cacheItem;
         }
+        $success = true;
+        self::$lastRunFailedPaths = array();
         eZCacheTrash::begin();
         try
         {
             foreach ( $cacheItems as $cacheItem )
             {
-                eZCache::clearItem( $cacheItem );
+                if ( !eZCache::clearItem( $cacheItem ) )
+                    $success = false;
+                self::$lastRunFailedPaths = array_merge( self::$lastRunFailedPaths, self::$failedPaths );
             }
         }
         finally
@@ -515,15 +621,18 @@ class eZCache
             eZCacheTrash::end();
         }
         self::auditCleared( 'tag', array( $tagName ), $cacheItems, $auditStart );
-        return true;
+        return $success;
     }
 
     /**
      * Finds all cache item which has ID equal to one of the IDs in $idList.
      * You can also submit a single id to $idList.
+     * A cache cleared only by its id (ezjscore-packer) brings the caches that name its files with it, cleared
+     * right after it (withFollowingIDs()).
      *
      * @param array $idList The cache ID list
      * @param bool|array $cacheList The list of caches, default false
+     * @return bool False when a cache could not be cleared, see clearAll()
      */
     static function clearByID( $idList, $cacheList = false )
     {
@@ -534,17 +643,23 @@ class eZCache
         $cacheItems = array();
         if ( !is_array( $idList ) )
             $idList = array( $idList );
-        foreach ( $cacheList as $cacheItem )
+        // in the order asked for, with the caches that follow a cache cleared only by its id right after it
+        foreach ( self::withFollowingIDs( $idList ) as $id )
         {
-            if ( in_array( $cacheItem['id'], $idList ) )
+            $cacheItem = self::fetchByID( $id, $cacheList );
+            if ( $cacheItem )
                 $cacheItems[] = $cacheItem;
         }
+        $success = true;
+        self::$lastRunFailedPaths = array();
         eZCacheTrash::begin();
         try
         {
             foreach ( $cacheItems as $cacheItem )
             {
-                eZCache::clearItem( $cacheItem );
+                if ( !eZCache::clearItem( $cacheItem ) )
+                    $success = false;
+                self::$lastRunFailedPaths = array_merge( self::$lastRunFailedPaths, self::$failedPaths );
             }
         }
         finally
@@ -553,7 +668,7 @@ class eZCache
             eZCacheTrash::end();
         }
         self::auditCleared( 'id', $idList, $cacheItems, $auditStart );
-        return true;
+        return $success;
     }
 
     /**
@@ -570,9 +685,13 @@ class eZCache
      * @param $iterationSleep The amount of microseconds to sleep between each purge iteration, false means no sleep.
      * @param $iterationMax   The maximum number of items to purge in one iteration, false means use default limit.
      * @param $expiry         A timestamp which is matched against all cache items, if the modification of the cache is older than the expiry the cache is purged, false means no expiry checking.
+     * @return bool False when the cache is still in place afterwards: a directory that could not be removed, a file
+     *              that could not be deleted, a purge that failed or a clear function that returned false.
+     *              The paths are in lastFailedPaths(). A clear function that returns nothing counts as success.
      */
     static function clearItem( $cacheItem, $purge = false, $reporter = false, $iterationSleep = false, $iterationMax = false, $expiry = false )
     {
+        self::$failedPaths = array();
         // Get the global expiry value if one is set and compare it with supplied $expiry value.
         // Use the largest value of the two.
         if ( isset( $cacheItem['expiry-key'] ) )
@@ -600,18 +719,21 @@ class eZCache
         // cache holds, so a listener added to them would never be seen until the cache was cleared.
         if ( isset( $cacheItem['id'] ) && ( $cacheItem['id'] === 'ini' || $cacheItem['id'] === 'global_ini' ) )
             self::clearValkeyINICache();
-        self::clearItemStorage( $cacheItem );
+        $success = self::clearItemStorage( $cacheItem );
         // Caches an extension keeps elsewhere (Valkey ...) are cleared with the kernel's own, whoever asked
         self::notifyCacheItemCleared( $cacheItem );
+        return $success;
     }
 
     /**
      * Clears the storage of one cache item: its clear or purge function, or its files (clearItem()).
      *
      * @param array $cacheItem the item with 'purge', 'reporter', 'iterationSleep', 'iterationMax' and 'expiry' set
+     * @return bool true when the cache is gone, false when a path stayed (lastFailedPaths()) or the function failed
      */
     private static function clearItemStorage( array $cacheItem )
     {
+        $success = true;
         $purge          = $cacheItem['purge'];
         $reporter       = $cacheItem['reporter'];
         $iterationSleep = $cacheItem['iterationSleep'];
@@ -626,7 +748,10 @@ class eZCache
         {
             $function = $cacheItem[$functionName];
             if ( is_callable( $function ) )
-                call_user_func_array( $function, array( $cacheItem ) );
+            {
+                if ( call_user_func_array( $function, array( $cacheItem ) ) === false )
+                    $success = false;
+            }
             else
                 eZDebug::writeError("Could not call cache item $functionName for id '$cacheItem[id]', is it a static public function?", __METHOD__ );
         }
@@ -635,7 +760,7 @@ class eZCache
             if ( !isset( $cacheItem['path'] ) || strlen( $cacheItem['path'] ) < 1 )
             {
                 eZDebug::writeError( "No path specified for cache item '$cacheItem[name]', can not clear cache.", __METHOD__ );
-                return;
+                return false;
             }
 
             $cachePath = eZSys::cacheDirectory() . "/" . $cacheItem['path'];
@@ -649,30 +774,60 @@ class eZCache
             {
                 $fileHandler = eZClusterFileHandler::instance( $cachePath );
                 if ( $purge )
-                    $fileHandler->purge( $reporter, $iterationSleep, $iterationMax, $expiry );
+                {
+                    if ( $fileHandler->purge( $reporter, $iterationSleep, $iterationMax, $expiry ) === false )
+                    {
+                        self::$failedPaths[] = $cachePath;
+                        $success = false;
+                    }
+                }
                 // Only a cache on the local file system can be renamed aside
                 else if ( $fileHandler instanceof eZFSFileHandler && is_dir( $cachePath ) )
                     eZCache::removeDirectory( $cachePath );
                 else
                     $fileHandler->delete();
-                return;
+                return $success && !self::$failedPaths;
             }
 
             if ( !file_exists( $cachePath ) )
             {
-                return;
+                return true;
             }
 
             if ( is_file( $cachePath ) )
             {
                 $handler = eZFileHandler::instance( false );
                 $handler->unlink( $cachePath );
+                if ( file_exists( $cachePath ) )
+                    self::$failedPaths[] = $cachePath;
             }
             else
             {
                 eZCache::removeDirectory( $cachePath );
             }
         }
+        return $success && !self::$failedPaths;
+    }
+
+    /**
+     * The paths of the caches the last clearItem() call could not remove.
+     *
+     * @return string[]
+     */
+    static function lastFailedPaths()
+    {
+        return self::$failedPaths;
+    }
+
+    /**
+     * The paths of the caches the last clearAll(), clearByTag() or clearByID() call could not remove, collected over
+     * all of its items.
+     *
+     * @return string[]
+     */
+    static function lastRunFailedPaths()
+    {
+        return self::$lastRunFailedPaths;
     }
 
     /**
@@ -684,12 +839,18 @@ class eZCache
      * RenameBeforeDelete=disabled, is deleted file by file as before.
      *
      * @param string $path
+     * @return bool True when the directory is gone afterwards or was never there. Otherwise the error is logged and
+     *              the path is added to lastFailedPaths().
      */
     static function removeDirectory( $path )
     {
         if ( is_dir( $path ) && eZCacheTrash::isEnabled() && eZCacheTrash::discard( $path ) )
-            return;
-        eZDir::recursiveDelete( $path );
+            return true;
+        if ( eZDir::recursiveDelete( $path ) && !file_exists( $path ) && !is_link( $path ) )
+            return true;
+        eZDebug::writeError( "Cache directory not cleared: $path", __METHOD__ );
+        self::$failedPaths[] = $path;
+        return false;
     }
 
     /**
@@ -912,6 +1073,7 @@ class eZCache
      */
     static function clearUserInfoCache( $cacheItem )
     {
+        eZExpiryHandler::increment( 'user-info-cache-sequence' );
         $handler = eZExpiryHandler::instance();
         $handler->setTimestamp( 'user-info-cache', time() );
         $handler->store();
@@ -924,6 +1086,7 @@ class eZCache
      */
     static function clearContentCache( $cacheItem )
     {
+        eZExpiryHandler::increment( 'content-view-cache-sequence' );
         $now = time();
         $handler = eZExpiryHandler::instance();
         $handler->setTimestamp( 'content-view-cache', $now );
@@ -1055,6 +1218,26 @@ class eZCache
     static function clearGlobalINICache( $cacheItem )
     {
         eZCache::removeDirectory( $cacheItem['path'] );
+    }
+
+    /**
+     * Clear the INI cache the current site reads: the directory eZINI uses (shared, or the site's own with
+     * INICacheDir=site) and the INI directory of the site's cache directory when that is another one.
+     *
+     * @return bool
+     */
+    static function clearSiteINICache( $cacheItem )
+    {
+        $iniDirectory = rtrim( eZINI::configCacheDirectory(), '/' );
+        $iniRealPath = realpath( $iniDirectory );
+        $result = eZCache::removeDirectory( $iniDirectory );
+        $siteDirectory = eZSys::cacheDirectory() . '/ini';
+        if ( $siteDirectory[0] !== '/' )
+            $siteDirectory = eZSys::rootDir() . '/' . $siteDirectory;
+        $siteRealPath = realpath( $siteDirectory );
+        if ( $siteRealPath !== false && is_dir( $siteDirectory ) && $siteRealPath !== $iniRealPath )
+            $result = eZCache::removeDirectory( $siteDirectory ) && $result;
+        return $result;
     }
 
     /**

@@ -6,7 +6,9 @@
  *   createContent(parentId, classIdentifier, fields, language, remoteId, publish)
  *   updateContent(id, fields, language, publish)          a new version, published or left a draft
  *   translateContent(id, language, fields, publish)       a new translation, copied from the main language
- *   publishDraft(id, version)
+ *   publishDraft(id, version, expectedVersion)           CONFLICT when another version is published now
+ *   updateDraft(id, version, fields, language)          fields into a draft of the user's own, the same version
+ *   discardDraft(id, version)                           removes a draft (both: DraftEditing=enabled)
  *   deleteContent(id | nodeId, trash)                     to the trash by default
  *   moveContent(nodeId, newParentId)
  *   hideContent(nodeId), revealContent(nodeId)
@@ -17,6 +19,8 @@
  *
  * Who may run one (refusal(), before the query runs): a POST (never a GET), signed in (AnonymousMutations), with a
  * personal API key only when it has the scope graphql:write, with a session only when the form token came along.
+ * An anonymous operation passes without AnonymousMutations only when every root field is one a schema extension
+ * names open to anonymous callers (openToAnonymous(); expGraphQLMutationExtension, anonymousMutationFields()).
  * Then each mutation checks the user's policies on the content it changes (expGraphQLWriter), runs the kernel's
  * operations (workflows included), is recorded in the audit (content.graphql.mutation; a refusal or an error as
  * content.graphql.mutation.failed, with its reason), and expires the response cache when it changed something.
@@ -54,12 +58,23 @@ class expGraphQLMutations
     }
 
     /**
+     * @return bool the mutations of the drafts of one editor, updateDraft and discardDraft, are in the schema
+     *              (graphql.ini [GraphQLSettings] DraftEditing=enabled; disabled by default)
+     */
+    public static function draftEditingEnabled()
+    {
+        return expGraphQL::setting( 'DraftEditing', 'disabled' ) === 'enabled';
+    }
+
+    /**
      * Why the request may not run a mutation, or null. Recorded in the audit when it refuses.
      *
      * @param expGraphQLContext $ctx
+     * @param bool $openToAnonymous every root field of the operation is open to anonymous callers (openToAnonymous()):
+     *                              an anonymous request then passes the anonymous rule; every other rule stays
      * @return array|null array( message, code )
      */
-    public static function refusal( expGraphQLContext $ctx )
+    public static function refusal( expGraphQLContext $ctx, $openToAnonymous = false )
     {
         $refusal = null;
         $reason = '';
@@ -73,7 +88,7 @@ class expGraphQLMutations
             $refusal = array( expGraphQLMessage::tr( 'Send a mutation with POST.' ), expGraphQLError::BAD_USER_INPUT );
             $reason = 'get';
         }
-        else if ( !$ctx->isSignedIn() && expGraphQL::setting( 'AnonymousMutations', 'disabled' ) !== 'enabled' )
+        else if ( !$ctx->isSignedIn() && !$openToAnonymous && expGraphQL::setting( 'AnonymousMutations', 'disabled' ) !== 'enabled' )
         {
             $refusal = array( expGraphQLMessage::tr( 'Sign in to change content.' ), expGraphQLError::FORBIDDEN );
             $reason = 'anonymous';
@@ -92,6 +107,33 @@ class expGraphQLMutations
             $ctx->audit( 'event', self::AUDIT_FAILED, array( 'object' => array( 'type' => 'graphql', 'id' => 'mutation' ), 'result' => 'refused',
                                                              'reason' => $reason, 'after' => self::auditExtra( $ctx, null ) ) );
         return $refusal;
+    }
+
+    /**
+     * Whether every root field of a mutation operation is open to anonymous callers: named by a schema extension
+     * through anonymousMutationFields() (expGraphQLTypes::anonymousMutationFieldNames()). __typename may come along;
+     * a fragment spread or an inline fragment at the root, or no open field at all, is not open.
+     *
+     * @param \GraphQL\Language\AST\OperationDefinitionNode|null $operation
+     * @param expGraphQLTypes $types the types of the schema (its extensions)
+     * @return bool
+     */
+    public static function openToAnonymous( $operation, expGraphQLTypes $types )
+    {
+        if ( !$operation instanceof \GraphQL\Language\AST\OperationDefinitionNode || $operation->operation !== 'mutation' )
+            return false;
+        $names = array();
+        foreach ( $operation->selectionSet->selections as $selection )
+        {
+            if ( !$selection instanceof \GraphQL\Language\AST\FieldNode )
+                return false;
+            if ( $selection->name->value !== '__typename' )
+                $names[] = $selection->name->value;
+        }
+        if ( !$names )
+            return false;
+        $open = $types->anonymousMutationFieldNames( array_keys( self::fields( $types, true ) ) );
+        return !array_diff( $names, $open );
     }
 
     /**
@@ -127,9 +169,10 @@ class expGraphQLMutations
 
     /**
      * @param expGraphQLTypes $types
+     * @param bool $kernelOnly only the kernel's own mutations, without those of the schema extensions
      * @return array the fields of Mutation
      */
-    public static function fields( expGraphQLTypes $types )
+    public static function fields( expGraphQLTypes $types, $kernelOnly = false )
     {
         // nullable: a mutation that fails answers null and an error, and the mutations before it in the request keep their answers
         $payload = self::payloadType( $types );
@@ -186,12 +229,15 @@ class expGraphQLMutations
             ),
             'publishDraft' => array(
                 'type' => $payload,
-                'description' => 'Publishes a draft (one of the user\'s, or one the user may read and edit).',
+                'description' => 'Publishes a draft (one of the user\'s, or one the user may read and edit). With expectedVersion: refused with CONFLICT when another version than that one is published now.',
                 'args' => array( 'id' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The content object id.' ),
-                                 'version' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The version number of the draft.' ) ),
+                                 'version' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The version number of the draft.' ),
+                                 'expectedVersion' => array( 'type' => Type::int(), 'description' => 'The version published when the draft was read (Content.currentVersion).' ) ),
                 'resolve' => function ( $root, $args, expGraphQLContext $ctx ) {
                     return expGraphQLMutations::run( 'publishDraft', $ctx, $args, array( 'type' => 'object', 'id' => (int)$args['id'] ),
-                        function ( expGraphQLWriter $writer ) use ( $args ) { return $writer->publishDraft( $args['id'], $args['version'] ); } );
+                        function ( expGraphQLWriter $writer ) use ( $args ) {
+                            return $writer->publishDraft( $args['id'], $args['version'], isset( $args['expectedVersion'] ) ? (int)$args['expectedVersion'] : null );
+                        } );
                 },
             ),
             'deleteContent' => array(
@@ -244,6 +290,43 @@ class expGraphQLMutations
                         function ( expGraphQLWriter $writer ) use ( $args ) { return $writer->addLocation( $args['id'], $args['parentId'] ); } );
                 },
             ),
+            'assignSection' => array(
+                'type' => $payload,
+                'description' => 'Puts the content of a location (with scope subtree, the default: and everything below it) into a section (section/assign).',
+                'args' => array( 'nodeId' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The location.' ),
+                                 'sectionId' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The section id.' ),
+                                 'scope' => array( 'type' => Type::string(), 'defaultValue' => 'subtree',
+                                                   'description' => 'subtree: the location and everything below it; object: only the content of the location.' ) ),
+                'resolve' => function ( $root, $args, expGraphQLContext $ctx ) {
+                    return expGraphQLMutations::run( 'assignSection', $ctx, $args, array( 'type' => 'node', 'id' => (int)$args['nodeId'] ),
+                        function ( expGraphQLWriter $writer ) use ( $args ) {
+                            return $writer->assignSection( $args['nodeId'], $args['sectionId'], isset( $args['scope'] ) ? (string)$args['scope'] : 'subtree' );
+                        } );
+                },
+            ),
+            'setObjectStates' => array(
+                'type' => $payload,
+                'description' => 'Sets object states of content (state/assign), each as group/state by identifier (review/approved).',
+                'args' => array( 'id' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The content object id.' ),
+                                 'states' => array( 'type' => Type::nonNull( Type::listOf( Type::nonNull( Type::string() ) ) ),
+                                                    'description' => 'The states, as group identifier / state identifier.' ) ),
+                'resolve' => function ( $root, $args, expGraphQLContext $ctx ) {
+                    return expGraphQLMutations::run( 'setObjectStates', $ctx, $args, array( 'type' => 'object', 'id' => (int)$args['id'] ),
+                        function ( expGraphQLWriter $writer ) use ( $args ) { return $writer->setObjectStates( $args['id'], (array)$args['states'] ); } );
+                },
+            ),
+            'restoreContent' => array(
+                'type' => $payload,
+                'description' => 'Restores content from the trash, below its original parent or below parentId (content/restore, content/create there).',
+                'args' => array( 'id' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The content object id.' ),
+                                 'parentId' => array( 'type' => Type::int(), 'description' => 'The node id of the parent (default: the original one).' ) ),
+                'resolve' => function ( $root, $args, expGraphQLContext $ctx ) {
+                    return expGraphQLMutations::run( 'restoreContent', $ctx, $args, array( 'type' => 'object', 'id' => (int)$args['id'] ),
+                        function ( expGraphQLWriter $writer ) use ( $args ) {
+                            return $writer->restore( $args['id'], isset( $args['parentId'] ) ? (int)$args['parentId'] : null );
+                        } );
+                },
+            ),
             'uploadImage' => array(
                 'type' => $payload,
                 'description' => 'Creates an image from a file sent with the request (a multipart request, the variable of type Upload).',
@@ -285,6 +368,37 @@ class expGraphQLMutations
                 },
             ),
         );
+        // the drafts of one editor, after publishDraft (DraftEditing=enabled)
+        if ( self::draftEditingEnabled() )
+        {
+            $position = array_search( 'publishDraft', array_keys( $kernel ), true ) + 1;
+            $kernel = array_slice( $kernel, 0, $position, true ) + array(
+                'updateDraft' => array(
+                    'type' => $payload,
+                    'description' => 'Writes fields into a draft of the user\'s own, the same version (no new one); the draft stays a draft.',
+                    'args' => array( 'id' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The content object id.' ),
+                                     'version' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The version number of the draft.' ),
+                                     'fields' => array( 'type' => Type::nonNull( $fields ), 'description' => 'The fields to change; the others keep the draft\'s value.' ),
+                                     'language' => array( 'type' => Type::string(), 'description' => 'A translation of the draft (default: the language the draft was made in).' ) ),
+                    'resolve' => function ( $root, $args, expGraphQLContext $ctx ) {
+                        return expGraphQLMutations::run( 'updateDraft', $ctx, $args, array( 'type' => 'object', 'id' => (int)$args['id'] ),
+                            function ( expGraphQLWriter $writer ) use ( $args ) { return $writer->saveDraft( $args ); } );
+                    },
+                ),
+                'discardDraft' => array(
+                    'type' => $payload,
+                    'description' => 'Removes a draft (one of the user\'s, or one the user may edit); the draft of content never published takes the content with it. Status DELETED.',
+                    'args' => array( 'id' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The content object id.' ),
+                                     'version' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The version number of the draft.' ) ),
+                    'resolve' => function ( $root, $args, expGraphQLContext $ctx ) {
+                        return expGraphQLMutations::run( 'discardDraft', $ctx, $args, array( 'type' => 'object', 'id' => (int)$args['id'] ),
+                            function ( expGraphQLWriter $writer ) use ( $args ) { return $writer->discardDraft( $args['id'], $args['version'] ); } );
+                    },
+                ),
+            ) + array_slice( $kernel, $position, null, true );
+        }
+        if ( $kernelOnly )
+            return $kernel;
         // the mutations of schema extensions (expGraphQLMutationExtension) after the kernel's; they apply the rules of
         // a mutation themselves (refusal())
         return $kernel + $types->extensionMutationFields();
@@ -299,9 +413,11 @@ class expGraphQLMutations
      * @param array $object what it changes, for the audit (type, id)
      * @param callable $change function( expGraphQLWriter ): array the answer
      * @param bool $changes it changes content (the response cache is expired after it)
+     * @param bool $contentEvent a change is noted as the event mutation of the event journal (false: a mutation of
+     *                           something else than content, which notes events of its own kind, layout.publish ...)
      * @return array
      */
-    public static function run( $name, expGraphQLContext $ctx, array $args, array $object, callable $change, $changes = true )
+    public static function run( $name, expGraphQLContext $ctx, array $args, array $object, callable $change, $changes = true, $contentEvent = true )
     {
         $fields = array();
         foreach ( isset( $args['fields'] ) && is_array( $args['fields'] ) ? $args['fields'] : array() as $field )
@@ -327,7 +443,7 @@ class expGraphQLMutations
         if ( $changes && ( !isset( $answer['status'] ) || $answer['status'] !== expGraphQLWriter::CANCELLED ) )
             $ctx->expireCache();
         $after = array();
-        foreach ( array( 'status', 'contentId', 'nodeId', 'version' ) as $key )
+        foreach ( array( 'status', 'contentId', 'nodeId', 'version', 'layoutId', 'blockId' ) as $key )
         {
             if ( isset( $answer[$key] ) )
                 $after[$key] = $answer[$key];
@@ -335,7 +451,7 @@ class expGraphQLMutations
         if ( $id !== null )
             $ctx->audit( 'end', self::AUDIT, array( 'result' => 'success', 'after' => $after ), $id );
         // the GraphQL event journal (webhooks and subscriptions with the event mutation)
-        if ( $changes && $name !== null && class_exists( 'expGraphQLEventListener' ) && ( !isset( $answer['status'] ) || $answer['status'] !== expGraphQLWriter::CANCELLED ) )
+        if ( $changes && $contentEvent && $name !== null && class_exists( 'expGraphQLEventListener' ) && ( !isset( $answer['status'] ) || $answer['status'] !== expGraphQLWriter::CANCELLED ) )
             expGraphQLEventListener::mutation( $name, $after );
         return $answer;
     }

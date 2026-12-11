@@ -827,6 +827,14 @@ CREATE SEQUENCE exp_secret_id_seq
 
 
 
+CREATE SEQUENCE exp_webhook_endpoint_id_seq
+    START 1
+    INCREMENT 1
+    MAXVALUE 9223372036854775807
+    MINVALUE 1
+    CACHE 1;
+
+
 CREATE SEQUENCE exp_data_sync_id_seq
     START 1
     INCREMENT 1
@@ -2624,6 +2632,32 @@ CREATE TABLE exp_secret (
     modifier_id integer DEFAULT 0 NOT NULL,
     name character varying(128) DEFAULT ''::character varying NOT NULL,
     scope character varying(64) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE exp_webhook_endpoint (
+    created integer DEFAULT 0 NOT NULL,
+    creator_id integer DEFAULT 0 NOT NULL,
+    enabled integer DEFAULT 1 NOT NULL,
+    id integer DEFAULT nextval('exp_webhook_endpoint_id_seq'::text) NOT NULL,
+    modified integer DEFAULT 0 NOT NULL,
+    modifier_id integer DEFAULT 0 NOT NULL,
+    name character varying(40) DEFAULT ''::character varying NOT NULL,
+    secret character varying(128) DEFAULT ''::character varying NOT NULL,
+    settings text,
+    url character varying(1000) DEFAULT ''::character varying NOT NULL
+);
+
+
+
+CREATE TABLE ezcontentobject_lock (
+    acquired integer DEFAULT 0 NOT NULL,
+    broken_by integer DEFAULT 0 NOT NULL,
+    contentobject_id integer DEFAULT 0 NOT NULL,
+    expires integer DEFAULT 0 NOT NULL,
+    language_code character varying(20) DEFAULT ''::character varying NOT NULL,
+    user_id integer DEFAULT 0 NOT NULL
 );
 
 
@@ -4430,6 +4464,18 @@ CREATE INDEX exp_secret_scope ON exp_secret USING btree (scope);
 
 
 
+CREATE UNIQUE INDEX exp_webhook_endpoint_name ON exp_webhook_endpoint USING btree (name);
+
+
+
+CREATE INDEX ezcontentobject_lock_expires ON ezcontentobject_lock USING btree (expires);
+
+
+
+CREATE INDEX ezcontentobject_lock_user ON ezcontentobject_lock USING btree (user_id);
+
+
+
 CREATE INDEX exp_data_sync_mode ON exp_data_sync USING btree (run_mode, state);
 
 
@@ -5612,6 +5658,16 @@ ALTER TABLE ONLY exp_secret
 
 
 
+ALTER TABLE ONLY exp_webhook_endpoint
+    ADD CONSTRAINT exp_webhook_endpoint_pkey PRIMARY KEY (id);
+
+
+
+ALTER TABLE ONLY ezcontentobject_lock
+    ADD CONSTRAINT ezcontentobject_lock_pkey PRIMARY KEY (contentobject_id, language_code);
+
+
+
 ALTER TABLE ONLY exp_data_sync
     ADD CONSTRAINT exp_data_sync_pkey PRIMARY KEY (id);
 
@@ -6250,3 +6306,47 @@ CREATE TABLE expmail_suppression (
 );
 ALTER TABLE ONLY expmail_suppression ADD CONSTRAINT expmail_suppression_pkey PRIMARY KEY ( id );
 CREATE UNIQUE INDEX expmail_suppression_hash ON expmail_suppression USING btree ( email_hash );
+
+-- Stored user notifications (expusernotif) and their queued deliveries (expusernotif_delivery).
+CREATE SEQUENCE expusernotif_id_seq START 1 INCREMENT 1 MAXVALUE 9223372036854775807 MINVALUE 1 CACHE 1;
+CREATE TABLE expusernotif (
+  browser_pending integer DEFAULT 0 NOT NULL,
+  contentobject_id integer DEFAULT 0 NOT NULL,
+  created integer DEFAULT 0 NOT NULL,
+  data text,
+  event_key character varying(64) DEFAULT ''::character varying NOT NULL,
+  id integer DEFAULT nextval('expusernotif_id_seq'::text) NOT NULL,
+  is_pending integer DEFAULT 0 NOT NULL,
+  listed integer DEFAULT 0 NOT NULL,
+  owner_id integer DEFAULT 0 NOT NULL,
+  read_at integer DEFAULT 0 NOT NULL,
+  reference character varying(100) DEFAULT ''::character varying NOT NULL,
+  source character varying(50) DEFAULT ''::character varying NOT NULL,
+  type character varying(100) DEFAULT ''::character varying NOT NULL
+);
+ALTER TABLE ONLY expusernotif ADD CONSTRAINT expusernotif_pkey PRIMARY KEY ( id );
+CREATE INDEX expusernotif_owner ON expusernotif USING btree ( owner_id, listed, is_pending, created );
+CREATE INDEX expusernotif_event ON expusernotif USING btree ( owner_id, type, event_key );
+CREATE INDEX expusernotif_created ON expusernotif USING btree ( created );
+CREATE INDEX expusernotif_object ON expusernotif USING btree ( contentobject_id );
+CREATE INDEX expusernotif_ref ON expusernotif USING btree ( source, reference );
+CREATE SEQUENCE expusernotif_delivery_id_seq START 1 INCREMENT 1 MAXVALUE 9223372036854775807 MINVALUE 1 CACHE 1;
+CREATE TABLE expusernotif_delivery (
+  attempts integer DEFAULT 0 NOT NULL,
+  channel character varying(20) DEFAULT ''::character varying NOT NULL,
+  created integer DEFAULT 0 NOT NULL,
+  id integer DEFAULT nextval('expusernotif_delivery_id_seq'::text) NOT NULL,
+  modified integer DEFAULT 0 NOT NULL,
+  notification_id integer DEFAULT 0 NOT NULL,
+  payload text,
+  reason character varying(100) DEFAULT ''::character varying NOT NULL,
+  reference character varying(100) DEFAULT ''::character varying NOT NULL,
+  siteaccess character varying(100) DEFAULT ''::character varying NOT NULL,
+  source character varying(50) DEFAULT ''::character varying NOT NULL,
+  state character varying(20) DEFAULT ''::character varying NOT NULL,
+  transport character varying(50) DEFAULT ''::character varying NOT NULL,
+  type character varying(100) DEFAULT ''::character varying NOT NULL
+);
+ALTER TABLE ONLY expusernotif_delivery ADD CONSTRAINT expusernotif_delivery_pkey PRIMARY KEY ( id );
+CREATE INDEX expusernotif_dlv_state ON expusernotif_delivery USING btree ( state, siteaccess, created );
+CREATE INDEX expusernotif_dlv_notif ON expusernotif_delivery USING btree ( notification_id );

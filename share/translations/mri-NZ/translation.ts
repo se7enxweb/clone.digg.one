@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Putanga %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Ka whakaaturia tēnei āpure i te tahora i roto i te rārangi anake.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Taha ki te taha</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Āpure</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Ka tohaina e ngā reo katoa</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Kāore i tēnei putanga</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Ōrite i ngā reo e rua</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Ka whakaaturia ngā reo e rua i tētahi taha i tētahi atu, me te kore e tohu i ngā kupu.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Kāore ō whakaaetanga ki te pānui i te reo %2 o te putanga %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Kāore he reo %2 i te putanga %1.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Reo o te putanga tawhito ake</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Reo o te putanga hou ake</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Ka taea te whakataurite i ngā whakamāoritanga e rua i te hoahoa admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Mōhiohio ahanoa</translation>
     </message>
@@ -14963,6 +15015,14 @@ Kia mōhio: kāore e tangohia te tāutanga o ngā mōkihi.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Te ihirangi hou rawa, ngā mea kua puritia mō te arotake, me ngā mahi ki tētahi tīpakonga.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Ōku hongere whakamōhiotanga</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Te wāhi e whiwhi ai koe i ia momo whakamōhiotanga: īmēra me ētahi atu.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Mēnā e hiahia ana koe ki te tuku kōrero ki te kaiwhakamana, ki te tiro rānei
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>Kei te whakatika a %name i tēnei mai i %since. Ka mutu te raka i %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Wāwāhia te raka ka whakatika</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Kua wāwāhia e tētahi kaiwhakahaere tō raka whakatika. Tirohia te ahanoa i mua i te whakaputa.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>Kei a %name te raka whakatika tae noa ki %expires. Ka noho ō panonitanga ki tō tauira.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Mēnā e hiahia ana koe ki te tuku kōrero ki te kaiwhakamana, ki te tiro rānei
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Ka taea te whakataurite i ngā whakamāoritanga e rua i te hoahoa admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Kāore i taea te waihanga putanga hou</translation>
@@ -87493,6 +87576,232 @@ Me whakarerekē koe i te karaehe o te pona mā te whakamahi i te āhei whakawhit
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Hangaia hoki ngā momo WebP me AVIF i muri i te whakaputa.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Ngā whakamōhiotanga</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Ngā whakamōhiotanga katoa</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Karekau he whakamōhiotanga hou</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Katia</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Momo</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Ngā momo katoa</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Tūnga</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Katoa</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Kāore anō i pānuitia</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Kua pānuitia</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Mai i</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Ki</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Whakamahia te tātari</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count ngā whakamōhiotanga</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Tohua katoa kua pānuitia</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Tūnga</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Taitara</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Kupu</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Rā</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Ngā mahi</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Hou</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Tohua kāore anō kia pānuitia</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Tohua kua pānuitia</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Mukua</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Mukua tēnei whakamōhiotanga?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Kāore he whakamōhiotanga i kitea</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Kāore he mea e rite ana ki te tātari, kāore rānei he mea kia tukua ki a koe.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Ngā hongere whakamōhiotanga</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Mā tēnei pae e whakatau te wāhi ka tukuna ia momo whakamōhiotanga. I konei ka taea e koe te whakaweto ngā hongere kāore koe e hiahia ana mō tō pūkete. Ka noho hohe tonu te rārangi whakamōhiotanga i te whakahaere.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Rārangi i te whakahaere</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Īmēra</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Pānui pūtirotiro</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Rangitaki</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Kōrerorero</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>Pātuhi</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Whakamōhiotanga pana</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Kua tiakina ō kōwhiringa.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Kāore i taea te tiaki ētahi o ō kōwhiringa. Ka whakaatu te whārangi i ngā mea kua tiakina ināianei.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Kāore he momo whakamōhiotanga</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Kāore tēnei pae e tuku whakamōhiotanga i tēnei wā.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Kāore he mea hei huri i tēnei wā: ka tukuna e tēnei pae ia momo whakamōhiotanga ki te rārangi anake.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Momo whakamōhiotanga</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Ngā hongere</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Ngā hongere mō %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Hohe tonu</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Kāore anō kia whakaritea ki tēnei pae</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Tiakina ōku kōwhiringa</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Ngā whakamōhiotanga</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Ngā whakamōhiotanga: %count hou</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Kua kore te ihirangi.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Kāore koe e whai whakaaetanga ki te pānui i tēnei ihirangi.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Whakamōhiotanga āhua kore mōhiotia</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Whakamōhiotanga o tētahi momo kāore e mōhiotia</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Whakatuwheratia</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Ngā hongere</translation>
     </message>
 </context>
 </TS>

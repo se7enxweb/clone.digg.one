@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Verzia %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Toto pole sa zobrazuje iba v riadkovom rozložení.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Vedľa seba</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Pole</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Spoločné pre všetky jazyky</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Nie je v tejto verzii</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Rovnaké v oboch jazykoch</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Oba jazyky sa zobrazujú vedľa seba bez označenia slov.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Nemáte povolenie čítať jazyk %2 verzie %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Verzia %1 nemá jazyk %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Jazyk staršej verzie</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Jazyk novšej verzie</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Porovnanie dvoch prekladov je k dispozícii v dizajne admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Informácie o objekte</translation>
     </message>
@@ -14902,6 +14954,14 @@ Poznámka: Balíky sa neodinštalujú.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Najnovší obsah, čo je zadržané na kontrolu, a akcie s výberom.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Moje kanály oznámení</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Kam dostávate jednotlivé druhy oznámení: e-mail a ďalšie.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ Ak chcete schvaľovateľovi poslať komentáre alebo zobraziť stav, použite ad
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name to upravuje od %since. Zámok vyprší o %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Prelomiť zámok a upraviť</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Správca prelomil váš zámok úprav. Pred zverejnením skontrolujte objekt.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name drží zámok úprav do %expires. Vaše zmeny zostávajú vo vašom koncepte.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ Ak chcete schvaľovateľovi poslať komentáre alebo zobraziť stav, použite ad
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Porovnanie dvoch prekladov je k dispozícii v dizajne admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Novú verziu nie je možné vytvoriť</translation>
@@ -87523,6 +87606,232 @@ Triedu uzla budete musieť zmeniť pomocou funkcie výmeny.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Po publikovaní vytvoriť aj varianty WebP a AVIF.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Oznámenia</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Všetky oznámenia</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Žiadne nové oznámenia</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Zavrieť</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Všetky typy</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Stav</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Všetky</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Neprečítané</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Prečítané</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Od</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Do</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Použiť filter</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Oznámenia: %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Označiť všetky ako prečítané</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Stav</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Názov</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Dátum</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Akcie</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Nové</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Označiť ako neprečítané</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Označiť ako prečítané</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Odstrániť</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Odstrániť toto oznámenie?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Nenašli sa žiadne oznámenia</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Filtru nič nezodpovedá, alebo vám zatiaľ nič nebolo odoslané.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Kanály oznámení</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Táto stránka rozhoduje, kam sa posiela každý druh oznámenia. Tu môžete vypnúť kanály, ktoré pre svoje konto nechcete. Zoznam oznámení v správe zostáva vždy zapnutý.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Zoznam v správe</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Oznámenie v prehliadači</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Denník</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Čet</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Oznámenie push</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Vaše voľby boli uložené.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Niektoré z vašich volieb sa nepodarilo uložiť. Stránka zobrazuje, čo je teraz uložené.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Žiadne druhy oznámení</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Táto stránka momentálne neposiela žiadne oznámenia.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Momentálne nie je čo prepínať: táto stránka posiela každý druh oznámenia iba do zoznamu.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Druh oznámenia</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanály</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanály pre %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Vždy zapnuté</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Na tejto stránke nie je nastavené</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Uložiť moje voľby</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Oznámenia</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Oznámenia: %count nových</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Obsah už neexistuje.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Tento obsah už nemáte oprávnenie čítať.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Neznáme oznámenie</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Oznámenie neznámeho typu</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Otvoriť</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanály</translation>
     </message>
 </context>
 </TS>

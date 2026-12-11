@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>པར་གཞི་ %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>ཡིག་ཚན་འདི་ནང་གི་བཀོད་སྒྲིག་ནང་ཁོ་ན་སྟོན།</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>གཡས་གཡོན་ཟུང་སྟོན།</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>ཡིག་ཚན།</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>སྐད་ཡིག་ཚང་མའི་མཉམ་སྤྱོད།</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>པར་གཞི་འདིའི་ནང་མེད།</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>སྐད་ཡིག་གཉིས་ཀའི་ནང་འད་པ།</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>སྐད་ཡིག་གཉིས་པོ་གཡས་གཡོན་དུ་སྟོན་པ་ཡིན་ཞིང་། ཚིག་ལ་རྟགས་འགོད་མི་བྱེད།</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>པར་གཞི་ %1 གི་སྐད་ཡིག་ %2 ཀློག་པའི་ཆོག་མཆན་མེད།</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>པར་གཞི་ %1 ལ་སྐད་ཡིག་ %2 མེད།</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>པར་གཞི་རྙིང་བའི་སྐད་ཡིག</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>པར་གཞི་གསར་བའི་སྐད་ཡིག</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ཡིག་སྒྱུར་གཉིས་བསྡུར་བ་འདི་ admin4 ཇུས་འགོད་ནང་བེད་སྤྱོད་ཐུབ།</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>དངོས་པོའི་ཆ་འཕྲིན།</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>ནང་དོན་གསར་ཤོས། ཞིབ་བཤེར་ཆེད་འཇོག་ཉར་བྱས་པ། འདེམས་ཟིན་པའི་བྱ་སྤྱོད།</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>ངའི་བརྡ་ཐོའི་རྒྱུ་ལམ།</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>བརྡ་ཐོའི་རིགས་རེ་རེ་གང་དུ་འབྱོར་བ། གློག་འཕྲིན་དང་གཞན་དག།</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name ཡིས་ %since ནས་འདི་རྩོམ་སྒྲིག་བྱེད་བཞིན་ཡོད། ཟྭ་ %expires ལ་མཇུག་རྫོགས་ཡོང་།</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>ཟྭ་བཅག་ནས་རྩོམ་སྒྲིག་བྱེད།</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>དོ་དམ་པ་ཞིག་གིས་ཁྱེད་ཀྱི་རྩོམ་སྒྲིག་ཟྭ་བཅག་ཟིན། མ་སྤེལ་གོང་དངོས་པོ་ལ་ཞིབ་བཤེར་གནང་།</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name ཡིས་རྩོམ་སྒྲིག་ཟྭ་ %expires བར་འཛིན་ཡོད། ཁྱེད་ཀྱི་བཟོ་བཅོས་ཁྱེད་ཀྱི་ཟིན་བྲིས་ནང་ལུས་ཡོད།</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ཡིག་སྒྱུར་གཉིས་བསྡུར་བ་འདི་ admin4 ཇུས་འགོད་ནང་བེད་སྤྱོད་ཐུབ།</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>པར་གཞི་གསར་པ་གསར་བཟོ་བྱེད་མ་ཐུབ།</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>པར་སྤེལ་རྗེས་ WebP དང་ AVIF རྣམ་པ་ཡང་བཟོ།</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>བརྡ་ཐོ།</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>བརྡ་ཐོ་ཐམས་ཅད།</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>བརྡ་ཐོ་གསར་པ་མེད།</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>སྒོ་རྒྱག</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>རིགས།</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>རིགས་ཐམས་ཅད།</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>གནས་སྟངས།</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>ཐམས་ཅད།</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>ཀློག་མེད།</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>ཀློགས་ཟིན།</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>ནས།</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>བར།</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>འཚག་ཆས་བཀོལ།</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>བརྡ་ཐོ། %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>ཐམས་ཅད་ཀློགས་ཟིན་ཞེས་རྟགས་རྒྱག</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>གནས་ཚུལ།</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>ཁ་བྱང་།</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>ཡིག་རྐྱང་།</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>ཚེས་གྲངས།</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>བྱ་སྤྱོད།</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>གསར་པ།</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>ཀློག་མེད་ཅེས་རྟགས་རྒྱག</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>ཀློགས་ཟིན་ཞེས་རྟགས་རྒྱག</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>སུབ།</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>བརྡ་ཐོ་འདི་བསུབ་དགོས་སམ།</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>བརྡ་ཐོ་མ་རྙེད།</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>འཚག་ཆས་དང་མཐུན་པ་གང་ཡང་མེད། ཡང་ན་ད་དུ་ཁྱེད་ལ་གང་ཡང་བཏང་མེད།</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>བརྡ་ཐོའི་རྒྱུ་ལམ།</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>དྲ་ཚིགས་འདིས་བརྡ་ཐོའི་རིགས་རེ་རེ་གང་དུ་གཏོང་བ་ཐག་གཅོད་བྱེད། འདིར་ཁྱེད་ཀྱིས་ཁྱེད་ཀྱི་ཐོ་ཁོངས་ལ་མི་དགོས་པའི་རྒྱུ་ལམ་རྣམས་སྒོ་རྒྱག་ཆོག དོ་དམ་ནང་གི་བརྡ་ཐོའི་ཐོ་གཞུང་རྟག་ཏུ་ཁ་ཕྱེ་ནས་གནས།</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>དོ་དམ་ནང་གི་ཐོ་གཞུང་།</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>གློག་འཕྲིན།</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>བཤར་ཆས་ཀྱི་བརྡ་ཐོ།</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>ཟིན་ཐོ།</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>ཁ་བརྡ།</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>ཐུང་འཕྲིན།</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>སྐྱེལ་གཏོང་བརྡ་ཐོ།</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>ཁྱེད་ཀྱི་གདམ་ག་ཉར་ཚགས་བྱས་ཟིན།</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>ཁྱེད་ཀྱི་གདམ་ག་ཁ་ཤས་ཉར་ཚགས་བྱེད་མ་ཐུབ། ཤོག་ངོས་འདིར་ད་ལྟ་ཉར་ཡོད་པ་སྟོན།</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>བརྡ་ཐོའི་རིགས་གང་ཡང་མེད།</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>དྲ་ཚིགས་འདིས་ད་ལྟ་བརྡ་ཐོ་གང་ཡང་མི་གཏོང་།</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>ད་ལྟ་བསྒྱུར་རྒྱུ་གང་ཡང་མེད། དྲ་ཚིགས་འདིས་བརྡ་ཐོའི་རིགས་ཚང་མ་ཐོ་གཞུང་ཁོ་ནར་གཏོང་།</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>བརྡ་ཐོའི་རིགས།</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>རྒྱུ་ལམ།</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind ཡི་རྒྱུ་ལམ།</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>རྟག་ཏུ་ཁ་ཕྱེ།</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>དྲ་ཚིགས་འདིར་སྒྲིག་འགོད་བྱས་མེད།</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>ངའི་གདམ་ག་ཉར་ཚགས།</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>བརྡ་ཐོ།</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>བརྡ་ཐོ། གསར་པ་ %count</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>ནང་དོན་དེ་ད་མེད།</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>ཁྱེད་ཀྱིས་ནང་དོན་འདི་ད་ཆ་ཀློག་མི་ཆོག</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>བརྡ་ཐོ་མི་ཤེས་པ།</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>རིགས་མི་ཤེས་པའི་བརྡ་ཐོ།</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>ཁ་ཕྱེ།</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>རྒྱུ་ལམ།</translation>
     </message>
 </context>
 </TS>

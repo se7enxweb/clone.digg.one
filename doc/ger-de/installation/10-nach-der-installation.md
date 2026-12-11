@@ -441,7 +441,7 @@ und den `[Cache_*]`-Blöcken der Extensions:
 | `translation` | kompilierte `.ts`-Übersetzungen | i18n | eine Übersetzungsdatei sich geändert hat |
 | `sslzones` | Einstellungen der SSL-Zonen | ini | |
 | `rest`, `rest-routes` | Caches der REST-Anwendung und der Routen | content, rest / rest | die REST-Konfiguration sich geändert hat |
-| `ezjscore-packer` | gepackte JavaScript- und CSS-Dateien | content, template | ein Skript oder Stylesheet des Packers sich geändert hat |
+| `ezjscore-packer` | gepackte JavaScript- und CSS-Dateien | keine: nur über seine ID oder `--clear-all` (leert danach auch content, exphttpcache, template-block; behält Dateien, die jünger als `ezjscore.ini [Packer] ClearGracePeriod` sind) | ein Skript oder Stylesheet des Packers sich geändert hat |
 
 Die Tags sind also `content`, `template`, `ini`, `codepage`, `i18n`, `image`, `user` und `rest`.
 
@@ -462,7 +462,7 @@ daher sofort erledigt; der Cron-Teil `cache_cleanup` entfernt, was nie wieder au
 
 | Sie haben geändert | Leeren |
 |---|---|
-| eine `.ini`-Einstellung | `--clear-tag=ini` (nicht `--clear-id=ini`, das den globalen INI-Cache auslässt) |
+| eine `.ini`-Einstellung | `--clear-tag=ini` (das Tag leert zusätzlich die Liste der aktiven Erweiterungen, den Query-Cache und die SSL-Zonen, die `--clear-id=ini` nicht berührt) |
 | eine `.tpl`-Datei | `--clear-tag=template`: Kompilierte Templates werden nicht mit ihrer Quelle verglichen, außer bei `[TemplateSettings] DevelopmentMode=enabled`, das Live-Sites ausgeschaltet lassen sollten |
 | eine neue `.tpl`-Datei, eine Override-Regel, eine Extension oder ein Design | `--clear-id=template-override,design_base` |
 | ein Stylesheet oder Skript | `--clear-id=ezjscore-packer,template-block`, dann den Velocity-Cache |

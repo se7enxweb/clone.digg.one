@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation type="unfinished"></translation>
     </message>
@@ -14949,6 +15001,14 @@ Note: The packages will not be uninstalled.</source>
     </message>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -44794,6 +44854,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44887,6 +44966,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation type="unfinished"></translation>
@@ -87314,6 +87397,232 @@ You will need to change the class of the node by using the swap functionality.</
     </message>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channels</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

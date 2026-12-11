@@ -27,8 +27,9 @@ transaction costs what the server takes to make it durable (measured below). Kee
 6. [What works and what does not](#what-works-and-what-does-not)
 7. [Embedded file mode and embedded replicas](#embedded-file-mode-and-embedded-replicas)
 8. [A data table connection to a libSQL database](#a-data-table-connection-to-a-libsql-database)
-9. [How it is built](#how-it-is-built)
-10. [Tests](#tests)
+9. [rqlite and Cloudflare D1](#rqlite-and-cloudflare-d1)
+10. [How it is built](#how-it-is-built)
+11. [Tests](#tests)
 
 ## Requirements
 
@@ -225,8 +226,10 @@ Two more SQLite services use the same driver code with their own transport. The 
 
 Neither has interactive transactions. `BEGIN`, `COMMIT` and `ROLLBACK` are kept as a state in the transport only: every
 statement commits on its own as it runs, and a `ROLLBACK` cannot take back what ran before it (a warning is logged).
-A failed publish can therefore leave half of its rows behind. rqlite has no `md5()` of a column. Both are listed in
-the setup wizard and in `kickstart.ini`; the levels they reached are in the database verification results.
+A failed publish can therefore leave half of its rows behind. rqlite has no `md5()` of a column. Both are in
+`kickstart.ini` and `exp:install --db=`; the setup wizard lists rqlite but never offers D1, because one request per
+statement against Cloudflare's API limits cannot hold a site. The levels they reached are in the database
+verification results.
 
 ## How it is built
 

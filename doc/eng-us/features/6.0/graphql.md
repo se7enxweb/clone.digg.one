@@ -19,10 +19,10 @@ over SSE and WebSocket. What later phases add is listed under [What comes next](
 | Library | `webonyx/graphql-php` 15 (`^15.32.3`), optional: suggested by the kernel, installed by the kernel's own Composer set-up and by the platforms that use version 15; see [The library](#the-library) |
 | Sign-in | an OAuth token, a personal API key with the scope `graphql:read` (and `graphql:write` for mutations), the session (playground), or none (anonymous) |
 | Mutations | on together with the end point (`MutationsEnabled=enabled`, the default; `disabled` per siteaccess for a read-only API); policy-checked, workflows run, audited, `POST` only, signed in |
-| Real time | webhooks (signed POSTs of publish, update, trash, delete, move, hide, reveal and mutation events, with retries) and subscriptions (`/api/graphql/subscribe`: SSE everywhere, a WebSocket with `graphql-transport-ws` on Velocity), each event checked against the subscriber's rights |
+| Real time | webhooks (signed POSTs of publish, update, trash, delete, move, hide, reveal and mutation events, with retries) and subscriptions (`/api/graphql/subscribe`: SSE everywhere, a WebSocket with `graphql-transport-ws` on Velocity), each event checked against the subscriber's rights; packages add [event kinds of their own](#event-kinds-of-packages) (since 6.0.15) |
 | Rights | the user's roles and policies, always; the schema settings decide what can be asked at all |
 | Administration | Setup > GraphQL (policy `graphql/playground`): the end points, the schema, the siteaccesses, the limits, the response cache, the persisted queries, the keys and a playground; switches with `graphql/administrate` |
-| Console | `exp:graphql:enable`, `exp:graphql:disable`, `exp:graphql:status`, `exp:graphql:schema`, `exp:graphql:query`, `exp:graphql:persist`, `exp:graphql:keys`, `exp:graphql:starter`, `exp:graphql:bench`, `exp:graphql:webhooks` |
+| Console | `exp:graphql:enable`, `exp:graphql:disable`, `exp:graphql:status`, `exp:graphql:schema`, `exp:graphql:query`, `exp:graphql:persist`, `exp:graphql:keys`, `exp:graphql:public-key`, `exp:graphql:starter`, `exp:graphql:bench`, `exp:graphql:webhooks` |
 | Settings | [graphql.ini [GraphQLSettings]](../../examples/ini-settings/graphql/GraphQLSettings.md), [[GraphQLNaming]](../../examples/ini-settings/graphql/GraphQLNaming.md), [[GraphQLEvents]](../../examples/ini-settings/graphql/GraphQLEvents.md), [[GraphQLWebhooks]](../../examples/ini-settings/graphql/GraphQLWebhooks.md) |
 
 ## Contents
@@ -174,7 +174,9 @@ The REST layer reads the credentials, as for every route of `/api/`:
   `RouteScopes[expGraphQLRestController_query]=graphql:read`: a personal API key needs this scope, and its owner must
   still hold `content/read`. A key with only the scope `read` is refused at `/api/graphql`. Scope ids may now carry a
   namespace (`graphql:read`); see [API keys, Scopes](../../guides/api-keys.md#6-scopes). Send the key in the
-  `Authorization` header: a key in the address is refused.
+  `Authorization` header: a key in the address is refused. A key for one front end can be limited to the siteaccesses
+  it reads (`exp:graphql:keys --key-siteaccess`, `exp:graphql:enable --key-limited`, or the key page); see
+  [API keys, siteaccesses](../../guides/api-keys.md#61-limiting-a-key-to-siteaccesses).
 - **The scope `graphql:write`.** A key that sends [mutations](#mutations) needs `graphql:write` as well
   (`Scopes[graphql:write]=content/edit`); each mutation still checks the owner's policies on the content it changes.
 - **OAuth tokens** come from the REST interface's OAuth flow: [REST API v1 and v2](../../guides/rest-api-v1-and-v2.md).
@@ -199,9 +201,12 @@ type Query {
   tag(id: Int, remoteId: String, path: String, language: String): Tag          # while eztags is active
   tags(parentId: Int = 0, keyword: String, limit: Int, offset: Int, language: String): [Tag!]!
   layout(id: Int, identifier: String, urlAlias: String): Layout                # while explayouts is active
+  layoutDraft(id: Int, identifier: String): LayoutDraft                        # for editors of layouts
+  layoutPreview(token: String!, language: String): Layout                      # with a layout preview token
   currentUser: User!
   siteaccess: SiteAccess!
   translations: [Language!]!
+  contentClasses(identifiers: [String!]): [ContentClass!]!                     # where introspection is allowed
 }
 ```
 
@@ -211,11 +216,48 @@ type Query {
 | `content` | a content object at its main location, by exactly one of its id or its remote id |
 | `children` | the content below a location (see [Lists](#lists-limit-and-offset-or-cursors)) |
 | `search` | content the search engine finds, by text and filters (see [Search](#search)) |
-| `tag`, `tags` | tags of eztags (see [Tags](#tags)) |
+| `tag`, `tags`, `tagCloud` | tags of eztags and the tag cloud of a location (see [Tags](#tags)) |
 | `layout` | a layout of the page builder (see [Layouts](#layouts)) |
+| `layoutDraft`, `layoutPreview` | the draft of a layout, and a layout with the drafts a preview token names (see [Changing layouts](#changing-layouts-drafts-blocks-publish)) |
 | `currentUser` | `id`, `login`, `name`, `anonymous`, `signedInBy` of the user the request runs as |
 | `siteaccess` | `name`, `languages`, `rootNodeId`, `schemaHash` |
 | `translations` | the content languages of the installation: `code` and `name` |
+| `contentClasses` | the content classes of the schema, for code generators (see [Content classes for code generators](#content-classes-for-code-generators)) |
+
+### Content classes for code generators
+
+A code generator (the TypeScript SDK's `codegen`, a GraphQL Code Generator plugin, a script of your own) needs to know
+more than the schema language says: which class a type stands for, which attribute a field is, its datatype, whether
+it is required or translatable, and the choices of a selection. `contentClasses` answers exactly that, in the naming
+style of the siteaccess, for the classes and attributes the schema shows (`ClassList[]`, `ExcludedClassList[]`,
+`HiddenFieldList[]` and `HiddenDatatypeList[]` apply as everywhere):
+
+```graphql
+{
+  siteaccess { name languages schemaHash }
+  translations { code name }
+  contentClasses(identifiers: ["ng_article"]) {
+    identifier typeName name description container
+    fields { identifier fieldName name datatype graphqlType mapped required translatable searchable options { id name } }
+  }
+}
+```
+
+| Field | |
+|---|---|
+| `identifier`, `typeName` | the class identifier and the name of its type in the schema (`ng_article`, or `NgArticle` in the `pascal` style) |
+| `name`, `description`, `container` | as the class definition has them |
+| `fields[].identifier`, `fields[].fieldName` | the attribute identifier and the name of its field (`name` becomes `name_field`, see [Naming styles](#naming-styles)) |
+| `fields[].datatype`, `fields[].graphqlType` | the datatype (`ezimage`) and the type of the field in the schema (`Image`, `[SelectionOption!]!`) |
+| `fields[].mapped` | `false` when the datatype has no mapping of its own and the field is its text (`String`) |
+| `fields[].required`, `translatable`, `searchable` | as the class attribute has them |
+| `fields[].options` | the choices of an `ezselection` attribute (`id`, `name`); empty for every other datatype |
+
+The answer is the schema, so it is allowed where [introspection](#security) is: signed-in requests by default
+(`Introspection=signed-in`), and refused with `INTROSPECTION_DISABLED` otherwise. A generator signs in with a personal
+API key (`graphql:read` is enough), reads `contentClasses` and `siteaccess { schemaHash }` together, and writes its
+types again only when the hash has changed. The same summary, without signing in, is
+`./console exp:graphql:schema --format=summary --siteaccess=<siteaccess>`.
 
 ### Content: one type per class
 
@@ -229,6 +271,7 @@ fields every content has:
 | `name` | `String!` | the name, in the translation read |
 | `classIdentifier`, `className` | `String!` | the class |
 | `published`, `modified` | `String` | ISO 8601 (`2026-10-29T13:45:00+00:00`) |
+| `currentVersion` | `Int!` | the number of the version published now (of a draft read: the published one, not the draft's); `publishDraft(expectedVersion:)` checks it |
 | `language` | `String!` | the translation the fields are read in |
 | `languages` | `[String!]!` | its translations |
 | `mainLanguage` | `String!` | the language it was first written in |
@@ -281,10 +324,10 @@ Choose the style before clients depend on it: a client's queries name the types 
 | `ezdate` | `String`, `2026-10-29` |
 | `ezdatetime` | `String`, ISO 8601 |
 | `eztime` | `String`, `13:45:00` |
-| `ezxmltext` | `RichText`: `html`, `text`, `xml`, `excerpt(length: 200)` |
-| `ezimage` | `Image`: `url(alias:)`, `width`, `height`, `mimeType` (each with `alias`), `alt`, `variations(aliases:)` |
-| `ezbinaryfile`, `ezmedia` | `BinaryFile`: `fileName`, `mimeType`, `size`, `url` (the download address) |
-| `ezprice` | `Price`: `price`, `incVat`, `exVat`, `vatPercent` |
+| `ezxmltext` | `RichText`: `html`, `text`, `xml`, `excerpt(length: 200)`, `links` (`RichTextLink`: `urlId`, `url`, `nodeId`, `objectId`, `nodeRemoteId`, `objectRemoteId`, `href`, `anchor`) |
+| `ezimage` | `Image`: `url(alias:)`, `width`, `height`, `mimeType` (each with `alias`), `alt`, `focalPoint(alias:)` (`x`, `y`: the editor's focal point in whole percent of what the alias shows), `variations(aliases:)` |
+| `ezbinaryfile`, `ezmedia` | `BinaryFile`: `fileName`, `mimeType`, `size`, `url` (the download address), `storedName` and `path` (the file in the storage, as a design links it) |
+| `ezprice` | `Price`: `price`, `incVat`, `exVat`, `vatPercent`; the reader's discount (eZDiscount rules of the current user): `hasDiscount`, `discountPercent` (0 without one), `discountIncVat`, `discountExVat` |
 | `ezurl` | `Link`: `url`, `text` |
 | `ezselection` | `[SelectionOption!]!`: `id`, `name` of the chosen options |
 | `ezcountry` | `[Country!]!`: `code`, `name` |
@@ -296,7 +339,7 @@ Choose the style before clients depend on it: a client's queries name the types 
 | `ezgmaplocation` | `GeoLocation`: `latitude`, `longitude`, `address` |
 | `ezsrrating` (star rating) | `Rating`: `average` (null without votes), `count` |
 | `xrowmetadata` | `Metadata`: `title`, `description`, `keywords`, `priority`, `change`, `sitemapUse`, `canonicalUrl` |
-| `ngenhancedlink` | `EnhancedLink`: `type` (`internal`, `external`), `url`, `label`, `target`, `suffix`, `rel`, `content` (the linked content, when readable) |
+| `ngenhancedlink` | `EnhancedLink`: `type` (`internal`, `external`), `url`, `label`, `target`, `suffix`, `rel`, `reference` (as stored: the content id, or the address), `content` (the linked content, when readable) |
 | `sckenhancedselection` | `[String!]!`: the identifiers chosen |
 | `ngclasslist` | `[String!]!`: class identifiers |
 | `ezoption` | `OptionList`: `name`, `options` (`id`, `value`, `additionalPrice`) |
@@ -457,6 +500,19 @@ body { html }                  # rendered HTML, as the site shows it
 body { text }                  # plain text, one line per block
 body { xml }                   # the stored XML
 teaser_intro { excerpt(length: 80) }   # the start of the plain text, cut at a word, ending in …
+body { xml links { urlId url nodeId objectId href anchor } }   # the XML and the address of every link in it
+```
+
+The stored XML names an external address by an entry of the table `ezurl` (`<link url_id="12">`) and content by its
+node or object id. `links` gives each link the address the site itself links to (`href`), resolved with the rights
+of the reader: an external address only when it is `http`, `https`, `mailto`, `tel` or relative, the URL alias of
+the content in the siteaccess that answers, and `null` for content the reader may not read. `url` is the stored
+address as data (never `//host`); link with `href`. At most 500 links of a field are resolved, in a fixed number of
+queries.
+
+```json
+"links": [ { "urlId": 12, "url": "https://exponential.earth/", "nodeId": null, "objectId": null, "href": "https://exponential.earth/", "anchor": null },
+           { "urlId": null, "url": null, "nodeId": 58, "objectId": 57, "href": "https://example.com/about/company", "anchor": null } ]
 ```
 
 ```json
@@ -522,6 +578,24 @@ the root queries `tag` and `tags`, and every `eztags` field of content is a list
 - `tag` and `tags` answer only for a user with the policy `tags/read` (else `null` and `[]`); the tags of a content's
   field are part of the content and need no policy of their own.
 
+The tag cloud of a location is the list the template operator `eztagscloud()` draws: the tags of the content below it
+(the location itself left out; published objects at their main location, visible, in the content languages), each with
+how many objects use it and its size in the cloud, 100 percent for the least used tag of the list and 200 for the most
+used:
+
+```graphql
+{
+  tagCloud(locationId: 89, sortBy: KEYWORD, limit: 100) {   # default: the root of the siteaccess, by keyword
+    count fontSize                                          # 18, 132.0
+    tag { keyword url }
+  }
+}
+```
+
+- `sortBy`: `KEYWORD` (the default), `KEYWORD_DESC`, `COUNT` or `COUNT_DESC`; `classIdentifier` counts only content of
+  that class; `limit` and `offset` as for every list (`MaxListLimit` caps the limit).
+- It counts only content the user may read, so like the tags of a field it needs no `tags/read`.
+
 ### Layouts
 
 While explayouts is active, its schema extension (`expGraphQLLayoutsExtension`, in `SchemaExtensionList[]` by default)
@@ -555,16 +629,81 @@ blocks, so a front end can lay out a page as the site does.
 
 - `Layout`: `id`, `identifier`, `name`, `type` (the layout type of `explayouts.ini`), `shared`, `modified`, `zones`,
   `zone(identifier)`.
-- `LayoutZone`: `identifier`, `linkedLayoutId`, `linkedZone`, `blocks`.
-- `LayoutBlock`: `id`, `definition` (the block definition: `list`, `title`, `html` ...), `viewType`, `itemViewType`,
-  `name`, `position`, `placeholder`, `parameters` (`name`, `value` as stored), `parameter(name)`, `collectionType`
-  (`manual`, `dynamic` or null), `items` (the content placed by hand in its collection, at their locations, as the
-  user may read it), `children` (the blocks of a container).
-- Only published layouts of the site are answered: never a draft, never a layout of the administration. A dynamic
-  collection's query runs when the page renders; its block gives its `collectionType` and its parameters, and no
-  items.
+- `LayoutZone`: `identifier`, `linkedLayoutId`, `linkedZone` (the first link, as stored), `sourceLayoutId`,
+  `sourceZone` (the layout and the zone whose blocks it shows: the end of its link chain, as the kernel follows it with
+  a seen-list; a zone of its own names its own layout and itself), `blocks`.
+- `LayoutBlock`: `id`, `uuid`, `definition` (the block definition: `list`, `title`, `html` ...), `viewType`,
+  `itemViewType`, `name`, `position`, `placeholder`, `parameters` (`name`, `value` as stored), `parameter(name)`,
+  `collectionType` (`manual`, `dynamic` or null), `totalCount` (all items of its collection, for paging; null without
+  a collection), `items` (the content of its collection at their locations, as the user may read it: placed by hand,
+  or the result of a dynamic collection's query), `children` (the blocks of a container).
+- `id` is the id of a row: the draft and every publish copy the blocks into new rows. `uuid` is the block itself, the
+  same in the draft and after the publish (since 6.0.15 with explayouts 1.4.58 and explayouts_core 1.0.16; a block
+  stored before and not yet backfilled answers `block-<id>`, which changes on publish).
+- `layout` takes exactly one of `id`, `identifier`, `urlAlias`; an explicit `null` is no argument, so `layout(id: null)`
+  is refused with `BAD_USER_INPUT`, never answered with the front page.
+- Only published layouts of the site are answered by `layout`: never a draft, never a layout of the administration. A
+  dynamic collection's query runs as the page renders it (offset, limit, pinned items), for the page of `urlAlias` or
+  of the location: collections that follow the page (its children, without itself, its topic) answer as on the page.
+- An answer with a published layout names its [purge tag](#speed) `lay<id>`, and `lay<id>` of the layouts its linked
+  zones show (the first link and the end of the chain). Publishing a layout notes the event `layout.publish`, whose
+  `purgeTags` are `lay<id>`: a front end purges every page that showed the layout, or a shared header or footer in it.
 - The parameters and the collections of the blocks of a level come in one batch each, the items of a collection in
   one query.
+
+### Changing layouts: drafts, blocks, publish
+
+With explayouts_core and `LayoutEditor=enabled` (graphql.ini `[GraphQLSettings]`; **disabled by default**), the
+schema extension of explayouts adds the editor's drafts to the API, for a live editor that changes a page where it is
+shown. Switched off, `layoutDraft`, `layoutPreview`, the mutations below and the event kind `layout.publish` are not in
+the schema (a query of them is `VALIDATION`), and the extension reports `explayouts/2` instead of `explayouts/2+editor`;
+`uuid`, `sourceLayoutId`, `sourceZone` and the `lay<id>` tags are there either way. Switch it on with
+`./console exp:graphql:enable --layout-editor --apply` (with `--siteaccess=`, also in the administration's siteaccess:
+a publish in the layout editor notes `layout.publish` where it runs). Every one of these needs the policy of the layout editor, `explayouts_ui_api/edit`
+(`FORBIDDEN` without it), and the mutations are held to the [rules of every mutation](#mutations): `POST`, signed in,
+`graphql:write` for an API key, the form token for a session, recorded in the audit as `content.graphql.mutation`
+(the object is `layout`), the response cache expired.
+
+| Field | Does |
+|---|---|
+| `layoutDraft(id \| identifier)` | the draft of a layout (`LayoutDraft`: the fields of `Layout` and `publishedId`), or null when it has none |
+| `createLayoutDraft(id \| identifier)` | the draft: made from the published layout (blocks, parameters, collections), or the one there is; status `DRAFT` |
+| `updateLayoutBlock(layoutId, blockId \| uuid, parameters, viewType, itemViewType, name)` | changes a block of the draft: parameters (`LayoutBlockParameterInput`: `name`, `value`; a null value removes one), a view type and an item view type of its definition, its name; status `DRAFT` |
+| `publishLayout(id)` | publishes the draft (status `PUBLISHED`); the draft row is gone, `published` is the layout now; notes the event `layout.publish` |
+| `discardLayoutDraft(id)` | removes the draft (status `DELETED`); a layout never published keeps its draft |
+| `createLayoutPreviewToken(layoutId, contents, ttl)` | a token for `layoutPreview(token:)` (`LayoutPreviewToken`: `token`, `expires`, `layoutId`, `contents`) |
+| `layoutPreview(token, language)` | the draft (else the published layout) the token names, with the content versions it names in place of the published ones; no sign-in needed |
+
+- `id`/`layoutId` is the id of either row of the layout, the published one or the draft. `publishLayout` and the
+  SPA's publish are the same code (`expLayoutsCoreLayoutService::publish()`), which publishes only a draft.
+- A block is named by `uuid` (the same in the draft and the published layout) or by `blockId`; an id of the published
+  layout names the block of the draft with the same uuid. A block a linked zone shows belongs to the shared layout and
+  is refused (`FORBIDDEN`): change it in the draft of that layout, as the editor does.
+- A view type or item view type the block's definition (`explayouts.ini [BlockDefinition_*]`) does not list is
+  `BAD_USER_INPUT`, as are a parameter name that is not letters, digits, `_`, `.`, `-` (starting with a letter), more
+  than 100 parameters, and a value over 64 KiB.
+- `layoutDraft(id: null)` is refused like `layout(id: null)`.
+- A layout preview token names the layout by its identifier and up to 50 content versions (`PreviewVersionInput`:
+  `id`, `version`), each a version the user may read (a draft of the user's own, or `content/versionread`). It is
+  signed like a content preview token, under its own prefix `expl1`, so neither kind is taken for the other; its
+  lifetime is `PreviewTokenTtl` (at most `MaxPreviewTokenTtl`). The answer of `layoutPreview` names no purge tag of the
+  layout and is never for a shared cache.
+
+```graphql
+mutation { createLayoutDraft(identifier: "home") { status layout { id publishedId } } }
+mutation {
+  updateLayoutBlock(layoutId: 29, uuid: "9f0c2f4e-5b1a-4d43-8a43-1f0b8f1c1e2a",
+                    parameters: [{ name: "title", value: "Spring" }], viewType: "title_large") {
+    status block { id uuid viewType parameters { name value } }
+  }
+}
+mutation { createLayoutPreviewToken(layoutId: 29, contents: [{ id: 59338, version: 4 }], ttl: 600) { token expires } }
+mutation { publishLayout(id: 29) { status published { id modified } } }
+```
+
+An installation that updates explayouts to 1.4.58 runs `update/database/<engine>/1.4/dbupdate-1.4.57-1.4.58.sql` of
+explayouts and then `php bin/php/ezexec.php extension/explayouts/bin/php/backfill_block_uuids.php`, which gives the
+blocks of a draft the uuids of the published blocks they were copied from.
 
 ### Migrations
 
@@ -659,16 +798,18 @@ every mutation is held to the same rules as the administration:
 - **The policies of the user.** Each mutation checks the rights of the user it runs as on the content it changes:
   `content/create` below the parent (for the class and the language), `content/edit` of the object (in the language),
   `content/remove` of every location it removes, `content/edit` and `content/remove` of a location it moves and
-  `content/create` below the new parent, `content/hide`. Content the user may not read is answered `NOT_FOUND`, as a
+  `content/create` below the new parent, `content/hide`, `section/assign` for the section, `state/assign` for each state. Content the user may not read is answered `NOT_FOUND`, as a
   query answers it as not there; content the user may read but not change is `FORBIDDEN`. A class the schema does not
   show (the user accounts, `ExcludedClassList[]`) is never written, nor is a hidden field or datatype
   (`HiddenFieldList[]`, `HiddenDatatypeList[]`: the user account, the password). A top-level location is never removed
   or moved.
 - **The workflows.** A mutation runs the kernel's own operations, `content/publish`, `content/delete`, `content/move`,
-  `content/hide` and `content/addlocation`, so the workflows triggered on them run as they do in the administration.
+  `content/hide`, `content/addlocation`, `content/updatesection` and `content/updateobjectstate`, so the workflows triggered on them run as they do in the administration.
   A publish an approval workflow holds answers `PENDING`; one a workflow cancels answers `CANCELLED`.
 - **Who may send one.** A mutation is sent with `POST`, never `GET`. An anonymous request is refused (`FORBIDDEN`)
-  unless `AnonymousMutations=enabled`, and then the role Anonymous decides. A personal API key needs the scope
+  unless `AnonymousMutations=enabled`, and then the role Anonymous decides; the one exception is an operation whose
+  every root field a [schema extension](#schema-extensions) opens to anonymous callers (a newsletter sign-up, for
+  example), which keeps its own guard. A personal API key needs the scope
   `graphql:write` besides `graphql:read` (`rest.ini Scopes[graphql:write]=content/edit`). The session end point
   (the playground) needs the form token of the session in the header `X-CSRF-Token`, as every other `POST` of a
   signed-in session. An OAuth token and the console (`exp:graphql:query --as=<login>`) need nothing more.
@@ -688,11 +829,16 @@ every mutation is held to the same rules as the administration:
 | `createContent(parentId, classIdentifier, fields, language, remoteId, publish)` | creates content below a location and publishes it (`publish: false`: leaves a draft) |
 | `updateContent(id, fields, language, publish)` | writes the fields given into a new version (the others keep their value) and publishes it, or leaves a draft |
 | `translateContent(id, language, fields, publish)` | adds a translation: a new version in the language, copied from the main language |
-| `publishDraft(id, version)` | publishes a draft (one of the user's, or one the user may read and edit) |
+| `publishDraft(id, version, expectedVersion)` | publishes a draft (one of the user's, or one the user may read and edit); with `expectedVersion`, refused with `CONFLICT` when another version than that one is published now |
+| `updateDraft(id, version, fields, language)` | (`DraftEditing=enabled`) writes the fields given into a draft of the user's own, the same version (no new one); the draft stays a draft |
+| `discardDraft(id, version)` | (`DraftEditing=enabled`) removes a draft (one of the user's, or one the user may edit; the draft of content never published takes the content with it), status `DELETED` |
 | `deleteContent(id \| nodeId, trash)` | removes one location (`nodeId`) or every location of an object (`id`); to the trash unless `trash: false` |
 | `moveContent(nodeId, newParentId)` | moves a location below another |
 | `hideContent(nodeId)`, `revealContent(nodeId)` | hides or reveals a location and the content below it |
 | `addLocation(id, parentId)` | places content at one more location |
+| `assignSection(nodeId, sectionId, scope)` | puts the content of a location into a section: `scope` `subtree` (the default, also everything below it that the user may assign) or `object`; only a section `section/assign` allows for the object |
+| `setObjectStates(id, states)` | sets object states, each as `group/state` by identifier (`review/approved`); refused as a whole when one is unknown (`BAD_USER_INPUT`) or `state/assign` does not allow it (`FORBIDDEN`); the kernel's own groups (`ez...`) are not set here |
+| `restoreContent(id, parentId)` | restores content from the trash below its original parent, or below `parentId` (needed when the original parent is gone): `content/restore` and `content/create` below the parent; published through `content/publish`, so its workflows run |
 | `uploadImage(parentId, file, name, alt, classIdentifier, fieldIdentifier, nameIdentifier, language, publish)` | creates an image from a file sent with the request |
 | `uploadFromUrl(parentId, url, ...)` | creates an image from an `https` address on a host of `UploadFromUrlHostList[]` (imports; off while the list is empty) |
 | `createPreviewToken(id, version, language, ttl)` | a short-lived token to read a version (a draft) with `preview(token:)` |
@@ -734,6 +880,19 @@ A draft first, a look at it, then publish it:
 mutation { updateContent(id: 59338, fields: [{ identifier: "name", value: "News and stories" }], publish: false) { status version } }
 mutation { createPreviewToken(id: 59338, version: 2, ttl: 600) { token expires } }
 mutation { publishDraft(id: 59338, version: 2) { status content { name } } }
+```
+
+With `DraftEditing=enabled` (graphql.ini `[GraphQLSettings]`; **disabled by default**, switched on with
+`./console exp:graphql:enable --draft-editing --apply`) an editor that saves often writes into one draft: the first save with `updateContent(publish: false)`, every later
+one with `updateDraft(id:, version:)`, which writes into the same version instead of making a new one from the
+published version each time. `discardDraft` removes a draft that is not wanted (the Discard button). For editors
+working at once, read `currentVersion` with the content when the draft starts and give it to `publishDraft` as
+`expectedVersion`: when somebody published another version in between, the publish is refused with `CONFLICT` and
+nothing is published.
+
+```graphql
+mutation { updateDraft(id: 59338, version: 2, fields: [{ identifier: "name", value: "News and more stories" }]) { status version } }
+mutation { publishDraft(id: 59338, version: 2, expectedVersion: 1) { status } }   # CONFLICT if version 1 is no longer the published one
 ```
 
 ### Files: multipart requests
@@ -846,6 +1005,7 @@ it, and at the end of that request, after its transaction, writes one JSON line 
 | `move` | a location moves to another parent |
 | `hide`, `reveal` | a location is hidden or revealed |
 | `mutation` | a GraphQL mutation succeeded (`mutation` names it: `createContent`, `moveContent` ...) |
+| `clear` | the content caches were cleared as a whole (every view cache, or the GraphQL cache): `data.scope` is `content` or `graphql`; no content object, once per request; sent only to a webhook or a subscription that names it |
 
 An event carries the object id and remote id, the version, the class, the name, the language and languages of the
 version, the locations and their parents, and the time. Nothing is sent from the request that changed the content:
@@ -870,6 +1030,99 @@ A migration that fails and is rolled back leaves none of its events (those not w
 50). A run of migrations itself reaches other systems through the audit log (`system.migration.*`, the webhook sink of
 `audit.ini`), not through the journal.
 
+### Events for front ends
+
+A front end that caches the API (Next.js, a CDN worker, an app) revalidates on these events. The TypeScript SDK
+(`@exponentialcms/client`) gives them the names front ends use, and turns each into the [cache tags](#speed) to purge:
+
+| SDK name | Kinds | Purge |
+|---|---|---|
+| `content.published` | `publish`, `update` | `c<objectId>`, `l<nodeId>`, `pl<parentNodeId>` |
+| `node.moved` | `move` | as above, with the old and the new parent |
+| `node.hidden`, `node.revealed` | `hide`, `reveal` | as above |
+| `node.deleted` | `trash`, `delete` | as above |
+| `cache.cleared` | `clear` | `ez-all` |
+| `layout.published` | `layout.publish` (explayouts) | `lay<layoutId>`: the event's `purgeTags` |
+
+Every event carries its `purgeTags`; a receiver that purges what they name needs no table of its own. A webhook for a
+front end names the kinds it acts on, `clear` among them:
+`./console exp:graphql:webhooks --add=front --url=https://front.example.com/api/revalidate
+--events=publish,update,move,hide,reveal,trash,delete,clear,layout.publish --apply`.
+
+### Event kinds of packages
+
+Since 6.0.15 a package can tell webhooks and subscriptions about events of its own (a newsletter subscription was
+confirmed, an order was paid, a form was submitted) as kinds of their own, instead of borrowing the kind `mutation`.
+Its [schema extension](#schema-extensions) declares them, and the package notes each event with one call.
+
+**Declaring.** The class listed in `SchemaExtensionList[]` also implements `expGraphQLEventExtension`:
+
+```php
+class myShopGraphQLExtension implements expGraphQLSchemaExtension, expGraphQLEventExtension
+{
+    // isAvailable(), name(), queryFields() ... as for any schema extension
+
+    public function eventKinds()
+    {
+        return array(
+            'shop.order.paid' => array(
+                'description' => 'An order was paid.',
+                'object' => false,                          // not bound to a content object
+                'policy' => array( 'shop', 'administrate' ),  // who may hear it: unlimited access to this policy
+                'fields' => array( 'orderId' => 'int', 'currency' => 'string', 'itemIds' => 'int[]' ),
+            ),
+        );
+    }
+}
+```
+
+| Rule | |
+|---|---|
+| Name | at least two dot-separated segments of lower-case letters and digits, each starting with a letter, at most 64 characters (`shop.order.paid`); the first segment is the package by convention. The kernel's kinds have no dot, so the two never collide |
+| Who may hear it | `object` (the event concerns a content object: who may read the object hears it), `policy` (`array( module, function )`: only who has it **without a limitation** hears it, since a limitation cannot be judged without an object), or both (both must hold); a kind with neither is refused |
+| Fields | at most 20, named like `orderId`, of the types `int`, `string`, `bool`, `int[]`, `string[]` |
+| Duplicates | a kind two extensions declare stays with the first in `SchemaExtensionList[]` |
+
+A declaration that breaks a rule is refused with its reason, the other kinds of the extension are registered, and
+`exp:graphql:status` lists both. A kind is known in a siteaccess while its extension is available there.
+
+**No person data.** The fields are the review point that keeps person data out of the journal and of every webhook:
+they carry ids and states, never e-mail addresses, names or text a person wrote. The kernel cannot judge a value; it
+keeps only what the kind declares, of the declared type.
+
+**Emitting.**
+
+```php
+expGraphQLEventListener::packageEvent( 'shop.order.paid', array( 'orderId' => 812, 'currency' => 'EUR' ) );
+// bound to a content object: its id, and optionally the locations it concerns
+expGraphQLEventListener::packageEvent( 'newsletter.subscription.confirmed', array( 'listId' => 57 ), $listObjectId );
+```
+
+The event is noted like a content event and written at the end of the request, only while somebody listens; one bound
+to an object gets the object's class, locations and languages in the journal. Only the declared fields are kept: an
+undeclared field or one of the wrong type is dropped with a warning naming the field and the kind (never the value), a
+string longer than 1000 characters and a list longer than 100 entries are cut, and fields that take more than 8 KB
+together are left out (the event is written without them, with an error in the log). An unknown kind, or an
+object-bound kind without its object, is logged and not noted. `packageEvent()` answers whether it noted the event; it
+never throws, so the request that notes it never fails because of it. During a migration a package event follows
+`events: none` and otherwise carries the field `migration`, but is never folded into a `summary`.
+
+**Purge tags.** An event of a package kind purges nothing unless the package names the tags its answers carry: the
+sixth argument of `packageEvent()` (`array( 'lay29' )`), tags as the answers name them (lower-case letters and dashes,
+digits at the end, at most 100). They are the event's `purgeTags`, in the webhook payload and in a subscription.
+
+**The kinds the kernel ships.** The schema extension of explayouts declares `layout.publish` (fields `layoutId`,
+`identifier`, `shared`; policy `explayouts_ui_api/read`; purge tag `lay<layoutId>`), noted once by every publish of a
+layout, through `publishLayout` or through the layout editor (explayouts_core 1.0.16 and later).
+
+**Who gets it.** A webhook gets a package event only when its `Events[]` names the kind or its namespace
+(`Events[]=shop.*`); an end point that names no events keeps getting the kernel's kinds only, as before. A
+subscription asks for it in `contentEvents(events: [shop_order_paid])` (in the enum every dot is an underscore);
+`contentEvents` without `events` follows the kernel's kinds only. The event shows its fields in `data`: in a webhook
+payload as an object (`"data":{"orderId":812,"currency":"EUR"}`), in a subscription as a list of
+`ContentEventDatum` (`name`, `value` for a scalar as text, `values` for a list). The header `X-Exponential-Event` and
+the field `event` of a webhook carry the dotted kind.
+
 ### Webhooks
 
 ```bash
@@ -882,10 +1135,13 @@ A migration that fails and is rolled back leaves none of its events (those not w
 ./console exp:graphql:webhooks --test=shop --apply       # a test event (ping), now
 ./console exp:graphql:webhooks                           # the list, its state, waiting and given up
 ./console exp:graphql:webhooks --log --limit=50          # the delivery log
+./console exp:graphql:webhooks --rotate=shop --grace=86400 --apply   # a new signing secret; the old one signs too for a day
+./console exp:graphql:webhooks --replay=<delivery id> --apply        # send a delivery again (or --replay=shop --from= --to=)
 ./console exp:graphql:webhooks --remove=shop --apply
 ```
 
-The same can be done in Setup > GraphQL, section *Webhooks* (with the policy `graphql/administrate`), which also
+The same can be done in Setup > GraphQL, section *Webhooks* (shown with `webhook/read`, changed with `webhook/manage`
+or `graphql/administrate`), which also
 shows the last deliveries. Either way the end point becomes settings:
 
 ```ini
@@ -903,7 +1159,12 @@ Secret=graphql.webhook.shop
 Payload=event
 ```
 
-`Events[]` empty: every event. `SiteAccessList[]`: only content below the root node of those siteaccesses
+`Events[]` empty: every event of the kernel's kinds but `clear` (named: `Events[]=clear`, which no class, subtree or
+siteaccess filter leaves out, since it concerns every content); the [kinds of packages](#event-kinds-of-packages) only when
+named, one by one (`Events[]=shop.order.paid`) or by namespace (`Events[]=shop.*`). A named kind that no schema
+extension of the siteaccess reading the settings registers is a warning (in the list of `exp:graphql:webhooks` and
+in Setup > GraphQL), not a refusal: the journal is written by every siteaccess. An event without a content object
+does not reach an end point that filters by siteaccess, class or subtree. `SiteAccessList[]`: only content below the root node of those siteaccesses
 (`content.ini [NodeSettings] RootNode`), in their languages (`SiteLanguageList[]`). `SubtreeList[]`: only content at
 or below those nodes. `Enabled=disabled` keeps an end point but sends it nothing.
 
@@ -966,6 +1227,24 @@ are not followed. Every attempt is a line of `var/<site>/graphql/webhooks/delive
 result, status, milliseconds, error; never a body or a secret). A first run starts at the end of the journal: an end
 point gets what happens after it was set up.
 
+**Delivery by the job queue.** With `Delivery=queue` in its block, an end point's deliveries are jobs of
+[expqueue](extensions/expqueue.md) instead of files of the outbox, while expqueue is active with its
+tables: one job of the type `graphql.webhook` (`settings/expqueue.ini`) per delivery, keyed by the delivery id (queued
+twice, it is one job), with the resource `graphql-webhook:<name>` (so `[QueueResource_graphql-webhook:<name>]
+MaxConcurrent` limits how many go to one receiver at once) and `MaxAttempts` tries. The queue's workers send it with
+the same body, signature, headers and log line; a failed try is retried no sooner than the end point's backoff, and
+the last one goes to the dead letter of Setup > Job queue, where it can be retried by hand. The workers, not the
+cronjob part, send them, on whichever node runs one; the job carries the event, never the secret. While expqueue is
+not active, or refuses a job (a quota), the delivery goes to the outbox as before. Set it with `--delivery=queue` of
+`exp:graphql:webhooks --add`; the list of the command (`delivery queue`) and the webhooks of Setup > GraphQL (the tag
+*job queue*) show the mode.
+
+```ini
+[GraphQLWebhook_front]
+URL=https://front.example.com/api/revalidate
+Delivery=queue
+```
+
 **The signing secret** is never written into a settings file, a log or a page after it was made: `--add` and Setup >
 GraphQL make 32 random bytes, keep them in the kernel's [secret store](secret-store.md) (encrypted, Setup > Secrets)
 under the name `Secret` gives (`graphql.webhook.<name>`), and show them once. `Secret=env:SHOP_HOOK_SECRET` reads an
@@ -991,7 +1270,7 @@ subscription NewArticles {
 
 | Field of `Subscription` | Events |
 |---|---|
-| `contentEvents(events: [ContentEventKind!], classes, parentId, subtreeId)` | those of `events` (none: all) |
+| `contentEvents(events: [ContentEventKind!], classes, parentId, subtreeId)` | those of `events` (none: every kind of the kernel); the [kinds of packages](#event-kinds-of-packages) of the siteaccess only when named |
 | `contentPublished(classes, parentId, subtreeId)` | `publish` and `update` |
 | `contentUpdated(...)` | `update` |
 | `contentDeleted(...)` | `trash` and `delete` (`content` is `null`) |
@@ -1001,9 +1280,16 @@ subscription NewArticles {
 `classes` names class identifiers, `parentId` the node the content is directly below, `subtreeId` a node it is at or
 anywhere below. Each field answers a `ContentEvent`: `id`, `event`, `time`, `objectId`, `remoteId`, `version`,
 `classIdentifier`, `name`, `language`, `languages`, `nodeIds`, `mainNodeId`, `parentNodeIds`, `oldParentNodeId`,
-`newParentNodeId`, `mutation`, and `content` (the content as it is now, any field of the schema). A subscription asks
-for exactly one of these fields; it is checked like a query (depth, complexity, introspection) before its stream
-opens. `/api/graphql` refuses a subscription; send it to `/api/graphql/subscribe`.
+`newParentNodeId`, `mutation`, `data` (the fields of an event of a package, empty for the kernel's events), and
+`content` (the content as it is now, any field of the schema). An event of a kind the schema does not know (its
+package switched off) is skipped; one of a package is delivered by the rule of its kind ([who may hear
+it](#event-kinds-of-packages)). A subscription asks for exactly one of these fields; it is checked like a query
+(depth, complexity, introspection) before its stream opens. `/api/graphql` refuses a subscription; send it to
+`/api/graphql/subscribe`.
+
+```graphql
+subscription { contentEvents(events: [newsletter_subscription_confirmed]) { event time data { name value values } } }
+```
 
 **Server-sent events**, with PHP-FPM behind Apache and with Velocity alike, in the protocol of
 [graphql-sse](https://github.com/enisdenjo/graphql-sse/blob/master/PROTOCOL.md) ("distinct connections"):
@@ -1103,7 +1389,15 @@ must not buffer the answer (`X-Accel-Buffering: no` is sent for nginx) and must 
   `HiddenFieldList[]` hides attributes (`ng_article/internal_note`, or `*/internal_note` in every class);
   `HiddenDatatypeList[]` hides datatypes (`ezuser` and `ezpassword` by default: logins, e-mail addresses and password
   hashes are never in the schema). Content of a class that is not in the schema is `null` even where the user may read
-  it.
+  it. `HiddenFieldList[]` hides the addresses of the standard form classes by default: the `recipient` a form sends its
+  mail to and the sender's address it collects (`feedback_form/recipient`, `feedback_form/email`,
+  `ng_contact_form/recipient`, `ng_contact_form/sender_email` and the other `ng_*_form` and `cjw_feedback_form`
+  recipients).
+- **E-mail addresses are not read anonymously.** A field of a datatype of `AnonymousHiddenDatatypeList[]` (`ezemail` by
+  default) stays in the schema but reads as `null` for an anonymous request, whatever the role Anonymous may read; a
+  request signed in by a token, a personal API key or a session reads it as the user's rights allow.
+  `AnonymousAllowedFieldList[]` names the addresses that are meant to be public (`contact/public_email`, or
+  `*/public_email` in every class); `AnonymousHiddenDatatypeList[]` alone, an empty list, turns the rule off.
 - **Introspection** (reading the schema, as a GraphQL client or the playground does) is allowed for signed-in requests
   only by default (`Introspection=signed-in`): anonymous visitors can run queries but cannot list the schema. `enabled`
   allows it for everyone, `disabled` for nobody (the console commands still print it).
@@ -1115,7 +1409,8 @@ must not buffer the answer (`X-Accel-Buffering: no` is sent for nginx) and must 
 - **Persisted queries only**, for anonymous requests or for all (`PersistedQueriesOnly`, [above](#persisted-queries)):
   a production front end that only ever sends its own stored queries leaves nothing else to try.
 - **Rate limits.** A signed-in user or a personal API key may send `RateLimit` requests (600) in `RateLimitWindow`
-  seconds (60), an anonymous IP address `RateLimitAnonymous` (120); `0` switches a limit off. A request over its
+  seconds (60), an anonymous IP address `RateLimitAnonymous` (120), a public read key `RateLimitPublicKey` (3000); `0`
+  switches a limit off. A request over its
   limit is answered `429 Too Many Requests` with `RATE_LIMITED` and `Retry-After`, before any schema is built or
   query runs; every answer carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. The counters
   are small files in `var/cache/graphql/rate/` with an exclusive lock, so every PHP-FPM and every
@@ -1146,6 +1441,52 @@ must not buffer the answer (`X-Accel-Buffering: no` is sent for nginx) and must 
   what the persisted query reads as `QueryUser`).
 - **Off until switched on**, per siteaccess: a siteaccess without it answers `404` with `DISABLED`, and nothing else
   changes.
+
+### Browser clients: CORS and keys per siteaccess
+
+A front end in a browser on another host (a Next.js or Nuxt site, an Expo web build, the TypeScript SDK in a page)
+calls `/api/graphql` across origins. Three settings decide what it may do, and all three can differ per siteaccess:
+put them in `settings/siteaccess/<siteaccess>/<file>.append.php`, and the siteaccess the request names
+(`X-Siteaccess`, or its host) answers with its own. A preflight (`OPTIONS`) carries no `X-Siteaccess`: the siteaccess
+of its host answers it, so give the API a host per siteaccess, or give the siteaccess of the API host the CORS
+settings of every front end it serves.
+
+| What | Where | For a browser front end |
+|---|---|---|
+| Who may call | `rest.ini [CorsSettings]`: `Cors=enabled`, `AllowedOrigins[]` (exact origins, never `*` with credentials) | the origins of the front end, per siteaccess: the public site's origin in the public siteaccess, the editors' preview host only in the siteaccess that serves drafts |
+| What a script may read | `rest.ini [CorsSettings] ExposedHeaders[]` | `X-Exponential-Cache-Tags` (the [cache tags](#speed)), `X-GraphQL-Schema`, `X-GraphQL-Cache`, `X-Request-Id`, `ETag`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After`: without them a script sees none of these headers |
+| What the API offers | `graphql.ini [GraphQLSettings]`: `Enabled` and `SiteAccessList[]`, `MutationsEnabled`, `AnonymousMutations`, `Introspection`, `PersistedQueriesOnly`, `RateLimitAnonymous` | a public siteaccess that only reads: `MutationsEnabled=disabled`, `PersistedQueriesOnly=anonymous`; the editing siteaccess with mutations |
+
+```ini
+<?php /* #?ini charset="utf-8"?
+# settings/siteaccess/site/rest.ini.append.php
+[CorsSettings]
+Cors=enabled
+AllowedOrigins[]
+AllowedOrigins[]=https://www.example.com
+ExposedHeaders[]
+ExposedHeaders[]=X-Exponential-Cache-Tags
+ExposedHeaders[]=X-GraphQL-Schema
+ExposedHeaders[]=X-Request-Id
+ExposedHeaders[]=ETag
+ExposedHeaders[]=X-RateLimit-Remaining
+ExposedHeaders[]=Retry-After
+*/ ?>
+```
+
+**Keys and their scopes.** Reading anonymously needs no key: the request reads what the role Anonymous allows in that
+siteaccess, under `RateLimitAnonymous` per address. That is the public read path of a browser; never ship a personal
+API key in a page, since anybody can read it there. A key is for servers and build steps: `graphql:read` for queries
+(a code generator reading [`contentClasses`](#content-classes-for-code-generators), a static build),
+`graphql:write` for [mutations](#mutations) (with the owner's policies on each change), and the REST scopes
+(`read`, `publish`, `edit`, `remove`) for REST v2. A key reads in every siteaccess whose `graphql.ini` enables the API,
+with its owner's policies (which a role assignment can limit by subtree or section), unless it is
+[limited to siteaccesses](../../guides/api-keys.md#61-limiting-a-key-to-siteaccesses). The one key a page may carry is
+a **public read key** (`exp:graphql:keys --create --public --scope=graphql:read --key-siteaccess=site`): only
+`graphql:read`, only the siteaccesses it names, an owner whose roles only read (no `content/create`, `edit` or
+`remove`), and a rate limit of its own (`RateLimitPublicKey`) instead of the visitors' addresses sharing
+`RateLimitAnonymous`; see [API keys, public read keys](../../guides/api-keys.md#62-public-read-keys); `exp:graphql:public-key --siteaccess=site --apply` makes such an owner and the key in one step. Visitors who sign in on a front end use OAuth tokens of their own account, which their own policies limit.
+CORS and scopes are checked before a query runs, and refused requests count against the rate limits.
 
 ## Speed
 
@@ -1199,6 +1540,30 @@ queries](#persisted-queries), in `var/cache/graphql/responses/`:
   `304 Not Modified` without a body. A cached anonymous answer is `public, max-age=0, must-revalidate` (a proxy may keep
   it but must ask again), a signed-in one `private, no-cache`. The request id of a cached answer is in the header
   `X-Request-Id`, not in the body, so the body is the same for every request.
+
+**Cache tags.** The answer of a query names the purge tags of what it shows in the header `X-Exponential-Cache-Tags`
+(`[GraphQLSettings] CacheTags=enabled`, the default), with the names the kernel's HTTP cache gives its pages:
+
+| Tag | Named for |
+|---|---|
+| `ez-all` | every answer (purged by every content change while `httpcache.ini ContentChangePurges=all`, the default) |
+| `c<object>`, `ct<class>`, `s<section>` | each content of the answer, its class and its section |
+| `l<node>`, `pl<parent>`, `p<node>` | the location it was reached by, its parent and every node of its path (the subtree tags) |
+| `pl<node>`, and `p<node>` for `depth` above 1 | a list below a location (`children`): a child added, moved or removed |
+| `dq` | a `search` or the content of a tag: what it finds can change with any content |
+
+```http
+X-Exponential-Cache-Tags: ez-all c58 ct16 s1 l60 pl2 p2 p60 pl60 c312 l868 pl556 p556 p868
+```
+
+A client tags its own cache with them (`fetch(url, { next: { tags } })` in Next.js, a key-value store at the edge)
+and purges by the events of the [webhooks](#webhooks) and [subscriptions](#subscriptions): a `publish`, `update`,
+`move`, `hide`, `reveal`, `trash` or `delete` event names the object (`c<objectId>`), its nodes (`l<nodeId>`) and
+their parents (`pl<parentNodeId>`). An answer with more than 500 tags names `ez-all` only. A mutation names none.
+When `httpcache.ini [HttpCacheSettings] TagHeader` names a header for a purging proxy in front (`xkey`,
+`Surrogate-Key`, `Cache-Tag`), the same tags go there too, so Varnish, Fastly or Cloudflare can purge API answers and
+pages alike. A cached answer keeps its tags: the early answer of `index_rest.php` sends them as the kernel did. The
+tags name internal ids, as the answers do; `CacheTags=disabled` sends none.
 
 **Measure it** with [`exp:graphql:bench`](../../examples/commands/expgraphqlbench.md), against any end point:
 
@@ -1267,6 +1632,7 @@ An error follows the GraphQL specification, with `extensions.code` and `extensio
 | `DISABLED` | the API is switched off in this siteaccess (HTTP 404), or a mutation where mutations are off |
 | `FORBIDDEN` | a mutation the request may not send (anonymous, a key without `graphql:write`, a session without its form token), a change the user's policies do not allow, or a preview token that is not valid |
 | `NOT_FOUND` | a mutation on content that is not there or that the user may not read (a query answers such content `null`) |
+| `CONFLICT` | what the mutation changes moved since the caller read it (`publishDraft` with an `expectedVersion` that is no longer published); nothing was changed |
 | `INTERNAL` | an error of the code, or the library is missing (HTTP 503) |
 | `PERSISTED_QUERY_NOT_FOUND` | no persisted query has this id or hash (the message is `PersistedQueryNotFound`, as Apollo Client expects) |
 | `PERSISTED_QUERY_NOT_SUPPORTED` | persisted queries are switched off (`PersistedQueries=disabled`; the message is `PersistedQueryNotSupported`) |
@@ -1306,6 +1672,9 @@ classes, and whether mutations are on; then:
   response cache**;
 - **Persisted queries**: their names, SHA-256, size and whether they are stored or shipped, with **Remove** for a
   stored one;
+- **Webhooks**: the end points, their state and deliveries, and a form to add one, which offers the kernel's kinds,
+  the [kinds packages register](#event-kinds-of-packages) in the siteaccess with their description, and one namespace
+  per package (`newsletter.*`); a named kind not registered here is marked with its warning;
 - **API keys**: the personal API keys with `graphql:read` or `graphql:write`, their owner, state and last use (yours, or
   every user's with `graphql/administrate`), with links to the page API access and to every key;
 - a playground: a query, its variables (JSON) and **Run** (or Ctrl+Enter, Cmd+Enter). The query runs with your rights,
@@ -1325,10 +1694,101 @@ A page of the site may use it too, for the signed-in user of the browser.
 |---|---|
 | `graphql/playground` | opening Setup > GraphQL |
 | `graphql/query` | running queries through the session end point (the playground needs it as well) |
-| `graphql/administrate` | the buttons of Setup > GraphQL: switching the API and its mutations on and off, clearing the response cache, removing persisted queries; seeing every user's GraphQL keys |
+| `graphql/administrate` | the buttons of Setup > GraphQL: switching the API and its mutations on and off, clearing the response cache, removing persisted queries; seeing every user's GraphQL keys; the webhooks too (as before `webhook/*`) |
+| `webhook/read` | the webhooks section of Setup > GraphQL and the reads of the API set webhooks |
+| `webhook/manage` | adding, changing, testing and removing webhooks there and through the API (includes `webhook/read`) |
 
 Neither policy has limitations; what a query reads is decided by the content policies, as always. `/api/graphql`
 needs no policy of its own: a token or key runs with its user's rights, and a key needs the scope `graphql:read`.
+
+### Account forms
+
+A design that draws the user pages from the API (the React design `react_media`) needs what the PHP views of those
+pages read from the session: the passkey challenge of the sign-in form, the visitor's rights, the account of the
+signed-in user and the form token of the session. The kernel's schema extension `expGraphQLAccountFormsExtension`
+(since 6.0.15, listed in `SchemaExtensionList[]`) adds the root query `accountForms` for that. It answers **only on
+the session end point**; on `/api/graphql` (a token, an API key, a public key, anonymous) it is always `null`.
+
+```graphql
+{
+  accountForms {
+    login { passkeyOptions rememberMe canRegister socialLogin }
+    register { attributes { id classAttributeId identifier name dataType classIdentifier } errorMessage
+               mailCategories { identifier name description doubleOptIn } requireConfirmEmail socialLogin }
+    profile { id login email name formToken formTokenField menu { profile edit password basket adminSiteAccess }
+              links { apiKeysCanCreate apiKeysActive twoFactorPresent twoFactorActive twoFactorMethod
+                      passkeys sessions security bookmarks drafts orders pendingList notifications shop basketCount } }
+    shop { account { firstName } confirmOrder { kind } }   # the checkout pages, below
+  }
+}
+```
+
+- `login` is the sign-in form (`user/login`) as a visitor first sees it. `passkeyOptions` is the value of
+  `data-exp-passkey-options`: a **new challenge each time it is asked for**, issued into the session of the request
+  (which starts one, so the answer carries its `Set-Cookie`). A server that draws the page passes that cookie on to
+  the browser, which then signs in with the passkey against the same session. `null` when the form offers no
+  passkeys (`[PasskeySettings]`). `rememberMe` follows `[Session] RememberMeTimeout`, `canRegister` the visitor's right
+  to open `user/register`, `socialLogin` the view `user2fa/oauth`.
+- `register` is the registration form (`user/register`) as the view draws it on a first visit: the attributes of the
+  draft account the view keeps in the session (`RegisterUserID`), which the field makes when there is none yet,
+  exactly as the view does, so a form drawn from it posts to `user/register` and the view finds its draft. The inputs
+  are named after the attribute ids (`ContentObjectAttribute_ezstring_data_text_<id>`). `null` when the view would
+  not draw the form: the browser has no session cookie yet (the view checks first that cookies work) or a
+  registration is being sent.
+- `profile` is the profile page (`user/edit`) of the **signed-in** user, `null` for an anonymous session.
+  `formToken` is the value ezformtoken writes into every form of a signed-in user's page (field `formTokenField`,
+  `ezxform_token`); `null` when ezformtoken is off. `links` says which account pages the profile links to, with the
+  same checks as the template (policies, modules, settings). `menu` holds the entries of the header's user menu
+  (My profile, Edit profile, Change password, Cart, and `adminSiteAccess`: the first siteaccess of menu.ini
+  `[HeaderUserMenu] AdminSiteAccessList` the user may sign in to).
+- The forms still post to the PHP views, which check everything as before. Signing in with a second step (two-factor)
+  stays on its PHP page.
+- `shop` holds the checkout pages of the session, each `null` when the user may not open the page (the PHP view then
+  answers with its own access error). They read and **run** what their PHP views run when a visitor opens them,
+  through the same code (`expShopWebSteps`, which the views call too), so a page drawn from the API changes the shop
+  exactly as the PHP page does:
+
+  ```graphql
+  { accountForms { shop {
+      account { firstName lastName email street1 street2 zip city state phone country comment
+                countryGroups { label countries { alpha2 name repeated } } }
+      confirmOrder { kind redirect html path order { orderNr statusName account { firstName lastName city country }
+                     productItems { id name urlAlias count vat discount priceIncVat totalPriceExVat totalPriceIncVat
+                                    options { name value price } }
+                     orderItems { description priceExVat priceIncVat } productTotalExVat productTotalIncVat
+                     totalExVat totalIncVat history { modified statusName } } }
+      checkout { kind redirect html path }
+      orderView(orderId: 12) { kind html order { orderNr } }
+  } } }
+  ```
+
+  - `account` is `shop/userregister` before anything is posted: the signed-in user's name and e-mail address, the
+    address of their latest active order, and the groups of the country select (`design:country/options.tpl`, a
+    country of a ranked group repeated in "All countries" with `repeated`).
+  - `confirmOrder` is `shop/confirmorder` opened: the temporary order of the session, the basket's price update and
+    the shop's confirm order operation, as the view runs them on every visit.
+  - `checkout` is `shop/checkout` opened: the checkout operation of the temporary order (or the wait for a payment
+    gateway's callback). Ask for it only where the PHP page would be opened: it completes the order.
+  - `orderView(orderId)` is `shop/orderview/<id>`: the order when this session may see it (`shop/administrate`; the
+    user's own order; signed out, the order the session just made), else `kind` `error` with `html` `notFound` or
+    `denied`.
+  - `kind` says what the view does: `order` (draw `order`; amounts formatted with `l10n( 'currency' )` of the order's
+    currency, dates `shortdatetime`, as the templates write them), `redirect` (send the visitor to `redirect`, completed
+    as the kernel completes a module's redirect: the siteaccess and the URL alias, `ezpKernelWeb::moduleRedirectAddress()`),
+    `content` (draw `html`: a workflow's page, or `shop/checkoutagain.tpl` / `shop/cancelcheckout.tpl` drawn in the
+    siteaccess's design), `empty` (nothing in the page) or `error`. `path` holds the texts of the page's path (its title).
+  - The forms of these pages (Continue, Confirm, Cancel) still post to the PHP views.
+- The session end point answers with `Cache-Control: private, no-store`, and a server that draws these pages must not
+  keep them either: the challenge, the token and the e-mail address belong to one session.
+- Anonymous visitors reach the session end point only with the policy `graphql/query` for the Anonymous role in that
+  siteaccess (a limitation by siteaccess keeps it to the siteaccess that needs it).
+- A server that draws a page for a **signed-in** session (react_media) needs the session's form token to post to the
+  session end point (ezformtoken checks every POST of a signed-in user). `GET <siteaccess>/graphql/token` (policy
+  `graphql/query`, since 6.0.15) answers it as JSON, `{"token": "...", "field": "ezxform_token"}` (`token` null
+  when none is needed: no session, an anonymous user, ezformtoken off), with `Cache-Control: private, no-store` and no
+  CORS headers, so only the holder of the session cookie gets it and no page of another origin can read it, as with the
+  csrf-token meta tag of the PHP pages. The server then sends it in `X-CSRF-Token`. Only GET and HEAD; 404 while the
+  API is off.
 
 ## Schema extensions
 
@@ -1344,7 +1804,22 @@ An extension adds to the schema with a class implementing `expGraphQLSchemaExten
   `Mutation`, after the kernel's own (a name the kernel uses is kept). Its resolver applies the rules of every mutation
   first: it calls `expGraphQLMutations::refusal( $ctx )` and throws an `expGraphQLError` with what that answers (mutations
   switched off, a GET, an anonymous user, an API key without `graphql:write`, a session without its CSRF token). The
-  website sidebar's `expwtWrite` is one ([the website sidebar](website-sidebar.md)).
+  website sidebar's `expwtWrite` is one ([the website sidebar](website-sidebar.md));
+- **event kinds** (since 6.0.15): a class that also implements `expGraphQLEventExtension` declares kinds of its
+  package for the event journal (`eventKinds()`); see [Event kinds of packages](#event-kinds-of-packages). The kinds
+  and their field names are part of the schema hash;
+- **mutations open to anonymous callers** (since 6.0.15): an extension that adds mutations a visitor must be able to
+  send without signing in (subscribe, confirm, unsubscribe) names them in the optional method
+  `anonymousMutationFields()` (an array of field names; not part of the interface, so an extension without it is
+  unchanged). The end point refuses an anonymous mutation before any resolver runs unless `AnonymousMutations=enabled`;
+  with this method an anonymous operation passes that one rule when **every** root field is named there by the
+  extension that adds it. `__typename` may come along; a fragment spread or an inline fragment at the root, a kernel
+  mutation (`createContent` ...) or a field another extension adds is never open, so the content mutations stay closed
+  while `AnonymousMutations=disabled`. Every other rule stays: switched off, `GET`, a key without `graphql:write`, a
+  session without its form token, and a refusal is audited as before. Such a resolver cannot call
+  `expGraphQLMutations::refusal( $ctx )` (it refuses the anonymous user): it checks the other rules itself and adds its
+  own policy check and rate limit. cjw_newsletter is the first: its `anonymousMutationFields()` returns
+  `array( 'newsletterSubscribe', 'newsletterConfirm', 'newsletterUnsubscribe' )`.
 
 ```php
 class myColorGraphQLExtension implements expGraphQLSchemaExtension
@@ -1377,7 +1852,7 @@ list the extensions that answer.
 
 | Command | Does |
 |---|---|
-| [`exp:graphql:status`](../../examples/commands/expgraphqlstatus.md) | switched on or off, end point, library and version, limits, introspection, naming, schema hash, classes, the datatypes without a mapping; `--format=text\|json` |
+| [`exp:graphql:status`](../../examples/commands/expgraphqlstatus.md) | switched on or off, end point, library and version, limits, introspection, naming, schema hash, classes, the datatypes without a mapping, the [event kinds of packages](#event-kinds-of-packages) with their extension and the refused declarations with the reason; `--format=text\|json` |
 | [`exp:graphql:schema`](../../examples/commands/expgraphqlschema.md) | the schema: `--format=sdl` (the schema language, for code generators and editors), `json` (the introspection result), `summary` (classes, types, fields, datatypes, mapped or not); `--output=<file>` |
 | [`exp:graphql:query`](../../examples/commands/expgraphqlquery.md) | runs a query, given as the argument, a `.graphql` or `.gql` file, or `-` for standard input, or a persisted query with `--id=<name or sha256>`; `--variables`, `--operation`, `--as=<login>`, `--format=json\|table` |
 | [`exp:graphql:persist`](../../examples/commands/expgraphqlpersist.md) | stores `.graphql` files as [persisted queries](#persisted-queries) after checking them against the schema (`--apply`; `--name=`), `--list` (`--format=text\|json`), `--remove=<name or sha256> --apply` |
@@ -1385,6 +1860,7 @@ list the extensions that answer.
 | [`exp:graphql:disable`](../../examples/commands/expgraphqldisable.md) | switches it off, everywhere or for `--siteaccess=`; `--mutations` switches only the mutations off (a read-only API); a dry run unless `--apply` |
 | [`exp:graphql:starter`](../../examples/commands/expgraphqlstarter.md) | generates a starter front end into a new directory (`--kit=html\|next\|nuxt\|astro\|expo`, `--to=`, `--endpoint=`, `--list`): the kit's files and queries generated from the schema (the menu, a page by URL alias, every field of each class), each checked against the schema first; see [step by step](../../guides/graphql-walkthrough.md); a dry run unless `--apply` |
 | [`exp:graphql:keys`](../../examples/commands/expgraphqlkeys.md) | the personal API keys with a GraphQL scope: the list (`--format=text\|json`), `--create --for=<login>` (`--name`, `--scope`, `--days`; the token is shown once), `--revoke=<prefix or id>`; a dry run unless `--apply` |
+| [`exp:graphql:public-key`](../../examples/commands/expgraphqlpublickey.md) | a [public read key](../../guides/api-keys.md#63-a-public-key-and-its-owner-in-one-command) and its owner in one command: `--siteaccess=` (required) makes once the role *GraphQL public reader* (`content/read` as the anonymous user reads, `apikey/create` with Scope `graphql:read`), the hidden group *GraphQL public readers* and the user `graphql-public` that cannot sign in, then the key (`--name`, `--days`; the token is shown once; no second one for the same siteaccesses without `--new`); `--list`, `--revoke=<prefix>`; a dry run unless `--apply` |
 | [`exp:graphql:bench`](../../examples/commands/expgraphqlbench.md) | measures the speed of an end point against decision 18 ([Speed](#speed)): cached `GET`, `304`, cached `POST`, a cached answer through the kernel, uncached (`--query-file`); median, p95 and max per row, PASS or FAIL against the 33 ms hard limit; `--format=text\|json` |
 | [`exp:graphql:webhooks`](../../examples/commands/expgraphqlwebhooks.md) | the [webhooks](#webhooks): the list (`--format=text\|json`), `--add=<name> --url=` (`--events`, `--siteaccess`, `--classes`, `--subtree`, `--payload=event\|query`, `--query`, `--as`, `--secret-name`; a new signing secret is shown once), `--remove=<name>`, `--test=<name>` (sent now), `--deliver` (the cronjob part's work, now), `--log` (`--limit`); a dry run unless `--apply` |
 
@@ -1421,7 +1897,7 @@ names a login.
 
 `exp:graphql:enable` answers 0 when done or shown, 1 when a file could not be written or the key not made, 2 for wrong
 options (an unknown siteaccess or user, an origin that is not one, a scope the user may not have), 3 when the library
-is missing; `exp:graphql:disable`, `exp:graphql:keys` and `exp:graphql:webhooks` answer 0, 1 and 2 the same way
+is missing; `exp:graphql:disable`, `exp:graphql:keys`, `exp:graphql:public-key` and `exp:graphql:webhooks` answer 0, 1 and 2 the same way
 (`exp:graphql:webhooks` 1 also when a test is not answered with 2xx or a delivery fails). The settings commands write
 through the kernel's INI editor, as `exp:ini` does: line by line, a backup in `var/backup/ini/` first, recorded in the
 audit, refused where the configuration is managed.
@@ -1512,11 +1988,11 @@ The API keeps no state between requests (only the fact that the library is loade
 
 `settings/graphql.ini`, every setting with its default: [[GraphQLSettings]](../../examples/ini-settings/graphql/GraphQLSettings.md)
 (`Enabled`, `SiteAccessList[]`, `LibraryPath`, `NamingStyle`, `ClassList[]`, `ExcludedClassList[]`,
-`HiddenFieldList[]`, `HiddenDatatypeList[]`, `Introspection`, `MaxDepth`, `MaxComplexity`, `MaxListLimit`,
+`HiddenFieldList[]`, `HiddenDatatypeList[]`, `AnonymousHiddenDatatypeList[]`, `AnonymousAllowedFieldList[]`, `Introspection`, `MaxDepth`, `MaxComplexity`, `MaxListLimit`,
 `DefaultListLimit`, `PersistedQueries`, `AutomaticPersistedQueries`, `MaxPersistedQueries`, `PersistedQueriesOnly`,
-`PersistedQueryDirectoryList[]`, `MaxQueryLength`, `ResponseCache`, `ResponseCacheTtl`, `CredentialCacheTtl`, `RateLimit`,
-`RateLimitAnonymous`, `RateLimitWindow`, `SchemaExtensionList[]`, `ImageAliasList[]`, `MutationsEnabled`,
-`AnonymousMutations`, `MaxUploadSize`, `UploadCheckList[]`, `FileDatatypeList[]`, `UploadFromUrlHostList[]`,
+`PersistedQueryDirectoryList[]`, `MaxQueryLength`, `ResponseCache`, `ResponseCacheTtl`, `CredentialCacheTtl`, `CacheTags`, `RateLimit`,
+`RateLimitAnonymous`, `RateLimitWindow`, `RateLimitPublicKey`, `SchemaExtensionList[]`, `ImageAliasList[]`, `MutationsEnabled`,
+`AnonymousMutations`, `DraftEditing`, `LayoutEditor`, `MaxUploadSize`, `UploadCheckList[]`, `FileDatatypeList[]`, `UploadFromUrlHostList[]`,
 `PreviewTokenTtl`, `MaxPreviewTokenTtl`, `Subscriptions`, `AnonymousSubscriptions`, `MaxSubscriptions`,
 `MaxSubscriptionsPerUser`, `MaxSubscriptionsPerAddress`, `SubscriptionHeartbeat`, `SubscriptionMaxDuration`,
 `SubscriptionIdleTimeout`, `SubscriptionPollInterval`, `Debug`), [[GraphQLNaming]](../../examples/ini-settings/graphql/GraphQLNaming.md)
@@ -1547,6 +2023,9 @@ This is not part of 6.0.15 yet. The names released stay as they are; the later p
 
 ## Related pages
 
+- [Headless Exponential: start here](../../headless/README.md): the overview, the complete API reference, every
+  datatype, authentication, cache tags, events and webhooks, CORS and the request shield, operations, the
+  compatibility policy, a maintainer guide and a cookbook of 30 recipes
 - [A front end on the GraphQL API, step by step](../../guides/graphql-walkthrough.md): from switched off to a running
   starter project
 - [GraphQL recipes](../../guides/graphql-recipes.md): a blog, a mobile app, a static build, an AI agent

@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Fersiwn %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Dim ond yn y cynllun mewnlin y dangosir y maes hwn.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Ochr yn ochr</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Maes</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Wedi'i rannu gan bob iaith</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Ddim yn y fersiwn hon</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Yr un fath yn y ddwy iaith</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Dangosir y ddwy iaith ochr yn ochr, heb farcio geiriau.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Nid oes gennych ganiatâd i ddarllen iaith %2 fersiwn %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Nid oes gan fersiwn %1 yr iaith %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Iaith yr hen fersiwn</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Iaith y fersiwn newydd</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Mae cymharu dau gyfieithiad ar gael yn nyluniad admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Gwybodaeth am y gwrthrych</translation>
     </message>
@@ -14963,6 +15015,14 @@ Sylwer: ni fydd y pecynnau'n cael eu dadosod.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Y cynnwys mwyaf newydd, yr hyn sy'n cael ei ddal i'w adolygu, a gweithredoedd ar ddetholiad.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Fy sianeli hysbysu</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Ble rydych yn cael pob math o hysbysiad: e-bost a mwy.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Os ydych am anfon sylwadau at y cymeradwywr neu weld y statws defnyddiwch yr URL
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>Mae %name wedi bod yn golygu hwn ers %since. Daw'r clo i ben am %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Torri'r clo a golygu</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Torrodd gweinyddwr eich clo golygu. Gwiriwch y gwrthrych cyn cyhoeddi.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>Mae %name yn dal y clo golygu tan %expires. Mae eich newidiadau'n aros yn eich drafft.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Os ydych am anfon sylwadau at y cymeradwywr neu weld y statws defnyddiwch yr URL
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Mae cymharu dau gyfieithiad ar gael yn nyluniad admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Methu creu fersiwn newydd</translation>
@@ -87493,6 +87576,232 @@ Bydd angen i chi newid dosbarth y nod gan ddefnyddio'r swyddogaeth cyfnewid.</tr
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Gwneud yr amrywiadau WebP ac AVIF ar ôl cyhoeddi hefyd.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Hysbysiadau</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Pob hysbysiad</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Dim hysbysiadau newydd</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Cau</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Math</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Pob math</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Cyflwr</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Y cyfan</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Heb eu darllen</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Wedi&apos;u darllen</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>O</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Hyd at</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Cymhwyso&apos;r hidl</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count hysbysiad</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Nodi pob un fel wedi&apos;i ddarllen</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Statws</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Teitl</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Testun</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Dyddiad</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Gweithredoedd</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Newydd</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Nodi fel heb ei ddarllen</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Nodi fel wedi&apos;i ddarllen</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Dileu</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Dileu&apos;r hysbysiad hwn?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Dim hysbysiadau wedi&apos;u canfod</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Dim byd yn cyfateb i&apos;r hidl, neu does dim wedi&apos;i anfon atoch eto.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Sianeli hysbysu</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Mae&apos;r wefan hon yn penderfynu ble mae pob math o hysbysiad yn cael ei anfon. Yma gallwch ddiffodd y sianeli nad ydych eu heisiau ar gyfer eich cyfrif. Mae&apos;r rhestr o hysbysiadau yn y gweinyddu bob amser yn aros ymlaen.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Rhestr yn y gweinyddu</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-bost</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Hysbysiad porwr</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Cofnod</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Sgwrs</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>Neges destun</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Hysbysiad gwthio</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Mae eich dewisiadau wedi&apos;u cadw.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Nid oedd modd cadw rhai o&apos;ch dewisiadau. Mae&apos;r dudalen yn dangos beth sydd wedi&apos;i storio nawr.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Dim mathau o hysbysiad</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Nid yw&apos;r wefan hon yn anfon unrhyw hysbysiadau ar hyn o bryd.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Dim byd i&apos;w newid ar hyn o bryd: mae&apos;r wefan hon yn anfon pob math o hysbysiad i&apos;r rhestr yn unig.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Math o hysbysiad</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Sianeli</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Sianeli ar gyfer %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Ymlaen bob amser</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Heb ei osod ar y wefan hon</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Cadw fy newisiadau</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Hysbysiadau</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Hysbysiadau: %count newydd</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Nid yw&apos;r cynnwys yn bodoli mwyach.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Does gennych ddim hawl i ddarllen y cynnwys hwn mwyach.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Hysbysiad anhysbys</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Hysbysiad o fath anhysbys</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Agor</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Sianeli</translation>
     </message>
 </context>
 </TS>

@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>भार्सन %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>बे फिल्डखौ इनलाइन लेआउटआवसे नायनाय जादों।</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>गुबुनै दिन्थि</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>फिल्ड</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>जोबोद रावआव मोनसे</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>बे भार्सनआव दैया</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>गुबुनै रावआव बाहायनाय</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>गुबुनै राव दिन्थिनाय जादों; सोदोबफोरखौ चिनि खालामनाय दैया।</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>भार्सन %1 नि राव %2 खौ फोरनो नोंथाङै अनुमति दैया।</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>भार्सन %1 आव राव %2 दैया।</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>सिगांनि भार्सननि राव</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>गोदान भार्सननि राव</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>अनुबाद गुबुनै पासे खालामनाय admin4 डिजाइनआव दोन्नाय जायो।</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>बस्तुनि खौसिनाय</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>गोदान बिषयबस्तु, आनजाद खालामनो मा थिसना दोनबाय, आरो सायख्रानायआव खामानिफोर.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>आंनि नोटिफिकेसन चैनेलफोर</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>नों नोटिफिकेसननि फारि फारिखौ बबेहाय मोनो: इ-मेइल आरो गोबां।</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name आ %since निफ्राय बेखौ सुजुनाय जागासिनो दङ। लक आ %expires आव जोबनो।</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>लक सिफाय सुजु</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>मोनसे प्रशासकआ नोंथांनि सुजुनाय लक सिफायखो। फोसावनायनि सिगां मुवा खौ नायफिन।</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name आ %expires सिम सुजुनाय लक खौ हमनानै दङ। नोंथांनि सोलायनायफोरा नोंथांनि ड्राफ्टआव थानो।</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>अनुबाद गुबुनै पासे खालामनाय admin4 डिजाइनआव दोन्नाय जायो।</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>गोदान भार्सन सर्जिनो हायाखै</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>प्रकासनि उनाव WebP आरो AVIF रोखोमफोरखौबो खालाम।</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>नोटिफिकेसन</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>गासै नोटिफिकेसन</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>गोदान नोटिफिकेसन गैया</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>बन्द खालाम</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>धरन</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>गासै धरन</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>अवस्था</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>गासै</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>फरायनाय गैयै</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>फरायनाय जादों</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>निफ्राय</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>सिमा</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>फिल्टार लाजाम</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count नोटिफिकेसन</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>गासैखौ फरायनाय जादों बाहायनो</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>स्टेटास</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>बिजिरनाय</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>लिरनाय</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>सान</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>खामानि</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>गोदान</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>फरायनाय गैयै बाहाय</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>फरायनाय जादों बाहाय</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>मेटा</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>बे नोटिफिकेसनखौ मेटानो हागोन्ना?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>नोटिफिकेसन मोनाखै</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>फिल्टारआव गाहाय गैया, बेखौबा नाङा आबुं थाखाय सोंखार्नाय गैयै।</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>नोटिफिकेसन चैनेलफोर</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>बे साइटआ फारि फारि नोटिफिकेसनखौ बबेहाय दैथाय होनाय जागोन बेखौ थिना दिनो। बेयाव नों नोंथांनि एकाउन्टनि थाखाय नाजायै चैनेलफोरखौ बन्द खालामनो हागोन। प्रशासनआव थानाय नोटिफिकेसननि बिलाइआ सोरबां समाव जोंनानै थागोन।</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>प्रशासनआव बिलाइ</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>इ-मेइल</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ब्राउजार नोटिफिकेसन</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>लग</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>चेट</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>एसएमएस</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>पुस नोटिफिकेसन</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>नोंथांनि सायखनायफोरखौ रैखा खालामनाय जादों।</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>नोंथांनि माखासे सायखनायफोरखौ रैखा खालामनो हायाखै। बे बिलाइआ दानो मा रैखा जादों बेखौ दिन्थियो।</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>नोटिफिकेसननि जेबो धरन गैया</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>बे साइटआ दानो जेबो नोटिफिकेसन दैथाया।</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>दानो सोलायनो जेबो गैया: बे साइटआ गासै धरननि नोटिफिकेसनखौ बिलाइआवल&apos; दैथायो।</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>नोटिफिकेसननि धरन</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>चैनेलफोर</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind नि थाखाय चैनेलफोर</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>सोरबां समाव जोंनाय</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>बे साइटआव सेट आप खालामाखै</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>आंनि सायखनायफोरखौ रैखा</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>नोटिफिकेसन</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>नोटिफिकेसन: %count गोदान</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>बे लाइजाव आबुं गैया।</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>नों जेब्लाबो बे लाइजाव फरायनो हायाखै।</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>सिनायथि गैयै नोटिफिकेसन</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>सिनायथि गैयै धरनि नोटिफिकेसन</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>खेव</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>चैनेलफोर</translation>
     </message>
 </context>
 </TS>

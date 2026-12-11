@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Wersija %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Toś to pólo se pokazujo jano w inline-wugótowanju.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Jadno pódla drugego</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Pólo</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Zgromadnje za wšykne rěcy</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Njejo w toś tej wersiji</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Identiske w wobeju rěcowu</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Wobej rěcy stej pódla se pokazanej, bźez wuznamjenjenja słowow.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Njamaśo pšawo, rěc %2 wersije %1 cytaś.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Wersija %1 njama rěc %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Rěc staršeje wersije</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Rěc nowšeje wersije</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Pśirownowanje dweju pśełožkow jo w designje admin4 k dispoziciji.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Informacije wó objekśe</translation>
     </message>
@@ -14902,6 +14954,14 @@ Pokazka: pakety se njewótinstalěruju.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Nejnowše wopśimjeśe, což jo za pśespytowanje zaźaržane, a akcije za wuběrk.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Móje kanale zdźělenjow</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Źo dostawaśo kuždy wid zdźělenjow: e-mail a wěcej.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ Jolic cośo wósobje, kótaraž pśizwólijo, komentary pósłaś abo status wi�
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name to wobźěłujo wót %since. Zawrěśe se skóńcyjo %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Zawrěśe wótpóraś a wobźěłaś</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Administrator jo wótpórał wašo wobźěłowańske zawrěśe. Pśeglědajśo objekt pśed wózjawjenim.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name źaržy wobźěłowańske zawrěśe až do %expires. Waše změny wóstanu we wašom nacerjenju.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ Jolic cośo wósobje, kótaraž pśizwólijo, komentary pósłaś abo status wi�
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Pśirownowanje dweju pśełožkow jo w designje admin4 k dispoziciji.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Nowa wersija njedajo se napóraś</translation>
@@ -87523,6 +87606,232 @@ Musyśo klasu suka z funkciju wuměnjenja změniś.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Pó wózjawjenju teke warianty WebP a AVIF twóriś.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Zdźělenja</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Wšykne zdźělenja</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Žedne nowe zdźělenja</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Zacyniś</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Wšykne typy</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Stan</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Wšykno</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Njecytane</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Cytane</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>wót</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>do</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Filter nałožyś</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Zdźělenja: %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Wšykne ako cytane markěrowaś</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Tekst</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Akcije</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Nowy</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Ako njecytane markěrowaś</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Ako cytane markěrowaś</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Wulašowaś</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Toś to zdźělenje wulašowaś?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Žedne zdźělenja namakane</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Nic njewótpowědujo filtrowi abo wam njejo se hyšći nic pósłało.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Kanale zdźělenjow</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Toś to sedło rozsuźijo, źo se kuždy wid zdźělenjow sćelo. How móžośo kanale znjemóžniś, kótarež za swójo konto njocośo. Lisćina zdźělenjow w administraciji wóstanjo pśecej zašaltowana.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Lisćina w administraciji</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Powěźeńka we wobglědowaku</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Protokol</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Chat</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push-zdźělenje</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Wašo wuběranje jo se składowało.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Někotare z wašych wuběranjow njejsu se dali składowaś. Bok pokazujo, což jo něnto składowane.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Žedne wiby zdźělenjow</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Toś to sedło tuchylu žedne zdźělenja njesćelo.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Tuchylu nic k pśešaltowanju: toś to sedło sćelo kuždy wid zdźělenjow jano do lisćiny.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Wid zdźělenja</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanale</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanale za %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Pśecej zašaltowane</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Na toś tom sedle njenastajone</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Móje wuběranje składowaś</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Zdźělenja</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Zdźělenja: %count nowych</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Wopśimjeśe wěcej njeeksistěrujo.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Njesmějośo toś to wopśimjeśe wěcej cytaś.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Njeznate zdźělenje</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Zdźělenje njeznatego typa</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Wócyniś</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanale</translation>
     </message>
 </context>
 </TS>

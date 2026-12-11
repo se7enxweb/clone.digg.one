@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versioni %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Kjo fushë shfaqet vetëm në faqosjen brenda rreshtit.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Krah për krah</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Fusha</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>E përbashkët për të gjitha gjuhët</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Nuk është në këtë version</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Identike në të dyja gjuhët</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Të dyja gjuhët shfaqen krah për krah, pa shënuar fjalët.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Nuk keni leje të lexoni gjuhën %2 të versionit %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Versioni %1 nuk ka gjuhën %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Gjuha e versionit më të vjetër</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Gjuha e versionit më të ri</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Krahasimi i dy përkthimeve është i disponueshëm në dizajnin admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Informacioni i objektit</translation>
     </message>
@@ -14902,6 +14954,14 @@ Shënim: paketat nuk do të çinstalohen.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Përmbajtja më e re, çfarë mbahet për shqyrtim dhe veprime mbi një përzgjedhje.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Kanalet e mia të njoftimeve</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Ku i merr çdo lloj njoftimi: email dhe më shumë.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ Nëse dëshironi t&apos;i dërgoni komente miratuesit ose të shihni statusin, p
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name po e redakton këtë që nga %since. Kyçja mbaron në %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Thye kyçjen dhe redakto</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Një administrator theu kyçjen tuaj të redaktimit. Kontrolloni objektin para publikimit.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name mban kyçjen e redaktimit deri më %expires. Ndryshimet tuaja mbeten në draftin tuaj.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ Nëse dëshironi t&apos;i dërgoni komente miratuesit ose të shihni statusin, p
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Krahasimi i dy përkthimeve është i disponueshëm në dizajnin admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Nuk mund të krijohet versioni i ri</translation>
@@ -87523,6 +87606,232 @@ Duhet ta ndryshoni klasën e nyjes duke përdorur funksionin e shkëmbimit.</tra
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Krijo edhe variantet WebP dhe AVIF pas publikimit.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Njoftimet</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Të gjitha njoftimet</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Nuk ka njoftime të reja</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Mbylle</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Lloji</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Të gjitha llojet</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Gjendja</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Të gjitha</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Të palexuara</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Të lexuara</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Nga</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Deri</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Zbato filtrin</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count njoftime</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Shëno të gjitha si të lexuara</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Statusi</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titulli</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Teksti</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Data</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Veprimet</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>E re</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Shëno si të palexuar</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Shëno si të lexuar</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Fshi</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Ta fshij këtë njoftim?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Nuk u gjet asnjë njoftim</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Asgjë nuk përputhet me filtrin, ose ende nuk të është dërguar asgjë.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Kanalet e njoftimeve</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Ky sajt vendos se ku dërgohet çdo lloj njoftimi. Këtu mund të çaktivizosh kanalet që nuk i do për llogarinë tënde. Lista e njoftimeve në administrim mbetet gjithmonë aktive.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Lista në administrim</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Email</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Njoftim i shfletuesit</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Regjistri</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Bisedë</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Njoftim push</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Zgjedhjet e tua u ruajtën.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Disa nga zgjedhjet e tua nuk mund të ruheshin. Faqja tregon çfarë është ruajtur tani.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Asnjë lloj njoftimi</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Ky sajt nuk dërgon njoftime për momentin.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Asgjë për të ndryshuar për momentin: ky sajt e dërgon çdo lloj njoftimi vetëm te lista.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Lloji i njoftimit</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanalet</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanalet për %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Gjithmonë aktiv</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Nuk është konfiguruar në këtë sajt</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Ruaj zgjedhjet e mia</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Njoftimet</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Njoftimet: %count të reja</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Përmbajtja nuk ekziston më.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Nuk ke më të drejtë ta lexosh këtë përmbajtje.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Njoftim i panjohur</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Njoftim i një lloji të panjohur</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Hap</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanalet</translation>
     </message>
 </context>
 </TS>

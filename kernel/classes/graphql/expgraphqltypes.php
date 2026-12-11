@@ -27,6 +27,9 @@ class expGraphQLTypes
     /** @var expGraphQLSchemaExtension[] */
     protected $extensions;
 
+    /** @var expGraphQLEventKinds|null the event kinds of the extensions (eventKinds()) */
+    protected $eventKinds = null;
+
     /**
      * @param callable $classTypeResolver function( string $classIdentifier ): ObjectType|null
      * @param expGraphQLSchemaExtension[] $extensions the schema extensions (their fields of Location)
@@ -49,6 +52,16 @@ class expGraphQLTypes
     }
 
     /**
+     * @return expGraphQLEventKinds the event kinds the schema extensions of this schema register
+     */
+    public function eventKinds()
+    {
+        if ( $this->eventKinds === null )
+            $this->eventKinds = expGraphQLEventKinds::fromExtensions( $this->extensions );
+        return $this->eventKinds;
+    }
+
+    /**
      * @return array the fields of Mutation the schema extensions add (those implementing expGraphQLMutationExtension);
      *               a name the kernel's mutations have already is left to the kernel
      */
@@ -61,6 +74,39 @@ class expGraphQLTypes
                 $fields += (array)$extension->mutationFields( $this );
         }
         return $fields;
+    }
+
+    /**
+     * The fields of Mutation that an extension adds and names open to anonymous callers through the optional method
+     * anonymousMutationFields() of expGraphQLMutationExtension. Only a name the extension really adds counts: one the
+     * kernel has ($taken) or an earlier extension added stays closed.
+     *
+     * @param string[] $taken the names of Mutation that are not the extensions' (the kernel's own)
+     * @return string[]
+     */
+    public function anonymousMutationFieldNames( array $taken )
+    {
+        $open = array();
+        $seen = array_fill_keys( $taken, true );
+        foreach ( $this->extensions as $extension )
+        {
+            if ( !$extension instanceof expGraphQLMutationExtension )
+                continue;
+            $own = array();
+            foreach ( array_keys( (array)$extension->mutationFields( $this ) ) as $name )
+            {
+                if ( !isset( $seen[$name] ) )
+                    $own[$name] = $seen[$name] = true;
+            }
+            if ( !method_exists( $extension, 'anonymousMutationFields' ) )
+                continue;
+            foreach ( (array)$extension->anonymousMutationFields() as $name )
+            {
+                if ( is_string( $name ) && isset( $own[$name] ) && !in_array( $name, $open, true ) )
+                    $open[] = $name;
+            }
+        }
+        return $open;
     }
 
     /**
@@ -98,6 +144,8 @@ class expGraphQLTypes
                                   'resolve' => function ( expGraphQLContent $c ) { return expGraphQLTypes::isoDate( $c->published() ); } ),
             'modified' => array( 'type' => Type::string(), 'description' => 'When it was last modified, ISO 8601.',
                                  'resolve' => function ( expGraphQLContent $c ) { return expGraphQLTypes::isoDate( $c->modified() ); } ),
+            'currentVersion' => array( 'type' => Type::nonNull( Type::int() ), 'description' => 'The number of the version published now (of a draft read: the published one, not the draft\'s); publishDraft(expectedVersion:) checks it.',
+                                       'resolve' => function ( expGraphQLContent $c ) { return $c->currentVersion(); } ),
             'language' => array( 'type' => Type::nonNull( Type::string() ), 'description' => 'The translation the fields are read in (eng-GB).',
                                  'resolve' => function ( expGraphQLContent $c ) { return $c->language(); } ),
             'languages' => array( 'type' => Type::nonNull( Type::listOf( Type::nonNull( Type::string() ) ) ), 'description' => 'Its translations.',
@@ -141,7 +189,29 @@ class expGraphQLTypes
                                } ),
             'children' => $this->childrenField( function ( expGraphQLContent $c ) { return $c->location(); },
                                                 'The content below the location it was reached by.' ),
+            'formFields' => array( 'type' => function () use ( $types ) { return Type::nonNull( Type::listOf( Type::nonNull( $types->formField() ) ) ); },
+                                   'description' => 'Its information collector fields (a form: contact form, poll), in the order of the class; empty for content that collects nothing. all: true lists every field (a form view also names other fields in its inputs).',
+                                   'args' => array( 'all' => array( 'type' => Type::boolean(), 'defaultValue' => false, 'description' => 'Every field, not only the information collectors.' ) ),
+                                   'resolve' => function ( expGraphQLContent $c, $args ) { return $c->formFields( !empty( $args['all'] ) ); } ),
         );
+    }
+
+    /** @return ObjectType an information collector field: what posting it to content/action needs */
+    public function formField()
+    {
+        $string = Type::nonNull( Type::string() );
+        return $this->arrayType( 'FormField', 'An information collector field of a content: its input posts as ContentObjectAttribute_<datatype part>_<attributeId> to content/action (ActionCollectInformation).', array(
+            'identifier' => array( $string, 'identifier' ),
+            'attributeId' => array( Type::nonNull( Type::int() ), 'attributeId' ),
+            'name' => array( $string, 'name' ),
+            'description' => array( $string, 'description' ),
+            'datatype' => array( $string, 'datatype' ),
+            'required' => array( Type::nonNull( Type::boolean() ), 'required' ),
+            'collector' => array( Type::nonNull( Type::boolean() ), 'collector' ),
+            'rows' => array( Type::int(), 'rows' ),
+            'value' => array( Type::string(), 'value' ),
+            'checked' => array( Type::boolean(), 'checked' ),
+        ) );
     }
 
     /**
@@ -161,9 +231,28 @@ class expGraphQLTypes
             'complexity' => function ( $childrenComplexity, $args ) { return 1 + $childrenComplexity * expGraphQLConnection::complexityCount( $args ); },
             'resolve' => function ( $value, $args, expGraphQLContext $ctx ) use ( $locationOf ) {
                 $location = $locationOf( $value );
+                self::noteListTags( $ctx, $location, $args );
                 return new expGraphQLConnection( $ctx->repository, $location, $args );
             },
         );
+    }
+
+    /**
+     * Notes the purge tags of a list below a location: pl<parent> (a child added, moved or removed purges it), and
+     * p<parent> for a list deeper than the children (a change anywhere in the subtree).
+     *
+     * @param expGraphQLContext $ctx
+     * @param expGraphQLLocation|null $location
+     * @param array $args the list arguments (depth)
+     */
+    public static function noteListTags( expGraphQLContext $ctx, $location, array $args )
+    {
+        if ( !$location instanceof expGraphQLLocation )
+            return;
+        $tags = array( 'pl' . (int)$location->id() );
+        if ( isset( $args['depth'] ) && (int)$args['depth'] > 1 )
+            $tags[] = 'p' . (int)$location->id();
+        $ctx->noteCacheTags( $tags );
     }
 
     /**
@@ -193,8 +282,13 @@ class expGraphQLTypes
                 'name' => 'Content',
                 'description' => 'A content object, read in one translation, reached by one of its locations. Every content class is a type implementing it.',
                 'fields' => function () use ( $types ) { return $types->contentFields(); },
-                'resolveType' => function ( $value ) use ( $resolver ) {
-                    return $value instanceof expGraphQLContent ? $resolver( $value->classIdentifier() ) : null;
+                // every content of the answer passes here once: the answer names its purge tags (cache tags)
+                'resolveType' => function ( $value, $ctx = null ) use ( $resolver ) {
+                    if ( !$value instanceof expGraphQLContent )
+                        return null;
+                    if ( $ctx instanceof expGraphQLContext )
+                        $ctx->noteContent( $value );
+                    return $resolver( $value->classIdentifier() );
                 },
             ) );
         } );
@@ -340,6 +434,9 @@ class expGraphQLTypes
                                              'resolve' => function ( expGraphQLImage $i, $args ) { return $i->value( $args['alias'], 'mimeType' ); } ),
                         'alt' => array( 'type' => Type::string(), 'description' => 'The alternative text.',
                                         'resolve' => function ( expGraphQLImage $i ) { return $i->alternativeText(); } ),
+                        'focalPoint' => array( 'type' => $types->focalPoint(), 'args' => $aliasArg,
+                                               'description' => 'The focal point the editor set, in whole percent of what the alias shows (of its crop); null without one.',
+                                               'resolve' => function ( expGraphQLImage $i, $args ) { return $i->focalPoint( $args['alias'] ); } ),
                         'variations' => array( 'type' => Type::nonNull( Type::listOf( Type::nonNull( $types->imageVariation() ) ) ),
                                                'args' => array( 'aliases' => array( 'type' => Type::listOf( Type::nonNull( Type::string() ) ),
                                                                                     'description' => 'The aliases (default: graphql.ini ImageAliasList[]).' ) ),
@@ -352,6 +449,13 @@ class expGraphQLTypes
                 },
             ) );
         } );
+    }
+
+    /** @return ObjectType */
+    public function focalPoint()
+    {
+        return $this->arrayType( 'ImageFocalPoint', 'A focal point in whole percent from the left and from the top.', array(
+            'x' => array( Type::nonNull( Type::int() ), 'x' ), 'y' => array( Type::nonNull( Type::int() ), 'y' ) ) );
     }
 
     /** @return ObjectType */
@@ -388,6 +492,36 @@ class expGraphQLTypes
                     'excerpt' => array( 'type' => Type::string(), 'description' => 'The start of the plain text, cut at a word.',
                                         'args' => array( 'length' => array( 'type' => Type::int(), 'defaultValue' => 200 ) ),
                                         'resolve' => function ( expGraphQLRichText $r, $args ) { return $r->excerpt( $args['length'] ); } ),
+                    'links' => array( 'type' => Type::nonNull( Type::listOf( Type::nonNull( $this->richTextLink() ) ) ),
+                                      'description' => 'Every link of the stored XML, in the order of the document, with the address the site links to (resolved with the reader\'s rights; at most 500 links are resolved, the others have href null).',
+                                      // a list: its fields count as often as a list without a limit (DefaultListLimit)
+                                      'complexity' => function ( $childrenComplexity ) { return 1 + $childrenComplexity * expGraphQLConnection::complexityCount( array() ); },
+                                      'resolve' => function ( expGraphQLRichText $r, $args, $ctx ) { return $r->links( $ctx instanceof expGraphQLContext ? $ctx : null ); } ),
+                ),
+            ) );
+        } );
+    }
+
+    /** @return ObjectType a link of a rich text field (RichText.links) */
+    public function richTextLink()
+    {
+        return $this->once( 'RichTextLink', function () {
+            $field = function ( $type, $key, $description ) {
+                return array( 'type' => $type, 'description' => $description,
+                              'resolve' => function ( array $v ) use ( $key ) { return isset( $v[$key] ) ? $v[$key] : null; } );
+            };
+            return new ObjectType( array(
+                'name' => 'RichTextLink',
+                'description' => 'A link of a rich text field (a <link> of the stored XML) and the address the site itself links to.',
+                'fields' => array(
+                    'urlId' => $field( Type::int(), 'urlId', 'The url_id of the link: an entry of the table of external addresses.' ),
+                    'url' => $field( Type::string(), 'url', 'The external address as stored (of url_id, or the href of the link), as data: http, https, mailto, tel or relative; null for any other scheme and for //host. Link with href.' ),
+                    'nodeId' => $field( Type::int(), 'nodeId', 'The node the link names (node_id), or the node of the content the reader may read.' ),
+                    'objectId' => $field( Type::int(), 'objectId', 'The content object the link names (object_id), or the one of the node the reader may read.' ),
+                    'nodeRemoteId' => $field( Type::string(), 'nodeRemoteId', 'The remote id of the node (as stored, or of the node the reader may read).' ),
+                    'objectRemoteId' => $field( Type::string(), 'objectRemoteId', 'The remote id of the content object (as stored, or of the content the reader may read).' ),
+                    'href' => $field( Type::string(), 'href', 'The address the site links to: url, or the URL alias of the content in this siteaccess; null when the reader may not read the content, it does not exist, or the address is unsafe.' ),
+                    'anchor' => $field( Type::string(), 'anchor', 'The anchor of the link (anchor_name), already added to href after a #.' ),
                 ),
             ) );
         } );
@@ -423,7 +557,8 @@ class expGraphQLTypes
     {
         return $this->arrayType( 'BinaryFile', 'A file field.', array(
             'fileName' => array( Type::string(), 'fileName' ), 'mimeType' => array( Type::string(), 'mimeType' ),
-            'size' => array( Type::int(), 'size' ), 'url' => array( Type::string(), 'url' ) ) );
+            'size' => array( Type::int(), 'size' ), 'url' => array( Type::string(), 'url' ),
+            'storedName' => array( Type::string(), 'storedName' ), 'path' => array( Type::string(), 'path' ) ) );
     }
 
     /** @return ObjectType */
@@ -431,7 +566,9 @@ class expGraphQLTypes
     {
         return $this->arrayType( 'Price', 'A price field.', array(
             'price' => array( Type::float(), 'price' ), 'incVat' => array( Type::float(), 'incVat' ),
-            'exVat' => array( Type::float(), 'exVat' ), 'vatPercent' => array( Type::float(), 'vatPercent' ) ) );
+            'exVat' => array( Type::float(), 'exVat' ), 'vatPercent' => array( Type::float(), 'vatPercent' ),
+            'hasDiscount' => array( Type::boolean(), 'hasDiscount' ), 'discountPercent' => array( Type::float(), 'discountPercent' ),
+            'discountIncVat' => array( Type::float(), 'discountIncVat' ), 'discountExVat' => array( Type::float(), 'discountExVat' ) ) );
     }
 
     /** @return ObjectType */
@@ -445,6 +582,34 @@ class expGraphQLTypes
     {
         return $this->arrayType( 'SelectionOption', 'A chosen option of a selection field.',
                                  array( 'id' => array( Type::nonNull( Type::int() ), 'id' ), 'name' => array( Type::string(), 'name' ) ) );
+    }
+
+    /** @return ObjectType a content class as the schema shows it (the root query contentClasses) */
+    public function contentClass()
+    {
+        $types = $this;
+        $string = Type::nonNull( Type::string() );
+        return $this->arrayType( 'ContentClass', 'A content class of the schema: its type and a field per attribute (for code generators).', array(
+            'identifier' => array( $string, 'identifier' ),
+            'typeName' => array( $string, 'type' ),
+            'name' => array( $string, 'name' ),
+            'description' => array( $string, 'description' ),
+            'container' => array( Type::nonNull( Type::boolean() ), 'container' ),
+            'fields' => array( Type::nonNull( Type::listOf( Type::nonNull( $this->arrayType( 'ContentClassField',
+                'An attribute of a content class and the field of the class type it is.', array(
+                    'identifier' => array( $string, 'attribute' ),
+                    'fieldName' => array( $string, 'field' ),
+                    'name' => array( $string, 'name' ),
+                    'description' => array( $string, 'description' ),
+                    'datatype' => array( $string, 'datatype' ),
+                    'graphqlType' => array( Type::string(), 'graphqlType' ),
+                    'mapped' => array( Type::nonNull( Type::boolean() ), 'mapped' ),
+                    'required' => array( Type::nonNull( Type::boolean() ), 'required' ),
+                    'translatable' => array( Type::nonNull( Type::boolean() ), 'translatable' ),
+                    'searchable' => array( Type::nonNull( Type::boolean() ), 'searchable' ),
+                    'options' => array( Type::nonNull( Type::listOf( Type::nonNull( $types->selectionOption() ) ) ), 'options' ),
+                ) ) ) ) ), 'fields' ),
+        ) );
     }
 
     /** @return ObjectType */
@@ -564,6 +729,9 @@ class expGraphQLTypes
                                             } );
                                         } ),
                         'label' => array( 'type' => Type::string(), 'resolve' => $value( 'label' ) ),
+                        'reference' => array( 'type' => Type::string(),
+                                              'description' => 'The reference as stored: the content id of an internal link (content imported from another installation may keep that installation\'s id), the address of an external one.',
+                                              'resolve' => function ( array $v ) { return $v['reference'] === null || $v['reference'] === '' ? null : (string)$v['reference']; } ),
                         'target' => array( 'type' => Type::string(), 'description' => 'How the link opens (link, link_new_tab, modal, embed).', 'resolve' => $value( 'target' ) ),
                         'suffix' => array( 'type' => Type::string(), 'description' => 'What is added to the address of internal content (#part, ?query).', 'resolve' => $value( 'suffix' ) ),
                         'rel' => array( 'type' => Type::string(), 'resolve' => $value( 'rel' ) ),

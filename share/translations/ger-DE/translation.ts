@@ -4832,6 +4832,46 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Version %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Dieses Feld wird nur im Inline-Layout angezeigt.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Nebeneinander</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Feld</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Für alle Sprachen gemeinsam</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Nicht in dieser Version</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>In beiden Sprachen identisch</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Die beiden Sprachen werden nebeneinander gezeigt, ohne Wörter zu markieren.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Sie dürfen die Sprache %2 der Version %1 nicht lesen.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Version %1 hat die Sprache %2 nicht.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Objekt Informationen</translation>
     </message>
@@ -5320,6 +5360,14 @@
         <translation>Neuere Version</translation>
     </message>
     <message>
+        <source>Language of the older version</source>
+        <translation>Sprache der älteren Version</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Sprache der neueren Version</translation>
+    </message>
+    <message>
         <source>Remove selected versions</source>
         <translation>Ausgewählte Versionen entfernen</translation>
     </message>
@@ -5354,6 +5402,10 @@
     <message>
         <source>No version was removed</source>
         <translation>Keine Version wurde entfernt</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Der Vergleich zweier Übersetzungen steht im Design admin4 zur Verfügung.</translation>
     </message>
 </context>
 <context>
@@ -17692,6 +17744,14 @@ Hinweis: Die Pakete werden nicht deinstalliert.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Die neuesten Inhalte, was zur Prüfung zurückgehalten ist, und Aktionen für eine Auswahl.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Meine Benachrichtigungskanäle</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Wohin Sie jede Art von Benachrichtigung bekommen: E-Mail und mehr.</translation>
     </message>
 </context>
 <context>
@@ -50154,6 +50214,25 @@ Sie sollten entweder den Benutzer kontaktieren oder einen neuen Entwurf erstelle
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name bearbeitet dies seit %since. Die Sperre endet um %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Sperre brechen und bearbeiten</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Ihre Bearbeitungssperre wurde von einem Administrator gebrochen. Prüfen Sie das Objekt vor dem Veröffentlichen.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name hält die Bearbeitungssperre bis %expires. Ihre Änderungen bleiben in Ihrem Entwurf.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -50490,6 +50569,10 @@ Sie sollten entweder den Benutzer kontaktieren oder einen neuen Entwurf erstelle
     <message>
         <source>Toggle selection</source>
         <translation>Auswahl umkehren</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Der Vergleich zweier Übersetzungen steht im Design admin4 zur Verfügung.</translation>
     </message>
 </context>
 <context>
@@ -87722,6 +87805,26 @@ Sie müssen die Klasse des Knotens mit der Tauschfunktion ändern.</translation>
         <translation>Ein Ort kann nicht unter sich selbst verschoben werden.</translation>
     </message>
     <message>
+        <source>scope is subtree or object.</source>
+        <translation>scope ist subtree oder object.</translation>
+    </message>
+    <message>
+        <source>There is no such section.</source>
+        <translation>Diese Sektion gibt es nicht.</translation>
+    </message>
+    <message>
+        <source>states names at least one group/state.</source>
+        <translation>states nennt mindestens eine Gruppe/einen Zustand.</translation>
+    </message>
+    <message>
+        <source>There is no object state %state.</source>
+        <translation>Den Objektzustand %state gibt es nicht.</translation>
+    </message>
+    <message>
+        <source>The original location is gone: name the parentId to restore it below.</source>
+        <translation>Der ursprüngliche Ort ist nicht mehr da: Nennen Sie die parentId, unter der der Inhalt wiederhergestellt wird.</translation>
+    </message>
+    <message>
         <source>The content has a location below %parentId already.</source>
         <translation>Der Inhalt hat bereits einen Ort unter %parentId.</translation>
     </message>
@@ -87828,6 +87931,86 @@ Sie müssen die Klasse des Knotens mit der Tauschfunktion ändern.</translation>
     <message>
         <source>Send mutations to /api/graphql.</source>
         <translation>Senden Sie Mutationen an /api/graphql.</translation>
+    </message>
+    <message>
+        <source>%field needs exactly one of id and identifier.</source>
+        <translation>%field braucht genau eines von id und identifier.</translation>
+    </message>
+    <message>
+        <source>You may not change layouts (explayouts_ui_api/edit).</source>
+        <translation>Sie dürfen keine Layouts ändern (explayouts_ui_api/edit).</translation>
+    </message>
+    <message>
+        <source>The layout is not there.</source>
+        <translation>Das Layout gibt es nicht.</translation>
+    </message>
+    <message>
+        <source>The layout has no draft: make one with createLayoutDraft.</source>
+        <translation>Das Layout hat keinen Entwurf: legen Sie einen mit createLayoutDraft an.</translation>
+    </message>
+    <message>
+        <source>The layout was never published: its draft is all there is.</source>
+        <translation>Das Layout wurde nie veröffentlicht: sein Entwurf ist alles, was es gibt.</translation>
+    </message>
+    <message>
+        <source>updateLayoutBlock needs exactly one of blockId and uuid.</source>
+        <translation>updateLayoutBlock braucht genau eines von blockId und uuid.</translation>
+    </message>
+    <message>
+        <source>The block is not in the draft of this layout.</source>
+        <translation>Der Block ist nicht im Entwurf dieses Layouts.</translation>
+    </message>
+    <message>
+        <source>This block belongs to a shared layout: change it in the draft of that layout.</source>
+        <translation>Dieser Block gehört zu einem geteilten Layout: ändern Sie ihn im Entwurf jenes Layouts.</translation>
+    </message>
+    <message>
+        <source>%value is not a %field of the block definition %definition.</source>
+        <translation>%value ist kein %field der Blockdefinition %definition.</translation>
+    </message>
+    <message>
+        <source>The name is longer than 255 characters.</source>
+        <translation>Der Name ist länger als 255 Zeichen.</translation>
+    </message>
+    <message>
+        <source>At most %count parameters at once.</source>
+        <translation>Höchstens %count Parameter auf einmal.</translation>
+    </message>
+    <message>
+        <source>The parameter name %name is not one (letters, digits, _ . -, starting with a letter).</source>
+        <translation>Der Parametername %name ist keiner (Buchstaben, Ziffern, _ . -, am Anfang ein Buchstabe).</translation>
+    </message>
+    <message>
+        <source>The value of the parameter %name is too long.</source>
+        <translation>Der Wert des Parameters %name ist zu lang.</translation>
+    </message>
+    <message>
+        <source>Give at least one of parameters, viewType, itemViewType and name.</source>
+        <translation>Geben Sie mindestens eines von parameters, viewType, itemViewType und name an.</translation>
+    </message>
+    <message>
+        <source>At most %count content versions in one layout preview.</source>
+        <translation>Höchstens %count Inhaltsversionen in einer Layout-Vorschau.</translation>
+    </message>
+    <message>
+        <source>The block is not a block of a draft.</source>
+        <translation>Der Block ist kein Block eines Entwurfs.</translation>
+    </message>
+    <message>
+        <source>Version %current is published now, not %expected: read the content again before you publish.</source>
+        <translation>Veröffentlicht ist jetzt Version %current, nicht %expected: lesen Sie den Inhalt erneut, bevor Sie veröffentlichen.</translation>
+    </message>
+    <message>
+        <source>Only a draft of your own is written into; make one with updateContent (publish: false).</source>
+        <translation>Geschrieben wird nur in einen eigenen Entwurf; legen Sie einen mit updateContent (publish: false) an.</translation>
+    </message>
+    <message>
+        <source>The draft has no translation in %language.</source>
+        <translation>Der Entwurf hat keine Übersetzung in %language.</translation>
+    </message>
+    <message>
+        <source>No such part of the API to switch on: %setting</source>
+        <translation>Keinen solchen Teil der API zum Einschalten: %setting</translation>
     </message>
 </context>
 <context>
@@ -94767,6 +94950,232 @@ Sie müssen die Klasse des Knotens mit der Tauschfunktion ändern.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Nach dem Veröffentlichen auch die WebP- und AVIF-Varianten erzeugen.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Benachrichtigungen</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Alle Benachrichtigungen</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Keine neuen Benachrichtigungen</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Typ</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Alle Typen</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Alle</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Ungelesen</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Gelesen</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Von</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Bis</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Filter anwenden</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count Benachrichtigungen</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Alle als gelesen markieren</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Aktionen</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Neu</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Als ungelesen markieren</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Als gelesen markieren</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Diese Benachrichtigung löschen?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Keine Benachrichtigungen gefunden</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Nichts passt zum Filter, oder es wurde Ihnen noch nichts gesendet.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Benachrichtigungskanäle</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Die Website legt fest, wohin jede Art von Benachrichtigung geschickt wird. Hier können Sie die Kanäle abschalten, die Sie für Ihr Konto nicht wünschen. Die Liste der Benachrichtigungen in der Administration bleibt immer eingeschaltet.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Liste in der Administration</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-Mail</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Browser-Hinweis</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Protokoll</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Chat</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Ihre Auswahl wurde gespeichert.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Ein Teil Ihrer Auswahl konnte nicht gespeichert werden. Die Seite zeigt, was jetzt gespeichert ist.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Keine Arten von Benachrichtigungen</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Diese Website verschickt derzeit keine Benachrichtigungen.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Derzeit gibt es nichts umzuschalten: Diese Website schickt jede Art von Benachrichtigung nur in die Liste.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Art der Benachrichtigung</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanäle</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanäle für %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Immer eingeschaltet</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Auf dieser Website nicht eingerichtet</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Meine Auswahl speichern</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Benachrichtigungen</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Benachrichtigungen: %count neu</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Der Inhalt existiert nicht mehr.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Sie dürfen diesen Inhalt nicht mehr lesen.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Unbekannte Benachrichtigung</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Benachrichtigung eines unbekannten Typs</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanäle</translation>
     </message>
 </context>
 </TS>

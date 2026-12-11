@@ -3874,6 +3874,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>מפקתא %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>חקלא הנא מתחזא בסדירותא דגו סרטא בלחוד.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>גנבא לגנבא</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>חקלא</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>משתותפא בכולהון לשנא</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>לית בהנא מפקתא</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>שויא בתרתי לשנא</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>תרתי לשנא מתחזין גנבא לגנבא, בלא סימנא דמלתא.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>לית לוכון אפסנותא למקרא לשנא %2 דמפקתא %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>מפקתא %1 לית בה לשנא %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>לשנא דמפקתא עתיקתא</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>לשנא דמפקתא חדתא</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>פוחמא דתרתי תורגמא איתיה בתצביתא admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>ידעתא דצבותא</translation>
     </message>
@@ -14964,6 +15016,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>מליותא חדתתא, מדם דכליא לבוחנא, וסוערנא על גביתא.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>ܩܢܝܐ ܕܡܘܕܥܢܐ ܕܝܠܝ</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>ܐܝܟܐ ܕܡܩܒܠ ܐܢܬ ܟܠ ܓܘܢܣܐ ܕܡܘܕܥܢܐ: ܒܪܝܕܐ ܐܠܩܛܪܘܢܝܐ ܘܝܬܝܪ.</translation>
     </message>
 </context>
 <context>
@@ -44816,6 +44876,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name מתקן להדא מן %since. כילא שלם ב%expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>תבר לכילא ותקן</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>מדברנא תבר לכילא דתקונך. בצי לצבותא קדם פרסומא.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name אחיד לכילא דתקונא עדמא ל%expires. שוחלפיך פישין בטיוטתך.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44909,6 +44988,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>פוחמא דתרתי תורגמא איתיה בתצביתא admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>לא מצא דמתבריא מפקתא חדתא</translation>
@@ -87502,6 +87585,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>עבד אף טופסא ד WebP ו AVIF בתר נשרא.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ܡܘܕܥܢܐ</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>ܟܠܗܘܢ ܡܘܕܥܢܐ</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>ܠܝܬ ܡܘܕܥܢܐ ܚܕܬܐ</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>ܣܓܘܪ</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>ܓܘܢܣܐ</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>ܟܠܗܘܢ ܓܘܢܣܐ</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>ܐܝܟܢܝܘܬܐ</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>ܟܠ</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>ܠܐ ܩܪܝܐ</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>ܩܪܝܐ</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>ܡܢ</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>ܥܕܡܐ ܠ</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>ܣܝܡ ܡܨܦܝܬܐ</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count ܡܘܕܥܢܐ</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>ܣܝܡ ܟܠ ܐܝܟ ܩܪܝܐ</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>ܡܥܡܕܢܘܬܐ</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>ܟܘܢܝܐ</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>ܟܬܒܐ</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>ܬܐܪܝܟܐ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>ܥܒܕܐ</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>ܚܕܬܐ</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>ܣܝܡ ܐܝܟ ܠܐ ܩܪܝܐ</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>ܣܝܡ ܐܝܟ ܩܪܝܐ</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>ܫܘܦ</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>ܠܡܫܦ ܡܘܕܥܢܐ ܗܢܐ؟</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>ܠܐ ܐܫܬܟܚ ܡܘܕܥܢܐ</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>ܡܕܡ ܠܐ ܡܬܚܡ ܥܡ ܡܨܦܝܬܐ، ܐܘ ܠܐ ܐܫܬܕܪ ܠܟ ܡܕܡ ܥܕܡܐ ܗܫܐ.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>ܩܢܝܐ ܕܡܘܕܥܢܐ</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>ܗܢܐ ܐܬܪܐ ܦܣܩ ܠܐܝܟܐ ܡܫܬܕܪ ܟܠ ܓܘܢܣܐ ܕܡܘܕܥܢܐ. ܗܪܟܐ ܡܨܐ ܐܢܬ ܠܡܛܦܐ ܩܢܝܐ ܕܠܐ ܨܒܐ ܐܢܬ ܠܚܘܫܒܢܐ ܕܝܠܟ. ܪܫܝܡܬܐ ܕܡܘܕܥܢܐ ܒܕܘܒܪܐ ܐܡܝܢܐܝܬ ܦܥܝܠܬܐ ܩܝܡܐ.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>ܪܫܝܡܬܐ ܒܕܘܒܪܐ</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ܒܪܝܕܐ ܐܠܩܛܪܘܢܝܐ</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ܡܘܕܥܢܐ ܕܡܕܦܕܦܢܐ</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>ܪܘܫܡܐ</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>ܡܡܠܠܐ</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>ܐܓܪܬܐ ܟܪܝܬܐ</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>ܡܘܕܥܢܐ ܕܕܚܝܐ</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>ܓܘܒܝܐ ܕܝܠܟ ܐܬܢܛܪܘ.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>ܡܢ ܓܘܒܝܐ ܕܝܠܟ ܠܐ ܐܫܟܚܘ ܠܡܬܢܛܪܘ. ܦܐܬܐ ܡܚܘܝܐ ܡܐ ܕܢܛܝܪ ܗܫܐ.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>ܠܝܬ ܓܘܢܣܐ ܕܡܘܕܥܢܐ</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>ܗܢܐ ܐܬܪܐ ܠܐ ܫܕܪ ܡܘܕܥܢܐ ܗܫܐ.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>ܠܝܬ ܡܕܡ ܠܫܘܚܠܦܐ ܗܫܐ: ܗܢܐ ܐܬܪܐ ܫܕܪ ܟܠ ܓܘܢܣܐ ܕܡܘܕܥܢܐ ܠܪܫܝܡܬܐ ܒܠܚܘܕ.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>ܓܘܢܣܐ ܕܡܘܕܥܢܐ</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>ܩܢܝܐ</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>ܩܢܝܐ: %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>ܐܡܝܢܐܝܬ ܦܥܝܠܐ</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>ܠܐ ܡܛܝܒ ܒܗܢܐ ܐܬܪܐ</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>ܢܛܘܪ ܓܘܒܝܐ ܕܝܠܝ</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ܡܘܕܥܢܐ</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>ܡܘܕܥܢܐ: %count ܚܕܬܐ</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>ܡܕܡ ܠܐ ܐܝܬ ܗܫܐ ܐܝܬܘܬܐ ܠܗܢܐ ܡܬܚܘܝܢܐ.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>ܠܐ ܡܬܟܫܪ ܗܫܐ ܠܟ ܠܡܩܪܝܘ ܡܬܚܘܝܢܐ ܗܢܐ.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>ܡܘܕܥܢܐ ܠܐ ܝܕܝܥܐ</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>ܡܘܕܥܢܐ ܡܢ ܓܘܢܣܐ ܠܐ ܝܕܝܥܐ</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>ܦܬܚ</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>ܩܢܝܐ</translation>
     </message>
 </context>
 </TS>

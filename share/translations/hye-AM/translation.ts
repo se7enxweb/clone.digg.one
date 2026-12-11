@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Տարբերակ %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Այս դաշտը ցուցադրվում է միայն տողային դասավորությամբ։</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Կողք կողքի</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Դաշտ</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Ընդհանուր է բոլոր լեզուների համար</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Այս տարբերակում չկա</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Նույնական է երկու լեզուներով</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Երկու լեզուները ցուցադրվում են կողք կողքի՝ առանց բառերի նշման։</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Դուք չեք կարող կարդալ %1 տարբերակի %2 լեզուն։</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>%1 տարբերակում %2 լեզուն չկա։</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Ավելի հին տարբերակի լեզուն</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Ավելի նոր տարբերակի լեզուն</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Երկու թարգմանությունների համեմատումը հասանելի է admin4 ձևավորմամբ։</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Օբյեկտի տեղեկություններ</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Նորագույն բովանդակությունը, այն, ինչ պահվում է ստուգման համար, և գործողություններ ընտրվածի հետ։</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Իմ ծանուցման ալիքները</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Որտեղ եք ստանում յուրաքանչյուր տեսակի ծանուցում՝ էլփոստ և ավելին։</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name-ը խմբագրում է սա %since-ից։ Կողպումն ավարտվում է %expires-ին։</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Կոտրել կողպումը և խմբագրել</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Ադմինիստրատորը կոտրել է ձեր խմբագրման կողպումը։ Ստուգեք օբյեկտը հրապարակելուց առաջ։</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name-ը պահում է խմբագրման կողպումը մինչև %expires։ Ձեր փոփոխությունները մնում են ձեր սևագրում։</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Երկու թարգմանությունների համեմատումը հասանելի է admin4 ձևավորմամբ։</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Հնարավոր չէ ստեղծել նոր տարբերակ</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Հրապարակումից հետո ստեղծել նաև WebP և AVIF տարբերակները։</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Ծանուցումներ</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Բոլոր ծանուցումները</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Նոր ծանուցումներ չկան</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Փակել</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Տեսակ</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Բոլոր տեսակները</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Կարգավիճակ</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Բոլորը</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Չկարդացված</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Կարդացված</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Սկսած</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Մինչև</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Կիրառել զտիչը</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count ծանուցում</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Նշել բոլորը որպես կարդացված</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Կարգավիճակ</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Վերնագիր</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Տեքստ</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Ամսաթիվ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Գործողություններ</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Նոր</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Նշել որպես չկարդացված</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Նշել որպես կարդացված</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Ջնջել</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Ջնջե՞լ այս ծանուցումը։</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Ծանուցումներ չեն գտնվել</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Զտիչին ոչինչ չի համապատասխանում, կամ ձեզ դեռ ոչինչ չի ուղարկվել։</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Ծանուցման ալիքներ</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Այս կայքը որոշում է, թե ուր է ուղարկվում յուրաքանչյուր տեսակի ծանուցում։ Այստեղ կարող եք անջատել այն ալիքները, որոնք չեք ցանկանում ձեր հաշվի համար։ Կառավարման ծանուցումների ցանկը միշտ միացված է մնում։</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Ցանկ կառավարումում</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Էլփոստ</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Զննարկչի ծանուցում</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Մատյան</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Զրույց</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push ծանուցում</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Ձեր ընտրությունները պահպանվեցին։</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Ձեր ընտրություններից որոշները չհաջողվեց պահպանել։ Էջը ցույց է տալիս, թե ինչ է պահպանված հիմա։</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Ծանուցումների տեսակներ չկան</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Այս կայքը այս պահին ծանուցումներ չի ուղարկում։</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Այս պահին փոխելու բան չկա՝ այս կայքը յուրաքանչյուր տեսակի ծանուցում ուղարկում է միայն ցանկին։</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Ծանուցման տեսակ</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Ալիքներ</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Ալիքներ %kind-ի համար</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Միշտ միացված</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Կարգավորված չէ այս կայքում</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Պահպանել իմ ընտրությունները</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Ծանուցումներ</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Ծանուցումներ՝ %count նոր</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Բովանդակությունն այլևս գոյություն չունի։</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Դուք այլևս իրավունք չունեք կարդալու այս բովանդակությունը։</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Անհայտ ծանուցում</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Անհայտ տեսակի ծանուցում</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Բացել</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Ալիքներ</translation>
     </message>
 </context>
 </TS>

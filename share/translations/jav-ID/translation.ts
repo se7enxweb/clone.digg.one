@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versi %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Kolom iki mung katon ing tata letak sebaris.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Jejer-jejer</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Kolom</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Dienggo bareng kabeh basa</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Ora ana ing versi iki</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Padha ing loro basa</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Loro basa iki ditampilake jejer-jejer, tanpa tandha tembung.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Panjenengan ora oleh maca basa %2 saka versi %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Versi %1 ora duwe basa %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Basa versi sing luwih lawas</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Basa versi sing luwih anyar</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Mbandhingake rong terjemahan kasedhiya ing desain admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Informasi objek</translation>
     </message>
@@ -14963,6 +15015,14 @@ Cathetan: Paket ora bakal dicopot pasangane.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Konten paling anyar, sing ditahan kanggo dipriksa, lan tumindak ing pilihan.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Kanal kabarku</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Ing ngendi Sampeyan nampa saben jinis kabar: email lan liyane.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Yen panjenengan arep ngirim komentar marang panyetuju utawa ndeleng statuse, gun
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name nyunting iki wiwit %since. Kunci rampung ing %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Bukak paksa kunci lan sunting</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Administrator mbukak paksa kunci suntinganmu. Priksa obyek sadurunge diterbitake.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name nyekel kunci suntingan nganti %expires. Owah-owahanmu tetep ana ing draftmu.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Yen panjenengan arep ngirim komentar marang panyetuju utawa ndeleng statuse, gun
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Mbandhingake rong terjemahan kasedhiya ing desain admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Ora bisa nggawe versi anyar</translation>
@@ -87501,6 +87584,232 @@ Panjenengan kudu ngowahi kelas simpul kasebut nganggo fungsi tukar.</translation
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Gawé uga varian WebP lan AVIF sawisé nerbitake.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Kabar</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Kabeh kabar</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Ora ana kabar anyar</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Tutup</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Jinis</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Kabeh jinis</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Kahanan</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Kabeh</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Durung diwaca</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Wis diwaca</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Saka</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Tekan</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Terapna saringan</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count kabar</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Tandhani kabeh wis diwaca</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Irah-irahan</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Teks</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Tanggal</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Tumindak</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Anyar</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Tandhani durung diwaca</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Tandhani wis diwaca</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Busak</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Busak kabar iki?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Ora ana kabar sing ditemokake</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Ora ana sing cocog karo saringan, utawa durung ana sing dikirim marang sampeyan.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Kanal kabar</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Situs iki sing nemtokake menyang ngendi saben jinis kabar dikirim. Ing kene Sampeyan bisa mateni kanal sing ora dikarepake kanggo akun Sampeyan. Dhaptar kabar ing administrasi tansah urip.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Dhaptar ing administrasi</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Email</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Kabar browser</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Log</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Obrolan</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Kabar push</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Pilihan Sampeyan wis disimpen.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Sawetara pilihan Sampeyan ora bisa disimpen. Kaca iki nuduhake apa sing kesimpen saiki.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Ora ana jinis kabar</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Situs iki saiki ora ngirim kabar.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Saiki ora ana sing kudu diganti: situs iki ngirim saben jinis kabar mung menyang dhaptar.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Jinis kabar</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanal</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanal kanggo %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Tansah urip</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Durung disetel ing situs iki</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Simpen pilihanku</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Kabar</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Kabar: %count anyar</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Isine wis ora ana maneh.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Sampeyan wis ora oleh maca isi iki maneh.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Kabar sing ora dingerteni</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Kabar saka jinis sing ora dingerteni</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Bukak</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanal</translation>
     </message>
 </context>
 </TS>

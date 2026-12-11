@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Ũrutwo %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Mũhianĩre ũyũ ũonekaga o thĩinĩ wa mũtaratara wa mũstari ũmwe.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Ũmwe hakuhĩ na ũrĩa ũngĩ</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Mũhianĩre wa data</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Nĩ wa Rũthiomi ruothe</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Ndũrĩ ũrutwo-inĩ ũyũ</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Nĩ ihaanaine thĩinĩ wa Rũthiomi ciĩrĩ ciothe</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Rũthiomi ciĩrĩ nĩ cioneka ũmwe hakuhĩ na ũrĩa ũngĩ, hatarĩ kũigwo ciugo.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Ndũngĩhota gũthoma Rũthiomi %2 rwa ũrutwo %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Ũrutwo %1 ndũrĩ na Rũthiomi %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Rũthiomi rwa ũrutwo wa tene</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Rũthiomi rwa ũrutwo mũerũ</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Kũhanirĩria ũtaũri ũgĩrĩ nĩ kũrĩ na mũtaratara wa admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Ũhoro wa kĩndũ</translation>
     </message>
@@ -14963,6 +15015,14 @@ Rũmbũiya: Ikĩohe ndigaruta mũingĩrĩrie.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Ũhoro mwerũ mũno, ũrĩa ũnyiitĩtwo nĩ ũndũ wa gũthimwo, na mawĩra harĩ iria ithuurĩtwo.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Njĩra ciakwa cia mĩmenyithio</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Harĩa wamũkagĩra mũthemba o wothe wa mũmenyithia: imeili na ingĩ.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Nĩ ũngĩenda gũtũma ũhoro kũrĩ mũtĩkĩria kana kũrora ũrĩa kĩrĩ, h
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name nĩarĩ gũcenjia ũndũ ũyũ kuuma %since. Kĩhingo gĩgaathira %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Una kĩhingo na ũcenjie</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Mũrũgamĩrĩri nĩonire kĩhingo gĩaku kĩa gũcenjia. Thuthuria kĩndũ mbere ya kũgĩkunjũra.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name nĩanyiitĩte kĩhingo kĩa gũcenjia nginya %expires. Mũcenjio waku ũrĩ thĩinĩ wa rũandĩko rwaku.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Nĩ ũngĩenda gũtũma ũhoro kũrĩ mũtĩkĩria kana kũrora ũrĩa kĩrĩ, h
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Kũhanirĩria ũtaũri ũgĩrĩ nĩ kũrĩ na mũtaratara wa admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Ndũngĩhota kũumba ũrutwo mũerũ</translation>
@@ -87493,6 +87576,232 @@ Nĩũgũkĩrĩrwo nĩ gũcenjia kĩrathi kĩa nodi ũhũthĩrĩte wĩra wa gũti
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Thondeka o na mĩthemba ya WebP na AVIF thutha wa gũtangĩrĩria.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Mĩmenyithio</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Mĩmenyithio yothe</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Gũtirĩ mĩmenyithio mĩerũ</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Thiria</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Mũthemba</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Mĩthemba yothe</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Gĩkĩrĩra</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Ciothe</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Itarĩtwo</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Ĩtarĩtwo</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Kuuma</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Nginya</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Handĩka kĩnyitĩrĩri</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Mĩmenyithio %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Ĩkia ciothe ta itarĩtwo</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Gĩkĩrĩra</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Mũtwe</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Kĩandĩkĩtwo</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Gĩkĩria</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Mawĩra</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Mũgeni</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Ĩkia ta ĩtarĩtwo</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Ĩkia ta ĩtarĩtwo</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Thiria</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Thiria mĩmenyithio ĩno?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Gũtirĩ mĩmenyithio ĩnyuĩte</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Gũtirĩ kĩndũ gĩgwatanĩte na kĩnyitĩrĩri, kana gũtirĩ kĩndũ kĩratũmĩrwo harĩ wee naruo.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Njĩra cia mĩmenyithio</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Mũtandao ũyũ nĩguo ũtuaga harĩa mũthemba o wothe wa mũmenyithia ũtũmagwo. Haha no ũhinge njĩra iria ũtakwenda nĩ ũndũ wa akaunti yaku. Mũhari wa mĩmenyithio thĩinĩ wa ũrũgamĩrĩri ũikaraga ũhingũrĩtwo hĩndĩ ciothe.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Mũhari thĩinĩ wa ũrũgamĩrĩri</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Imeili</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Ũmenyithia wa burausa</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Rekodi</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Mĩario</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Mĩmenyithio ya push</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Mathuura maku nĩmaigĩtwo.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Mathuura mamwe maku matiahotire kũigwo. Ithangũ rĩonanagia kĩrĩa kĩigĩtwo rĩu.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Gũtirĩ mĩthemba ya mĩmenyithio</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Mũtandao ũyũ ndũratũma mĩmenyithio rĩu.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Gũtirĩ kĩa kũgarũra rĩu: mũtandao ũyũ ũtũmaga mũthemba o wothe wa mũmenyithia o mũhari-inĩ.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Mũthemba wa mũmenyithia</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Njĩra</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Njĩra cia %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Ĩhingũrĩtwo hĩndĩ ciothe</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Ndĩrĩ thondekeirwo mũtandao-inĩ ũyũ</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Iga mathuura makwa</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Mĩmenyithio</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Mĩmenyithio: %count mĩerũ</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Ũndũ ũcio ndũkwĩ rĩngĩ.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Ndũhotaga rĩngĩ gũthoma ũndũ ũyũ.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Mũmenyithio ũtamenyeketwo</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Mũmenyithio wa mũthemba ũtamenyeketwo</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Hingũra</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Njĩra</translation>
     </message>
 </context>
 </TS>

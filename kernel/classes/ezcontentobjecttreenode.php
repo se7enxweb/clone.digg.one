@@ -44,6 +44,13 @@ class eZContentObjectTreeNode extends eZPersistentObject
      */
     const PERMISSION_SQL_OR_GROUP_SIZE = 100;
 
+    /**
+     * The values of site.ini [ContentSettings] NodeListDistinct, see nodeListNeedsDistinct(): auto leaves DISTINCT
+     * out of a node list query that cannot repeat a node, always keeps it in every one.
+     */
+    const NODE_LIST_DISTINCT_AUTO = 'auto';
+    const NODE_LIST_DISTINCT_ALWAYS = 'always';
+
     public function __construct( $row = array() )
     {
         parent::__construct( $row );
@@ -1752,6 +1759,98 @@ class eZContentObjectTreeNode extends eZPersistentObject
     }
 
     /**
+     * site.ini [ContentSettings] NodeListDistinct: 'auto' (the default, also when the setting is missing) or 'always'.
+     * Any other value counts as 'always', the behaviour every release before had.
+     *
+     * @return string 'auto' or 'always'
+     */
+    static function nodeListDistinctMode()
+    {
+        $ini = eZINI::instance();
+        if ( !$ini->hasVariable( 'ContentSettings', 'NodeListDistinct' ) )
+        {
+            return self::NODE_LIST_DISTINCT_AUTO;
+        }
+        $mode = strtolower( trim( (string)$ini->variable( 'ContentSettings', 'NodeListDistinct' ) ) );
+        return $mode === self::NODE_LIST_DISTINCT_AUTO ? self::NODE_LIST_DISTINCT_AUTO : self::NODE_LIST_DISTINCT_ALWAYS;
+    }
+
+    /**
+     * Whether a node list query (subTreeByNodeID(), subTreeCountByNodeID(), subTreeMultiPaths()) needs DISTINCT.
+     *
+     * The query always joins ezcontentobject_tree to ezcontentobject (its primary key id), to ezcontentclass (its
+     * primary key id and version, version 0) and to ezcontentobject_name (the object's version, with the language
+     * condition of eZContentLanguage::sqlFilter()). Each node row then meets one object row and one class row. The
+     * language condition lets through one name row of the version at most: the rows of two prioritized languages
+     * cannot both pass, as the weight of the higher one is more than the sum of all lower weights and the always
+     * available bit; a row of a language that is not prioritized passes only with the always available bit and when
+     * the object has no prioritized language at all, and one name row of a version carries that bit, the row of the
+     * object's initial language. So every node gives one row, and DISTINCT has nothing to remove: it only makes the
+     * database collect every matching row in a temporary table before it can sort and apply the limit.
+     *
+     * Anything else that adds a table can give a node more rows, and keeps DISTINCT: a sort that joins a table (an
+     * attribute, the class name, an object state), an attribute filter that joins one (an attribute, the class
+     * name), an extended attribute filter (its tables, joins, columns or GROUP BY), a permission condition that joins
+     * (a Group limitation's temporary table, StateGroup limitations) and a GROUP BY. Conditions in the WHERE clause
+     * (node and object columns, path, depth, class, section, owner, visibility, main node only, name filter, the
+     * Subtree, Node, Class, Section and Owner limitations) never add a row and do not count.
+     *
+     * @param array $parts the parts of the query as the builders return them, all optional:
+     *                     'sorting' (createSortingSQLStrings()), 'attribute_filter' (createAttributeFilterSQLStrings()),
+     *                     'extended_attribute_filter' (createExtendedAttributeFilterSQLStrings()),
+     *                     'permission' (createPermissionCheckingSQL()), 'group_by' (the GROUP BY text)
+     * @param string|null $mode 'auto' or 'always'; null reads site.ini [ContentSettings] NodeListDistinct
+     * @return bool true when the query keeps DISTINCT
+     */
+    static function nodeListNeedsDistinct( array $parts, $mode = null )
+    {
+        if ( $mode === null )
+        {
+            $mode = self::nodeListDistinctMode();
+        }
+        if ( $mode !== self::NODE_LIST_DISTINCT_AUTO )
+        {
+            return true;
+        }
+
+        $joining = array(
+            'sorting'                   => array( 'attributeFromSQL', 'attributeTargetSQL', 'attributeWhereSQL' ),
+            'attribute_filter'          => array( 'from' ),
+            'extended_attribute_filter' => array( 'tables', 'joins', 'columns', 'group_by' ),
+            'permission'                => array( 'from', 'temp_tables' ),
+        );
+        foreach ( $joining as $part => $keys )
+        {
+            if ( !isset( $parts[$part] ) )
+            {
+                continue;
+            }
+            // a builder that did not return its array: nothing is known about it
+            if ( !is_array( $parts[$part] ) )
+            {
+                return true;
+            }
+            foreach ( $keys as $key )
+            {
+                if ( !isset( $parts[$part][$key] ) )
+                {
+                    continue;
+                }
+                $value = $parts[$part][$key];
+                if ( is_array( $value ) ? count( $value ) > 0 : trim( (string)$value ) !== '' )
+                {
+                    return true;
+                }
+            }
+        }
+        if ( isset( $parts['group_by'] ) && trim( (string)$parts['group_by'] ) !== '' )
+        {
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * ORs the parts of a permission condition. Up to PERMISSION_SQL_OR_GROUP_SIZE parts this is the plain OR the
      * condition always had; beyond, the parts are put into parenthesised groups of that size (and the groups into
      * groups again), so that no OR chain is longer than that. The database reads a chain of n ORs as an expression
@@ -2961,7 +3060,11 @@ class eZContentObjectTreeNode extends eZPersistentObject
         // Determine whether we should show invisible nodes.
         $showInvisibleNodesCond = eZContentObjectTreeNode::createShowInvisibleSQLString( !$ignoreVisibility );
 
-        $query = "SELECT DISTINCT " .
+        // DISTINCT only where a join can repeat a node (site.ini [ContentSettings] NodeListDistinct)
+        $distinct = eZContentObjectTreeNode::nodeListNeedsDistinct( array( 'sorting' => $sortingInfo, 'attribute_filter' => $attributeFilter,
+                                                                           'extended_attribute_filter' => $extendedAttributeFilter,
+                                                                           'permission' => $sqlPermissionChecking, 'group_by' => $groupBySQL ) ) ? 'DISTINCT ' : '';
+        $query = "SELECT $distinct" .
             "ezcontentobject.contentclass_id, ezcontentobject.current_version, ezcontentobject.id, ezcontentobject.initial_language_id, ezcontentobject.language_mask, " .
             "ezcontentobject.modified, ezcontentobject.owner_id, ezcontentobject.published, ezcontentobject.remote_id AS object_remote_id, ezcontentobject.section_id, ezcontentobject.status, " .
             "ezcontentobject_tree.contentobject_is_published, ezcontentobject_tree.contentobject_version, ezcontentobject_tree.depth, " .
@@ -3250,6 +3353,8 @@ class eZContentObjectTreeNode extends eZPersistentObject
         $sortBy = $listParams['SortBy'];
 
         $queryNodes = '';
+        // the parts of every path: the query keeps DISTINCT when one of them can repeat a node
+        $distinctParts = array();
 
         foreach( $nodesParams as $nodeParams )
         {
@@ -3328,6 +3433,8 @@ class eZContentObjectTreeNode extends eZPersistentObject
             $limitation = ( isset( $nodeParams['Limitation']  ) && is_array( $nodeParams['Limitation']  ) ) ? $nodeParams['Limitation']: false;
             $limitationList = eZContentObjectTreeNode::getLimitationList( $limitation );
             $sqlPermissionChecking = eZContentObjectTreeNode::createPermissionCheckingSQL( $limitationList );
+            $distinctParts[] = array( 'sorting' => $sortingInfo, 'attribute_filter' => $attributeFilter,
+                                      'extended_attribute_filter' => $extendedAttributeFilter, 'permission' => $sqlPermissionChecking );
 
             // Determine whether we should show invisible nodes.
             $showInvisibleNodesCond = eZContentObjectTreeNode::createShowInvisibleSQLString( !$ignoreVisibility );
@@ -3360,7 +3467,18 @@ class eZContentObjectTreeNode extends eZPersistentObject
             eZDebug::writeError( "Cannot use group_by parameter together with extended attribute filter which sets group_by!", __METHOD__ );
         }
 
-        $query = "SELECT DISTINCT " .
+        // DISTINCT only where a join of one of the paths can repeat a node (site.ini [ContentSettings] NodeListDistinct)
+        $distinct = '';
+        $distinctParts[] = array( 'group_by' => $groupBySQL );
+        foreach ( $distinctParts as $parts )
+        {
+            if ( eZContentObjectTreeNode::nodeListNeedsDistinct( $parts ) )
+            {
+                $distinct = 'DISTINCT ';
+                break;
+            }
+        }
+        $query = "SELECT $distinct" .
             "ezcontentobject.contentclass_id, ezcontentobject.current_version, ezcontentobject.id, ezcontentobject.initial_language_id, ezcontentobject.language_mask, " .
             "ezcontentobject.modified, ezcontentobject.owner_id, ezcontentobject.published, ezcontentobject.remote_id AS object_remote_id, " .
             "ezcontentobject.section_id, ezcontentobject.status, ezcontentobject_tree.contentobject_is_published, ezcontentobject_tree.contentobject_version, " .
@@ -3599,8 +3717,14 @@ class eZContentObjectTreeNode extends eZPersistentObject
         }
 
         $groupSelect = $groupByParent ? 'ezcontentobject_tree.parent_node_id AS parent_node_id,' : '';
+        // the nodes counted once each: COUNT(*) where no join can repeat a node, as for the list
+        // (site.ini [ContentSettings] NodeListDistinct); the GROUP BY of GroupByParent groups nodes, it repeats none
+        $countExpression = eZContentObjectTreeNode::nodeListNeedsDistinct( array( 'attribute_filter' => $attributeFilter,
+                                                                                  'extended_attribute_filter' => $extendedAttributeFilter,
+                                                                                  'permission' => $sqlPermissionChecking ) )
+            ? 'count( DISTINCT ezcontentobject_tree.node_id )' : 'count( * )';
         $query = "SELECT $groupSelect
-                        count( DISTINCT ezcontentobject_tree.node_id ) as count
+                        $countExpression as count
                   FROM
                        ezcontentobject_tree
                        INNER JOIN ezcontentobject ON (ezcontentobject.id = ezcontentobject_tree.contentobject_id)
@@ -4618,12 +4742,11 @@ class eZContentObjectTreeNode extends eZPersistentObject
                             [ '$eq' => [ '$contentobject_id', '$$oid' ] ],
                             [ '$eq' => [ '$content_version',  '$$ver' ] ],
                         ] ] ] ],
-                        [ '$limit' => 1 ],
+                        [ '$project' => [ '_id' => 0, 'name' => 1, 'real_translation' => 1 ] ],
                     ],
-                    'as' => '_name',
+                    'as' => '_names',
                 ],
             ],
-            [ '$unwind' => [ 'path' => '$_name', 'preserveNullAndEmptyArrays' => true ] ],
         ];
 
         $rows = $db->aggregate( 'ezcontentobject_tree', $pipeline );
@@ -4635,6 +4758,11 @@ class eZContentObjectTreeNode extends eZPersistentObject
         $nodeListArray = [];
         foreach ( $rows as $r )
         {
+            // the name row of the language the SQL filter picks (every translation of the version is read)
+            $names = array();
+            foreach ( isset( $r['_names'] ) ? $r['_names'] : array() as $nameRow )
+                $names[] = is_array( $nameRow ) ? $nameRow : iterator_to_array( $nameRow );
+            $name = eZContentObject::mongoPickNameRow( $names, $lang, isset( $r['_obj']['initial_language_id'] ) ? (int)$r['_obj']['initial_language_id'] : 0 );
             $row = [
                 // from ezcontentobject
                 'contentclass_id'              => $r['_obj']['contentclass_id']  ?? null,
@@ -4670,8 +4798,8 @@ class eZContentObjectTreeNode extends eZPersistentObject
                 'class_identifier'             => $r['_cls']['identifier']            ?? null,
                 'is_container'                 => $r['_cls']['is_container']          ?? null,
                 // from ezcontentobject_name
-                'name'                         => $r['_name']['name']                 ?? ( $r['_obj']['name'] ?? '' ),
-                'real_translation'             => $r['_name']['real_translation']     ?? null,
+                'name'                         => $name['name'] ?? ( $r['_obj']['name'] ?? '' ),
+                'real_translation'             => $name['real_translation'] ?? null,
             ];
             $nodeListArray[] = $row;
         }
@@ -5384,6 +5512,9 @@ class eZContentObjectTreeNode extends eZPersistentObject
         $object = $this->object();
         $nodeID = $this->attribute( 'node_id' );
         $objectID = $object->attribute( 'id' );
+        // the GraphQL event journal: the location as it is now, for the trash or delete event that follows its removal
+        if ( class_exists( 'expGraphQLEventListener' ) )
+            expGraphQLEventListener::locationRemoving( $this );
         // Audit: the callers record the removal as a whole (removeNodeFromTree(), removeSubtrees(),
         // eZContentOperationCollection::removeNodes(); doc/eng-us/bc/6.0/audit.md, content.node.remove*)
 
@@ -6087,10 +6218,29 @@ class eZContentObjectTreeNode extends eZPersistentObject
         $db = eZDB::instance();
         $in = $db->generateSQLINStatement( $objectIDs, 'contentobject_id', false, true, 'int' );
         $sql = "SELECT node_id, parent_node_id, contentobject_id, main_node_id, path_string " .
-               "FROM ezcontentobject_tree WHERE $in ORDER BY contentobject_id, path_string";
-        $rows = $db->arrayQuery( $db->sqlForUpdate( $sql ) );
+               "FROM ezcontentobject_tree WHERE $in";
+        $rows = $db->arrayQuery( $db->sqlForUpdateOrdered( $sql, 'contentobject_id, path_string' ) );
         if ( $rows === false )
             throw new RuntimeException( 'Could not read the locations of the objects ' . implode( ', ', array_map( 'intval', $objectIDs ) ) );
+        // Informix and Adaptive Server refuse an ORDER BY in a locking read: the rows are sorted here
+        if ( !$db->sqlForUpdateTakesOrderBy() )
+            $rows = self::sortLocationRows( $rows );
+        return $rows;
+    }
+
+    /**
+     * Location rows in the order of lockObjectLocations(): by object id, then by path string.
+     *
+     * @param array $rows rows with contentobject_id and path_string
+     * @return array
+     */
+    public static function sortLocationRows( array $rows )
+    {
+        usort( $rows, function ( $a, $b )
+        {
+            $byObject = (int)$a['contentobject_id'] <=> (int)$b['contentobject_id'];
+            return $byObject !== 0 ? $byObject : strcmp( (string)$a['path_string'], (string)$b['path_string'] );
+        } );
         return $rows;
     }
 
@@ -6322,10 +6472,11 @@ class eZContentObjectTreeNode extends eZPersistentObject
      * @param string $functionName Function name ( edit, read, remove, etc. )
      * @param int|bool $originalClassID Used to check access for object creation
      * @param int|bool $parentClassID Used to check access for object creation
-     * @param bool $returnAccessList Not used; kept for the signature of eZContentObject::checkAccess()
+     * @param bool $returnAccessList If true, a denied check returns the access list (what was required and the
+     *        policies that did not match, where there are any) instead of 0, as eZContentObject::checkAccess() does; the early denials for a missing user or a remove/move check still return 0
      * @param string|bool $language
      * @param int|bool $userID The user to check the access for; false for the current user
-     * @return int 1 if has access, 0 if not
+     * @return array|int 1 if has access, 0 if not, the access list if not and $returnAccessList is true
      */
     function checkAccess( $functionName, $originalClassID = false, $parentClassID = false, $returnAccessList = false, $language = false, $userID = false )
     {
@@ -6465,11 +6616,17 @@ class eZContentObjectTreeNode extends eZPersistentObject
                 $object = $currentNode->object();
                 if ( $object instanceof eZContentObject )
                 {
-                    return (int)$object->draftCreateAccess( $originalLanguage, $userID );
+                    // When it is denied and the access list was asked for, the list is returned like for any
+                    // other function: the access denied page reads it as an array.
+                    $draftCreateAccess = (int)$object->draftCreateAccess( $originalLanguage, $userID );
+                    if ( $draftCreateAccess || $returnAccessList === false )
+                    {
+                        return $draftCreateAccess;
+                    }
                 }
             }
 
-            return 0;
+            return $returnAccessList === false ? 0 : $accessResult['accessList'];
         }
         else
         {
@@ -6640,7 +6797,8 @@ class eZContentObjectTreeNode extends eZPersistentObject
                             if ( $access != 'allowed' )
                             {
                                 $access = 'denied';
-                                $limitationList = array ( 'Limitation' => $key );
+                                $limitationList = array ( 'Limitation' => $key,
+                                                          'Required' => $valueList );
                             }
                         } break;
 
@@ -6806,7 +6964,7 @@ class eZContentObjectTreeNode extends eZPersistentObject
                                                                    'ClassID' => $classID,
                                                                    'MainNodeID' => $currentNode->attribute( 'main_node_id' ) ),
                                      'PolicyList' => $policyList );
-                return 0;
+                return $returnAccessList === false ? 0 : $accessList;
             }
             else
             {

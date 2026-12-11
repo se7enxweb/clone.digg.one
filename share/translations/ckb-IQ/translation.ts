@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>وەشان %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>ئەم خانەیە تەنیا لە داڕشتنی ناو ڕیزدا نیشان دەدرێت.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>تەنیشت یەک</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>خانە</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>هاوبەشە بۆ هەموو زمانەکان</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>لەم وەشانەدا نییە</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>لە هەردوو زمانەکەدا وەک یەکە</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>هەردوو زمانەکە لەتەنیشت یەک نیشان دەدرێن، بەبێ نیشانەکردنی وشەکان.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>مۆڵەتتان نییە زمانی %2 لە وەشانی %1 بخوێننەوە.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>زمانی %2 لە وەشانی %1 نییە.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>زمانی وەشانە کۆنەکە</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>زمانی وەشانە نوێیەکە</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>بەراووردکردنی دوو وەرگێڕان لە دیزاینی admin4 بەردەستە.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>زانیاری ئۆبجێکت</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>نوێترین ناوەڕۆک، ئەوەی بۆ پێداچوونەوە ڕاگیراوە، و کردارەکان لەسەر هەڵبژاردنێک.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>کەناڵەکانی ئاگادارکردنەوەی من</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>هەر جۆرێکی ئاگادارکردنەوە لە کوێ وەردەگریت: ئیمەیڵ و زیاتر.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name لە %since ەوە ئەمە دەستکاری دەکات. قفڵەکە لە %expires کۆتایی دێت.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>قفڵەکە بشکێنە و دەستکاری بکە</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>بەڕێوەبەرێک قفڵی دەستکارییەکەتی شکاند. پێش بڵاوکردنەوە بابەتەکە بپشکنە.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name قفڵی دەستکاری تا %expires هەڵدەگرێت. گۆڕانکارییەکانت لە ڕەشنووسەکەتدا دەمێننەوە.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>بەراووردکردنی دوو وەرگێڕان لە دیزاینی admin4 بەردەستە.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>ناتوانرێت وەشانی نوێ دروست بکرێت</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>دوای بڵاوکردنەوە جۆرەکانی WebP و AVIF یش دروست بکە.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ئاگادارکردنەوەکان</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>هەموو ئاگادارکردنەوەکان</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>هیچ ئاگادارکردنەوەیەکی نوێ نییە</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>داخستن</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>جۆر</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>هەموو جۆرەکان</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>دۆخ</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>هەموو</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>نەخوێندراو</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>خوێندراو</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>لە</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>بۆ</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>جێبەجێکردنی فلتەر</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count ئاگادارکردنەوە</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>هەموو وەک خوێندراو نیشان بکە</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>ستاتوس</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>ناونیشان</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>دەق</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>بەروار</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>کردارەکان</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>نوێ</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>وەک نەخوێندراو نیشان بکە</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>وەک خوێندراو نیشان بکە</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>سڕینەوە</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>ئەم ئاگادارکردنەوەیە بسڕدرێتەوە؟</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>هیچ ئاگادارکردنەوەیەک نەدۆزرایەوە</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>هیچ شتێک لەگەڵ فلتەرەکە ناگونجێت، یان هێشتا هیچت بۆ نەنێردراوە.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>کەناڵەکانی ئاگادارکردنەوە</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>ئەم ماڵپەڕە بڕیار دەدات هەر جۆرێکی ئاگادارکردنەوە بۆ کوێ بنێردرێت. لێرەدا دەتوانیت ئەو کەناڵانە بکوژێنیتەوە کە بۆ هەژمارەکەت نایانەوێت. لیستی ئاگادارکردنەوەکان لە بەڕێوەبردندا هەمیشە چالاک دەمێنێتەوە.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>لیست لە بەڕێوەبردندا</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ئیمەیڵ</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ئاگاداری وێبگەڕ</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>تۆمار</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>چات</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>کورتەنامە</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>ئاگادارکردنەوەی پوش</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>هەڵبژاردنەکانت پاشەکەوت کران.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>هەندێک لە هەڵبژاردنەکانت پاشەکەوت نەکران. پەڕەکە ئەوە پیشان دەدات کە ئێستا پاشەکەوت کراوە.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>هیچ جۆرێکی ئاگادارکردنەوە نییە</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>ئەم ماڵپەڕە لە ئێستادا هیچ ئاگادارکردنەوەیەک نانێرێت.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>لە ئێستادا هیچ شتێک نییە بۆ گۆڕین: ئەم ماڵپەڕە هەموو جۆرەکانی ئاگادارکردنەوە تەنها بۆ لیستەکە دەنێرێت.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>جۆری ئاگادارکردنەوە</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>کەناڵەکان</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>کەناڵەکان بۆ %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>هەمیشە چالاک</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>لەم ماڵپەڕەدا ڕێکنەخراوە</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>هەڵبژاردنەکانم پاشەکەوت بکە</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ئاگادارکردنەوەکان</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>ئاگادارکردنەوەکان: %count نوێ</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>ناوەڕۆکەکە چیتر بوونی نییە.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>چیتر ڕێگەت پێنەدراوە ئەم ناوەڕۆکە بخوێنیتەوە.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>ئاگادارکردنەوەی نەناسراو</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>ئاگادارکردنەوەی جۆرێکی نەناسراو</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>کردنەوە</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>کەناڵەکان</translation>
     </message>
 </context>
 </TS>

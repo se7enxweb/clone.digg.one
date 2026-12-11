@@ -69,18 +69,63 @@ class expCollaborationInbox
     }
 
     /**
+     * Whether the user is an approver of an item (as opposed to its author), for the waiting counts, the approver
+     * filter and the row's is_approver.
+     *
+     * An extension's collaboration handler can say it: when the handler of an active, non-ezapprove type has a method
+     * inboxIsApprover( $item, $userID ) that returns true or false, that is the answer (an author who is also in the
+     * assignee group of an item is then an approver of it). Any other answer, or no such method, keeps the rule that
+     * everybody but the creator is an approver.
+     *
+     * @param eZCollaborationItem $item
+     * @param int $userID
+     * @return bool
+     */
+    public static function isApprover( $item, $userID )
+    {
+        $type = $item->attribute( 'type_identifier' );
+        if ( $type !== 'ezapprove' && is_string( $type ) && $type !== ''
+             && in_array( $type, (array)eZCollaborationItemHandler::activeHandlers(), true ) )
+        {
+            $handler = eZCollaborationItemHandler::instantiate( $type );
+            if ( is_object( $handler ) && method_exists( $handler, 'inboxIsApprover' ) )
+            {
+                $answer = $handler->inboxIsApprover( $item, $userID );
+                if ( is_bool( $answer ) )
+                    return $answer;
+            }
+        }
+        return (int)$item->attribute( 'creator_id' ) !== (int)$userID;
+    }
+
+    /**
+     * The count a waiting item adds to: waiting_for_me for an approver, waiting_for_others for everybody else.
+     *
+     * @param eZCollaborationItem $item
+     * @param int $userID
+     * @return string
+     */
+    public static function waitingCountKey( $item, $userID )
+    {
+        return self::isApprover( $item, $userID ) ? 'waiting_for_me' : 'waiting_for_others';
+    }
+
+    /**
      * The inbox of the current user.
      *
      * Parameters (all optional): status (all|waiting|approved|denied|open|closed), role (all|approver|author),
-     * type (a type identifier or 'all'), group_id (0 = every group), offset, limit (default 10).
+     * type (a type identifier or 'all'), group_id (0 = every group), read (all|unread|read: the row's is_unread),
+     * offset, limit (default 10).
      *
      * @param array $parameters
-     * @return array items (the page), total, counts, types, status, role, type, group_id, offset, limit, user_id
+     * @return array items (the page), total, counts, types, group_counts (group id => items, unread: every item of
+     *         the user, unfiltered), status, role, type, group_id, read, offset, limit, user_id, main_group_id
      */
     public static function fetch( $parameters = array() )
     {
-        $parameters = array_merge( array( 'status' => 'all', 'role' => 'all', 'type' => 'all', 'group_id' => 0,
+        $parameters = array_merge( array( 'status' => 'all', 'role' => 'all', 'type' => 'all', 'group_id' => 0, 'read' => 'all',
                                           'offset' => 0, 'limit' => 10 ), $parameters );
+        $read = in_array( $parameters['read'], array( 'unread', 'read' ), true ) ? $parameters['read'] : 'all';
         $status = in_array( $parameters['status'], self::$states, true ) ? $parameters['status'] : 'all';
         $role = in_array( $parameters['role'], self::$roles, true ) ? $parameters['role'] : 'all';
         $type = is_string( $parameters['type'] ) && preg_match( '/^[a-z0-9_]{1,40}$/', $parameters['type'] ) ? $parameters['type'] : 'all';
@@ -103,12 +148,14 @@ class expCollaborationInbox
         $counts = array( 'all' => 0, 'waiting' => 0, 'approved' => 0, 'denied' => 0, 'open' => 0, 'closed' => 0,
                          'waiting_for_me' => 0, 'waiting_for_others' => 0, 'unread_items' => 0, 'unread_messages' => 0 );
         $types = array();
+        $groupCounts = array();
         $matching = array();
         foreach ( $all as $item )
         {
             $itemID = (int)$item->attribute( 'id' );
             $state = self::stateOf( $item );
             $isCreator = (int)$item->attribute( 'creator_id' ) === $userID;
+            $isApprover = self::isApprover( $item, $userID );
             $itemType = $item->attribute( 'type_identifier' );
             $itemGroup = isset( $groups[$itemID] ) ? $groups[$itemID] : 0;
             $itemUnread = isset( $unread[$itemID] ) ? $unread[$itemID] : 0;
@@ -118,7 +165,12 @@ class expCollaborationInbox
             ++$counts['all'];
             ++$counts[$state];
             if ( $state === self::STATE_WAITING )
-                ++$counts[$isCreator ? 'waiting_for_others' : 'waiting_for_me'];
+                ++$counts[self::waitingCountKey( $item, $userID )];
+            if ( !isset( $groupCounts[$itemGroup] ) )
+                $groupCounts[$itemGroup] = array( 'items' => 0, 'unread' => 0 );
+            ++$groupCounts[$itemGroup]['items'];
+            if ( $itemUnread > 0 || !self::isRead( $item ) )
+                ++$groupCounts[$itemGroup]['unread'];
             if ( $itemUnread > 0 )
             {
                 ++$counts['unread_items'];
@@ -127,7 +179,7 @@ class expCollaborationInbox
 
             if ( $status !== 'all' && $state !== $status )
                 continue;
-            if ( $role === 'approver' && $isCreator )
+            if ( $role === 'approver' && !$isApprover )
                 continue;
             if ( $role === 'author' && !$isCreator )
                 continue;
@@ -135,15 +187,17 @@ class expCollaborationInbox
                 continue;
             if ( $groupID > 0 && $itemGroup !== $groupID )
                 continue;
-            $matching[] = array( $item, $state, $isCreator, $itemGroup, $itemUnread );
+            if ( $read !== 'all' && ( $itemUnread > 0 || !self::isRead( $item ) ) !== ( $read === 'unread' ) )
+                continue;
+            $matching[] = array( $item, $state, $isCreator, $itemGroup, $itemUnread, $isApprover );
         }
 
         $page = array();
         foreach ( array_slice( $matching, $offset, $limit ) as $m )
-            $page[] = self::row( $m[0], $m[1], $m[2], $m[3], $m[4], $userID );
+            $page[] = self::row( $m[0], $m[1], $m[2], $m[3], $m[4], $userID, $m[5] );
 
-        return array( 'items' => $page, 'total' => count( $matching ), 'counts' => $counts, 'types' => $types,
-                      'status' => $status, 'role' => $role, 'type' => $type, 'group_id' => $groupID,
+        return array( 'items' => $page, 'total' => count( $matching ), 'counts' => $counts, 'types' => $types, 'group_counts' => $groupCounts,
+                      'status' => $status, 'role' => $role, 'type' => $type, 'group_id' => $groupID, 'read' => $read,
                       'offset' => $offset, 'limit' => $limit, 'user_id' => $userID,
                       'main_group_id' => (int)eZCollaborationProfile::instance( $userID )->attribute( 'main_group' ) );
     }
@@ -152,22 +206,25 @@ class expCollaborationInbox
      * One item as an inbox row, or false when the user is not a participant of it.
      *
      * @param int $itemID
+     * @param bool $opened true: the caller let the user open the item (expCollaborationActions::canOpen(), which a
+     *        filter can open to others than the participants), so the participant check is not made again
      * @return array|false
      */
-    public static function fetchRow( $itemID )
+    public static function fetchRow( $itemID, $opened = false )
     {
         $item = eZCollaborationItem::fetch( (int)$itemID );
         if ( !$item )
             return false;
         $user = eZUser::currentUser();
-        if ( !$item->userIsParticipant( $user ) )
+        if ( !$opened && !$item->userIsParticipant( $user ) )
             return false;
         $userID = (int)$user->attribute( 'contentobject_id' );
         $groups = self::groupMap( $userID );
         $unread = self::unreadMap( $userID, array( $item ) );
         $id = (int)$item->attribute( 'id' );
         return self::row( $item, self::stateOf( $item ), (int)$item->attribute( 'creator_id' ) === $userID,
-                          isset( $groups[$id] ) ? $groups[$id] : 0, isset( $unread[$id] ) ? $unread[$id] : 0, $userID );
+                          isset( $groups[$id] ) ? $groups[$id] : 0, isset( $unread[$id] ) ? $unread[$id] : 0, $userID,
+                          self::isApprover( $item, $userID ) );
     }
 
     private static function typeName( $item )
@@ -234,11 +291,11 @@ class expCollaborationInbox
         return $map;
     }
 
-    private static function row( $item, $state, $isCreator, $groupID, $unread, $userID )
+    private static function row( $item, $state, $isCreator, $groupID, $unread, $userID, $isApprover )
     {
         $id = (int)$item->attribute( 'id' );
         $row = array( 'id' => $id, 'item' => $item, 'type' => $item->attribute( 'type_identifier' ), 'type_name' => self::typeName( $item ),
-                      'state' => $state, 'is_creator' => $isCreator, 'is_approver' => !$isCreator,
+                      'state' => $state, 'is_creator' => $isCreator, 'is_approver' => $isApprover,
                       'created' => (int)$item->attribute( 'created' ), 'modified' => (int)$item->attribute( 'modified' ),
                       'unread_messages' => (int)$unread, 'is_unread' => $unread > 0 || !self::isRead( $item ),
                       'group_id' => $groupID, 'group_title' => '', 'title' => '', 'object_id' => 0, 'version' => 0,

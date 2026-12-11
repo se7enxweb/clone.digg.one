@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Wersiýa %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Bu meýdan diňe setir içindäki maketde görkezilýär.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Ýanaşyk</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Meýdan</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Ähli diller üçin umumy</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Bu wersiýada ýok</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Iki dilde birmeňzeş</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Iki dil ýanaşyk görkezilýär, sözler bellenmeýär.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Siziň %2 dilini okamaga rugsadyňyz ýok (wersiýa %1).</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Wersiýa %1 üçin %2 dili ýok.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Has köne wersiýanyň dili</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Has täze wersiýanyň dili</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Iki terjimäni deňeşdirmek admin4 dizaýnynda elýeterli.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Obýekt barada maglumat</translation>
     </message>
@@ -14963,6 +15015,14 @@ bellik: Paketler gurnamadan aýrylmaz.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Iň täze mazmun, barlag üçin saklanýanlar we saýlanan elementler boýunça hereketler.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Meniň bildiriş kanallarym</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Her görnüşli bildirişi nirede alýarsyňyz: e-poçta we başgalar.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Tassyklaýja teswir ibermek ýa-da statusy görmek isleseňiz, aşakdaky URL-ni 
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name muny %since bäri redaktirleýär. Gulp %expires-da gutarýar.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Gulpy döwüp redaktirle</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Administrator siziň redaktirleme gulpuňyzy döwdi. Neşir etmezden öň obýekti barlaň.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name redaktirleme gulpuny %expires çenli saklaýar. Üýtgeşmeleriňiz garalamaňyzda galýar.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Tassyklaýja teswir ibermek ýa-da statusy görmek isleseňiz, aşakdaky URL-ni 
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Iki terjimäni deňeşdirmek admin4 dizaýnynda elýeterli.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Täze wersiýany döretmek mümkin däl</translation>
@@ -87493,6 +87576,232 @@ Düwüniň klasyny çalyşmak funksiýasy bilen üýtgetmeli bolarsyňyz.</trans
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Çap edilenden soň WebP we AVIF wariantlaryny hem ýasa.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Bildirişler</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Ähli bildirişler</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Täze bildiriş ýok</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Ýap</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Görnüş</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Ähli görnüşler</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Ýagdaý</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Ählisi</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Okalmadyk</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Okalan</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Başlap</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Çenli</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Süzgüji ulan</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Bildirişler: %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Ählisini okaldy diýip belle</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Ýagdaý</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Sözbaşy</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Tekst</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Sene</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Hereketler</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Täze</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Okalmadyk diýip belle</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Okaldy diýip belle</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Poz</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Bu bildirişi pozmalymy?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Bildiriş tapylmady</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Süzgüje hiç zat gabat gelenok, ýa-da entek size hiç zat iberilmedi.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Bildiriş kanallary</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Bu saýt her görnüşli bildirişiň nirä iberilýändigini kesgitleýär. Bu ýerde hasabyňyz üçin islemeýän kanallaryňyzy öçürip bilersiňiz. Dolandyryşdaky bildirişler sanawy elmydama açyk galýar.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Dolandyryşdaky sanaw</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-poçta</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Brauzer habarnamasy</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Žurnal</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Çat</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push bildiriş</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Saýlawlaryňyz ýatda saklandy.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Käbir saýlawlaryňyzy ýatda saklap bolmady. Sahypa häzir näme saklanandygyny görkezýär.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Bildiriş görnüşleri ýok</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Bu saýt häzirki wagtda hiç hili bildiriş ibermeýär.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Häzir üýtgetjek zat ýok: bu saýt her görnüşli bildirişi diňe sanawa iberýär.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Bildiriş görnüşi</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanallar</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind üçin kanallar</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Elmydama açyk</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Bu saýtda sazlanmadyk</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Saýlawlarymy ýatda sakla</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Bildirişler</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Bildirişler: %count täze</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Mazmun indi ýok.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Bu mazmuny indi okamaga hakyňyz ýok.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Näbelli bildiriş</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Näbelli görnüşli bildiriş</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Aç</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanallar</translation>
     </message>
 </context>
 </TS>

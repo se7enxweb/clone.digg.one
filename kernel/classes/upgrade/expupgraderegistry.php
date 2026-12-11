@@ -17,6 +17,11 @@
  * a step that names another in after() comes after it. A class that does not exist or does not implement
  * expUpgradeStep, a duplicate id and an after() that names no step or makes a cycle are reported in errors().
  *
+ * The lists are read from the files, never from the INI cache (settings()): an upgrade runs right after the code
+ * changed, and where config.php turns the cache's file time check off (EZP_INI_FILEMTIME_CHECK false) the cached
+ * upgrade.ini is still the one of the code before. The steps the new code added (6.0.15-user-notification-tables
+ * ...) were then never seen by the run and stayed pending once the cache was cleared.
+ *
  * @since 6.0.15
  * @package kernel
  */
@@ -42,6 +47,18 @@ class expUpgradeRegistry
     }
 
     /**
+     * upgrade.ini as the files on disk say now, with the overrides and the settings of the active extensions: read
+     * past the INI cache, which may predate the code (see the class comment).
+     *
+     * @param string $rootDir
+     * @return eZINI
+     */
+    public static function settings( $rootDir = 'settings' )
+    {
+        return new eZINI( 'upgrade.ini', $rootDir, null, false );
+    }
+
+    /**
      * The registry of the installation's settings.
      *
      * @param eZINI|null $ini upgrade.ini
@@ -49,14 +66,65 @@ class expUpgradeRegistry
      */
     public static function fromSettings( $ini = null )
     {
-        $ini = $ini ?: eZINI::instance( 'upgrade.ini' );
+        $ini = $ini ?: self::settings();
         $classes = array();
         foreach ( array( 'StepList', 'ExtensionStepList' ) as $list )
             if ( $ini->hasVariable( 'UpgradeSettings', $list ) )
                 foreach ( (array)$ini->variable( 'UpgradeSettings', $list ) as $class )
                     if ( trim( (string)$class ) !== '' )
                         $classes[] = trim( (string)$class );
+        foreach ( self::accessExtensionStepClasses() as $class )
+            $classes[] = $class;
         return self::fromClasses( $classes );
+    }
+
+    /**
+     * The ExtensionStepList[] of extensions that are active in a siteaccess only (ActiveAccessExtensions[]): an upgrade
+     * runs for the whole installation, outside any siteaccess, so their settings/upgrade.ini.append.php is never part
+     * of upgrade.ini and their steps were never registered (a theme active for one siteaccess, 2026-12-08: its SSR
+     * bundle step did not run). Read from the files, as settings() is (past the INI cache).
+     *
+     * @param string $settingsDir the installation's settings directory
+     * @param string|null $extensionDir the extension directory (eZExtension::baseDirectory() by default)
+     * @return string[] class names
+     */
+    public static function accessExtensionStepClasses( $settingsDir = 'settings', $extensionDir = null )
+    {
+        $extensionDir = $extensionDir === null ? eZExtension::baseDirectory() : $extensionDir;
+        $global = array();
+        $site = new eZINI( 'site.ini', $settingsDir, null, false );
+        if ( $site->hasVariable( 'ExtensionSettings', 'ActiveExtensions' ) )
+            $global = array_map( 'trim', (array)$site->variable( 'ExtensionSettings', 'ActiveExtensions' ) );
+        $access = array();
+        foreach ( (array)glob( $settingsDir . '/siteaccess/*', GLOB_ONLYDIR ) as $dir )
+        {
+            foreach ( array( 'site.ini.append.php', 'site.ini.append', 'site.ini' ) as $file )
+            {
+                if ( !is_file( $dir . '/' . $file ) )
+                    continue;
+                $ini = new eZINI( $file, $dir, null, false, null, true );
+                if ( $ini->hasVariable( 'ExtensionSettings', 'ActiveAccessExtensions' ) )
+                    foreach ( (array)$ini->variable( 'ExtensionSettings', 'ActiveAccessExtensions' ) as $extension )
+                        if ( ( $extension = trim( (string)$extension ) ) !== '' && !in_array( $extension, $global, true ) )
+                            $access[$extension] = true;
+            }
+        }
+        $classes = array();
+        foreach ( array_keys( $access ) as $extension )
+        {
+            $dir = $extensionDir . '/' . $extension . '/settings';
+            foreach ( array( 'upgrade.ini.append.php', 'upgrade.ini.append' ) as $file )
+            {
+                if ( !is_file( $dir . '/' . $file ) )
+                    continue;
+                $ini = new eZINI( $file, $dir, null, false, null, true );
+                if ( $ini->hasVariable( 'UpgradeSettings', 'ExtensionStepList' ) )
+                    foreach ( (array)$ini->variable( 'UpgradeSettings', 'ExtensionStepList' ) as $class )
+                        if ( trim( (string)$class ) !== '' )
+                            $classes[] = trim( (string)$class );
+            }
+        }
+        return array_values( array_unique( $classes ) );
     }
 
     /**

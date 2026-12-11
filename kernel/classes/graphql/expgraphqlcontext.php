@@ -55,11 +55,27 @@ class expGraphQLContext
     /** @var string[]|null the scopes of that key (graphql:read, graphql:write ...) */
     public $apiKeyScopes = null;
 
+    /** @var string[]|null the siteaccesses that key is limited to (empty: every siteaccess) */
+    public $apiKeySiteAccesses = null;
+
+    /** @var bool that key is a public read key (its rate limit: graphql.ini RateLimitPublicKey) */
+    public $apiKeyPublic = false;
+
     /** @var string|null GET or POST: the HTTP method of the request (null: the console) */
     public $httpMethod = null;
 
+    /** @var bool the request came to the session end point (<siteaccess>/graphql/query): accountForms answers only there */
+    public $sessionEndpoint = false;
+
     /** @var bool a request of a session sent the form token of the session (X-CSRF-Token): it may run mutations */
     public $formTokenChecked = false;
+
+    /**
+     * @var bool the request came through the session end point graphql/query with the visitor's web session, also for
+     *           an anonymous visitor (whose authMode is anonymous): the basket of the set commerce is then the session's
+     *           own basket, the one the site's shop pages show (expApiBasket::forWebSession())
+     */
+    public $webSession = false;
 
     /** @var string|null query, mutation or subscription: the operation the request runs, once it is known */
     public $operationType = null;
@@ -75,6 +91,62 @@ class expGraphQLContext
 
     /** @var expGraphQLPreviewToken|null the preview tokens (null: the installation's) */
     public $previewTokens = null;
+
+    /** The most purge tags an answer names; with more, it names only ez-all (every change purges it). */
+    const MAX_CACHE_TAGS = 500;
+
+    /** @var array tag => true: the purge tags of what the answer shows (noteContent(), noteCacheTags()) */
+    protected $cacheTags = array();
+
+    /** @var bool a content of the answer could not name its tags */
+    protected $cacheTagsUnknown = false;
+
+    /**
+     * Notes the purge tags of a content the answer shows (its object, class, section, location, parent and path).
+     *
+     * @param mixed $content
+     */
+    public function noteContent( $content )
+    {
+        if ( !$content instanceof expGraphQLContent )
+            return;
+        try
+        {
+            $this->noteCacheTags( $content->cacheTags() );
+        }
+        catch ( Throwable $e )
+        {
+            // a content that cannot name its tags is answered all the same; the answer then names ez-all only
+            $this->cacheTagsUnknown = true;
+        }
+    }
+
+    /**
+     * @param string[] $tags purge tags of what the answer shows: lower-case letters and dashes, digits at the end
+     */
+    public function noteCacheTags( array $tags )
+    {
+        foreach ( $tags as $tag )
+        {
+            if ( is_string( $tag ) && preg_match( '/^[a-z-]+\d*$/', $tag ) )
+                $this->cacheTags[$tag] = true;
+        }
+    }
+
+    /**
+     * The purge tags of the answer, ez-all first (as the pages of the HTTP cache): only ez-all when there are more than
+     * MAX_CACHE_TAGS, or when a content could not name its own.
+     *
+     * @return string[]
+     */
+    public function cacheTags()
+    {
+        $tags = $this->cacheTags;
+        unset( $tags['ez-all'] );
+        if ( $this->cacheTagsUnknown || count( $tags ) > self::MAX_CACHE_TAGS )
+            return array( 'ez-all' );
+        return array_merge( array( 'ez-all' ), array_keys( $tags ) );
+    }
 
     /**
      * @return expGraphQLWriter
@@ -203,6 +275,14 @@ class expGraphQLContext
     public function isSignedIn()
     {
         return $this->authMode !== self::AUTH_ANONYMOUS;
+    }
+
+    /**
+     * @return bool a public request: anonymous, or signed in with a public read key (it never sees internal classes)
+     */
+    public function isPublic()
+    {
+        return $this->authMode === self::AUTH_ANONYMOUS || !empty( $this->apiKeyPublic );
     }
 
     /**

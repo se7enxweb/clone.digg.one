@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Версия %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Това поле се показва само в оформлението в реда.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Една до друга</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Поле</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Общо за всички езици</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Не е в тази версия</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Идентично и в двата езика</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Двата езика се показват един до друг, без маркиране на думи.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Нямате право да четете езика %2 на версия %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Версия %1 няма език %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Език на по-старата версия</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Език на по-новата версия</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Сравняването на два превода е налично в дизайна admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Информация за обекта</translation>
     </message>
@@ -14902,6 +14954,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Най-новото съдържание, задържаното за преглед и действия върху избрани елементи.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Моите канали за известия</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Къде получавате всеки вид известие: имейл и други.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name редактира това от %since. Заключването изтича в %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Отключи и редактирай</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Администратор отмени вашето заключване за редактиране. Проверете обекта преди публикуване.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name държи заключването за редактиране до %expires. Вашите промени остават във вашата чернова.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Сравняването на два превода е налично в дизайна admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Не може да се създаде нова версия</translation>
@@ -87523,6 +87606,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Създавай след публикуване и вариантите WebP и AVIF.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Известия</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Всички известия</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Няма нови известия</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Затваряне</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Тип</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Всички типове</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Състояние</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Всички</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Непрочетени</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Прочетени</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>От</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>До</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Прилагане на филтъра</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count известия</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Отбелязване на всички като прочетени</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Статус</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Заглавие</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Текст</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Дата</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Действия</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Ново</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Отбелязване като непрочетено</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Отбелязване като прочетено</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Изтриване</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Да се изтрие ли това известие?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Не са намерени известия</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Нищо не отговаря на филтъра или още нищо не е изпратено до вас.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Канали за известия</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Този сайт решава къде се изпраща всеки вид известие. Тук можете да изключите каналите, които не желаете за своя акаунт. Списъкът с известия в администрацията винаги остава включен.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Списък в администрацията</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Имейл</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Известие в браузъра</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Дневник</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Чат</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push известия</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Вашият избор е записан.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Част от избора ви не можа да бъде записан. Страницата показва какво е записано в момента.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Няма видове известия</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>В момента този сайт не изпраща известия.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>В момента няма какво да се превключва: този сайт изпраща всеки вид известие само към списъка.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Вид известие</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Канали</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Канали за %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Винаги включено</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Не е настроено на този сайт</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Запиши избора ми</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Известия</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Известия: %count нови</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Съдържанието вече не съществува.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Вече нямате право да четете това съдържание.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Неизвестно известие</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Известие от неизвестен тип</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Отваряне</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Канали</translation>
     </message>
 </context>
 </TS>

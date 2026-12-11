@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Wersiyoŋ %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Tool bii dafay feeñ ci tëralin bi ci biir rëdd rekk.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Wet ak wet</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Tool</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Bokk na ci làkk yépp</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Amul ci wersiyoŋ bii</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Bokk ci ñaari làkk yi</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Ñaari làkk yi dañuy feeñ wet ak wet, te baat yi duñu leen màndargaal.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Amuloo sañ-sañ ngir jàng làkk %2 ci wersiyoŋ %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Wersiyoŋ %1 amul làkk %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Làkku wersiyoŋ bu gën a yàgg</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Làkku wersiyoŋ bu gën a bees</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Méngale ñaari tekki am na ci disayn admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Xibaaru objee bi</translation>
     </message>
@@ -14963,6 +15015,14 @@ Xamal ne: paket yi dootuñu ñu dindi samp.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Ëmbit yi gëna bees, li ñu téye ngir saytu, ak jëf yi ci yi ñu tànn.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Sama yoonu yégle yi</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Fu ngay jote bépp xeetu yégle: imeel ak yeneen.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Su nga bëggee yónni xalaat ci ki koy nangu walla xool xaalaatam, jëfandikoo U
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name mi ngi soppi lii dale ci %since. Caabi ji dina jeex ci %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Damm caabi ji te soppi</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Benn njiite damm na sa caabiy soppi. Seetal lii laata ngay siiwal.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name moo yor caabiy soppi ba %expires. Say coppite ngi des ci sa kaayit.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Su nga bëggee yónni xalaat ci ki koy nangu walla xool xaalaatam, jëfandikoo U
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Méngale ñaari tekki am na ci disayn admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Mënuñu sos wersiyoŋ bu bees</translation>
@@ -87493,6 +87576,232 @@ War nga soppi klaasu noo bi ak fonksiyoŋu wuutu bi.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Defar itam xeeti WebP ak AVIF ginnaaw publikasiyoŋ.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Yégle yi</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Yégle yépp</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Amul yégle yu bees</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Tëj</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Xeet</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Xeet yépp</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Anam</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Yépp</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Jàngagul</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Jàng na</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Dale ci</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Ba ci</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Jëfandikool filtar bi</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count yégle</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Màndargaal yépp ni jàng nañu</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Anam gi</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Tur</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Mbind</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Bés</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Jëf yi</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Bees</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Màndargaal ni jàngagul</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Màndargaal ni jàng na</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Far</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Far yégle bii?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Amul yégle gu ñu gis</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Amul dara ju méngoo ak filtar bi, walla kenn yónnee la dara ba léegi.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Yoonu yégle yi</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Dalu bii moo dogal fu ñuy yónne bépp xeetu yégle. Fii mën ngaa fey yoon yi nga bëggul ci sa kont. Limu yégle yi ci wàllu saytu bi dina des di dox saa su nekk.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Lim ci wàllu saytu bi</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Imeel</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Yéglew navigatëer</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Téereb xew-xew</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Waxtaan</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>Bataaxal bu gàtt</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Yégle push</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Sa tànneef yi denc nañu leen.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Ñenn ci sa tànneef yi mënuñu leen a denc. Xët wi dafay wone li ñu denc léegi.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Amul benn xeetu yégle</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Dalu bii yónnewul benn yégle fi mu nekk.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Amul dara lu ñuy soppi léegi: dalu bii dafay yónne bépp xeetu yégle ci lim bi rekk.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Xeetu yégle</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Yoon yi</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Yoon yi ngir %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Dox saa su nekk</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Defarungul ci dalu bii</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Denc sama tànneef yi</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Yégle yi</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Yégle yi: %count yu bees</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Li nekk ci biir amatul.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Yaa ngi amatul sañ-sañ ngir jàng li nekk ci biir.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Yégle bu ñu xamul</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Yégle bu xeetam ñu xamul</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ubbil</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Yoon yi</translation>
     </message>
 </context>
 </TS>

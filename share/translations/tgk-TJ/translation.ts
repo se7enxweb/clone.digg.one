@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Версия %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Ин майдон танҳо дар тарҳбандии дарунсатрӣ нишон дода мешавад.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Паҳлӯ ба паҳлӯ</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Майдон</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Барои ҳамаи забонҳо умумӣ</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Дар ин версия нест</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Дар ҳар ду забон якхела</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Ду забон паҳлӯ ба паҳлӯ нишон дода мешаванд, бе ишораи калимаҳо.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Шумо барои хондани забони %2 дар версияи %1 иҷозат надоред.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Забони %2 дар версияи %1 вуҷуд надорад.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Забони версияи кӯҳнатар</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Забони версияи навтар</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Муқоисаи ду тарҷума дар тарҳи admin4 дастрас аст.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Маълумот дар бораи объект</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Мундариҷаи навтарин, он чи барои баррасӣ нигоҳ дошта шудааст ва амалҳо бо интихоб.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Каналҳои огоҳиномаи ман</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Ҳар навъи огоҳиномаро дар куҷо мегиред: почтаи электронӣ ва ғайра.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name инро аз %since таҳрир мекунад. Қулф дар %expires анҷом меёбад.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Қулфро шикаста таҳрир кунед</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Маъмур қулфи таҳрири шуморо шикаст. Пеш аз нашр объектро тафтиш кунед.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name қулфи таҳририро то %expires нигоҳ медорад. Тағйироти шумо дар сиёҳнависи шумо мемонад.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Муқоисаи ду тарҷума дар тарҳи admin4 дастрас аст.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Версияи нав эҷод карда нашуд</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Пас аз нашр вариантҳои WebP ва AVIF-ро низ созед.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Огоҳиномаҳо</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Ҳамаи огоҳиномаҳо</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Огоҳиномаи нав нест</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Пӯшидан</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Навъ</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Ҳамаи навъҳо</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Ҳолат</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Ҳама</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Нохондашуда</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Хондашуда</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Аз</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>То</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Татбиқи филтр</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Огоҳиномаҳо: %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Ҳамаро хондашуда қайд кардан</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Статус</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Сарлавҳа</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Матн</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Сана</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Амалҳо</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Нав</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Нохондашуда қайд кардан</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Хондашуда қайд кардан</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Нест кардан</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Ин огоҳиномаро нест кунем?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Огоҳиномае ёфт нашуд</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Ҳеҷ чиз ба филтр мувофиқ нест, ё ҳанӯз ба шумо чизе фиристода нашудааст.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Каналҳои огоҳинома</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Ин сомона муайян мекунад, ки ҳар навъи огоҳинома ба куҷо фиристода мешавад. Дар ин ҷо Шумо метавонед каналҳоеро, ки барои ҳисоби худ намехоҳед, хомӯш кунед. Рӯйхати огоҳиномаҳо дар идоракунӣ ҳамеша фаъол мемонад.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Рӯйхат дар идоракунӣ</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Почтаи электронӣ</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Огоҳиномаи браузер</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Сабт</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Чат</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Огоҳиномаҳои пуш</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Интихоби Шумо захира шуд.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Қисме аз интихоби Шумо захира нашуд. Саҳифа он чиро, ки ҳоло захира шудааст, нишон медиҳад.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Навъҳои огоҳинома нест</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Ин сомона ҳоло ягон огоҳинома намефиристад.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Ҳоло чизе барои иваз кардан нест: ин сомона ҳар навъи огоҳиномаро танҳо ба рӯйхат мефиристад.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Навъи огоҳинома</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Каналҳо</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Каналҳо барои %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Ҳамеша фаъол</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Дар ин сомона танзим нашудааст</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Захира кардани интихоби ман</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Огоҳиномаҳо</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Огоҳиномаҳо: %count нав</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Мундариҷа дигар вуҷуд надорад.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Шумо дигар ҳуқуқи хондани ин мундариҷаро надоред.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Огоҳиномаи ношинос</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Огоҳиномаи навъи ношинос</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Кушодан</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Каналҳо</translation>
     </message>
 </context>
 </TS>

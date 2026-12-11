@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>%number. verzió (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Ez a mező csak a soron belüli elrendezésben jelenik meg.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Egymás mellett</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Mező</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Minden nyelvben közös</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Nincs ebben a verzióban</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Mindkét nyelven azonos</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>A két nyelv egymás mellett látható, a szavak megjelölése nélkül.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Nem olvashatja a(z) %1. verzió következő nyelvét: %2.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>A(z) %1. verzió nem rendelkezik a következő nyelvvel: %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>A régebbi verzió nyelve</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Az újabb verzió nyelve</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Két fordítás összehasonlítása az admin4 megjelenésben érhető el.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Objektuminformációk</translation>
     </message>
@@ -14902,6 +14954,14 @@ Megjegyzés: a csomagok telepítése nem lesz visszavonva.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>A legújabb tartalom, az ellenőrzésre visszatartott tartalom és műveletek a kijelölésen.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Értesítési csatornáim</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Hová kapja az egyes értesítésfajtákat: e-mail és egyebek.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ Ha megjegyzést szeretne küldeni a jóváhagyónak, vagy meg szeretné tekinten
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name %since óta szerkeszti ezt. A zárolás %expires időpontban jár le.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Zárolás feloldása és szerkesztés</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Egy rendszergazda feloldotta a szerkesztési zárolását. Közzététel előtt ellenőrizze az objektumot.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name tartja a szerkesztési zárolást eddig: %expires. A módosításai a piszkozatában maradnak.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ Ha megjegyzést szeretne küldeni a jóváhagyónak, vagy meg szeretné tekinten
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Két fordítás összehasonlítása az admin4 megjelenésben érhető el.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Nem sikerült új verziót létrehozni</translation>
@@ -87523,6 +87606,232 @@ A csomópont osztályát a csere funkcióval kell módosítania.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Közzététel után a WebP és AVIF változatokat is készítse el.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Értesítések</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Összes értesítés</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Nincs új értesítés</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Bezárás</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Típus</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Minden típus</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Állapot</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Mind</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Olvasatlan</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Olvasott</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Tól</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Ig</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Szűrő alkalmazása</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count értesítés</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Összes megjelölése olvasottként</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Állapot</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Cím</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Szöveg</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Dátum</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Műveletek</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Új</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Megjelölés olvasatlanként</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Megjelölés olvasottként</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Törlés</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Törli ezt az értesítést?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Nem található értesítés</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Semmi sem felel meg a szűrőnek, vagy még nem küldtek Önnek semmit.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Értesítési csatornák</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Ez a webhely dönti el, hová küldi az egyes értesítésfajtákat. Itt kikapcsolhatja azokat a csatornákat, amelyeket nem kér a fiókjához. Az adminisztrációban lévő értesítéslista mindig bekapcsolva marad.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Lista az adminisztrációban</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Böngészőértesítés</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Napló</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Csevegés</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push-értesítés</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>A választásait mentettük.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Néhány választását nem sikerült menteni. Az oldal a jelenleg tárolt állapotot mutatja.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Nincsenek értesítésfajták</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Ez a webhely jelenleg nem küld értesítéseket.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Jelenleg nincs mit átkapcsolni: ez a webhely minden értesítésfajtát csak a listába küld.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Értesítésfajta</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Csatornák</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Csatornák: %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Mindig bekapcsolva</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Ezen a webhelyen nincs beállítva</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Választásaim mentése</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Értesítések</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Értesítések: %count új</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>A tartalom már nem létezik.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Ezt a tartalmat már nem olvashatja.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Ismeretlen értesítés</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Ismeretlen típusú értesítés</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Megnyitás</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Csatornák</translation>
     </message>
 </context>
 </TS>

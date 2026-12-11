@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Útgáfa %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Þessi reitur birtist aðeins í línulegri uppsetningu.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Hlið við hlið</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Reitur</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Sameiginlegt fyrir öll tungumál</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Ekki í þessari útgáfu</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Eins á báðum tungumálum</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Tungumálin tvö eru sýnd hlið við hlið, án þess að orð séu merkt.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Þú hefur ekki heimild til að lesa tungumálið %2 í útgáfu %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Útgáfa %1 er ekki með tungumálið %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Tungumál eldri útgáfunnar</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Tungumál nýrri útgáfunnar</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Samanburður á tveimur þýðingum er í boði í útlitinu admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Upplýsingar um hlut</translation>
     </message>
@@ -14902,6 +14954,14 @@ Athugaðu: uppsetning pakkanna verður ekki fjarlægð.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Nýjasta efnið, það sem er haldið til yfirferðar og aðgerðir á vali.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Tilkynningarásirnar mínar</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Hvar þú færð hverja tegund tilkynninga: tölvupóstur og fleira.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ Ef þú vilt senda samþykkjandanum athugasemdir eða skoða stöðuna skaltu no
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name hefur breytt þessu síðan %since. Lásinn rennur út %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Brjóta lásinn og breyta</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Kerfisstjóri braut breytingalásinn þinn. Athugaðu hlutinn áður en þú birtir.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name heldur breytingalásnum til %expires. Breytingarnar þínar haldast í drögunum þínum.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ Ef þú vilt senda samþykkjandanum athugasemdir eða skoða stöðuna skaltu no
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Samanburður á tveimur þýðingum er í boði í útlitinu admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Ekki tókst að stofna nýja útgáfu</translation>
@@ -87523,6 +87606,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Búa einnig til WebP- og AVIF-afbrigðin eftir útgáfu.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Tilkynningar</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Allar tilkynningar</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Engar nýjar tilkynningar</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Loka</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tegund</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Allar tegundir</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Staða</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Allt</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Ólesið</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Lesið</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Frá</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Til</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Beita síu</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count tilkynningar</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Merkja allt sem lesið</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Staða</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titill</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Texti</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Dagsetning</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Aðgerðir</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Nýtt</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Merkja sem ólesið</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Merkja sem lesið</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Eyða</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Eyða þessari tilkynningu?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Engar tilkynningar fundust</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Ekkert passar við síuna, eða ekkert hefur enn verið sent til þín.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Tilkynningarásir</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Þessi vefur ákveður hvert hver tegund tilkynninga er send. Hér getur þú slökkt á þeim rásum sem þú vilt ekki fyrir reikninginn þinn. Listi tilkynninga í stjórnun er alltaf virkur.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Listi í stjórnun</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Tölvupóstur</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Vafratilkynning</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Annáll</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Spjall</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Ýtitilkynningar</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Val þitt hefur verið vistað.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Ekki tókst að vista hluta af vali þínu. Síðan sýnir það sem er vistað núna.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Engar tegundir tilkynninga</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Þessi vefur sendir engar tilkynningar eins og er.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Ekkert til að breyta eins og er: þessi vefur sendir hverja tegund tilkynninga aðeins á listann.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Tegund tilkynningar</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Rásir</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Rásir fyrir %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Alltaf virkt</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Ekki uppsett á þessum vef</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Vista val mitt</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Tilkynningar</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Tilkynningar: %count nýjar</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Efnið er ekki lengur til.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Þú hefur ekki lengur leyfi til að lesa þetta efni.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Óþekkt tilkynning</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Tilkynning af óþekktri tegund</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Opna</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Rásir</translation>
     </message>
 </context>
 </TS>

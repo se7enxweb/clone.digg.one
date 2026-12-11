@@ -3,13 +3,13 @@ title: graphql.ini [GraphQLSettings]
 audience: developer, admin
 category: examples
 summary: "Die Einstellungen von [GraphQLSettings] in graphql.ini: Enabled, SiteAccessList, LibraryPath, NamingStyle, ClassList, ExcludedClassList, HiddenFieldList, HiddenDatatypeList ..."
-keywords: Einstellung, graphql.ini, GraphQLSettings, INI, setting, Enabled, SiteAccessList, LibraryPath, NamingStyle, ClassList, ExcludedClassList, HiddenFieldList, HiddenDatatypeList, Introspection, MaxDepth, MaxComplexity, MaxListLimit, DefaultListLimit, PersistedQueries, AutomaticPersistedQueries, MaxPersistedQueries, PersistedQueriesOnly, PersistedQueryDirectoryList, MaxQueryLength, ResponseCache, ResponseCacheTtl, CredentialCacheTtl, RateLimit, RateLimitAnonymous, RateLimitWindow, SchemaExtensionList, ImageAliasList, MutationsEnabled, AnonymousMutations, MaxUploadSize
+keywords: Einstellung, graphql.ini, GraphQLSettings, INI, setting, Enabled, SiteAccessList, LibraryPath, NamingStyle, ClassList, ExcludedClassList, HiddenFieldList, HiddenDatatypeList, Introspection, MaxDepth, MaxComplexity, MaxListLimit, DefaultListLimit, PersistedQueries, AutomaticPersistedQueries, MaxPersistedQueries, PersistedQueriesOnly, PersistedQueryDirectoryList, MaxQueryLength, ResponseCache, ResponseCacheTtl, CredentialCacheTtl, CacheTags, RateLimit, RateLimitAnonymous, RateLimitWindow, RateLimitPublicKey, SchemaExtensionList, ImageAliasList, MutationsEnabled
 type: generated
 generated: exp:help:examples
 ---
 # graphql.ini [GraphQLSettings]
 
-Der Block `[GraphQLSettings]` von `settings/graphql.ini`, mit 45 Einstellung(en).
+Der Block `[GraphQLSettings]` von `settings/graphql.ini`, mit 49 Einstellung(en).
 
 Bearbeiten Sie `settings/graphql.ini` nie selbst: Ein Update ersetzt die Datei. Schreiben Sie die Einstellungen, die Sie ändern, in ein Override, das Vorrang vor der ausgelieferten Datei hat:
 
@@ -380,6 +380,25 @@ CredentialCacheTtl=60
 */ ?>
 ```
 
+## CacheTags
+
+> Cache-Tags: Die Antwort einer Abfrage nennt die Purge-Tags dessen, was sie zeigt, so wie der HTTP-Cache des Kernels  
+> sie nennt (ez-all, c<Objekt>, ct<Klasse>, s<Sektion>, l<Ort>, pl<übergeordneter Ort>, p<Knoten des Pfads>, dq für die  
+> Suche), durch Leerzeichen getrennt, im Header X-Exponential-Cache-Tags, damit ein Client (das TypeScript-SDK, ein  
+> Next.js-Frontend, ein CDN-Worker) seinen eigenen Cache markieren und ihn bei den Ereignissen der API leeren kann. Nennt  
+> httpcache.ini \[HttpCacheSettings\] TagHeader einen Header für einen purgenden Proxy davor (xkey, Surrogate-Key,  
+> Cache-Tag), gehen dieselben Tags auch dorthin. Eine Mutation nennt keine. enabled (der Standard) oder disabled.  
+
+Standard: `enabled`.
+
+```ini
+<?php /* #?ini charset="utf-8"?
+# settings/override/graphql.ini.append.php
+[GraphQLSettings]
+CacheTags=enabled
+*/ ?>
+```
+
 ## RateLimit
 
 > Ratenbegrenzung: die Anfragen, die ein angemeldeter Benutzer oder ein persönlicher API-Schlüssel (RateLimit) oder  
@@ -422,6 +441,21 @@ RateLimitWindow=60
 */ ?>
 ```
 
+## RateLimitPublicKey
+
+> Die Anfragen, die ein öffentlicher Leseschlüssel (exp:graphql:keys --create --public) in RateLimitWindow Sekunden  
+> senden darf: Er bedient jeden Besucher eines Frontends und hat deshalb eine eigene Grenze; 0: keine Grenze.  
+
+Standard: `3000`.
+
+```ini
+<?php /* #?ini charset="utf-8"?
+# settings/override/graphql.ini.append.php
+[GraphQLSettings]
+RateLimitPublicKey=3000
+*/ ?>
+```
+
 ## SchemaExtensionList
 
 > Schema-Erweiterungen: Klassen, die expGraphQLSchemaExtension implementieren und Abfragen der Wurzel, Felder von  
@@ -429,7 +463,8 @@ RateLimitWindow=60
 > aktiv). Der Kernel liefert die von eztags (die Abfragen tag und tags, die eztags-Felder als \[Tag\]), die von  
 > explayouts (die Abfrage layout, Location.layout) und die der Migrationen (die nur lesenden Abfragen migrationStatus,  
 > migrations, migrationRuns und migrationRun, für Benutzer mit migration/read) mit. Eine Erweiterung fügt ihre eigene in  
-> ihrer settings/graphql.ini.append.php hinzu.  
+> ihrer settings/graphql.ini.append.php hinzu. Eine Schema-Erweiterung, die auch expGraphQLEventExtension implementiert,  
+> registriert Ereignisarten ihres Pakets für das Ereignisjournal (\[GraphQLEvents\]); exp:graphql:status listet sie auf.  
 
 Standard: eine Liste mit 3: `expGraphQLTagsExtension`, `expGraphQLLayoutsExtension`, `expMigrationGraphQLExtension`.
 
@@ -499,6 +534,43 @@ Standard: `disabled`.
 # settings/override/graphql.ini.append.php
 [GraphQLSettings]
 AnonymousMutations=disabled
+*/ ?>
+```
+
+## DraftEditing
+
+> Die Entwürfe eines Redakteurs (6.0.15): enabled nimmt die Mutationen updateDraft (Felder in einen eigenen Entwurf  
+> geschrieben, dieselbe Version) und discardDraft (ein Entwurf entfernt) ins Schema auf; disabled (der Standard) lässt sie  
+> weg. Content.currentVersion und publishDraft(expectedVersion:), das mit CONFLICT antwortet, wenn inzwischen eine andere  
+> Version veröffentlicht wurde, gibt es in beiden Fällen. Braucht MutationsEnabled=enabled. Einschalten mit  
+> ./console exp:graphql:enable --draft-editing \[--siteaccess=<name>\] --apply.  
+
+Standard: `disabled`.
+
+```ini
+<?php /* #?ini charset="utf-8"?
+# settings/override/graphql.ini.append.php
+[GraphQLSettings]
+DraftEditing=disabled
+*/ ?>
+```
+
+## LayoutEditor
+
+> Der Layout-Editor von Exponential Layouts in der API (6.0.15; explayouts und explayouts\_core aktiv): enabled nimmt  
+> die Abfragen layoutDraft und layoutPreview, die Mutationen createLayoutDraft, updateLayoutBlock, publishLayout,  
+> discardLayoutDraft und createLayoutPreviewToken (jede braucht die Richtlinie explayouts\_ui\_api/edit) und die  
+> Ereignisart layout.publish auf; disabled (der Standard) lässt sie alle weg. Ein Veröffentlichen vermerkt layout.publish  
+> im Siteaccess, in dem es läuft: Schalten Sie es auch dort ein (in dem der Administration, für den Layout-Editor), oder für  
+> jeden Siteaccess. Einschalten mit ./console exp:graphql:enable --layout-editor \[--siteaccess=<name>\] --apply.  
+
+Standard: `disabled`.
+
+```ini
+<?php /* #?ini charset="utf-8"?
+# settings/override/graphql.ini.append.php
+[GraphQLSettings]
+LayoutEditor=disabled
 */ ?>
 ```
 

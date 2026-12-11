@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>ভর্সন %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>ফিল্ড অসি ইনলাইন লেয়ৈটতমক ফোংলি.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>অমা অমগী মনাদা</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>ফিল্ড</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>লোন্ পুম্বদা অমনি</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>ভর্সন অসিদা ঙমদে</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>লোন্ অনিদা অমনি</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>লোন্ অনি অসি অমা অমগী মনাদা ফোংলি, ৱার্দ মার্ক তৌদনা.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>ভর্সন %1 গী লোন্ %2 ফংবা নঙ্গী অনুমতি ঙমদে.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>ভর্সন %1 দা লোন্ %2 ঙমদে.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>অনাবা ভর্সনগী লোন্</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>অনৌবা ভর্সনগী লোন্</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>অনুবাদ অনি তুলনা তৌবা admin4 ডিজাইনদা ফংই.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>অবজেক্টকী তথ্য</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>অনৌবা কন্টেন্ট, য়েংশিনবগীদমক থিংলিবা, অমসুং সিলেক্সন অমদা কামশিং.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>ঐগী জানাকম্বা চেনেলশিং</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>জানাকম্বা মখল অমমমগী নহাক্না কদাইদা ফংবগে: ই-মেইল অমসুং অতোপ্পা।</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name না %since দগী মসি শেম্দোকপা তৌরি। লক অসি %expires দা লোইগনি।</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>লক থুগাইরগা শেম্দোকউ</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>এদমিনিস্ত্রেতর অমনা নহাক্কী শেম্দোকপগী লক থুগাইখ্রে। থাদোক্তবগী মমাংদা পোৎ অসি য়েংশিনবিয়ু।</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name না %expires ফাওবা শেম্দোকপগী লক পাইরি। নহাক্কী অহোংবশিং নহাক্কী ড্রাফ্টতা লৈরি।</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>অনুবাদ অনি তুলনা তৌবা admin4 ডিজাইনদা ফংই.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>অনৌবা ভর্সন সেম্ভ্রদে</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>পাবলিশ তৌরোইবগী মতোক্তা WebP অমসুং AVIF মরুপশিংসু শেম্মু।</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>জানাকম্বা</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>জানাকম্বা অমসুং</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>জানাকম্বা অনৌবা নত্তে</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>ফোংদোক্লু</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>চেত্পা</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>চেত্পা অমসুং</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>মফম</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>অমসুং</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>ফংদ্রবা</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>ফংখ্রবা</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>অদুগী</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>তরাম</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>ফিল্টর পাঙথোকউ</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>জানাকম্বা %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>অমসুং ফংখ্রবা ওইনা চিন্নবা</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>মফম</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>মমিং</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>ইয়েক</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>অহৎ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>কৈবা</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>অনৌবা</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>ফংদ্রবা ওইনা চিন্নবা</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>ফংখ্রবা ওইনা চিন্নবা</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>ফাহনবা</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>জানাকম্বা অসি ফাহনগনি নত্ত্রগা?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>জানাকম্বা ফংদে</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>ফিল্টরদা মতম নুংদ্রে, নত্ত্রগা অহাক্তা নহাক্লা খল্লি তৌদ্রে।</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>জানাকম্বা চেনেলশিং</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>সাইট অসিনা জানাকম্বা মখল অমমম কদাইদা থাগনি হায়বা লেপ্পি। মফম অসিদা নহাক্না নহাক্কী একাউন্টকীদমক পাম্দবা চেনেলশিং অদু থিংজিনবা য়াই। এদমিনিষ্ট্রেসনদা লৈবা জানাকম্বাগী লিষ্ট অদু মতম পুম্বদা হাংদোকপা ওইনা লৈ।</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>এদমিনিষ্ট্রেসনদা লিষ্ট</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ই-মেইল</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ব্রাউজর জানাকম্বা</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>লগ</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>চেট</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>এসএমএস</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>পুস জানাকম্বা</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>নহাক্কী খনবশিং থম্লে।</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>নহাক্কী খনবা খরা থম্বা ঙমদ্রে। লামায় অসিনা হৌজিক থম্লিবা অদু উৎলি।</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>জানাকম্বাগী মখল অমত্তা লৈতে</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>সাইট অসিনা হৌজিক জানাকম্বা অমত্তা থাদে।</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>হৌজিক হোংদোকপা য়াবা অমত্তা লৈতে: সাইট অসিনা জানাকম্বা মখল খুদিংমক লিষ্টতা খক্তা থাই।</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>জানাকম্বাগী মখল</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>চেনেলশিং</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind গী চেনেলশিং</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>মতম পুম্বদা হাংদোকপা</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>সাইট অসিদা সেট অপ তৌদ্রি</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>ঐগী খনবশিং থম্বা</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>জানাকম্বা</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>জানাকম্বা: অনৌবা %count</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>মসিনা মতিক থাজরে ঙসি ঙাকহল্লে।</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>নহাক্না মসি পম্বা ঙাক্লে।</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>ঙসি তৌদ্রবা জানাকম্বা</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>ঙসি তৌদ্রবা চেত্পদগী জানাকম্বা</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>ফংগনি</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>চেনেলশিং</translation>
     </message>
 </context>
 </TS>

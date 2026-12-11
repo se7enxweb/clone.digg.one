@@ -41,6 +41,7 @@ class eZNodeviewfunctions
     static function generateCallback( $file, $args )
     {
         extract( $args );
+        $before = eZExpiryHandler::currentValues( array( 'content-view-cache', 'content-view-cache-sequence' ) );
 
         $res = eZNodeViewFunctions::generateNodeViewData( $tpl, $node, $object, $languageCode, $viewMode, $offset,
                                                           $viewParameters, $collectionAttributes, $validation );
@@ -51,6 +52,9 @@ class eZNodeviewfunctions
         // or if explicitly turned off
         if ( !$viewCacheEnabled )
             $store = false;
+        // A render that overlapped a clear of the view cache may hold data read before it: it is only returned
+        if ( $store && eZExpiryHandler::changedSince( $before ) )
+            $store = false;
         $retval = array( 'content' => $res,
                          'scope'   => 'viewcache',
                          'store'   => $store );
@@ -58,6 +62,69 @@ class eZNodeviewfunctions
             $retval['binarydata'] = serialize( $res );
 
         return $retval;
+    }
+
+    /**
+     * The design keys of a node view (the Match[] keys of override.ini): what generateNodeViewData() gives the
+     * templates of content/view, and what the operation view.resolve matches the overrides with.
+     *
+     * @param eZContentObjectTreeNode $node
+     * @param eZContentObject $object
+     * @param string $viewMode
+     * @param int $offset
+     * @param eZSection|null|false $section the object's section; false: fetched here
+     * @return array a list of array( key, value ), for eZTemplateDesignResource::setKeys()
+     */
+    static function nodeViewKeys( eZContentObjectTreeNode $node, eZContentObject $object, $viewMode, $offset, $section = false )
+    {
+        if ( $section === false )
+            $section = eZSection::fetch( $object->attribute( 'section_id' ) );
+        $navigationPartIdentifier = $section ? $section->attribute( 'navigation_part_identifier' ) : null;
+        $sectionIdentifier = $section ? $section->attribute( 'identifier' ) : null;
+
+        $keyArray = array( array( 'object', $object->attribute( 'id' ) ),
+                           array( 'node', $node->attribute( 'node_id' ) ),
+                           array( 'parent_node', $node->attribute( 'parent_node_id' ) ),
+                           array( 'class', $object->attribute( 'contentclass_id' ) ),
+                           array( 'class_identifier', $node->attribute( 'class_identifier' ) ),
+                           array( 'view_offset', $offset ),
+                           array( 'viewmode', $viewMode ),
+                           array( 'remote_id', $object->attribute( 'remote_id' ) ),
+                           array( 'node_remote_id', $node->attribute( 'remote_id' ) ),
+                           array( 'navigation_part_identifier', $navigationPartIdentifier ),
+                           array( 'depth', $node->attribute( 'depth' ) ),
+                           array( 'url_alias', $node->attribute( 'url_alias' ) ),
+                           array( 'class_group', $object->attribute( 'match_ingroup_id_list' ) ),
+                           array( 'state', $object->attribute( 'state_id_array' ) ),
+                           array( 'state_identifier', $object->attribute( 'state_identifier_array' ) ),
+                           array( 'section', $object->attribute( 'section_id' ) ),
+                           array( 'section_identifier', $sectionIdentifier ) );
+
+        $parentNode = $node->attribute( 'parent' );
+        if ( is_object( $parentNode ) )
+        {
+            $parentNodeRemoteID = $parentNode->attribute( 'remote_id' );
+            $keyArray[] = array( 'parent_node_remote_id', $parentNodeRemoteID );
+
+            $parentObject = $parentNode->attribute( 'object' );
+            if ( is_object( $parentObject ) )
+            {
+                $parentObjectRemoteID = $parentObject->attribute( 'remote_id' );
+                $keyArray[] = array( 'parent_object_remote_id', $parentObjectRemoteID );
+
+                $parentClass = $parentObject->contentClass();
+                if ( is_object( $parentClass ) )
+                {
+                    $parentClassID = $parentClass->attribute( 'id' );
+                    $parentClassIdentifier = $parentClass->attribute( 'identifier' );
+
+                    $keyArray[] = array( 'parent_class', $parentClassID );
+                    $keyArray[] = array( 'parent_class_identifier', $parentClassIdentifier );
+                }
+            }
+        }
+
+        return $keyArray;
     }
 
     /**
@@ -96,53 +163,19 @@ class eZNodeviewfunctions
             $sectionIdentifier = null;
         }
 
-        $keyArray = array( array( 'object', $object->attribute( 'id' ) ),
-                           array( 'node', $node->attribute( 'node_id' ) ),
-                           array( 'parent_node', $node->attribute( 'parent_node_id' ) ),
-                           array( 'class', $object->attribute( 'contentclass_id' ) ),
-                           array( 'class_identifier', $node->attribute( 'class_identifier' ) ),
-                           array( 'view_offset', $offset ),
-                           array( 'viewmode', $viewMode ),
-                           array( 'remote_id', $object->attribute( 'remote_id' ) ),
-                           array( 'node_remote_id', $node->attribute( 'remote_id' ) ),
-                           array( 'navigation_part_identifier', $navigationPartIdentifier ),
-                           array( 'depth', $node->attribute( 'depth' ) ),
-                           array( 'url_alias', $node->attribute( 'url_alias' ) ),
-                           array( 'class_group', $object->attribute( 'match_ingroup_id_list' ) ),
-                           array( 'state', $object->attribute( 'state_id_array' ) ),
-                           array( 'state_identifier', $object->attribute( 'state_identifier_array' ) ),
-                           array( 'section', $object->attribute( 'section_id' ) ),
-                           array( 'section_identifier', $sectionIdentifier ) );
-
-        $parentClassID = false;
-        $parentClassIdentifier = false;
-        $parentNodeRemoteID = false;
-        $parentObjectRemoteID = false;
-        $parentNode = $node->attribute( 'parent' );
-        if ( is_object( $parentNode ) )
-        {
-            $parentNodeRemoteID = $parentNode->attribute( 'remote_id' );
-            $keyArray[] = array( 'parent_node_remote_id', $parentNodeRemoteID );
-
-            $parentObject = $parentNode->attribute( 'object' );
-            if ( is_object( $parentObject ) )
-            {
-                $parentObjectRemoteID = $parentObject->attribute( 'remote_id' );
-                $keyArray[] = array( 'parent_object_remote_id', $parentObjectRemoteID );
-
-                $parentClass = $parentObject->contentClass();
-                if ( is_object( $parentClass ) )
-                {
-                    $parentClassID = $parentClass->attribute( 'id' );
-                    $parentClassIdentifier = $parentClass->attribute( 'identifier' );
-
-                    $keyArray[] = array( 'parent_class', $parentClassID );
-                    $keyArray[] = array( 'parent_class_identifier', $parentClassIdentifier );
-                }
-            }
-        }
-
+        $keyArray = self::nodeViewKeys( $node, $object, $viewMode, $offset, $section ? $section : null );
         $res->setKeys( $keyArray );
+        $parentKeys = array( 'parent_class' => false, 'parent_class_identifier' => false,
+                             'parent_node_remote_id' => false, 'parent_object_remote_id' => false );
+        foreach ( $keyArray as $key )
+        {
+            if ( array_key_exists( $key[0], $parentKeys ) )
+                $parentKeys[$key[0]] = $key[1];
+        }
+        $parentClassID = $parentKeys['parent_class'];
+        $parentClassIdentifier = $parentKeys['parent_class_identifier'];
+        $parentNodeRemoteID = $parentKeys['parent_node_remote_id'];
+        $parentObjectRemoteID = $parentKeys['parent_object_remote_id'];
 
         if ( $languageCode )
         {
@@ -356,6 +389,41 @@ class eZNodeviewfunctions
         if ( is_numeric( $cacheTTL ) && (int)$cacheTTL > 0 )
             return (int)$mtime + (int)$cacheTTL;
         return null;
+    }
+
+    /**
+     * How long a generated view is kept in the view cache shared in Valkey (sevenx_valkey_cache), in seconds;
+     * false when it is not stored at all.
+     *
+     * Not stored: a render that may not be kept ('store' false: the cache said no_cache, or the view cache was
+     * cleared during the render), a view whose template set cache_ttl=0 (no_cache), and a view whose expiry
+     * ({cache_until()}, cache_expires) has already come. A positive cache_ttl is the lifetime, otherwise
+     * $default; an earlier cache_expires shortens it.
+     *
+     * @param array $data what contentViewGenerate() returned ('content' => the view's $Result, 'store')
+     * @param int $now
+     * @param int $default the lifetime of a view without cache_ttl
+     * @return int|false
+     */
+    static function sharedViewCacheLifetime( $data, $now, $default = 3600 )
+    {
+        if ( !is_array( $data ) || empty( $data['store'] ) || !isset( $data['content'] ) || !is_array( $data['content'] ) )
+            return false;
+        $result = $data['content'];
+        if ( !empty( $result['no_cache'] ) )
+            return false;
+        $cacheTTL = isset( $result['cache_ttl'] ) && is_numeric( $result['cache_ttl'] ) ? (int)$result['cache_ttl'] : -1;
+        if ( isset( $result['cache_ttl'] ) && $cacheTTL === 0 )
+            return false;
+        $lifetime = $cacheTTL > 0 ? $cacheTTL : (int)$default;
+        if ( isset( $result['cache_expires'] ) && is_numeric( $result['cache_expires'] ) )
+        {
+            $left = (int)$result['cache_expires'] - (int)$now;
+            if ( $left <= 0 )
+                return false;
+            $lifetime = min( $lifetime, $left );
+        }
+        return $lifetime;
     }
 
     /**
@@ -792,6 +860,8 @@ class eZNodeviewfunctions
      */
     static protected function contentViewGenerateResult( $file, $args )
     {
+        // Read before anything of the node is fetched, so that a clear during the render shows up as a change
+        $before = eZExpiryHandler::currentValues( array( 'content-view-cache', 'content-view-cache-sequence' ) );
         extract( $args );
         $node = eZContentObjectTreeNode::fetch( $NodeID );
         if ( !$node instanceof eZContentObjectTreeNode )
@@ -845,6 +915,9 @@ class eZNodeviewfunctions
         $retval = array( 'content' => $result,
                          'scope'   => 'viewcache',
                          'store'   => !( isset( $noCache ) and $noCache ) );
+        // A render that overlapped a clear of the view cache may hold data read before it: it is only returned
+        if ( $retval['store'] && eZExpiryHandler::changedSince( $before ) )
+            $retval['store'] = false;
         if ( $file !== false && $retval['store'] )
             $retval['binarydata'] = serialize( self::viewCacheFileData( $result ) );
         return $retval;

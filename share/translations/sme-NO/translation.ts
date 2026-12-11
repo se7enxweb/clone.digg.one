@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Veršuvdna %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Dát gieddi čájehuvvo dušše linnjáhámis.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Bálddalagaid</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Gieddi</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Oktasaš buot gielaide</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Ii leat dán veršuvnnas</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Seammá goappašat gielain</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Guovttas gielas čájehuvvojit bálddalagaid, almmá sániid merkekeahttá.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Don it oaččo lohkat veršuvnna %1 giela %2.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Veršuvnnas %1 ii leat giella %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Boarráseabbo veršuvnna giella</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Ođđasabbo veršuvnna giella</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Guovtti jorgalusa buohtastahttin lea olámuttos admin4-hámis.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Objeavtta dieđut</translation>
     </message>
@@ -14963,6 +15015,14 @@ Muitte: Páhkaid sajáiduhttin ii sihkkojuvvo.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Ođđaseamos sisdoallu, mii lea doallojuvvon guorahallama várás, ja doaimmat válljemiin.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Mu dieđáhuskanálat</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Gos oaččut juohke dieđáhusšlája: e-poasta ja eará.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Don sáhtát joatkit rievdadit ovtta iežat luonosiin dahje ráhkadit ođđa luo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name lea rievdadan dán %since rájes. Lohkka nohká %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Cuvke lohka ja rievdat</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Hálddahalli cuvkkii du rievdadanlohka. Dárkkis objeavtta ovdal go almmuhat.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name doallá rievdadanlohka gitta %expires rádjái. Du rievdadusat bissot du konseaptas.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Don sáhtát joatkit rievdadit ovtta iežat luonosiin dahje ráhkadit ođđa luo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Guovtti jorgalusa buohtastahttin lea olámuttos admin4-hámis.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Ii sáhte ráhkadit ođđa veršuvnna</translation>
@@ -87493,6 +87576,232 @@ Don fertet rievdadit čuolmma luohká molsunfunkšuvnna bokte.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Ráhkat maiddái WebP- ja AVIF-váriánttaid almmuheami maŋŋel.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Dieđáhusat</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Buot dieđáhusat</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Eai leat odđa dieđáhusat</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Gidde</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Šládja</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Buot šládjan</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Dilli</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Buot</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Lohkakeahtes</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Lohkan</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Mannet</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Rádjai</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Atte filtara</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Dieđáhusat: %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Merke buot lohkan</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Stáhtus</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Namma</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Teaksta</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Beaivi</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Doaimmat</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Odda</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Merke lohkakeahtesin</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Merke lohkan</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Sihkkut</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Sihkkut dán dieđáhusa?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Ii gávdnan dieđáhusat</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Mihkkige ii heive filtarii, dahje it leat vuos oažžun maidege.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Dieđáhuskanálat</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Dát neahttabáiki mearrida gosa juohke dieđáhusšládja sáddejuvvo. Dás sáhtát jáddadit kanálaid maid it háliit iežat kontui. Dieđáhuslistu hálddašeamis lea álo doaimmas.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Listu hálddašeamis</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-poasta</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Neahttalohkki dieđáhus</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Logga</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Čátta</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push-dieđáhus</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Du válljejumit leat vurkejuvvon.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Muhtin du válljejumiin eai sáhttán vurkejuvvot. Siidu čájeha mii dál lea vurkejuvvon.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Eai leat dieđáhusšlájat</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Dát neahttabáiki ii sádde dieđáhusaid dál.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Ii mihkkege rievdadit dál: dát neahttabáiki sádde juohke dieđáhusšlája dušše listui.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Dieđáhusšládja</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanálat</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanálat: %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Álo doaimmas</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Ii leat heivehuvvon dán neahttabáikkis</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Vurke mu válljejumiid</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Dieđáhusat</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Dieđáhusat: %count odđa</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Sisdoallu ii gávdno šat.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Don it oaččo šat lohkat dán sisdoalu.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Amas dieđáhus</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Amas šlájas dieđáhus</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Rahpa</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanálat</translation>
     </message>
 </context>
 </TS>

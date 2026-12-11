@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>バージョン %number（%language）</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>このフィールドはインライン表示でのみ表示されます。</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>並べて表示</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>フィールド</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>すべての言語で共通</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>このバージョンには存在しません</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>両方の言語で同一</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>2 つの言語を、単語のマークなしで並べて表示しています。</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>バージョン %1 の言語 %2 を読み取る権限がありません。</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>バージョン %1 には言語 %2 がありません。</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>古いバージョンの言語</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>新しいバージョンの言語</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>2 つの翻訳の比較は、admin4 デザインで利用できます。</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>オブジェクトの情報</translation>
     </message>
@@ -14902,6 +14954,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>最新のコンテンツ、レビューのため保留中のもの、選択した項目への操作。</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>自分の通知チャネル</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>通知の種類ごとの受け取り先: メールなど。</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name が %since から編集しています。ロックは %expires に終了します。</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>ロックを解除して編集</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>管理者があなたの編集ロックを解除しました。公開する前にオブジェクトを確認してください。</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name が %expires まで編集ロックを保持しています。変更は下書きに残ります。</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>2 つの翻訳の比較は、admin4 デザインで利用できます。</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>新しいバージョンを作成できません</translation>
@@ -87523,6 +87606,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>公開後に WebP と AVIF のバリアントも作成します。</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>通知</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>すべての通知</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>新しい通知はありません</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>種類</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>すべての種類</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>状態</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>すべて</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>未読</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>既読</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>開始</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>終了</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>フィルターを適用</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>通知 %count 件</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>すべて既読にする</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>ステータス</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>タイトル</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>テキスト</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>日付</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>操作</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>新着</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>未読にする</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>既読にする</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>この通知を削除しますか?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>通知が見つかりません</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>フィルターに一致するものがないか、まだ何も送信されていません。</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>通知チャネル</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>このサイトでは、通知の種類ごとに送信先が決められています。ここでは、ご自分のアカウントで不要なチャネルをオフにできます。管理画面の通知一覧は常にオンのままです。</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>管理画面の一覧</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>メール</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ブラウザー通知</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>ログ</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>チャット</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>プッシュ通知</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>選択内容を保存しました。</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>一部の選択内容を保存できませんでした。このページには現在保存されている内容が表示されています。</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>通知の種類がありません</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>このサイトは現在通知を送信していません。</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>現在切り替えられる項目はありません: このサイトはすべての種類の通知を一覧にのみ送信します。</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>通知の種類</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>チャネル</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind のチャネル</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>常にオン</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>このサイトでは未設定</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>選択内容を保存</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>通知</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>通知: 新着 %count 件</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>コンテンツは既に存在しません。</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>このコンテンツを閲覧する権限がなくなりました。</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>不明な通知</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>不明な種類の通知</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>開く</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>チャネル</translation>
     </message>
 </context>
 </TS>

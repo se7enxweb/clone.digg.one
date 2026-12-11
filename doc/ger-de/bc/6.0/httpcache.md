@@ -68,7 +68,10 @@ Dann:
    gecachten Siteaccess ausliefert, muss dasselbe Verzeichnis verwenden — der Pool von Apache und Velocity
    (`[PHPSettings] IniOptions[]=session.save_path=0;0660;<dir>` in `velocity.ini`). Ein Server, dessen
    Sitzungsspeicherung sich von der unterscheidet, die der Cache verzeichnet hat, speichert für angemeldete Besucher
-   nichts und sagt das in `X-Exp-Cache`.
+   nichts und sagt das in `X-Exp-Cache`. Das gilt für ein Redis-Ziel ebenso wie für einen Dateipfad (ab 2026-12-10):
+   Zuvor wurde ein für Redis-Sitzungen geschriebener Vertrag, dessen Pfad leer ist, von jedem Server mit
+   Dateisitzungen überschrieben, und angemeldete Besucher wurden für anonyme gehalten. Um die Speicherung absichtlich
+   zu ändern, verschieben Sie `contract.php` zur Seite; die nächste Anfrage schreibt einen neuen.
 
 3. **Starten Sie Velocity neu** (`exp:velocity restart`), damit es die Kernel-Klassen lädt und den Cache fragt.
 
@@ -193,6 +196,14 @@ SharedStateCacheTime=5
 - Jede Antwort sagt `X-Exp-Cache: HIT`, `STALE`, `MISS (reason)` oder `BYPASS (reason)`. Unter Velocity sagt eine
   Seite, die vom eigenen Antwort-Cache des Servers beantwortet wird (anonyme Besucher), außerdem `X-Cache: HIT`; ihr
   `X-Exp-Cache` ist das mit ihr gespeicherte, oft `MISS` vom Rendern, das beide Caches gefüllt hat.
+- Eine Seite aus dem Cache geht mit `Cache-Control: public, max-age=300` (weniger, wenn die Seite früher abläuft) und
+  einem `ETag` hinaus; eine Anfrage mit diesem `ETag` in `If-None-Match` wird mit `304 Not Modified` beantwortet.
+  Angemeldete Besucher erhalten `private, no-cache, must-revalidate`. Ab 6.0.15 (2026-12-10) sendet das Rendern, das
+  eine Seite für anonyme Besucher ohne Sitzung speichert (`X-Exp-Cache: MISS`), dieselben Header `Cache-Control`,
+  `ETag` und `Vary` statt des `no-cache` des Kernels und seines `Expires` in der Vergangenheit. Ein Proxy oder Browser
+  davor, der diese erste Kopie behält, behält sie damit als cachebar und prüft sie gegen den Cache. Ein Rendern, das
+  nicht gespeichert wird oder für einen angemeldeten Benutzer oder eine Sitzung gespeichert wird, behält die Header
+  des Kernels.
 - **Setup > Systeminformationen** hat einen Kasten „HTTP-Cache (rollenabhängig)“: Trefferquote über alle Server, warum
   Anfragen verfehlt haben, Einträge, Plattenbelegung, Benutzerkontexte, die letzte Leerung, die Einstellungen und
   Schaltflächen, um alles zu leeren, tote Einträge zu entfernen und die Zähler zurückzusetzen.

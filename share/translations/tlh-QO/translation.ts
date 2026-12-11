@@ -3874,6 +3874,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>chovnatlh %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>tlheghvam mIch mIw tlheghDaq neH 'anglu'.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>wa' Sum wa'</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>tlhegh</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Hol Hoch rap</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>chovnatlhvamDaq tu'lu'be'</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Holmey cha' rap</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Holmey cha' Sum wa' wa' 'anglu'; mu'mey wIvlu'be'.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>chovnatlh %1 Hol %2 DaladmeH chaw' Daghajbe'.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>chovnatlh %1 Hol %2 ghajbe'.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>chovnatlh ngo'qu' Hol</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>chovnatlh chu'qu' Hol</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>admin4 mIllogh nabDaq mughghach cha' juvmeH lo'laH.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Doch De&apos;</translation>
     </message>
@@ -14905,6 +14957,14 @@ yIqaw: &apos;aplo&apos;mey jomHa&apos;lu&apos;be&apos;.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>chu&apos;qu&apos; De&apos;, nuDmeH &apos;ollu&apos;ta&apos;bogh, wIvlu&apos;ta&apos;bogh vangmey je.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>ghuH QIn Hemeywij</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Daq ghuH QIn Segh Hoch DaHevbogh: De&apos;wI&apos; QIn latlh je.</translation>
     </message>
 </context>
 <context>
@@ -44757,6 +44817,25 @@ chaw&apos;wI&apos;vaD ja&apos;ghachmey DangeH DaneHchugh pagh Dotlh DaleghmeH, b
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%since vo' Dochvam choHtaH %name. %expires ngaQ rIn.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>ngaQ ghor 'ej choH</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>ngaQ choHmeH Dun ghor loHwI'. DochHom yIwIv 'ej yISaqmoH.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%expires ngaQ choHmeH ngaQ 'uchtaH %name. choHmeyllI' DaghItlhmeylDaq ratlh.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44850,6 +44929,10 @@ chaw&apos;wI&apos;vaD ja&apos;ghachmey DangeH DaneHchugh pagh Dotlh DaleghmeH, b
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>admin4 mIllogh nabDaq mughghach cha' juvmeH lo'laH.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Qagh! chovnatlh chu&apos; chenmoHlu&apos;be&apos;</translation>
@@ -87526,6 +87609,232 @@ Sor Daq buv DachoHnIS; tammeH vangghach yIlo&apos;.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>ghItlh pagh WebP 'ej AVIF Segh je chenmoH.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ghuH QInmey</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>QInmey Hoch</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>QInmey chu&apos; pagh</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>yISoQ</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Segh</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Segh Hoch</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Dotlh</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Hoch</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>laD&apos;be&apos;</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>laD</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>vo&apos;</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Daq</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>tlhoS yIlo&apos;</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count QInmey</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Hoch laDta&apos; yIghItlh</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Dotlh</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>pong</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>ghItlh</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>jaj</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Qu&apos;mey</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>chu&apos;</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>laD&apos;be&apos; yIghItlh</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>laDta&apos; yIghItlh</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>yIQaw&apos;</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>ghuH QIn yIQaw&apos; &apos;e&apos; DaneH&apos;a&apos;?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>QInmey tu&apos;lu&apos;be&apos;</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>pagh tlhoS &apos;oH &apos;e&apos; mIw&apos;a&apos;, pagh DaH SoHvaD ngeH.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>ghuH QIn Hemey</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>ghuH QIn Segh Hoch ngeHlu&apos;meH Daq wIv Daqvam. naDev Hemey DaneHbe&apos;bogh Dachu&apos;Ha&apos;laH lo&apos;wI&apos; De&apos;lIjvaD. loHghach ghuH QInmey tetlh chu&apos;taH reH.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>loHghach tetlh</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>De&apos;wI&apos; QIn</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>De&apos;wI&apos; legh ghuH</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>wanI&apos; tetlh</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>ja&apos;chuq</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>QIn mach</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>ghuH QIn baH</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>wIvmeylIj polta&apos;.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>wIvmeylIj &apos;op pollu&apos;laHbe&apos;. DaH polta&apos;bogh &apos;agh nav.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>ghuH QIn Segh tu&apos;lu&apos;be&apos;</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>DaH ghuH QIn ngeHbe&apos; Daqvam.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>DaH choHmeH pagh: ghuH QIn Segh Hoch tetlh neH ngeH Daqvam.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>ghuH QIn Segh</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Hemey</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind Hemey</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>reH chu&apos;taH</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Daqvam Hu&apos;moHbe&apos;lu&apos;</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>wIvmeywIj yIpol</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>ghuH QInmey</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>ghuH QInmey: %count chu&apos;</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>ghItlh DaH tu&apos;lu&apos;be&apos;.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>ghItlh laDlaHbe&apos; DaH.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>ghuH QIn Sovbe&apos;</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Segh Sovbe&apos; ghuH QIn</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>yIpoS</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Hemey</translation>
     </message>
 </context>
 </TS>

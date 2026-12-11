@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versiya %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Bu maydon faqat «Qator ichida» maketida koʻrsatiladi.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Yonma-yon</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Maydon</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Barcha tillar uchun umumiy</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Bu versiyada yoʻq</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Ikkala tilda bir xil</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Ikki til yonma-yon koʻrsatiladi, soʻzlar belgilanmaydi.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Sizda %2 tilini oʻqish uchun ruxsat yoʻq (versiya %1).</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Versiya %1: %2 tili mavjud emas.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Eskiroq versiya tili</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Yangiroq versiya tili</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Ikki tarjimani solishtirish admin4 dizaynida mavjud.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Obyekt haqida maʼlumot</translation>
     </message>
@@ -14963,6 +15015,14 @@ Eslatma: paketlar oʻchirib tashlanmaydi.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Eng yangi kontent, tekshiruv uchun ushlab turilganlar va tanlov ustida amallar.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Mening bildirishnoma kanallarim</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Har bir turdagi bildirishnomani qayerda olasiz: elektron pochta va boshqalar.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Agar tasdiqlovchiga izoh yubormoqchi yoki maqomni koʻrmoqchi boʻlsangiz, quyid
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name buni %since dan beri tahrirlamoqda. Qulf %expires da tugaydi.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Qulfni buzib tahrirlash</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Administrator tahrirlash qulfingizni buzdi. Nashr qilishdan oldin obyektni tekshiring.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name tahrirlash qulfini %expires gacha ushlab turibdi. Oʻzgarishlaringiz qoralamangizda qoladi.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Agar tasdiqlovchiga izoh yubormoqchi yoki maqomni koʻrmoqchi boʻlsangiz, quyid
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Ikki tarjimani solishtirish admin4 dizaynida mavjud.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Yangi versiya yaratib boʻlmadi</translation>
@@ -87493,6 +87576,232 @@ Tugunning sinfini almashtirish funksiyasi yordamida oʻzgartirishingiz kerak bo�
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Nashrdan keyin WebP va AVIF variantlarini ham yaratish.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Bildirishnomalar</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Barcha bildirishnomalar</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Yangi bildirishnomalar yoʻq</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Yopish</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Turi</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Barcha turlar</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Holat</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Hammasi</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Oʻqilmagan</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Oʻqilgan</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Dan</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Gacha</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Filtrni qoʻllash</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count ta bildirishnoma</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Hammasini oʻqilgan deb belgilash</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Maqom</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Sarlavha</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Matn</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Sana</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Amallar</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Yangi</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Oʻqilmagan deb belgilash</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Oʻqilgan deb belgilash</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Oʻchirish</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Bu bildirishnoma oʻchirilsinmi?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Bildirishnomalar topilmadi</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Filtrga hech narsa mos kelmaydi yoki sizga hali hech narsa yuborilmagan.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Bildirishnoma kanallari</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Bu sayt har bir turdagi bildirishnoma qayerga yuborilishini belgilaydi. Bu yerda hisobingiz uchun kerak boʻlmagan kanallarni oʻchirib qoʻyishingiz mumkin. Boshqaruvdagi bildirishnomalar roʻyxati doimo yoniq qoladi.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Boshqaruvdagi roʻyxat</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Elektron pochta</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Brauzer xabarnomasi</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Jurnal</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Suhbat</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push-bildirishnoma</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Tanlovlaringiz saqlandi.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Baʼzi tanlovlaringizni saqlab boʻlmadi. Sahifa hozir nima saqlanganini koʻrsatadi.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Bildirishnoma turlari yoʻq</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Bu sayt hozircha hech qanday bildirishnoma yubormaydi.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Hozircha almashtiradigan narsa yoʻq: bu sayt har bir turdagi bildirishnomani faqat roʻyxatga yuboradi.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Bildirishnoma turi</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanallar</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind uchun kanallar</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Doimo yoniq</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Bu saytda sozlanmagan</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Tanlovlarimni saqlash</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Bildirishnomalar</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Bildirishnomalar: %count ta yangi</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Kontent endi mavjud emas.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Siz endi bu kontentni oʻqiy olmaysiz.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Nomaʼlum bildirishnoma</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Nomaʼlum turdagi bildirishnoma</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ochish</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanallar</translation>
     </message>
 </context>
 </TS>

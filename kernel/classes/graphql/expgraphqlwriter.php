@@ -7,7 +7,10 @@
  *   createContent     content/create below the parent, for the class and the language
  *   updateContent     content/edit of the object in the language (a new version, published or left a draft)
  *   translateContent  content/edit in the new language (a new version copied from the main language)
- *   publishDraft      a draft of the user (or one the user may edit)
+ *   publishDraft      a draft of the user (or one the user may edit); with expectedVersion CONFLICT when another
+ *                     version is published now
+ *   updateDraft       fields into a draft of the user's own, the same version
+ *   discardDraft      removes a draft (of the user's own, or one the user may edit)
  *   deleteContent     content/remove of every location removed (to the trash by default)
  *   moveContent       content/edit and content/remove of the location, content/create below the new parent
  *   hideContent       content/hide (and reveal)
@@ -166,23 +169,144 @@ class expGraphQLWriter
     /**
      * @param int $id
      * @param int $versionNumber
+     * @param int|null $expectedVersion the published version the caller saw (Content.currentVersion): when another is
+     *                                  published now, CONFLICT and nothing is published
      * @return array
      */
-    public function publishDraft( $id, $versionNumber )
+    public function publishDraft( $id, $versionNumber, $expectedVersion = null )
     {
-        $object = eZContentObject::fetch( (int)$id );
+        list( $object, $version, $own ) = $this->draftOf( $id, $versionNumber );
+        $language = (string)$version->initialLanguageCode();
+        if ( !$object->canEdit( false, false, false, $language ) )
+            throw self::forbidden();
+        if ( $expectedVersion !== null )
+        {
+            // read again, not from the object cache of the request: a publish in between is seen
+            $current = self::currentVersionOf( (int)$object->attribute( 'id' ) );
+            if ( $current !== (int)$expectedVersion )
+                throw new expGraphQLError( expGraphQLMessage::tr( 'Version %current is published now, not %expected: read the content again before you publish.',
+                                                                  array( '%current' => $current, '%expected' => (int)$expectedVersion ) ),
+                                           expGraphQLError::CONFLICT );
+        }
+        return $this->finish( $object, (int)$versionNumber, $language, true );
+    }
+
+    /**
+     * @param int $id
+     * @return int the version of an object that is published now (current_version), read from the database
+     */
+    protected static function currentVersionOf( $id )
+    {
+        eZContentObject::clearCache( array( (int)$id ) );
+        $fresh = eZContentObject::fetch( (int)$id );
+        return $fresh instanceof eZContentObject ? (int)$fresh->attribute( 'current_version' ) : 0;
+    }
+
+    /**
+     * Writes fields into a draft of the user's own, the same version (no new one): the saves of an editor go into one
+     * draft. The mutation updateDraft runs it; the method is not called updateDraft because a released extension's
+     * writer (expwt, expwtWriter) declares a method of that name with its own arguments.
+     *
+     * @param array $args id, version, fields, language (default: the language the draft was made in)
+     * @return array status DRAFT
+     */
+    public function saveDraft( array $args )
+    {
+        list( $object, $version, $own ) = $this->draftOf( $args['id'], $args['version'] );
+        if ( !$own )
+            throw new expGraphQLError( expGraphQLMessage::tr( 'Only a draft of your own is written into; make one with updateContent (publish: false).' ),
+                                       expGraphQLError::FORBIDDEN );
+        $class = $this->exposedClass( (string)$object->attribute( 'class_identifier' ) );
+        $language = isset( $args['language'] ) && (string)$args['language'] !== '' ? $this->languageOf( (string)$args['language'], $object )
+                                                                                  : (string)$version->initialLanguageCode();
+        if ( !in_array( $language, array_map( 'strval', (array)$version->translationList( false, false ) ), true ) )
+            throw new expGraphQLError( expGraphQLMessage::tr( 'The draft has no translation in %language.', array( '%language' => $language ) ), expGraphQLError::BAD_USER_INPUT );
+        $published = (int)$object->attribute( 'status' ) === eZContentObject::STATUS_PUBLISHED;
+        if ( !$object->canEdit( false, false, false, $language ) && ( $published || !$object->draftCreateAccess() ) )
+            throw self::forbidden();
+        $fields = expGraphQLFieldInput::prepare( $class, isset( $args['fields'] ) ? (array)$args['fields'] : array(), false );
+        if ( !$fields )
+            throw new expGraphQLError( expGraphQLMessage::tr( 'Give at least one field.' ), expGraphQLError::BAD_USER_INPUT );
+
+        $db = eZDB::instance();
+        $db->begin();
+        try
+        {
+            $this->writeFields( $version->contentObjectAttributes( $language ), $fields, (int)$object->attribute( 'id' ) );
+            $version->setAttribute( 'modified', time() );
+            $version->store();
+            $db->commit();
+        }
+        catch ( Exception $e )
+        {
+            $db->rollback();
+            throw $e;
+        }
+        return $this->finish( $object, (int)$version->attribute( 'version' ), $language, false );
+    }
+
+    /**
+     * Removes a draft: one of the user's own, or one the user may edit (as the Discard button of the edit view). The
+     * draft of content never published takes the content with it.
+     *
+     * @param int $id
+     * @param int $versionNumber
+     * @return array status DELETED
+     */
+    public function discardDraft( $id, $versionNumber )
+    {
+        list( $object, $version, $own ) = $this->draftOf( $id, $versionNumber );
+        if ( !$own && !$object->editAccess( $version ) )
+            throw self::forbidden();
+        $objectId = (int)$object->attribute( 'id' );
+        $audit = array( 'version' => (int)$version->attribute( 'version' ), 'status' => (int)$version->attribute( 'status' ),
+                        'language' => (string)$version->initialLanguageCode() );
+        $name = (string)$object->attribute( 'name' );
+        $db = eZDB::instance();
+        $db->begin();
+        try
+        {
+            if ( class_exists( 'expAuditHook' ) )
+                // the draft of new content takes the content with it: that is this discard, not a purge of its own
+                expAuditHook::muted( 'content.object.purge', function () use ( $version ) { $version->removeThis(); } );
+            else
+                $version->removeThis();
+            $db->commit();
+        }
+        catch ( Exception $e )
+        {
+            $db->rollback();
+            throw $e;
+        }
+        if ( class_exists( 'expAuditHook' ) )
+            expAuditHook::emit( 'content.version.remove', array(
+                'object' => array( 'type' => 'version', 'id' => (string)$audit['version'], 'object_id' => $objectId, 'name' => $name !== '' ? $name : null ),
+                'before' => array( 'versions' => array( $audit ), 'discard' => true ) ) );
+        eZContentObject::clearCache( array( $objectId ) );
+        return array( 'status' => self::DELETED, 'contentId' => $objectId, 'nodeId' => null, 'version' => (int)$versionNumber,
+                      'content' => $this->repository->contentById( $objectId ) );
+    }
+
+    /**
+     * A draft for a mutation: there, of a class the schema shows, readable by the user (a draft of the user's own, or
+     * content/versionread), and a draft.
+     *
+     * @param int $id
+     * @param int $versionNumber
+     * @return array( eZContentObject, eZContentObjectVersion, bool $own )
+     */
+    protected function draftOf( $id, $versionNumber )
+    {
+        $object = (int)$id > 0 ? eZContentObject::fetch( (int)$id ) : null;
         $version = $object instanceof eZContentObject ? $object->version( (int)$versionNumber ) : null;
         if ( !$version instanceof eZContentObjectVersion || !$this->catalogue->classByIdentifier( (string)$object->attribute( 'class_identifier' ) ) )
             throw self::notFound();
         $own = (int)$version->attribute( 'creator_id' ) === (int)$this->userId();
-        $language = (string)$version->initialLanguageCode();
         if ( !$own && !$version->canVersionRead() )
             throw self::notFound();
         if ( !in_array( (int)$version->attribute( 'status' ), array( eZContentObjectVersion::STATUS_DRAFT, eZContentObjectVersion::STATUS_INTERNAL_DRAFT ), true ) )
             throw new expGraphQLError( expGraphQLMessage::tr( 'Version %version is not a draft.', array( '%version' => (int)$versionNumber ) ), expGraphQLError::BAD_USER_INPUT );
-        if ( !$object->canEdit( false, false, false, $language ) )
-            throw self::forbidden();
-        return $this->finish( $object, (int)$versionNumber, $language, true );
+        return array( $object, $version, $own );
     }
 
     /**
@@ -292,6 +416,170 @@ class expGraphQLWriter
         eZContentObject::clearCache( array( $objectId ) );
         return array( 'status' => self::DONE, 'contentId' => $objectId, 'nodeId' => (int)$nodeId, 'version' => null,
                       'content' => $this->repository->contentByNodeId( (int)$nodeId ) );
+    }
+
+    /**
+     * Puts the content of a location into a section through the kernel's operation content/updatesection (its
+     * workflows run): only a section the user may assign to the object (section/assign, as the administration offers
+     * them); with scope subtree the objects below it that the user may not assign keep theirs.
+     *
+     * @param int $nodeId
+     * @param int $sectionId
+     * @param string $scope subtree or object
+     * @return array
+     */
+    public function assignSection( $nodeId, $sectionId, $scope = 'subtree' )
+    {
+        if ( !in_array( (string)$scope, array( eZSection::SCOPE_SUBTREE, eZSection::SCOPE_OBJECT ), true ) )
+            throw new expGraphQLError( expGraphQLMessage::tr( 'scope is subtree or object.' ), expGraphQLError::BAD_USER_INPUT );
+        $node = $this->readableNode( $nodeId );
+        $this->exposedClass( (string)$node->attribute( 'class_identifier' ) );
+        $object = $node->object();
+        $section = eZSection::fetch( (int)$sectionId );
+        if ( !$object instanceof eZContentObject || !$section instanceof eZSection )
+            throw new expGraphQLError( expGraphQLMessage::tr( 'There is no such section.' ), expGraphQLError::BAD_USER_INPUT );
+        $allowed = array();
+        foreach ( (array)$object->allowedAssignSectionList() as $item )
+            $allowed[] = (int)( is_array( $item ) ? $item['id'] : $item->attribute( 'id' ) );
+        if ( !in_array( (int)$sectionId, $allowed, true ) )
+            throw self::forbidden();
+        $objectId = (int)$object->attribute( 'id' );
+        $params = array( 'node_id' => (int)$node->attribute( 'node_id' ), 'selected_section_id' => (int)$sectionId, 'update_search_indexes' => true,
+                         'scope' => (string)$scope, 'old_section_id' => false, 'check_access' => true );
+        if ( eZOperationHandler::operationIsAvailable( 'content_updatesection' ) )
+        {
+            $result = eZOperationHandler::execute( 'content', 'updatesection', $params, null, true );
+            $status = self::workflowStatus( $result, self::DONE );
+            if ( $status !== self::DONE )
+                return array( 'status' => $status, 'contentId' => $objectId, 'nodeId' => (int)$nodeId, 'version' => null, 'content' => null );
+        }
+        else
+            eZContentOperationCollection::updateSection( $params['node_id'], $params['selected_section_id'], true, $params['scope'], false, true );
+        eZContentObject::clearCache( array( $objectId ) );
+        return array( 'status' => self::DONE, 'contentId' => $objectId, 'nodeId' => (int)$nodeId, 'version' => null,
+                      'content' => $this->repository->contentByNodeId( (int)$nodeId ) );
+    }
+
+    /**
+     * Sets object states through the kernel's operation content/updateobjectstate (its workflows run): each as
+     * group/state by identifier; refused as a whole when one is not known (BAD_USER_INPUT) or the user may not assign
+     * it (state/assign, FORBIDDEN). The kernel's own groups (ez...) are not set here.
+     *
+     * @param int $id
+     * @param string[] $states group/state
+     * @return array
+     */
+    public function setObjectStates( $id, array $states )
+    {
+        $object = $this->readableObject( $id );
+        $this->exposedClass( (string)$object->attribute( 'class_identifier' ) );
+        if ( !$states )
+            throw new expGraphQLError( expGraphQLMessage::tr( 'states names at least one group/state.' ), expGraphQLError::BAD_USER_INPUT );
+        $ids = array();
+        foreach ( $states as $name )
+        {
+            $parts = explode( '/', (string)$name );
+            $group = count( $parts ) === 2 && strpos( $parts[0], 'ez' ) !== 0 ? eZContentObjectStateGroup::fetchByIdentifier( $parts[0] ) : null;
+            $state = $group instanceof eZContentObjectStateGroup ? $group->stateByIdentifier( $parts[1] ) : null;
+            if ( !$state instanceof eZContentObjectState )
+                throw new expGraphQLError( expGraphQLMessage::tr( 'There is no object state %state.', array( '%state' => (string)$name ) ), expGraphQLError::BAD_USER_INPUT );
+            $ids[(int)$group->attribute( 'id' )] = (int)$state->attribute( 'id' );
+        }
+        $allowed = array_map( 'intval', (array)$object->allowedAssignStateIDList() );
+        if ( array_diff( array_values( $ids ), $allowed ) )
+            throw self::forbidden();
+        $objectId = (int)$object->attribute( 'id' );
+        $nodeId = (int)$object->attribute( 'main_node_id' );
+        if ( eZOperationHandler::operationIsAvailable( 'content_updateobjectstate' ) )
+        {
+            $result = eZOperationHandler::execute( 'content', 'updateobjectstate', array( 'object_id' => $objectId, 'state_id_list' => array_values( $ids ) ), null, true );
+            $status = self::workflowStatus( $result, self::DONE );
+            if ( $status !== self::DONE )
+                return array( 'status' => $status, 'contentId' => $objectId, 'nodeId' => $nodeId, 'version' => null, 'content' => null );
+        }
+        else
+            eZContentOperationCollection::updateObjectState( $objectId, array_values( $ids ) );
+        eZContentObject::clearCache( array( $objectId ) );
+        return array( 'status' => self::DONE, 'contentId' => $objectId, 'nodeId' => $nodeId, 'version' => null,
+                      'content' => $this->repository->contentById( $objectId ) );
+    }
+
+    /**
+     * Restores an object of the trash as the restore view of the administration does: back below its original parent,
+     * or below $parentId (needed when the original parent is gone), under content/restore and content/create below the
+     * parent; published through the kernel's operation content/publish (its workflows run).
+     *
+     * @param int $id
+     * @param int|null $parentId
+     * @return array
+     */
+    public function restore( $id, $parentId = null )
+    {
+        $object = (int)$id > 0 ? eZContentObject::fetch( (int)$id ) : null;
+        if ( !$object instanceof eZContentObject || (int)$object->attribute( 'status' ) !== eZContentObject::STATUS_ARCHIVED )
+            throw self::notFound();
+        $access = eZUser::currentUser()->hasAccessTo( 'content', 'restore' );
+        if ( $access['accessWord'] === 'no' )
+            throw self::forbidden();
+        $this->exposedClass( (string)$object->attribute( 'class_identifier' ) );
+        if ( $parentId !== null )
+            $parent = $this->readableNode( $parentId );
+        else
+        {
+            $trashNode = eZContentObjectTrashNode::fetchByContentObjectID( (int)$id );
+            $parent = $trashNode instanceof eZContentObjectTrashNode ? $trashNode->attribute( 'original_parent' ) : null;
+            if ( !$parent instanceof eZContentObjectTreeNode )
+                throw new expGraphQLError( expGraphQLMessage::tr( 'The original location is gone: name the parentId to restore it below.' ), expGraphQLError::BAD_USER_INPUT );
+            if ( !$parent->canRead() )
+                throw self::notFound();
+        }
+        $parentObject = $parent->attribute( 'object' );
+        if ( $parent->checkAccess( 'create', (int)$object->attribute( 'contentclass_id' ), (int)$parentObject->attribute( 'contentclass_id' ), false, false, $this->userId() ) != 1 )
+            throw self::forbidden();
+        $objectId = (int)$object->attribute( 'id' );
+        $version = $object->attribute( 'current' );
+        $db = eZDB::instance();
+        $db->begin();
+        try
+        {
+            foreach ( $version->attribute( 'node_assignments' ) as $assignment )
+                $assignment->purge();
+            $version->assignToNode( (int)$parent->attribute( 'node_id' ), true );
+            $object->setAttribute( 'status', eZContentObject::STATUS_DRAFT );
+            $object->store();
+            $version->setAttribute( 'status', eZContentObjectVersion::STATUS_DRAFT );
+            $version->store();
+            $object->restoreObjectAttributes();
+            $publish = function () use ( $objectId, $version ) {
+                return eZOperationHandler::execute( 'content', 'publish', array( 'object_id' => $objectId, 'version' => (int)$version->attribute( 'version' ) ) );
+            };
+            $result = class_exists( 'expAuditHook' )
+                ? expAuditHook::muted( array( 'content.object.create', 'content.object.publish', 'content.object.translate' ), $publish )
+                : $publish();
+            $status = self::workflowStatus( $result, self::PUBLISHED );
+            // out of the trash unless a workflow cancelled the publish
+            if ( $status !== self::CANCELLED )
+                eZContentObjectTrashNode::purgeForObject( $objectId );
+            eZContentObject::fixReverseRelations( $objectId, 'restore', false );
+        }
+        catch ( Throwable $e )
+        {
+            if ( $db->transactionCounter() > 0 )
+                $db->rollback();
+            throw $e;
+        }
+        $db->commit();
+        eZContentObject::clearCache( array( $objectId ) );
+        $restored = eZContentObject::fetch( $objectId );
+        $nodeId = $restored instanceof eZContentObject ? (int)$restored->attribute( 'main_node_id' ) : 0;
+        if ( class_exists( 'expAuditHook' ) )
+            expAuditHook::emit( 'content.object.restore', function () use ( $restored, $nodeId, $parent ) {
+                return array( 'object' => expAuditHook::object( $restored ), 'target' => array( 'type' => 'node', 'id' => (int)$parent->attribute( 'node_id' ) ),
+                              'after' => array( 'node' => $nodeId, 'parent' => (int)$parent->attribute( 'node_id' ) ) );
+            } );
+        eZContentCacheManager::clearContentCacheIfNeeded( $objectId, (int)$version->attribute( 'version' ) );
+        return array( 'status' => $status, 'contentId' => $objectId, 'nodeId' => $nodeId ?: null, 'version' => (int)$version->attribute( 'version' ),
+                      'content' => $status === self::PUBLISHED && $nodeId ? $this->repository->contentByNodeId( $nodeId ) : null );
     }
 
     /**

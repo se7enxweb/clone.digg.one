@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Nsakraeɛ %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Wɔkyerɛ saa mmeaeɛ yi wɔ nsɛm no mu nhyehyɛeɛ mu nkoaa.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Nkyɛn nkyɛn</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Mmeaeɛ</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Kasa nyinaa kyɛ</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Ɛnni nsakraeɛ yi mu</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Ɛyɛ pɛ wɔ kasa abien no nyinaa mu</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Wɔkyerɛ kasa abien no nkyɛn nkyɛn, a wɔmmɔ nsɛmfua no ho nsɛnkyerɛnneɛ.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Wonni ho kwan sɛ wobɛkenkan nsakraeɛ %1 kasa %2.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Nsakraeɛ %1 nni kasa %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Nsakraeɛ a ɛtraa so no kasa</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Nsakraeɛ foforɔ no kasa</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Nkyerɛaseɛ abien a wɔde bɛhyia no wɔ hɔ wɔ admin4 nhyehyɛeɛ su mu.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Adeɛ ho nsɛm</translation>
     </message>
@@ -14963,6 +15015,14 @@ Makyerɛ: Wɔrenyi boa no afi mu a wɔde ahyɛ mu.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Nsɛm foforɔ, deɛ wɔakura ama nhwehwɛmu, ne adeyɛ wɔ nneɛma a wɔapaw so.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Me nkaebɔ akwan</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Faako a wonya nkaebɔ ahorow biara: Email ne nea ɛkeka ho.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Sɛ wopɛ sɛ wosoma adwenkyerɛ kɔma ɔpaafoɔ no anaa wohwɛ gyinabea no a, f
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name resiesie yei fi %since. Kɔkɔ no bɛba awieeɛ wɔ %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Bubu kɔkɔ no na siesie</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Ɔhwɛfoɔ abubu wo siesie kɔkɔ no. Hwɛ adeɛ no ansa na woatintim.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name kura siesie kɔkɔ no kɔsi %expires. Wo nsakraeɛ da wo draft no mu.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Sɛ wopɛ sɛ wosoma adwenkyerɛ kɔma ɔpaafoɔ no anaa wohwɛ gyinabea no a, f
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Nkyerɛaseɛ abien a wɔde bɛhyia no wɔ hɔ wɔ admin4 nhyehyɛeɛ su mu.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Entumi nyɛ nsakraeɛ foforɔ</translation>
@@ -87493,6 +87576,232 @@ Esɛ sɛ wosesa nkɔmmɔbea no kuo de swap dwumadie no di dwuma.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Yɛ WebP ne AVIF nsakraeɛ no nso wɔ publish akyi.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Nkaebɔ</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Nkaebɔ nyinaa</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Nkaebɔ foforo biara nni hɔ</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Fa to nkyɛn</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Ahorow</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Ahorow nyinaa</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Tebea</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Nyinaa</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Wɔnkenkaa</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Wɔakenkan</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Efi</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Kosi</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Fa nhwehwɛmu no di dwuma</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Nkaebɔ %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Fa nyinaa to so sɛ wɔakenkan</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Dwumadi tebea</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Ti</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Kyerɛw</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Da</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Nneyɛe</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Foforo</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Fa to so sɛ wɔnkenkaa</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Fa to so sɛ wɔakenkan</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Pepa</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Wopepa nkaebɔ yi anaa?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Wonhuu nkaebɔ biara</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Hwee nne nhwehwɛmu no, anaasɛ wɔmfaa hwee amma wo bi.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Nkaebɔ akwan</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Saet yi na ɛsi gyinae faako a wɔde nkaebɔ ahorow biara kɔ. Ha na wobɛtumi adum akwan a wompɛ ma wo akawnt no. Nkaebɔ nhyehyɛe a ɛwɔ ahwɛsoɔ mu no kɔ so yɛ adwuma bere nyinaa.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Nhyehyɛe wɔ ahwɛsoɔ mu</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Email</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Browser nkaebɔ</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Kyerɛwtohɔ</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Nkɔmmɔbɔ</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push nkaebɔ</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Wɔasie w&apos;apɛdeɛ no.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Wɔantumi ansie w&apos;apɛdeɛ no bi. Krataafa no kyerɛ nea wɔasie seesei.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Nkaebɔ ahorow biara nni hɔ</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Saet yi mfa nkaebɔ biara nkɔ seesei.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Biribiara nni hɔ a wobɛsesa seesei: saet yi de nkaebɔ ahorow nyinaa kɔ nhyehyɛe no nkutoo mu.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Nkaebɔ ahorow</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Akwan</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Akwan ma %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Ɛyɛ adwuma daa</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Wɔnhyehyɛɛ wɔ saet yi so</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Sie m&apos;apɛdeɛ</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Nkaebɔ</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Nkaebɔ: %count foforo</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Nsɛm no nni hɔ bio.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Wunni kwan sɛ wokenkan nsɛm yi bio.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Nkaebɔ a wonnim</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Nkaebɔ a ne suban nnim</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Bue</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Akwan</translation>
     </message>
 </context>
 </TS>

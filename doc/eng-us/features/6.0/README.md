@@ -80,8 +80,14 @@ nginx with PHP-FPM keep working as before.
 - [Pages that expire on time: cache_until](cache-until.md): a template says until when its output is true
   (`{cache_until( 'tomorrow' )}`), and the view cache, cache-blocks, the HTTP cache, the response headers, Velocity, a
   CDN and LiteSpeed keep the page no longer; the time zone of new installations
+- [The outline browser: /layout/set/outline/](outline-browser.md): any page as an outline that opens and closes,
+  every page under it opening into its own outline, loaded on demand; keyboard, no-JS, light and dark, OPML data
+- [Direct links to headings and sections: page anchors](page-anchors.md): ids and `#` links for every heading,
+  section and card, an "On this page" list, scrolling below the header; one setting per siteaccess
 - [Cronjobs console](cronjobs-console.md), [Pausing cronjob parts](cronjob-pause.md),
   [Leaving out a cronjob part](cronjob-part-filter.md)
+- [The event content/hide and the filters content/show and content/relocate](content-hide-event.md): react when a
+  node is hidden or shown, keep a hidden node hidden, or refuse a move
 - [Log rotation and pruning](log-rotation.md), [The log viewer](log-viewer.md),
   [Request logs: 404.log and security.log](request-logs.md)
 - [Per-site settings inside extensions (multi-site hosting)](multi-site-ini-overrides.md)
@@ -276,6 +282,7 @@ nginx with PHP-FPM keep working as before.
 
 ## Sites, languages and digital experience
 
+- [Layouts and whole sites from a spec, with or without AI: validate, plan, apply, export, and a site built at install](ai-layouts-site-from-a-spec.md)
 - [Links to content of another site of a multisite installation](multisite-cross-site-links.md)
 - [Siteaccess by host prefix, and the redirect to the language](siteaccess-host-and-language-matching.md)
 - [Importing and exporting URL maps: old addresses kept after a move, with undo](url-map-import-export.md)
@@ -304,6 +311,7 @@ nginx with PHP-FPM keep working as before.
 - [The preview in the siteaccess and on the host the content belongs to](preview-in-owning-siteaccess.md): multisite installations with one siteaccess per host
 - [Content Security Policy](content-security-policy.md)
 - [Review hold: no editing or publishing of a page until a reviewer releases it](review-hold.md), and the auto-hold of visitors' submissions
+- [Content edit locks: one editor per object and language at a time](content-edit-locks.md), shown on the edit page and in the API
 - [Recent content: the newest content, held submissions and actions on a selection](moderation.md)
 - [Safe redirects and "back to where you came from"](safe-redirects.md)
 - [Fixes from the Opencontent and Mugo Web forks: limits, one-line logs and safer defaults](legacy-fork-fixes.md):
@@ -325,6 +333,8 @@ nginx with PHP-FPM keep working as before.
 - [Permission checks for users with many role assignments](permission-checks-for-many-assignments.md)
 - [Faster access arrays for users with many role assignments](access-array-prefetch.md)
 - [Notifications: the user's guide](notifications.md)
+- [User notifications: the user's guide](user-notifications.md)
+- [Notifications: the administrator's guide](user-notifications-administrator.md)
 - [E-mail preferences: the user's guide](mail-preferences.md)
 - [Reading mailboxes: the shared rules](mail-receive.md): automatic replies, delay notices, one failing account
   or message, deleting after storing, fake IMAP and POP3 servers for tests

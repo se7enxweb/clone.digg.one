@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>ؤرژَن %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>یہ فیلڈ چھُ صرف اِن لایِن لے آوُٹ منز ظاہر گژھان.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>ساتھ ساتھ</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>فیلڈ</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>سٲری زَبانن منز سانجھ</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>یَمہِ ؤرژَن منز چھُ نہ</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>دۅشونی زَبانن منز یَکساں</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>دۅشوِے زَبانہ چھِ لَفظ نِشان کٔرنہٕ بَغٲر ساتھ ساتھ ظاہر گژھان.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>توٚہہ ہیکِو نہ ؤرژَن %1 ہٕنٛد زَبان %2 پٔرِتھ.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>ؤرژَن %1 منز چھ نہ زَبان %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>پرٕن ؤرژَن ہٕنٛد زَبان</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>نوۍ ؤرژَن ہٕنٛد زَبان</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>دۅن ترجمن ہٕنٛد موازنہ چھُ admin4 ڈیزایِن منز دستیاب.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>آبجیکٹ معلومات</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>سارِوٕے کھوتہٕ نَوِ مَواد، یُس جایزٕ خٲطرٕ رُکاونہٕ آمُت چھُ، تہٕ کُنہِ ژارِ پیٹھ عَمَل.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>میٲنؠ اِطلاع چینَل</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>یِتھ جاے توہہِ پرٛتھ قسمُک اِطلاع واتان چھُ: ای میل تہٕ بیٚیہِ۔</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name چھُ یہ %since پیٹھٕ ترمیم کران۔ تالہٕ گژھہِ %expires پیٹھ ختم۔</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>تالہٕ پھٕٹرِتھ ترمیم کٔریو</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>اکھ منتظمن پھوٹ تُہنٛد ترمیمی تالہٕ۔ شایع کرنہٕ برونٛہہ کٔریو شےچ جانچ۔</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name چھُ ترمیمی تالہٕ %expires تام تھاوان۔ تُہنٛد تبدیلی روزن تُہنٛدِس مسودس منٛز۔</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>دۅن ترجمن ہٕنٛد موازنہ چھُ admin4 ڈیزایِن منز دستیاب.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>نو ؤرژَن بناوُن چھُ ناممکن</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>شایع کَرنہٕ پتہٕ بناو WebP تہٕ AVIF قسم تہِ۔</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>اِطلاع</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>سٲرۍ اِطلاع</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>کانہہ نَو اِطلاع چھُنہٕ</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>بند کٔرو</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>قسم</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>سٲرۍ قسم</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>حالَت</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>سٲرۍ</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>نہ پرمُت</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>پرمُت</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>منز</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>تہ</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>فِلٹَر لاگو کٔرو</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count اِطلاع</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>سٲری پرمُت نِشان کٔرو</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>حالَت</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>سرنٲمہ</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>مَتٕن</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>تاریخ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>عمل</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>نَو</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>نہ پرمُت نِشان کٔرو</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>پرمُت نِشان کٔرو</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>مٹٲوِو</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>یہ اِطلاع مٹٲوِو؟</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>کانہہ اِطلاع ہیٚکھنہٕ مِلنہٕ</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>فِلٹَرس سٟتۍ کینہہ نہ میلان چھُ، یا توہہِ چھُنہٕ ہُن تام کینہہ سُوزمُت۔</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>اِطلاع چینَل</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>یہ سایٹ چھےٚ فیصلہٕ کران زِ پرٛتھ قسمُک اِطلاع کوت سوزنہٕ یِیہِ۔ یتہِ ہیٚکِو توہہِ تِم چینَل بند کٔرِتھ یِم توہہِ پننِس اَکاوُنٹس خٲطرٕ چھِنہٕ یژھان۔ اَنتِظامس منٛز اِطلاعن ہٕنز فہرست چھےٚ ہمیشہ چالوٗ روزان۔</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>اَنتِظامس منٛز فہرست</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ای میل</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>براوزَر اِطلاع</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>لاگ</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>چیٹ</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>ایس ایم ایس</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>پُش اِطلاع</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>توہہِ ہٕنز پسند آیہِ محفوظ کرنہٕ۔</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>توہہِ ہٕنز کینژھا پسند ہیچِ نہٕ محفوظ کرنہٕ یِتھ۔ صفحہ چھُ ہاوان زِ وۄنۍ کیاہ محفوظ چھُ۔</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>اِطلاعن ہٕنز کانٛہہ قسم چھےٚ نہٕ</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>یہ سایٹ چھےٚ نہٕ وۄنۍ کانٛہہ اِطلاع سوزان۔</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>وۄنۍ چھُنہٕ کینہہ بدلاوُن: یہ سایٹ چھےٚ پرٛتھ قسمُک اِطلاع صرف فہرستس منٛز سوزان۔</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>اِطلاعُک قسم</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>چینَل</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind خٲطرٕ چینَل</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>ہمیشہ چالوٗ</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>یتھ سایٹس پیٹھ چھُنہٕ سیٹ اَپ کرنہٕ آمُت</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>میٲنؠ پسند محفوظ کٔرِو</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>اِطلاع</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>اِطلاع: %count نَو</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>مواد چھُنہٕ ہُن موجود۔</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>توہہِ چھُنہٕ ہُن اجازت یہ مواد پرُن۔</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>نامعلوم اِطلاع</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>نامعلوم قسمٕچ اِطلاع</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>کھولو</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>چینَل</translation>
     </message>
 </context>
 </TS>

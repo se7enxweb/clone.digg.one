@@ -40,7 +40,7 @@ class expGraphQLRestController extends ezpRestMvcController
         else
             $mode = $user->isAnonymous() ? expGraphQLContext::AUTH_ANONYMOUS : expGraphQLContext::AUTH_TOKEN;
         // The rate limit first: a request over it costs no schema and no query
-        $hit = expGraphQLRateLimiter::hitRequest( $mode, $user, $key !== null ? (int)$key->attribute( 'id' ) : null );
+        $hit = expGraphQLRateLimiter::hitRequest( $mode, $user, $key !== null ? (int)$key->attribute( 'id' ) : null, $key !== null && $key->isPublic() );
         $rateHeaders = $hit === null ? array() : expGraphQLRateLimiter::headers( $hit );
         if ( $hit !== null && !$hit['allowed'] )
             return self::answer( 429, expGraphQLRateLimiter::refusal( $hit ), $rateHeaders );
@@ -48,6 +48,8 @@ class expGraphQLRestController extends ezpRestMvcController
         $context = new expGraphQLContext( $user, $mode, new expGraphQLRepository( $builder->catalogue() ), expGraphQLContext::requestBaseUrl() );
         $context->apiKeyId = $key !== null ? (int)$key->attribute( 'id' ) : null;
         $context->apiKeyScopes = $key !== null ? $key->scopeList() : null;
+        $context->apiKeySiteAccesses = $key !== null ? $key->siteAccessList() : null;
+        $context->apiKeyPublic = $key !== null && $key->isPublic();
         $http = ( new expGraphQLServer( $builder ) )->respond( $request, $context, $_SERVER );
         $result = new ezpRestMvcResult();
         $result->status = new expGraphQLRestResponse( $http['status'], $http['body'], $http['headers'] + $rateHeaders );
@@ -78,7 +80,7 @@ class expGraphQLRestController extends ezpRestMvcController
             $mode = expGraphQLContext::AUTH_API_KEY;
         else
             $mode = $user->isAnonymous() ? expGraphQLContext::AUTH_ANONYMOUS : expGraphQLContext::AUTH_TOKEN;
-        $hit = expGraphQLRateLimiter::hitRequest( $mode, $user, $key !== null ? (int)$key->attribute( 'id' ) : null );
+        $hit = expGraphQLRateLimiter::hitRequest( $mode, $user, $key !== null ? (int)$key->attribute( 'id' ) : null, $key !== null && $key->isPublic() );
         $rateHeaders = $hit === null ? array() : expGraphQLRateLimiter::headers( $hit );
         if ( $hit !== null && !$hit['allowed'] )
             return self::answer( 429, expGraphQLRateLimiter::refusal( $hit ), $rateHeaders );
@@ -86,6 +88,8 @@ class expGraphQLRestController extends ezpRestMvcController
         $context = new expGraphQLContext( $user, $mode, new expGraphQLRepository( $builder->catalogue() ), expGraphQLContext::requestBaseUrl() );
         $context->apiKeyId = $key !== null ? (int)$key->attribute( 'id' ) : null;
         $context->apiKeyScopes = $key !== null ? $key->scopeList() : null;
+        $context->apiKeySiteAccesses = $key !== null ? $key->siteAccessList() : null;
+        $context->apiKeyPublic = $key !== null && $key->isPublic();
         $context->httpMethod = $this->request->originalProtocol === 'http-get' ? 'GET' : 'POST';
 
         $subscriptions = expGraphQLSubscriptions::fromSettings();

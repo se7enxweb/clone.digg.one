@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>ဗားရှင်း %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>ဤကွက်လပ်ကို စာကြောင်းတွင်း အပြင်အဆင်တွင်သာ ပြသသည်။</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>ဘေးချင်းကပ်</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>ကွက်လပ်</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>ဘာသာစကားအားလုံးတွင် မျှဝေထားသည်</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>ဤဗားရှင်းတွင် မရှိပါ</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>ဘာသာစကားနှစ်ခုစလုံးတွင် တူညီသည်</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>ဘာသာစကားနှစ်ခုကို စကားလုံးများ မှတ်သားခြင်းမရှိဘဲ ဘေးချင်းကပ် ပြသထားသည်။</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>ဗားရှင်း %1 ၏ ဘာသာစကား %2 ကို ဖတ်ရန် သင့်တွင် ခွင့်ပြုချက် မရှိပါ။</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>ဗားရှင်း %1 တွင် ဘာသာစကား %2 မရှိပါ။</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>ဗားရှင်း ပိုဟောင်း၏ ဘာသာစကား</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>ဗားရှင်း ပိုသစ်၏ ဘာသာစကား</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ဘာသာပြန်ချက်နှစ်ခုကို နှိုင်းယှဉ်ခြင်းကို admin4 ဒီဇိုင်းတွင် အသုံးပြုနိုင်သည်။</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>အရာဝတ္ထု အချက်အလက်</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>အသစ်ဆုံး အကြောင်းအရာ၊ ပြန်လည်သုံးသပ်ရန် ထိန်းထားသည်များနှင့် ရွေးချယ်မှုအပေါ် လုပ်ဆောင်ချက်များ။</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>ကျွန်ုပ်၏ အသိပေးချက် ချန်နယ်များ</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>အသိပေးချက် အမျိုးအစားတိုင်းကို သင် ရရှိသည့်နေရာ- အီးမေးလ်နှင့် အခြား။</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name သည် %since ကတည်းက ဤအရာကို တည်းဖြတ်နေသည်။ လော့ခ်သည် %expires တွင် ကုန်ဆုံးမည်။</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>လော့ခ်ကို ဖျက်ပြီး တည်းဖြတ်ရန်</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>စီမံခန့်ခွဲသူတစ်ဦးက သင်၏ တည်းဖြတ်လော့ခ်ကို ဖျက်လိုက်သည်။ မထုတ်ဝေမီ အရာဝတ္ထုကို စစ်ဆေးပါ။</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name သည် တည်းဖြတ်လော့ခ်ကို %expires အထိ ကိုင်ထားသည်။ သင်၏ ပြောင်းလဲမှုများ သင်၏ မူကြမ်းတွင် ရှိနေသည်။</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>ဘာသာပြန်ချက်နှစ်ခုကို နှိုင်းယှဉ်ခြင်းကို admin4 ဒီဇိုင်းတွင် အသုံးပြုနိုင်သည်။</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>ဗားရှင်းအသစ် ဖန်တီး၍ မရပါ</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>ထုတ်ဝေပြီးနောက် WebP နှင့် AVIF ပုံစံကွဲများကိုလည်း ပြုလုပ်ပါ။</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>အသိပေးချက်များ</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>အသိပေးချက်အားလုံး</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>အသိပေးချက်အသစ် မရှိပါ</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>ပိတ်ရန်</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>အမျိုးအစား</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>အမျိုးအစားအားလုံး</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>အခြေအနေ</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>အားလုံး</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>မဖတ်ရသေး</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>ဖတ်ပြီး</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>မှ</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>သို့</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>စစ်ထုတ်မှု အသုံးပြုရန်</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>အသိပေးချက် %count ခု</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>အားလုံးကို ဖတ်ပြီးအဖြစ် မှတ်ရန်</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>အခြေအနေ</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>ခေါင်းစဉ်</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>စာသား</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>ရက်စွဲ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>လုပ်ဆောင်ချက်များ</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>အသစ်</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>မဖတ်ရသေးအဖြစ် မှတ်ရန်</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>ဖတ်ပြီးအဖြစ် မှတ်ရန်</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>ဖျက်ရန်</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>ဤအသိပေးချက်ကို ဖျက်မလား။</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>အသိပေးချက် မတွေ့ပါ</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>စစ်ထုတ်မှုနှင့် ကိုက်ညီသည့်အရာ မရှိပါ၊ သို့မဟုတ် သင့်ထံ မည်သည့်အရာမျှ မပို့ရသေးပါ။</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>အသိပေးချက် ချန်နယ်များ</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>အသိပေးချက် အမျိုးအစားတိုင်းကို မည်သည့်နေရာသို့ ပို့မည်ကို ဤဆိုက်က ဆုံးဖြတ်သည်။ ဤနေရာတွင် သင့်အကောင့်အတွက် မလိုချင်သော ချန်နယ်များကို ပိတ်နိုင်သည်။ စီမံခန့်ခွဲမှုရှိ အသိပေးချက်စာရင်းသည် အမြဲဖွင့်ထားဆဲ ဖြစ်သည်။</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>စီမံခန့်ခွဲမှုရှိ စာရင်း</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>အီးမေးလ်</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>ဘရောက်ဇာ အသိပေးချက်</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>မှတ်တမ်း</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>ချတ်</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push အသိပေးချက်များ</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>သင့်ရွေးချယ်မှုများကို သိမ်းဆည်းပြီးပါပြီ။</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>သင့်ရွေးချယ်မှုအချို့ကို သိမ်းဆည်း၍ မရပါ။ ယခု သိမ်းဆည်းထားသည်များကို စာမျက်နှာတွင် ပြသထားသည်။</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>အသိပေးချက် အမျိုးအစား မရှိပါ</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>ဤဆိုက်သည် ယခုအချိန်တွင် အသိပေးချက် မပို့ပါ။</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>ယခုအချိန်တွင် ပြောင်းစရာ မရှိပါ- ဤဆိုက်သည် အသိပေးချက် အမျိုးအစားတိုင်းကို စာရင်းသို့သာ ပို့သည်။</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>အသိပေးချက် အမျိုးအစား</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>ချန်နယ်များ</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind အတွက် ချန်နယ်များ</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>အမြဲဖွင့်ထားသည်</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>ဤဆိုက်တွင် စနစ်ထည့်သွင်းမထားပါ</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>ကျွန်ုပ်၏ ရွေးချယ်မှုများကို သိမ်းရန်</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>အသိပေးချက်များ</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>အသိပေးချက်များ- အသစ် %count ခု</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>အကြောင်းအရာ မရှိတော့ပါ။</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>ဤအကြောင်းအရာကို ဆက်ဖတ်ခွင့် မရှိတော့ပါ။</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>မသိရှိသော အသိပေးချက်</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>မသိရှိသော အမျိုးအစား၏ အသိပေးချက်</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>ဖွင့်ရန်</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>ချန်နယ်များ</translation>
     </message>
 </context>
 </TS>

@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Verisiyo %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Iki kiranga cyerekanwa gusa mu miterere y'umurongo.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Iruhande ku ruhande</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Ikiranga</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Gisangiwe n'indimi zose</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Ntikiri muri iyi verisiyo</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Kimwe mu ndimi zombi</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Indimi zombi zigaragazwa iruhande ku ruhande, nta magambo yagaragajwe.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Ntimushobora gusoma ururimi %2 rwa verisiyo %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Verisiyo %1 nta rurimi %2 ifite.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Ururimi rwa verisiyo ya kera</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Ururimi rwa verisiyo nshya</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Kugereranya ubusobanuro bubiri birashoboka mu gishushanyo cya admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Amakuru y'ikintu</translation>
     </message>
@@ -14963,6 +15015,14 @@ Icyitonderwa: Amapaki ntazakurwa muri sisitemu.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Ibirimo bishya cyane, ibifashwe ngo bisuzumwe, n'ibikorwa ku byatoranyijwe.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Imiyoboro y&apos;ibimenyeshwa byanjye</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Aho wakirira buri bwoko bw&apos;ibimenyeshwa: imeyili n&apos;ibindi.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Niba mushaka kohereza ibitekerezo ku wemeza cyangwa kureba uko bihagaze, mukores
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name amaze guhindura ibi kuva %since. Ifunga rirangira saa %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Kuraho ifunga no guhindura</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Umuyobozi yakuyeho ifunga ryawe ryo guhindura. Genzura ikintu mbere yo kugitangaza.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name afite ifunga ryo guhindura kugeza %expires. Impinduka zawe ziguma mu nyandiko yawe y’agateganyo.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Niba mushaka kohereza ibitekerezo ku wemeza cyangwa kureba uko bihagaze, mukores
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Kugereranya ubusobanuro bubiri birashoboka mu gishushanyo cya admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Ntibishoboka kurema verisiyo nshya</translation>
@@ -87493,6 +87576,232 @@ Muzakenera guhindura ubwoko bw'ingingo mukoresheje imikorere yo guhinduranya.</t
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Kora kandi imiterere ya WebP na AVIF nyuma yo gutangaza.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Ibimenyeshwa</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Ibimenyeshwa byose</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Nta bimenyeshwa bishya</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Funga</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Ubwoko</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Ubwoko bwose</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Uko bimeze</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Byose</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Bitarasomwa</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Byasomwe</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Kuva</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Kugeza</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Shyiraho akayunguruzo</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Ibimenyeshwa %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Siga byose ko byasomwe</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Uko bimeze</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Umutwe</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Umwandiko</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Itariki</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Ibikorwa</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Gishya</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Siga ko bitasomwe</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Siga ko byasomwe</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Siba</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Siba iki kimenyeshwa?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Nta bimenyeshwa byabonetse</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Nta kintu gihuye n&apos;akayunguruzo, cyangwa nta kintu ugeraho kiraboherezwa.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Imiyoboro y&apos;ibimenyeshwa</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Uru rubuga ni rwo rufata icyemezo cy&apos;aho buri bwoko bw&apos;ibimenyeshwa byoherezwa. Hano ushobora kuzimya imiyoboro udashaka kuri konti yawe. Urutonde rw&apos;ibimenyeshwa mu buyobozi ruhora rwaka.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Urutonde mu buyobozi</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Imeyili</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Imenyesha rya mushakisha</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Igitabo cy&apos;ibyakozwe</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Ikiganiro</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>Ubutumwa bugufi</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Imenyesha rya push</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Amahitamo yawe yabitswe.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Amwe mu mahitamo yawe ntiyashoboye kubikwa. Iyi paji yerekana ibyabitswe ubu.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Nta bwoko bw&apos;ibimenyeshwa</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Uru rubuga ntirwohereza ibimenyeshwa muri iki gihe.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Nta cyo guhindura muri iki gihe: uru rubuga rwohereza buri bwoko bw&apos;ibimenyeshwa ku rutonde gusa.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Ubwoko bw&apos;imenyesha</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Imiyoboro</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Imiyoboro ya %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Bihora byaka</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Ntibyashyizweho kuri uru rubuga</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Bika amahitamo yanjye</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Ibimenyeshwa</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Ibimenyeshwa: %count bishya</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Iki cyanditswe ntikikiriho.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Ntibyemewe ko usoma iki cyanditswe ukundi.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Ikimenyeshwa kitazwi</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Ikimenyeshwa cy&apos;ubwoko butazwi</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Fungura</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Imiyoboro</translation>
     </message>
 </context>
 </TS>

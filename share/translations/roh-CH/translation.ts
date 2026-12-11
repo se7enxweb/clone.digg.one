@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Versiun %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Quest champ vegn mussà mo en la disposiziun en la lingia.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>In sper l'auter</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Champ</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Cuminaivel per tut las linguas</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Betg en questa versiun</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Identic en omadus linguas</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Omadus linguas vegnan mussadas ina sper l'autra, senza marcar pleds.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Vus n'avais betg la permissiun da leger la lingua %2 da la versiun %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>La versiun %1 n'ha betg la lingua %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Lingua da la versiun pli veglia</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Lingua da la versiun pli nova</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>La cumparegliaziun da duas translaziuns è disponibla en il design admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Infurmaziuns da l'object</translation>
     </message>
@@ -14963,6 +15015,14 @@ Avertiment: Ils pachets na vegnan betg deinstallads.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Il cuntegn il pli nov, quai che vegn retegnì per la verificaziun, ed acziuns per ina selecziun.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Mes chanals d&apos;annunzias</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Nua che Vus retschavais mintga tip d&apos;annunzia: e-mail e dapli.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Sche Vus vulais trametter commentaris a l'approvader u guardar il status, duvrai
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name modifitgescha quai dapi %since. La serrada finescha a las %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Rumper la serrada e modifitgar</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>In administratur ha rut Vossa serrada da modificaziun. Controllai l’object avant che publitgar.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name ha la serrada da modificaziun fin %expires. Vossas midadas restan en Voss sboz.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Sche Vus vulais trametter commentaris a l'approvader u guardar il status, duvrai
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>La cumparegliaziun da duas translaziuns è disponibla en il design admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Impussibel da crear ina nova versiun</translation>
@@ -87493,6 +87576,232 @@ Vus stuais midar la classa dal nod cun la funcziun da barat.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Crear er las variantas WebP ed AVIF suenter la publicaziun.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Annunzias</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Tut las annunzias</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Nagina nova annunzia</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Serrar</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tip</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Tut ils tips</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Tut</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Betg legidas</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Legidas</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Da</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Fin</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Applitgar il filter</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count annunzias</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Marcar tut sco legì</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Data</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Acziuns</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Nov</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Marcar sco betg legì</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Marcar sco legì</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Stizzar</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Stizzar questa annunzia?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Naginas annunzias chattadas</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Nagut na correspunda al filter, u i n&apos;è anc nagut vegnì tramess a Vus.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Chanals d&apos;annunzias</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Questa pagina d&apos;internet decida, nua che mintga tip d&apos;annunzia vegn tramess. Qua pudais Vus deactivar ils chanals che Vus na vulais betg per Voss conto. La glista da las annunzias en l&apos;administraziun resta adina activada.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Glista en l&apos;administraziun</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-mail</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Avis dal navigatur</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Protocol</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Conversaziun</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Annunzias push</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Vossas tschernas èn vegnidas memorisadas.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Insaquantas da Vossas tschernas n&apos;han betg pudì vegnir memorisadas. La pagina mussa quai ch&apos;è memorisà ussa.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Nagins tips d&apos;annunzias</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Questa pagina d&apos;internet na trametta per il mument naginas annunzias.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Per il mument n&apos;èsi da midar nagut: questa pagina d&apos;internet trametta mintga tip d&apos;annunzia mo a la glista.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Tip d&apos;annunzia</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Chanals</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Chanals per %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Adina activà</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Betg configurà sin questa pagina d&apos;internet</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Memorisar mias tschernas</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Annunzias</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Annunzias: %count novas</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Il cuntegn n&apos;exista betg pli.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Vus na dastgais betg pli leger quest cuntegn.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Annunzia nunenconuschenta</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Annunzia d&apos;in tip nunenconuschent</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Avrir</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Chanals</translation>
     </message>
 </context>
 </TS>

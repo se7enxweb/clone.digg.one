@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>අනුවාදය %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>මෙම ක්ෂේත්‍රය පෙන්වන්නේ පේළිගත සැලසුමේ පමණි.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>පැත්තෙන් පැත්ත</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>ක්ෂේත්‍රය</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>සියලු භාෂාවලට පොදුයි</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>මෙම අනුවාදයේ නැත</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>භාෂා දෙකෙහිම සර්වසමයි</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>භාෂා දෙක එකිනෙක අසල පෙන්වයි, වචන සලකුණු නොකර.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>ඔබට අනුවාදය %1 හි %2 භාෂාව කියවීමට අවසරය නැත.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>අනුවාදය %1 හි %2 භාෂාව නැත.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>පැරණි අනුවාදයේ භාෂාව</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>අලුත් අනුවාදයේ භාෂාව</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>පරිවර්තන දෙකක් සැසඳීම admin4 සැලසුමේ ලබාගත හැක.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>වස්තු තොරතුරු</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>අලුත්ම අන්තර්ගතය, සමාලෝචනය සඳහා රඳවා ඇති දේ, සහ තේරීමක් මත ක්‍රියා.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>මගේ දැනුම්දීම් නාලිකා</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>ඔබට එක් එක් දැනුම්දීම් වර්ගය ලැබෙන ස්ථානය: ඊමේල් සහ තවත්.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name %since සිට මෙය සංස්කරණය කරයි. අගුල %expires ට අවසන් වේ.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>අගුල බිඳ සංස්කරණය කරන්න</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>පරිපාලකයෙකු ඔබේ සංස්කරණ අගුල බිඳ දැමීය. ප්‍රකාශ කිරීමට පෙර වස්තුව පරීක්ෂා කරන්න.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name %expires දක්වා සංස්කරණ අගුල තබා ගනී. ඔබේ වෙනස්කම් ඔබේ කෙටුම්පතේ රැඳේ.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>පරිවර්තන දෙකක් සැසඳීම admin4 සැලසුමේ ලබාගත හැක.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>නව අනුවාදය සෑදීමට නොහැක</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>ප්‍රකාශනයෙන් පසු WebP සහ AVIF ප්‍රභේදද සාදන්න.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>දැනුම්දීම්</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>සියලුම දැනුම්දීම්</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>නව දැනුම්දීම් නැත</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>ඉවත් කරන්න</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>වර්ගය</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>සියලුම වර්ග</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>තත්වය</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>සියල්ල</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>නොකියවූ</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>කියවූ</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>සිට</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>දක්වා</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>පෙරහන යොදන්න</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>දැනුම්දීම් %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>සියල්ල කියවූ ලෙස සලකුණු කරන්න</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>තත්වය</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>මාතෘකාව</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>පාඨය</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>දිනය</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>ක්‍රියා</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>නව</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>නොකියවූ ලෙස සලකුණු කරන්න</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>කියවූ ලෙස සලකුණු කරන්න</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>මකන්න</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>මෙම දැනුම්දීම මකන්නද?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>දැනුම්දීම් කිසිවක් හමු නොවීය</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>පෙරහනට ගැළපෙන කිසිවක් නැත, නැතහොත් ඔබට තවම කිසිවක් එවා නැත.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>දැනුම්දීම් නාලිකා</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>එක් එක් දැනුම්දීම් වර්ගය යවන්නේ කොතැනටදැයි මෙම අඩවිය තීරණය කරයි. මෙහිදී ඔබට ඔබගේ ගිණුම සඳහා අවශ්‍ය නොවන නාලිකා ක්‍රියාවිරහිත කළ හැක. පරිපාලනයේ ඇති දැනුම්දීම් ලැයිස්තුව සැමවිටම ක්‍රියාත්මකව පවතී.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>පරිපාලනයේ ලැයිස්තුව</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ඊමේල්</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>බ්‍රවුසර දැනුම්දීම</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>ලොගය</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>කතාබහ</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>කෙටි පණිවිඩ</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>තල්ලු දැනුම්දීම</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>ඔබගේ තේරීම් සුරකින ලදී.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>ඔබගේ සමහර තේරීම් සුරැකිය නොහැකි විය. පිටුව දැන් ගබඩා කර ඇති දේ පෙන්වයි.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>දැනුම්දීම් වර්ග නැත</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>මෙම අඩවිය මේ මොහොතේ දැනුම්දීම් කිසිවක් නොයවයි.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>මේ මොහොතේ මාරු කිරීමට කිසිවක් නැත: මෙම අඩවිය සෑම දැනුම්දීම් වර්ගයක්ම ලැයිස්තුවට පමණක් යවයි.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>දැනුම්දීම් වර්ගය</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>නාලිකා</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>%kind සඳහා නාලිකා</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>සැමවිටම ක්‍රියාත්මකයි</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>මෙම අඩවියේ සකසා නැත</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>මගේ තේරීම් සුරකින්න</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>දැනුම්දීම්</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>දැනුම්දීම්: නව %count</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>අන්තර්ගතය තවදුරටත් නොපවතී.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>ඔබට තවදුරටත් මෙම අන්තර්ගතය කියවීමට අවසර නැත.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>නොදන්නා දැනුම්දීම</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>නොදන්නා වර්ගයක දැනුම්දීමක්</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>විවෘත කරන්න</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>නාලිකා</translation>
     </message>
 </context>
 </TS>

@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>نسخه %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>این فیلد فقط در چیدمان درون‌خطی نمایش داده می‌شود.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>کنار هم</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>فیلد</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>مشترک بین همه زبان‌ها</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>در این نسخه وجود ندارد</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>یکسان در هر دو زبان</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>دو زبان بدون علامت‌گذاری واژه‌ها در کنار هم نمایش داده می‌شوند.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>شما اجازهٔ خواندن زبان %2 از نسخهٔ %1 را ندارید.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>نسخهٔ %1 زبان %2 را ندارد.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>زبان نسخهٔ قدیمی‌تر</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>زبان نسخهٔ جدیدتر</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>مقایسهٔ دو ترجمه در طرح admin4 در دسترس است.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>معلومات شیء</translation>
     </message>
@@ -14963,6 +15015,14 @@ Note: The packages will not be uninstalled.</source>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>جدیدترین محتوا، آنچه برای بازبینی نگه داشته شده و اقدام‌ها روی یک انتخاب.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>کانال‌های اعلان من</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>هر نوع اعلان را کجا دریافت می‌کنید: ایمیل و موارد دیگر.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ If you want to send comments to the approver or view the status use the URL belo
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name از %since این را ویرایش می‌کند. قفل در %expires پایان می‌یابد.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>شکستن قفل و ویرایش</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>یک مدیر قفل ویرایش شما را شکست. پیش از نشر، شیء را بررسی کنید.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name قفل ویرایش را تا %expires در اختیار دارد. تغییرات شما در پیش‌نویس‌تان می‌ماند.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ If you want to send comments to the approver or view the status use the URL belo
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>مقایسهٔ دو ترجمه در طرح admin4 در دسترس است.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>ایجاد نسخهٔ جدید ممکن نیست</translation>
@@ -87493,6 +87576,232 @@ You will need to change the class of the node by using the swap functionality.</
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>پس از انتشار گونه‌های WebP و AVIF را هم بساز.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>اعلان‌ها</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>همه اعلان‌ها</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>اعلان جدیدی وجود ندارد</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>بستن</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>نوع</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>همه نوع‌ها</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>وضعیت</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>همه</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>ناخوانده</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>خوانده‌شده</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>از</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>تا</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>اعمال فلتر</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count اعلان</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>همه را خوانده‌شده نشان بده</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>وضعیت</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>عنوان</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>متن</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>تاریخ</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>اقدامات</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>جدید</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>نشان‌گذاری به‌عنوان ناخوانده</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>نشان‌گذاری به‌عنوان خوانده‌شده</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>حذف</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>این اعلان حذف شود؟</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>هیچ اعلانی یافت نشد</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>هیچ چیز با فلتر مطابقت ندارد، یا هنوز چیزی برای شما فرستاده نشده است.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>کانال‌های اعلان</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>این سایت تعیین می‌کند که هر نوع اعلان به کجا فرستاده شود. در اینجا می‌توانید کانال‌هایی را که برای حساب خود نمی‌خواهید خاموش کنید. فهرست اعلان‌ها در مدیریت همیشه روشن می‌ماند.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>فهرست در مدیریت</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>ایمیل</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>اطلاع مرورگر</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>گزارش</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>چت</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>پیامک</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>اعلان‌های پوش</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>انتخاب‌های شما ذخیره شد.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>برخی از انتخاب‌های شما ذخیره نشد. این صفحه آنچه را اکنون ذخیره شده است نشان می‌دهد.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>هیچ نوع اعلانی وجود ندارد</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>این سایت در حال حاضر هیچ اعلانی نمی‌فرستد.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>در حال حاضر چیزی برای تغییر نیست: این سایت هر نوع اعلان را فقط به فهرست می‌فرستد.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>نوع اعلان</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>کانال‌ها</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>کانال‌ها برای %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>همیشه روشن</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>در این سایت تنظیم نشده است</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>ذخیرهٔ انتخاب‌های من</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>اعلان‌ها</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>اعلان‌ها: %count جدید</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>محتوا دیگر وجود ندارد.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>شما دیگر اجازهٔ خواندن این محتوا را ندارید.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>اعلان نامعلوم</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>اعلان از نوع نامعلوم</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>باز کردن</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>کانال‌ها</translation>
     </message>
 </context>
 </TS>

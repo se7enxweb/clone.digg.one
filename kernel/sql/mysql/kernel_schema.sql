@@ -1366,6 +1366,40 @@ CREATE TABLE exp_secret (
 
 
 
+CREATE TABLE exp_webhook_endpoint (
+  created int(11) NOT NULL default '0',
+  creator_id int(11) NOT NULL default '0',
+  enabled int(11) NOT NULL default '1',
+  id int(11) NOT NULL auto_increment,
+  modified int(11) NOT NULL default '0',
+  modifier_id int(11) NOT NULL default '0',
+  name varchar(40) NOT NULL default '',
+  secret varchar(128) NOT NULL default '',
+  settings longtext,
+  url varchar(1000) NOT NULL default '',
+  PRIMARY KEY  (id),
+  UNIQUE KEY exp_webhook_endpoint_name (name)
+) ENGINE=InnoDB;
+
+
+
+
+
+CREATE TABLE ezcontentobject_lock (
+  acquired int(11) NOT NULL default '0',
+  broken_by int(11) NOT NULL default '0',
+  contentobject_id int(11) NOT NULL default '0',
+  expires int(11) NOT NULL default '0',
+  language_code varchar(20) NOT NULL default '',
+  user_id int(11) NOT NULL default '0',
+  PRIMARY KEY  (contentobject_id,language_code),
+  KEY ezcontentobject_lock_expires (expires),
+  KEY ezcontentobject_lock_user (user_id)
+) ENGINE=InnoDB;
+
+
+
+
 
 CREATE TABLE exp_data_sync (
   class_name varchar(128) NOT NULL default '',
@@ -2614,4 +2648,46 @@ CREATE TABLE expmail_suppression (
   reason varchar(30) NOT NULL default '',
   PRIMARY KEY  (id),
   UNIQUE KEY expmail_suppression_hash (email_hash)
+) ENGINE=InnoDB;
+
+-- Stored user notifications (expusernotif) and their queued deliveries (expusernotif_delivery).
+CREATE TABLE expusernotif (
+  browser_pending int(11) NOT NULL DEFAULT '0',
+  contentobject_id int(11) NOT NULL DEFAULT '0',
+  created int(11) NOT NULL DEFAULT '0',
+  data longtext,
+  event_key varchar(64) NOT NULL DEFAULT '',
+  id int(11) NOT NULL AUTO_INCREMENT,
+  is_pending int(11) NOT NULL DEFAULT '0',
+  listed int(11) NOT NULL DEFAULT '0',
+  owner_id int(11) NOT NULL DEFAULT '0',
+  read_at int(11) NOT NULL DEFAULT '0',
+  reference varchar(100) NOT NULL DEFAULT '',
+  source varchar(50) NOT NULL DEFAULT '',
+  type varchar(100) NOT NULL DEFAULT '',
+  PRIMARY KEY  (id),
+  KEY expusernotif_owner (owner_id, listed, is_pending, created),
+  KEY expusernotif_event (owner_id, type, event_key),
+  KEY expusernotif_created (created),
+  KEY expusernotif_object (contentobject_id),
+  KEY expusernotif_ref (source, reference)
+) ENGINE=InnoDB;
+CREATE TABLE expusernotif_delivery (
+  attempts int(11) NOT NULL DEFAULT '0',
+  channel varchar(20) NOT NULL DEFAULT '',
+  created int(11) NOT NULL DEFAULT '0',
+  id int(11) NOT NULL AUTO_INCREMENT,
+  modified int(11) NOT NULL DEFAULT '0',
+  notification_id int(11) NOT NULL DEFAULT '0',
+  payload longtext,
+  reason varchar(100) NOT NULL DEFAULT '',
+  reference varchar(100) NOT NULL DEFAULT '',
+  siteaccess varchar(100) NOT NULL DEFAULT '',
+  source varchar(50) NOT NULL DEFAULT '',
+  state varchar(20) NOT NULL DEFAULT '',
+  transport varchar(50) NOT NULL DEFAULT '',
+  type varchar(100) NOT NULL DEFAULT '',
+  PRIMARY KEY  (id),
+  KEY expusernotif_dlv_state (state, siteaccess, created),
+  KEY expusernotif_dlv_notif (notification_id)
 ) ENGINE=InnoDB;

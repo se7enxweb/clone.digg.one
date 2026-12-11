@@ -71,7 +71,12 @@ Then:
    use the same directory — Apache's pool and Velocity (`[PHPSettings]
    IniOptions[]=session.save_path=0;0660;<dir>` in `velocity.ini`). A server
    whose session storage differs from the one the cache recorded stores
-   nothing for signed-in visitors, and says so in `X-Exp-Cache`.
+   nothing for signed-in visitors, and says so in `X-Exp-Cache`. That holds for
+   a redis target as well as a files path (from 2026-12-10): before, a contract
+   written for redis sessions, whose path is empty, was rewritten by any server
+   with files sessions, and signed-in visitors were taken for anonymous ones.
+   To change the storage on purpose, move `contract.php` aside; the next request
+   writes a new one.
 
 3. **Restart Velocity** (`exp:velocity restart`) so it loads the kernel classes
    and asks the cache.
@@ -215,6 +220,13 @@ SharedStateCacheTime=5
   response cache (anonymous visitors) also says `X-Cache: HIT`; its
   `X-Exp-Cache` is the one stored with it, often `MISS` from the render that
   filled both caches.
+- A page answered from the cache goes out with `Cache-Control: public, max-age=300` (less when the page expires
+  sooner) and an `ETag`; a request with that `ETag` in `If-None-Match` is answered `304 Not Modified`. Signed-in
+  visitors get `private, no-cache, must-revalidate`. From 6.0.15 (2026-12-10) the render that stores a page for
+  anonymous visitors without a session (`X-Exp-Cache: MISS`) sends the same `Cache-Control`, `ETag` and `Vary`
+  instead of the kernel's `no-cache` and its `Expires` in the past, so a proxy or browser in front that keeps that
+  first copy keeps it as cacheable, and revalidates it against the cache. A render that is not stored, or stored for a
+  signed-in user or a session, keeps the kernel's headers.
 - **Setup > System information** has an "HTTP cache (role-aware)" box: hit rate
   across all servers, why requests missed, entries, disk use, user contexts,
   the last purge, the settings, and buttons to purge everything, remove dead

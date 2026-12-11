@@ -21,7 +21,7 @@ runs on every push and pull request, what runs only locally, and what is not cov
 | Unit and integration tests with PHPUnit | PHPUnit 10.5, 11.5, 13 (by PHP version) | **Complies** | `phpunit.xml` (23 suites), 874 `*Test.php` files under `tests/tests/` |
 | Continuous integration | GitHub Actions | **Complies** | `.github/workflows/quality.yml`, `phpunit.yml`, `performance.yml`, `ci-health.yml` |
 | Tests against real databases | MySQL 8.0, PostgreSQL 15 | **Partly complies** | `phpunit.yml` job `phpunit-db`; no SQLite, MariaDB, Oracle or MongoDB server job |
-| File manifest | `share/filelist.md5` | **Complies** | `bin/php/checkmanifest.php`, blocking on a push to `main` |
+| File manifest | `share/filelist.md5` | **Complies** | `bin/php/checkmanifest.php`; refreshed on `main` after every merge (`manifest.yml`), strict on a release tag |
 | Git hooks | git `core.hooksPath` | **Complies** (opt-in) | `.githooks/pre-commit`, `commit-msg`, `pre-push`; `make hooks` |
 | Commit message check | project policy | **Complies** | `.githooks/check-commit-range`, `quality.yml` step "Commit messages" |
 | Test selection for a change | `tests/test-map.json` | **Complies** | [Quality checks](../features/6.0/quality-checks.md), "Run only the tests of a change" |
@@ -88,12 +88,13 @@ and 8.3, the `composer.json` range (13) on PHP 8.4 and 8.5. `phpunit.xml` refere
 
 ## GitHub Actions workflows
 
-**What it is.** GitHub Actions runs the workflows in `.github/workflows/` on GitHub-hosted Ubuntu runners.
+**What it is.** GitHub Actions runs the workflows in `.github/workflows/` on GitHub-hosted runners.
 
 | Workflow | Trigger | Jobs (PHP) | Blocks |
 |---|---|---|---|
 | `quality.yml` | push and pull request to `main`/`master`, by hand | `checks` (8.3, Node.js 22): PHP syntax of changed files, JavaScript syntax of changed files, file manifest, commit messages, code style (warning only); `phpstan` (8.3); `sniffs` (8.4): `phpunit --testsuite quality`; `php80` (8.0): `make lint80-all`, `composer install --no-dev`, boot smoke test `tests/bin/bootsmoke.php` | yes, except code style; the manifest is a warning on a pull request |
-| `phpunit.yml` | push and pull request to `main`/`master`, by hand; no paths filter | `phpunit` matrix 8.1, 8.2, 8.3, 8.4, 8.5 (Node.js 22, ImageMagick, xdebug); `phpunit-db` on MySQL 8.0 and PostgreSQL 15 with PHP 8.3, `date.timezone=America/Los_Angeles` | yes |
+| `phpunit.yml` | push and pull request to `main`/`master`, release tags `v*`, nightly 02:41 UTC, by hand; no paths filter | full run: `phpunit` matrix 8.1, 8.2, 8.3, 8.4, 8.5, each in three shards (`kernel-classes`, `lib`, every other suite) (Node.js 22, ImageMagick, xdebug); `phpunit-db` on MySQL 8.0, PostgreSQL 13, 15, 18, 19 and MongoDB with PHP 8.3, `date.timezone=America/Los_Angeles`; the cluster backends and every other database job. Core run (a push to a branch): `phpunit` 8.1 and 8.5, `phpunit-db` MySQL and PostgreSQL 18, cluster backends PHP 8.5 | yes |
+| `windows.yml` | as `phpunit.yml` (nightly 03:11 UTC) | full run: `windows` on Windows Server 2022 and 2025 with PHP 8.1 and 8.5, `odbc`, `upgrade`. Core run: `windows` on 2025 with PHP 8.5 | yes |
 | `performance.yml` | push and pull request changing PHP, templates, `settings/`, the German translation or `tests/benchmark/` | `micro` (8.5): `bin/php/benchmark.php micro` against `tests/benchmark/baseline.json`, one remeasure | no (`continue-on-error`) |
 | `ci-health.yml` | Mondays 06:17 UTC, by hand | `report`: `.github/scripts/ci_health_report.py` (pass rates, failing steps and tests, flaky runs) | no, reports only |
 
@@ -102,7 +103,19 @@ Common properties, all read from the workflow files:
 - `permissions: contents: read` (`actions: read` for CI health); no `pull_request_target`.
   `tests/tests/bin/CiWorkflowPullRequestTest.php` keeps it that way.
 - `COMPOSER_ROOT_VERSION: dev-main` so packages requiring `se7enxweb/exponential` resolve on a pull request.
-- One concurrency group per pull request (a new push cancels the old run); each push to `main` keeps its own run.
+- One concurrency group per branch, pull request or tag: a newer push cancels the run it supersedes, on `main` too,
+  so the newest commit is tested instead of every commit waiting its turn. A release tag and a scheduled run are
+  never cancelled.
+- Core and full runs. A push to `main` runs the core legs only (the free plan runs about 20 jobs at once for the
+  whole account, and a full run is some 70). Every leg a push skips runs in the nightly full run, on every pull
+  request, on a manual dispatch and on a release tag, so nothing loses coverage. The rule, in each job's `if:` and
+  matrix: `github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')`.
+- Every job runs on GitHub-hosted runners, the databases as service containers of the job. Until 2026-12-04 the
+  `phpunit` job of a push ran on the project's own runner (labels `self-hosted`, `7x-db`); that single runner took
+  the legs one after the other and, on a busy host, a leg passed its 30 minutes. The `phpunit` job is now split into
+  three shards per PHP version (`--testsuite kernel-classes`, `--testsuite lib`, and
+  `--exclude-testsuite kernel-classes,lib` for every other suite, so a new suite in `phpunit.xml` runs without a
+  workflow change). A first-time or outside contributor's pull request waits for approval before any workflow runs.
 - Every job has a timeout (20 or 30 minutes); Composer steps retry three times.
 - The PHPUnit jobs resolve dependencies fresh on every run (`composer.ci-phpunit.json`, not committed), so a new
   dependency release can change a result without a change in the repository.
@@ -114,11 +127,13 @@ Common properties, all read from the workflow files:
 administration's upgrade check compares the installed files against it; a stale line shows up there as a modified
 file. See [File consistency check](../features/6.0/file-consistency-check.md).
 
-- `bin/php/checkmanifest.php --all` checks every entry, `--staged` the staged files, `--fix` rewrites stale
-  checksums and adds missing files. It needs no kernel and no database, and uses the same class as the upgrade check
+- `bin/php/checkmanifest.php --all` checks every entry, `--staged` the staged files, `--refresh` rewrites stale
+  checksums and lists the files added since the manifest last changed, `--fix` also adds every git file it leaves out. It needs no kernel and no database, and uses the same class as the upgrade check
   (`kernel/private/classes/expfileconsistencyreport.php`).
-- `make manifest-check` and `make manifest-fix` wrap it.
-- Pre-commit hook: `--staged`. CI: blocking on a push to `main`, a warning with the exact patch on a pull request.
+- `make manifest-check`, `make manifest-refresh` and `make manifest-fix` wrap it.
+- The Manifest workflow (`manifest.yml`) refreshes and commits it on `main` after every merge; pull requests leave it
+  alone and the pre-commit hook does not check it. Quality: refreshed, then checked, on a pull request (warning) and on
+  `main` (blocking); strict on a release tag.
 
 **Status: Complies.**
 
@@ -128,7 +143,7 @@ file. See [File consistency check](../features/6.0/file-consistency-check.md).
 
 | Hook | What it runs |
 |---|---|
-| `pre-commit` | `php -l` of each staged PHP file (also with PHP 8.0 if found), `node --check` of staged scripts (if Node.js is installed), `checkmanifest.php --staged`, `checkcodestyle.php --staged` |
+| `pre-commit` | `php -l` of each staged PHP file (also with PHP 8.0 if found), `node --check` of staged scripts (if Node.js is installed), a note when `share/filelist.md5` is staged, `checkcodestyle.php --staged` |
 | `commit-msg` | subject must start with `Added: `, `Updated: `, `Fixed: `, `Removed: ` or `Renamed: ` (git's `Merge`, `Revert`, `fixup!`, `squash!`, `amend!` pass) |
 | `pre-push` | PHPStan, when the development tools are installed |
 
@@ -175,8 +190,10 @@ change; each is run in its own PHPUnit process. The commands are in
    `tests/tests/extension/syndication/ezSyndicationTest.php` (checked against the suites of `phpunit.xml`).
 2. The live-installation suites (`expservices`, `ezoe`, `cjw_newsletter`, `explayouts_admin`, `mongodb-live`) are
    skipped in CI.
-3. Database jobs cover MySQL 8.0 and PostgreSQL 15 only; SQLite 3 (the default database), MariaDB, Oracle and
-   MongoDB servers have no CI job.
+3. The legacy database test suites run on MySQL 8.0 and PostgreSQL 13, 15, 18 and 19 only. SQLite 3 has driver tests,
+   MongoDB adapter and live migration tests, MariaDB whole-site installs (11.4 over ODBC, 11.8 in the nightly container
+   image) and Oracle its DFS cluster backend, but none of them runs those suites
+   ([Exponential Databases, Tested in CI](../DATABASES.md#tested-in-ci)).
 4. PHPUnit does not run on PHP 8.0.
 5. Coverage is collected on the DB-less legs but neither published nor enforced.
 6. Code style and performance are warnings only.

@@ -10,6 +10,8 @@
  *   trashed()    eZContentObject::removeThis(): the object went to the trash
  *   deleted()    eZContentObject::purge(): the object is gone for good
  *   mutation()   a GraphQL mutation that succeeded (expGraphQLMutations::run())
+ *   packageEvent() an event of a kind a package registers (expGraphQLEventKinds)
+ *   cacheCleared() the content caches were cleared as a whole (clear; sent only where it is named)
  *
  * It only notes: at the end of the request (eZExecution's cleanup handler), after the transaction of the change, each
  * note becomes a record (with the content's class, nodes, parents, languages) and all of them are appended to the
@@ -49,6 +51,11 @@ class expGraphQLEventListener
 
     /** @var array|null the migration running: id, mode (each, summary, none), start (the notes before it), objectIds, nodeIds */
     protected static $migration = null;
+
+    /** @var array object id => node id => array( parent node id, path string, main node id ): the locations removed in
+     *       this request, remembered while they were still there (locationRemoving()), so the trash and delete events
+     *       that follow name them */
+    protected static $removedLocations = array();
 
     /** The most objects and nodes a summary event lists. */
     const SUMMARY_MAX_IDS = 1000;
@@ -161,6 +168,60 @@ class expGraphQLEventListener
     }
 
     /**
+     * A location is about to be removed (eZContentObjectTreeNode::removeThis(), before its row goes): remembered for
+     * this request, so the trash or delete event of its object, noted after the location is gone, still names it and
+     * its parent (receivers purge the parent's lists by them).
+     *
+     * @param eZContentObjectTreeNode $node
+     */
+    public static function locationRemoving( $node )
+    {
+        if ( !$node instanceof eZContentObjectTreeNode || !self::active() )
+            return;
+        $objectId = (int)$node->attribute( 'contentobject_id' );
+        $nodeId = (int)$node->attribute( 'node_id' );
+        if ( $objectId > 0 && $nodeId > 0 )
+            self::$removedLocations[$objectId][$nodeId] = array( (int)$node->attribute( 'parent_node_id' ),
+                                                                 (string)$node->attribute( 'path_string' ),
+                                                                 (int)$node->attribute( 'main_node_id' ) );
+    }
+
+    /**
+     * @param int $objectId
+     * @return array node id => array( parent node id, path string, main node id ): the locations of an object removed
+     *               in this request (tests read it too)
+     */
+    public static function removedLocations( $objectId )
+    {
+        return isset( self::$removedLocations[(int)$objectId] ) ? self::$removedLocations[(int)$objectId] : array();
+    }
+
+    /** The scopes of a cache clear, widest first. */
+    const CLEAR_SCOPES = array( 'content', 'graphql' );
+
+    /**
+     * The content caches were cleared as a whole (scope content: every view cache, eZContentCacheManager::
+     * clearAllContentCache(); scope graphql: the answers of the GraphQL API, ezcache --clear-id=graphql). Noted once per
+     * request, with the widest scope. Never for the caches a publish clears: its own events say what changed.
+     *
+     * @param string $scope content or graphql
+     */
+    public static function cacheCleared( $scope )
+    {
+        $scope = in_array( (string)$scope, self::CLEAR_SCOPES, true ) ? (string)$scope : 'content';
+        foreach ( self::$pending as $i => $data )
+        {
+            if ( $data['event'] === expGraphQLEvents::CLEAR )
+            {
+                if ( array_search( $scope, self::CLEAR_SCOPES, true ) < array_search( $data['data']['scope'], self::CLEAR_SCOPES, true ) )
+                    self::$pending[$i]['data']['scope'] = $scope;
+                return;
+            }
+        }
+        self::note( array( 'event' => expGraphQLEvents::CLEAR, 'data' => array( 'scope' => $scope ) ) );
+    }
+
+    /**
      * A GraphQL mutation succeeded.
      *
      * @param string $name createContent, updateContent ...
@@ -176,6 +237,69 @@ class expGraphQLEventListener
         if ( !empty( $answer['version'] ) )
             $data['version'] = (int)$answer['version'];
         self::note( $data );
+    }
+
+    /**
+     * An event of a kind a package registers (expGraphQLEventExtension, expGraphQLEventKinds): noted like a content
+     * event and written at the end of the request, while somebody listens. Only the fields its kind declares are kept,
+     * of their declared type and within their limits. Never fails the request: a kind that is not registered in this
+     * siteaccess, or bound to an object and given none, is logged and not noted.
+     *
+     * @param string $kind newsletter.subscription.confirmed ...
+     * @param array $fields name => value, as the kind declares them
+     * @param int $objectId the content object the event concerns (0: none)
+     * @param int[] $nodeIds the locations it concerns (default: every location of the object)
+     * @param int $recipientId the user a kind declared with recipient is for: only that user hears it (never a webhook)
+     * @param string[] $purgeTags the purge tags of the answers the event makes stale (lay12 ...): the event's purgeTags
+     * @return bool it was noted
+     */
+    public static function packageEvent( $kind, array $fields = array(), $objectId = 0, array $nodeIds = array(), $recipientId = 0, array $purgeTags = array() )
+    {
+        try
+        {
+            $kind = (string)$kind;
+            $definition = expGraphQLEvents::isPackageKind( $kind ) ? expGraphQLEventKinds::forSiteAccess()->definition( $kind ) : null;
+            if ( $definition === null )
+            {
+                eZDebug::writeError( "GraphQL event $kind: no schema extension of this siteaccess registers this kind", __METHOD__ );
+                return false;
+            }
+            if ( $definition['object'] && (int)$objectId <= 0 )
+            {
+                eZDebug::writeError( "GraphQL event $kind: the kind is bound to a content object, and none was given", __METHOD__ );
+                return false;
+            }
+            if ( !empty( $definition['recipient'] ) && (int)$recipientId <= 0 )
+            {
+                eZDebug::writeError( "GraphQL event $kind: the kind is for one recipient, and none was given", __METHOD__ );
+                return false;
+            }
+            if ( !self::active() )
+                return false;
+            $filtered = expGraphQLEventKinds::forSiteAccess()->filterFields( $kind, $fields );
+            foreach ( $filtered['warnings'] as $warning )
+                eZDebug::writeWarning( 'GraphQL ' . $warning, __METHOD__ );
+            if ( $filtered['error'] !== null )
+                eZDebug::writeError( 'GraphQL ' . $filtered['error'], __METHOD__ );
+            $data = array( 'event' => $kind );
+            if ( $filtered['data'] )
+                $data['data'] = $filtered['data'];
+            if ( (int)$objectId > 0 )
+                $data['objectId'] = (int)$objectId;
+            if ( $nodeIds )
+                $data['nodeIds'] = array_values( array_map( 'intval', $nodeIds ) );
+            // never a public field: it only decides who hears the event
+            if ( !empty( $definition['recipient'] ) )
+                $data['recipientId'] = (int)$recipientId;
+            if ( $purgeTags )
+                $data['tags'] = array_values( $purgeTags );
+            return self::note( $data );
+        }
+        catch ( Throwable $e )
+        {
+            eZDebug::writeError( 'GraphQL event ' . $kind . ': ' . $e->getMessage(), __METHOD__ );
+            return false;
+        }
     }
 
     /**
@@ -217,6 +341,7 @@ class expGraphQLEventListener
     public static function reset()
     {
         self::$pending = array();
+        self::$removedLocations = array();
         self::$migration = null;
         self::$active = null;
         self::$request = '';
@@ -231,7 +356,8 @@ class expGraphQLEventListener
     }
 
     /**
-     * Whether events are noted: the API is switched on and somebody listens (subscriptions, or a webhook).
+     * Whether events are noted: the API is switched on and somebody listens (subscriptions, a webhook, or the feed of
+     * the API set events, rest.ini [ApiOperationSettings] EnabledSetList[]=events).
      *
      * @return bool
      */
@@ -244,13 +370,15 @@ class expGraphQLEventListener
         {
             self::$request = $request;
             self::$active = null;
+            self::$removedLocations = array();
         }
         if ( self::$active === null )
         {
             try
             {
                 self::$active = class_exists( 'eZINI' ) && expGraphQL::setting( 'Enabled', 'disabled' ) === 'enabled'
-                                && ( expGraphQLSubscriptions::enabled() || expGraphQLWebhooks::configuredNames() );
+                                && ( expGraphQLSubscriptions::enabled() || expGraphQLWebhooks::hasEndpoints()
+                                     || ( class_exists( 'expApiEventOperations' ) && expApiEventOperations::enabled() ) );
             }
             catch ( Throwable $e )
             {
@@ -262,24 +390,28 @@ class expGraphQLEventListener
 
     /**
      * @param array $data
+     * @return bool it was noted
      */
     protected static function note( array $data )
     {
-        if ( empty( $data['objectId'] ) && $data['event'] !== expGraphQLEvents::MUTATION )
-            return;
+        // a package event comes checked from packageEvent(): with its object, or of a kind declared without one
+        $package = expGraphQLEvents::isPackageKind( $data['event'] );
+        if ( empty( $data['objectId'] ) && $data['event'] !== expGraphQLEvents::MUTATION && $data['event'] !== expGraphQLEvents::CLEAR && !$package )
+            return false;
         if ( !self::active() )
-            return;
+            return false;
         if ( self::$migration !== null && !isset( $data['migration'] ) )
         {
             if ( self::$migration['mode'] === 'none' )
-                return;
-            if ( self::$migration['mode'] === 'summary' )
+                return false;
+            // a package event or a cache clear is not a content change: written on its own, never summed up
+            if ( self::$migration['mode'] === 'summary' && !$package && $data['event'] !== expGraphQLEvents::CLEAR )
             {
                 if ( !empty( $data['objectId'] ) )
                     self::$migration['objectIds'][(int)$data['objectId']] = true;
                 foreach ( isset( $data['nodeIds'] ) ? (array)$data['nodeIds'] : array() as $nodeId )
                     self::$migration['nodeIds'][(int)$nodeId] = true;
-                return;
+                return true;
             }
             $data['migration'] = self::$migration['id'];
         }
@@ -292,6 +424,7 @@ class expGraphQLEventListener
         // a command or a long process that never ends its request: at most 50 events wait
         if ( count( self::$pending ) >= 50 )
             self::flush();
+        return true;
     }
 
     /**
@@ -303,11 +436,30 @@ class expGraphQLEventListener
      */
     protected static function complete( array $data )
     {
-        $data += array( 'userId' => class_exists( 'eZUser' ) ? (int)eZUser::currentUserID() : 0,
-                        'siteaccess' => class_exists( 'expGraphQL' ) ? expGraphQL::currentSiteAccess() : '' );
+        // who and where: an event is written without them rather than lost (a process without a database)
+        $who = array( 'userId' => 0, 'siteaccess' => '' );
+        try
+        {
+            $who['userId'] = class_exists( 'eZUser' ) ? (int)eZUser::currentUserID() : 0;
+            $who['siteaccess'] = class_exists( 'expGraphQL' ) ? expGraphQL::currentSiteAccess() : '';
+        }
+        catch ( Throwable $e )
+        {
+            eZDebug::writeWarning( 'GraphQL event: the current user could not be read: ' . $e->getMessage(), __METHOD__ );
+        }
+        $data += $who;
         if ( isset( $data['classIdentifier'] ) || empty( $data['objectId'] ) )
             return $data;
-        $object = eZContentObject::fetch( (int)$data['objectId'] );
+        try
+        {
+            $object = eZContentObject::fetch( (int)$data['objectId'] );
+        }
+        catch ( Throwable $e )
+        {
+            // the same for the object: the event goes out with what the caller gave
+            eZDebug::writeWarning( 'GraphQL event: object ' . (int)$data['objectId'] . ' could not be read: ' . $e->getMessage(), __METHOD__ );
+            return $data;
+        }
         if ( !$object instanceof eZContentObject )
             return $data;
         $described = self::describe( $object, isset( $data['version'] ) ? (int)$data['version'] : 0 );
@@ -349,6 +501,28 @@ class expGraphQLEventListener
             $described['pathStrings'][] = (string)$node->attribute( 'path_string' );
         }
         $described['mainNodeId'] = (int)$object->attribute( 'main_node_id' );
+        // an object whose locations are gone (moved to the trash, removed for good): the locations it had, as
+        // remembered when they were removed in this request, else as its trash node keeps them
+        if ( !$described['nodeIds'] )
+        {
+            $removed = self::removedLocations( (int)$object->attribute( 'id' ) );
+            if ( !$removed && class_exists( 'eZContentObjectTrashNode' ) )
+            {
+                $trashNode = eZContentObjectTrashNode::fetchByContentObjectID( (int)$object->attribute( 'id' ) );
+                if ( $trashNode instanceof eZContentObjectTrashNode )
+                    $removed[(int)$trashNode->attribute( 'node_id' )] = array( (int)$trashNode->attribute( 'parent_node_id' ),
+                                                                               (string)$trashNode->attribute( 'path_string' ),
+                                                                               (int)$trashNode->attribute( 'main_node_id' ) );
+            }
+            foreach ( $removed as $nodeId => $location )
+            {
+                $described['nodeIds'][] = (int)$nodeId;
+                $described['parentNodeIds'][] = (int)$location[0];
+                $described['pathStrings'][] = (string)$location[1];
+                if ( $described['mainNodeId'] <= 0 && (int)$location[2] > 0 )
+                    $described['mainNodeId'] = (int)$location[2];
+            }
+        }
         if ( method_exists( $object, 'stateIDArray' ) )
             $described['stateIds'] = array_values( array_map( 'intval', (array)$object->stateIDArray() ) );
         return $described;

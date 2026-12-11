@@ -212,7 +212,7 @@ class cjwNewsletterAdminViewsTest extends cjwNewsletterTestCase
             $r = $this->runView( 'blacklist_item_add', array(), array( 'AddButton' => 'Add', 'Email' => $bad ) );
             $this->assertViewOk( $r );
             $this->assertSame( eZModule::STATUS_OK, $r['exit'], 'the form is shown again for "' . substr( $bad, 0, 20 ) . '"' );
-            $this->assertStringContainsString( 'nl-field-error', $r['content'] );
+            $this->assertPageShows( $r['content'], self::SHOWS_FIELD_ERROR );
         }
         $this->assertSame( 0, (int)eZDB::instance()->arrayQuery( "SELECT COUNT(*) AS c FROM cjwnl_blacklist_item WHERE email = 'bad address'" )[0]['c'] );
     }
@@ -335,7 +335,7 @@ class cjwNewsletterAdminViewsTest extends cjwNewsletterTestCase
         $this->loginAnonymous();
         $email = $this->newEmail( 'fmt' );
         $r = $this->runView( 'subscribe', array(), array( 'SubscribeButton' => 'Subscribe', 'Subscription_Email' => $email, 'Subscription_FirstName' => 'A', 'Subscription_LastName' => 'B',
-            'Subscription_ListArray' => array( self::listObjectId() ) ) );
+            'Subscription_ListArray' => array( self::listObjectId() ) ) + self::consentPost( array( self::listObjectId() ) ) );
         $this->assertViewOk( $r );
         $this->assertNotNull( $this->subscriptionOf( CjwNewsletterUser::fetchByEmail( $email ) ) );
     }
@@ -348,7 +348,7 @@ class cjwNewsletterAdminViewsTest extends cjwNewsletterTestCase
         if ( $existing )
             $this->markTestSkipped( 'the administrator already is a newsletter user' );
         $r = $this->runView( 'subscribe', array(), array( 'SubscribeButton' => 'Subscribe', 'Subscription_Email' => $email, 'Subscription_FirstName' => 'A', 'Subscription_LastName' => 'B',
-            'Subscription_IdArray' => array( self::listObjectId() ), 'Subscription_ListArray' => array( self::listObjectId() ) ) );
+            'Subscription_IdArray' => array( self::listObjectId() ), 'Subscription_ListArray' => array( self::listObjectId() ) ) + self::consentPost( array( self::listObjectId() ) ) );
         $this->assertViewOk( $r );
         $user = CjwNewsletterUser::fetchByEmail( $email );
         $this->assertNotFalse( $user );

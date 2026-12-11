@@ -3871,6 +3871,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Verzija %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Ovo polje se prikazuje samo u linijskom rasporedu.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Jedno pored drugog</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Polje</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Zajedničko za sve jezike</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Nije u ovoj verziji</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Identično na oba jezika</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Oba jezika su prikazana jedan pored drugog, bez označavanja reči.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Nemate dozvolu za čitanje jezika %2 verzije %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Verzija %1 nema jezik %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Jezik starije verzije</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Jezik novije verzije</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Poređenje dva prevoda dostupno je u dizajnu admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Informacije o objektu</translation>
     </message>
@@ -14902,6 +14954,14 @@ Napomena: paketi neće biti deinstalirani.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Najnoviji sadržaj, ono što je zadržano radi pregleda, i radnje nad izborom.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Moji kanali obaveštenja</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Gde primate svaku vrstu obaveštenja: e-pošta i drugo.</translation>
     </message>
 </context>
 <context>
@@ -44754,6 +44814,25 @@ Ako želite da pošaljete komentare odobravaocu ili da pogledate status, koristi
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name ovo uređuje od %since. Zaključavanje ističe u %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Prekini zaključavanje i uredi</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Administrator je prekinuo vaše zaključavanje za uređivanje. Proverite objekat pre objavljivanja.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name drži zaključavanje za uređivanje do %expires. Vaše izmene ostaju u vašem nacrtu.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44847,6 +44926,10 @@ Ako želite da pošaljete komentare odobravaocu ili da pogledate status, koristi
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Poređenje dva prevoda dostupno je u dizajnu admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Nije moguće napraviti novu verziju</translation>
@@ -87523,6 +87606,232 @@ Moraćete da promenite klasu čvora korišćenjem funkcije zamene.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Napravi posle objavljivanja i varijante WebP i AVIF.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Obaveštenja</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Sva obaveštenja</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Nema novih obaveštenja</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Zatvori</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tip</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Svi tipovi</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Stanje</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Sve</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Nepročitano</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Pročitano</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Od</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Do</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Primeni filter</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>%count obaveštenja</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Označi sve kao pročitano</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Naslov</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Tekst</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Radnje</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Novo</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Označi kao nepročitano</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Označi kao pročitano</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Obriši</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Obrisati ovo obaveštenje?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Nije pronađeno nijedno obaveštenje</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Ništa ne odgovara filteru ili vam još ništa nije poslato.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Kanali obaveštenja</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Ovaj sajt određuje gde se šalje svaka vrsta obaveštenja. Ovde možete da isključite kanale koje ne želite za svoj nalog. Lista obaveštenja u administraciji uvek ostaje uključena.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Lista u administraciji</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>E-pošta</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Obaveštenje pregledača</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Dnevnik</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Ćaskanje</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>SMS</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Push obaveštenja</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Vaši izbori su sačuvani.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Neki vaši izbori nisu mogli da se sačuvaju. Stranica prikazuje ono što je sada sačuvano.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Nema vrsta obaveštenja</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Ovaj sajt trenutno ne šalje obaveštenja.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Trenutno nema šta da se menja: ovaj sajt šalje svaku vrstu obaveštenja samo na listu.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Vrsta obaveštenja</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanali</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Kanali za %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Uvek uključeno</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Nije podešeno na ovom sajtu</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Sačuvaj moje izbore</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Obaveštenja</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Obaveštenja: %count novih</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Sadržaj više ne postoji.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Više ne smete da čitate ovaj sadržaj.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Nepoznato obaveštenje</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Obaveštenje nepoznatog tipa</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Otvori</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Kanali</translation>
     </message>
 </context>
 </TS>

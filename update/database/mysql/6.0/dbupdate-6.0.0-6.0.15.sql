@@ -611,6 +611,48 @@ CREATE TABLE IF NOT EXISTS exp_secret (
 ) ENGINE=InnoDB;
 
 --
+-- Webhook end points kept in the database (doc/eng-us/headless/webhooks-api.md, "End points in the database").
+--
+-- One row per end point, beside the end points of graphql.ini: its name, its address, its filters as JSON
+-- (settings), the NAME of its signing secret in the secret store (never the secret) and whether it is on. The set
+-- webhooks of the API and Setup > GraphQL create end points here; ./console exp:graphql:webhooks --import moves
+-- the ones of settings/override here.
+-- Written with IF NOT EXISTS, so running this statement again changes nothing.
+CREATE TABLE IF NOT EXISTS exp_webhook_endpoint (
+  created int(11) NOT NULL DEFAULT '0',
+  creator_id int(11) NOT NULL DEFAULT '0',
+  enabled int(11) NOT NULL DEFAULT '1',
+  id int(11) NOT NULL AUTO_INCREMENT,
+  modified int(11) NOT NULL DEFAULT '0',
+  modifier_id int(11) NOT NULL DEFAULT '0',
+  name varchar(40) NOT NULL DEFAULT '',
+  secret varchar(128) NOT NULL DEFAULT '',
+  settings longtext,
+  url varchar(1000) NOT NULL DEFAULT '',
+  PRIMARY KEY ( id ),
+  UNIQUE KEY exp_webhook_endpoint_name ( name )
+) ENGINE=InnoDB;
+
+--
+-- Content edit locks (doc/eng-us/features/6.0/content-edit-locks.md).
+--
+-- One row per object and language held for editing: who holds it, since when and until when, and who broke it
+-- (broken_by, so the holder is told at the next store). Written only with content.ini [EditLockSettings]
+-- Enabled=true; expired rows are removed by the cronjob part unlock.
+-- Written with IF NOT EXISTS, so running this statement again changes nothing.
+CREATE TABLE IF NOT EXISTS ezcontentobject_lock (
+  acquired int(11) NOT NULL DEFAULT '0',
+  broken_by int(11) NOT NULL DEFAULT '0',
+  contentobject_id int(11) NOT NULL DEFAULT '0',
+  expires int(11) NOT NULL DEFAULT '0',
+  language_code varchar(20) NOT NULL DEFAULT '',
+  user_id int(11) NOT NULL DEFAULT '0',
+  PRIMARY KEY ( contentobject_id, language_code ),
+  KEY ezcontentobject_lock_expires ( expires ),
+  KEY ezcontentobject_lock_user ( user_id )
+) ENGINE=InnoDB;
+
+--
 -- The synchronisation between content and data tables (doc/eng-us/features/6.0/data-tables.md, "Synchronisation").
 --
 -- exp_data_sync holds the definitions (class, content class, node, map, key, direction, mode, conflict rule),
@@ -1112,4 +1154,49 @@ CREATE TABLE IF NOT EXISTS exp_urlmap_batch_item (
   target_table varchar(50) NOT NULL DEFAULT '',
   PRIMARY KEY ( id ),
   KEY exp_urlmap_batch_item_batch ( batch_id, seq )
+) ENGINE=InnoDB;
+
+-- Stored user notifications and their queued deliveries.
+--
+-- New tables only; nothing existing changes. Written with IF NOT EXISTS where the dialect allows it, so running
+-- this statement again changes nothing.
+CREATE TABLE IF NOT EXISTS expusernotif (
+  browser_pending int(11) NOT NULL DEFAULT '0',
+  contentobject_id int(11) NOT NULL DEFAULT '0',
+  created int(11) NOT NULL DEFAULT '0',
+  data longtext,
+  event_key varchar(64) NOT NULL DEFAULT '',
+  id int(11) NOT NULL AUTO_INCREMENT,
+  is_pending int(11) NOT NULL DEFAULT '0',
+  listed int(11) NOT NULL DEFAULT '0',
+  owner_id int(11) NOT NULL DEFAULT '0',
+  read_at int(11) NOT NULL DEFAULT '0',
+  reference varchar(100) NOT NULL DEFAULT '',
+  source varchar(50) NOT NULL DEFAULT '',
+  type varchar(100) NOT NULL DEFAULT '',
+  PRIMARY KEY ( id ),
+  KEY expusernotif_owner ( owner_id, listed, is_pending, created ),
+  KEY expusernotif_event ( owner_id, type, event_key ),
+  KEY expusernotif_created ( created ),
+  KEY expusernotif_object ( contentobject_id ),
+  KEY expusernotif_ref ( source, reference )
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS expusernotif_delivery (
+  attempts int(11) NOT NULL DEFAULT '0',
+  channel varchar(20) NOT NULL DEFAULT '',
+  created int(11) NOT NULL DEFAULT '0',
+  id int(11) NOT NULL AUTO_INCREMENT,
+  modified int(11) NOT NULL DEFAULT '0',
+  notification_id int(11) NOT NULL DEFAULT '0',
+  payload longtext,
+  reason varchar(100) NOT NULL DEFAULT '',
+  reference varchar(100) NOT NULL DEFAULT '',
+  siteaccess varchar(100) NOT NULL DEFAULT '',
+  source varchar(50) NOT NULL DEFAULT '',
+  state varchar(20) NOT NULL DEFAULT '',
+  transport varchar(50) NOT NULL DEFAULT '',
+  type varchar(100) NOT NULL DEFAULT '',
+  PRIMARY KEY ( id ),
+  KEY expusernotif_dlv_state ( state, siteaccess, created ),
+  KEY expusernotif_dlv_notif ( notification_id )
 ) ENGINE=InnoDB;

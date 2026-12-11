@@ -321,8 +321,108 @@ trait expDFSBackendParityChecks
     }
 
     /**
+     * A copy that came back with another size because another server stored the file on the share again meanwhile
+     * is retried against the size the share has now: the fetch gets the new file instead of failing on every try
+     * against the size read before the first one.
+     */
+    public function testFetchComparesEachTryWithTheSizeTheShareHasNow()
+    {
+        $path = $this->path( 'local/replaced.bin' );
+        eZDir::mkdir( dirname( $path ), false, true );
+        file_put_contents( $path, str_repeat( 'a', 1000 ) );
+        $this->backend->_store( $path, 'application/octet-stream', 'image' );
+        unlink( $path );
+
+        $real = $this->swapDfsBackend( 'replaced' );
+        try
+        {
+            $this->assertSame( $path, $this->backend->_fetch( $path ) );
+        }
+        finally
+        {
+            $this->swapDfsBackend( $real );
+        }
+        clearstatcache();
+        $this->assertSame( 3000, filesize( $path ), 'the file the share holds now' );
+        $this->assertSame( array(), glob( dirname( $path ) . '/replaced*tmp*' ), 'no temporary copy is left behind' );
+    }
+
+    /**
+     * Without a generation of its own (a start time of false) the check answers false and sends no statement: on
+     * MySQL it ended in "AND mtime = " with no value, an SQL syntax error that answered the request with a 500.
+     */
+    public function testCheckCacheGenerationTimeoutWithoutAStartTime()
+    {
+        $path = $this->path( 'cache/gen/nostart.cache' );
+        $this->assertFalse( $this->backend->_checkCacheGenerationTimeout( "$path.generating", false ) );
+        $this->assertFalse( $this->backend->_checkCacheGenerationTimeout( "$path.generating", null ) );
+    }
+
+    /**
+     * The handler on this backend, after a fetch that got no complete copy: processCache() generates the data again
+     * under its own generation lock and stores it, and a storeCache() of a handler that never started a generation
+     * stores nothing, runs no generation check and leaves the cache every other server reads in place (it used to
+     * abort a generation it did not have, which removed the file's metadata and its file on the share).
+     */
+    public function testHandlerRegeneratesAfterAFailedFetchAndNeverAbortsAGenerationItDoesNotHave()
+    {
+        $property = new ReflectionProperty( 'eZDFSFileHandler', 'dbbackend' );
+        if ( PHP_VERSION_ID < 80100 )
+            $property->setAccessible( true );
+        $saved = $property->getValue();
+        $savedInfo = $GLOBALS['eZClusterInfo'] ?? null;
+        $property->setValue( null, $this->backend );
+        unset( $GLOBALS['eZClusterInfo'] );
+        $real = null;
+        try
+        {
+            $path = $this->path( 'cache/template-block/1/2/3/123456.cache' );
+            ( new eZDFSFileHandler( $path ) )->fileStoreContents( $path, 'stored by another server', 'template-block', 'text/plain' );
+            $this->assertTrue( $this->onDFS( $path ) );
+            if ( file_exists( $path ) )
+                unlink( $path );
+
+            // storeCache() without startCacheGeneration(): the result comes back, nothing is removed
+            unset( $GLOBALS['eZClusterInfo'] );
+            $notGenerating = new eZDFSFileHandler( $path );
+            $this->assertSame( 'generated here', $notGenerating->storeCache( 'generated here' ) );
+            $this->assertNotFalse( $this->backend->_fetchMetadata( $path ), 'the metadata of the file is kept' );
+            $this->assertTrue( $this->onDFS( $path ), 'the file on the share is kept' );
+            $this->assertFalse( $notGenerating->checkCacheGenerationTimeout() );
+            $notGenerating->abortCacheGeneration();
+            $this->assertNotFalse( $this->backend->_fetchMetadata( $path ), 'an abort without a generation removes nothing' );
+
+            // every copy from the share fails: the data is generated again and stored, never a failure
+            $real = $this->swapDfsBackend( 'fail' );
+            unset( $GLOBALS['eZClusterInfo'] );
+            $generated = 0;
+            $result = ( new eZDFSFileHandler( $path ) )->processCache(
+                function ( $file, $mtime ) { return file_get_contents( $file ); },
+                function ( $file ) use ( &$generated ) { ++$generated; return 'generated again'; }
+            );
+            $this->swapDfsBackend( $real );
+            $real = null;
+            $this->assertSame( 'generated again', $result );
+            $this->assertSame( 1, $generated );
+            $this->assertFalse( $this->backend->_fetchMetadata( "$path.generating" ), 'the generation was ended' );
+            $this->assertSame( 'generated again', $this->backend->_fetchContents( $path ), 'and its data stored' );
+        }
+        finally
+        {
+            if ( $real !== null )
+                $this->swapDfsBackend( $real );
+            $property->setValue( null, $saved );
+            if ( $savedInfo === null )
+                unset( $GLOBALS['eZClusterInfo'] );
+            else
+                $GLOBALS['eZClusterInfo'] = $savedInfo;
+        }
+    }
+
+    /**
      * Puts a DFS file backend in front of the real one whose copies to the local disk come back short ('short') or
-     * fail ('fail'); with an object, puts that object back. Returns the backend it replaced.
+     * fail ('fail'), or whose first copy finds the file stored again on the share with three times its size
+     * ('replaced'); with an object, puts that object back. Returns the backend it replaced.
      */
     protected function swapDfsBackend( $mode )
     {
@@ -344,6 +444,13 @@ trait expDFSBackendParityChecks
             {
                 if ( $this->mode === 'fail' )
                     return false;
+                if ( $this->mode === 'replaced' )
+                {
+                    $this->mode = 'replaced-done';
+                    $this->inner->createFileOnDFS( $srcFilePath, str_repeat( 'b', 3 * (int)$this->inner->getDfsFileSize( $srcFilePath ) ) );
+                }
+                if ( $this->mode === 'replaced-done' )
+                    return $this->inner->copyFromDFS( $srcFilePath, $dstFilePath );
                 if ( !$this->inner->copyFromDFS( $srcFilePath, $dstFilePath ) )
                     return false;
                 $dst = $dstFilePath === false ? $srcFilePath : $dstFilePath;
@@ -710,6 +817,11 @@ trait expDFSBackendParityChecks
     /**
      * Four processes ask for the generation of one cache file at the same moment: one generates, the others are
      * told to wait ('ko'), nobody fails or waits forever, and the file ends with the winner's contents.
+     *
+     * A child is judged by when its answer came back, not by when it asked: on SQLite a start waits for the write
+     * lock of the whole database (another child's end of generation holds it), so a child that asked during a
+     * generation can rightly be answered 'ok' after that generation ended. What holds on every engine: no two
+     * generations run at once (an 'ok' comes back only after the generation before it began to end).
      */
     public function testParallelGenerationOfOneKeyHasOneWinner()
     {
@@ -733,14 +845,20 @@ trait expDFSBackendParityChecks
                     $backend = $this->newBackend();
                     while ( microtime( true ) < $start )
                         usleep( 1000 );
+                    $asked = microtime( true );
                     $answer = $backend->_startCacheGeneration( $path, "$path.generating" );
+                    $answered = microtime( true );
                     $line = "$i " . $answer['result'];
+                    $ending = '';
                     if ( $answer['result'] === 'ok' )
                     {
                         usleep( 300000 );
                         $backend->_storeContents( "$path.generating", "generated by $i", 'viewcache', 'text/plain' );
+                        $ending = sprintf( '%.6f', microtime( true ) );
                         $line .= $backend->_endCacheGeneration( $path, "$path.generating", true ) ? ' ended' : ' not-ended';
                     }
+                    // when the child asked, when its answer came back, and when its generation began to end
+                    $line .= sprintf( ' @%.6f =%.6f', $asked, $answered ) . ( $ending !== '' ? " -$ending" : '' );
                 }
                 catch ( Exception $e )
                 {
@@ -757,12 +875,32 @@ trait expDFSBackendParityChecks
 
         $this->backend = $this->newBackend();
         $lines = file( $results, FILE_IGNORE_NEW_LINES );
-        $this->assertCount( 4, $lines, implode( '; ', $lines ) );
-        $winners = preg_grep( '/^\d ok ended$/', $lines );
-        $this->assertCount( 1, $winners, implode( '; ', $lines ) );
-        $this->assertCount( 3, preg_grep( '/^\d ko$/', $lines ), implode( '; ', $lines ) );
-        $winner = (int)reset( $winners );
-        $this->assertSame( "generated by $winner", $this->backend->_fetchContents( $path ) );
+        $report = implode( '; ', $lines );
+        $this->assertCount( 4, $lines, $report );
+        $children = array();
+        foreach ( $lines as $line )
+        {
+            $this->assertSame( 1, preg_match( '/^(\d) (ok ended|ko) @([0-9.]+) =([0-9.]+)(?: -([0-9.]+))?$/', $line, $m ), $report );
+            $children[] = array( 'i' => (int)$m[1], 'ok' => $m[2] === 'ok ended', 'asked' => (float)$m[3],
+                                 'answered' => (float)$m[4], 'ending' => isset( $m[5] ) ? (float)$m[5] : null );
+        }
+        $winners = array_values( array_filter( $children, function ( $c ) { return $c['ok']; } ) );
+        $this->assertNotEmpty( $winners, $report );
+        usort( $winners, function ( $a, $b ) { return $a['answered'] <=> $b['answered']; } );
+        // one generation at a time: a winner was answered only after the generation before it began to end (its
+        // .generating row is removed after that moment, and the next 'ok' needs the row gone)
+        for ( $w = 1; $w < count( $winners ); ++$w )
+            $this->assertGreaterThanOrEqual( $winners[$w - 1]['ending'], $winners[$w]['answered'], "two generations at once: $report" );
+        // every child answered while the first generation was running lost to it
+        $first = $winners[0];
+        foreach ( $children as $c )
+        {
+            if ( $c['i'] !== $first['i'] && $c['answered'] >= $first['answered'] && $c['answered'] < $first['ending'] )
+                $this->assertFalse( $c['ok'], "child {$c['i']} generated during the first generation: $report" );
+        }
+        // the last winner's content stays
+        $last = end( $winners );
+        $this->assertSame( 'generated by ' . $last['i'], $this->backend->_fetchContents( $path ) );
         $this->assertFalse( $this->backend->_fetchMetadata( "$path.generating" ) );
     }
 
@@ -782,18 +920,7 @@ trait expDFSBackendParityChecks
         $this->backend->_disconnect();
         $this->beforeFork();
 
-        $holdFor = 1.5;
-        $pid = pcntl_fork();
-        if ( $pid === 0 )
-        {
-            $holder = $this->newBackend();
-            $this->holdLock( $holder, $path );
-            usleep( (int)( $holdFor * 1000000 ) );
-            $this->releaseLock( $holder );
-            posix_kill( getmypid(), SIGKILL );
-        }
-        usleep( 300000 );
-        $this->backend = $this->newBackend();
+        $pid = $this->forkLockHolder( $path, 1.5, true );
         $time = microtime( true );
         $this->assertNotFalse( $this->backend->_storeContents( $path, 'after', 'binaryfile', 'text/plain', 1700000100 ) );
         $time = microtime( true ) - $time;
@@ -806,16 +933,7 @@ trait expDFSBackendParityChecks
         ezpINIHelper::setINISetting( 'file.ini', 'eZDFSClusteringSettings', 'DBExecuteRetries', '2' );
         $this->backend->_disconnect();
         $this->beforeFork();
-        $pid = pcntl_fork();
-        if ( $pid === 0 )
-        {
-            $holder = $this->newBackend();
-            $this->holdLock( $holder, $path );
-            usleep( 6000000 );
-            posix_kill( getmypid(), SIGKILL );
-        }
-        usleep( 300000 );
-        $this->backend = $this->newBackend();
+        $pid = $this->forkLockHolder( $path, 6.0, false );
         $time = microtime( true );
         $this->assertFalse( $this->backend->_storeContents( $path, 'blocked', 'binaryfile', 'text/plain', 1700000200 ) );
         $time = microtime( true ) - $time;
@@ -824,6 +942,67 @@ trait expDFSBackendParityChecks
         $this->assertGreaterThan( 1.9, $time );
         $this->assertLessThan( 4.0, $time );
         $this->assertSame( $this->lockWaitErrorCode(), $this->lastBackendErrorCode() );
+    }
+
+    /**
+     * Forks a process that holds the lock a store of $path waits for, for $seconds, and returns its pid once the lock
+     * is held, with $this->backend connected again. A fixed pause instead of this handshake measured nothing on a
+     * slow machine: the child had not taken the lock yet (SQLite: BEGIN IMMEDIATE, the whole database) and the store
+     * went through at once. The test's backend connects before the child takes the lock, so its connection never
+     * waits for it either.
+     *
+     * @param string $path
+     * @param float $seconds how long the child holds the lock
+     * @param bool $release whether it releases the lock then (else it holds it until it is killed)
+     * @return int the child's pid
+     */
+    protected function forkLockHolder( $path, $seconds, $release )
+    {
+        $ready = $this->dir . '/lock-ready-' . getmypid() . '-' . mt_rand();
+        $held = "$ready.held";
+        $pid = pcntl_fork();
+        if ( $pid === 0 )
+        {
+            $line = 'held';
+            try
+            {
+                $holder = $this->newBackend();
+                // the lock is taken only once the parent is connected
+                for ( $deadline = microtime( true ) + 30; !file_exists( $ready ) && microtime( true ) < $deadline; )
+                    usleep( 2000 );
+                $this->holdLock( $holder, $path );
+            }
+            catch ( Throwable $e )
+            {
+                $line = 'failed: ' . $e->getMessage();
+            }
+            file_put_contents( $held, $line );
+            if ( $line === 'held' )
+            {
+                usleep( (int)( $seconds * 1000000 ) );
+                if ( $release )
+                    $this->releaseLock( $holder );
+            }
+            // no destructor: the parent's connections must stay open
+            posix_kill( getmypid(), SIGKILL );
+        }
+        $this->backend = $this->newBackend();
+        touch( $ready );
+        for ( $deadline = microtime( true ) + 30; !file_exists( $held ) && microtime( true ) < $deadline; )
+            usleep( 2000 );
+        // the child writes the file in one call; a reader can still see it empty for a moment
+        $state = '';
+        for ( $deadline = microtime( true ) + 5; ( $state = (string)@file_get_contents( $held ) ) === '' && microtime( true ) < $deadline; )
+            usleep( 2000 );
+        @unlink( $ready );
+        @unlink( $held );
+        if ( $state !== 'held' )
+        {
+            posix_kill( $pid, SIGKILL );
+            pcntl_waitpid( $pid, $status );
+            $this->fail( 'the child process did not take the lock: ' . ( $state === '' ? 'no answer in 30 s' : $state ) );
+        }
+        return $pid;
     }
 }
 

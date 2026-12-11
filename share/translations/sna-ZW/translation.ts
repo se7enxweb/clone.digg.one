@@ -3873,6 +3873,58 @@
 <context>
     <name>design/admin/content/history</name>
     <message>
+        <source>Version %number (%language)</source>
+        <translation>Vhezheni %number (%language)</translation>
+    </message>
+    <message>
+        <source>This field is shown in the inline layout only.</source>
+        <translation>Munda uyu unoratidzwa chete mumarongerwo ari mumutsetse.</translation>
+    </message>
+    <message>
+        <source>Side by side</source>
+        <translation>Padivi napadivi</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation>Munda</translation>
+    </message>
+    <message>
+        <source>Shared by all languages</source>
+        <translation>Unoshandiswa nemitauro yose</translation>
+    </message>
+    <message>
+        <source>Not in this version</source>
+        <translation>Hauna muvhezheni iyi</translation>
+    </message>
+    <message>
+        <source>Identical in both languages</source>
+        <translation>Zvakafanana mumitauro miviri yose</translation>
+    </message>
+    <message>
+        <source>The two languages are shown next to each other, without marking words.</source>
+        <translation>Mitauro miviri inoratidzwa padivi napadivi, pasina mazwi akaratidzwa.</translation>
+    </message>
+    <message>
+        <source>You may not read the language %2 of version %1.</source>
+        <translation>Hamuna mvumo yekuverenga mutauro %2 wevhezheni %1.</translation>
+    </message>
+    <message>
+        <source>Version %1 does not have the language %2.</source>
+        <translation>Vhezheni %1 haina mutauro %2.</translation>
+    </message>
+    <message>
+        <source>Language of the older version</source>
+        <translation>Mutauro wevhezheni yekare</translation>
+    </message>
+    <message>
+        <source>Language of the newer version</source>
+        <translation>Mutauro wevhezheni itsva</translation>
+    </message>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Kuenzanisa shanduro mbiri kunowanikwa mudhizaini inonzi admin4.</translation>
+    </message>
+    <message>
         <source>Object information</source>
         <translation>Ruzivo rwechinhu</translation>
     </message>
@@ -14963,6 +15015,14 @@ Chenjerai: Mapakeji acho haazobviswi pakuiswa.</translation>
     <message>
         <source>The newest content, what is held for review, and actions on a selection.</source>
         <translation>Zvirimo zvitsva-tsva, zvakabatwa kuti zviongororwe, uye zviito pane zvakasarudzwa.</translation>
+    </message>
+    <message>
+        <source>My notification channels</source>
+        <translation>Zviteshi zvangu zvezviziviso</translation>
+    </message>
+    <message>
+        <source>Where you get each kind of notification: e-mail and more.</source>
+        <translation>Paunowana rudzi rumwe nerumwe rwechiziviso: imeri nezvimwe.</translation>
     </message>
 </context>
 <context>
@@ -44815,6 +44875,25 @@ Kana muchida kutumira mhinduro kumunhu anobvumira kana kutarisa chimiro shandisa
     </message>
 </context>
 <context>
+    <name>design/standard/content/edit_locked</name>
+    <message>
+        <source>%name has been editing this since %since. The lock ends at %expires.</source>
+        <translation>%name anga achigadzirisa izvi kubva %since. Kiyi inopera pa %expires.</translation>
+    </message>
+    <message>
+        <source>Break the lock and edit</source>
+        <translation>Pwanya kiyi uchinje wagadzirisa</translation>
+    </message>
+    <message>
+        <source>Your edit lock was broken by an administrator. Check the object before publishing.</source>
+        <translation>Mutungamiri apwanya kiyi yako yekugadzirisa. Tarisa chinhu usati wachiburitsa.</translation>
+    </message>
+    <message>
+        <source>%name holds the edit lock until %expires. Your changes stay in your draft.</source>
+        <translation>%name ane kiyi yekugadzirisa kusvika %expires. Shanduko dzako dzinosara mudhirafiti rako.</translation>
+    </message>
+</context>
+<context>
     <name>design/standard/content/edit_languages</name>
     <message>
         <source>Existing languages</source>
@@ -44908,6 +44987,10 @@ Kana muchida kutumira mhinduro kumunhu anobvumira kana kutarisa chimiro shandisa
 </context>
 <context>
     <name>design/standard/content/history</name>
+    <message>
+        <source>Comparing two translations is available in the admin4 design.</source>
+        <translation>Kuenzanisa shanduro mbiri kunowanikwa mudhizaini inonzi admin4.</translation>
+    </message>
     <message>
         <source>Unable to create new version</source>
         <translation>Hazvigoni kugadzira vhezheni itsva</translation>
@@ -87493,6 +87576,232 @@ Munofanira kuchinja kirasi yenodhi muchishandisa kushandurana.</translation>
     <message>
         <source>Make the WebP and AVIF variants after publishing too.</source>
         <translation>Gadzira zvakare marudzi eWebP neAVIF mushure mekushambadza.</translation>
+    </message>
+</context>
+<context>
+    <name>design/admin/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Zviziviso</translation>
+    </message>
+    <message>
+        <source>All notifications</source>
+        <translation>Zviziviso zvese</translation>
+    </message>
+    <message>
+        <source>No new notifications</source>
+        <translation>Hapana zviziviso zvitsva</translation>
+    </message>
+    <message>
+        <source>Dismiss</source>
+        <translation>Vhara</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Rudzi</translation>
+    </message>
+    <message>
+        <source>All types</source>
+        <translation>Marudzi ose</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Mamiriro</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Zvese</translation>
+    </message>
+    <message>
+        <source>Unread</source>
+        <translation>Hazvina kuverengwa</translation>
+    </message>
+    <message>
+        <source>Read</source>
+        <translation>Zvaverengwa</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>Kubva</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation>Kusvika</translation>
+    </message>
+    <message>
+        <source>Apply filter</source>
+        <translation>Shandisa firita</translation>
+    </message>
+    <message>
+        <source>%count notifications</source>
+        <translation>Zviziviso %count</translation>
+    </message>
+    <message>
+        <source>Mark all as read</source>
+        <translation>Maka zvese sezvaverengwa</translation>
+    </message>
+    <message>
+        <source>Status</source>
+        <translation>Mamiriro</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Musoro</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Zvinyorwa</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Zuva</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>Zviito</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Itsva</translation>
+    </message>
+    <message>
+        <source>Mark as unread</source>
+        <translation>Maka sehasina kuverengwa</translation>
+    </message>
+    <message>
+        <source>Mark as read</source>
+        <translation>Maka sezvaverengwa</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Dzima</translation>
+    </message>
+    <message>
+        <source>Delete this notification?</source>
+        <translation>Dzima chiziviso ichi?</translation>
+    </message>
+    <message>
+        <source>No notifications found</source>
+        <translation>Hapana zviziviso zvawanikwa</translation>
+    </message>
+    <message>
+        <source>Nothing matches the filter, or nothing has been sent to you yet.</source>
+        <translation>Hapana chinoenderana nefirita, kana kuti hapana chakatumirwa kwauri parizvino.</translation>
+    </message>
+    <message>
+        <source>Notification channels</source>
+        <translation>Zviteshi zvezviziviso</translation>
+    </message>
+    <message>
+        <source>This site decides where each kind of notification is sent. Here you can switch off the channels you do not want for your account. The list of notifications in the administration always stays on.</source>
+        <translation>Saiti iyi ndiyo inosarudza kuti rudzi rumwe nerumwe rwechiziviso runotumirwa kupi. Pano unogona kudzima zviteshi zvausingade paakaundi yako. Rondedzero yezviziviso munzvimbo yekutungamira inogara yakabatidzwa.</translation>
+    </message>
+    <message>
+        <source>List in the administration</source>
+        <translation>Rondedzero munzvimbo yekutungamira</translation>
+    </message>
+    <message>
+        <source>E-mail</source>
+        <translation>Imeri</translation>
+    </message>
+    <message>
+        <source>Browser notice</source>
+        <translation>Chiziviso chebhurawuza</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Rekodhi</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Hurukuro</translation>
+    </message>
+    <message>
+        <source>SMS</source>
+        <translation>Meseji pfupi</translation>
+    </message>
+    <message>
+        <source>Push</source>
+        <translation>Chiziviso chinosundwa</translation>
+    </message>
+    <message>
+        <source>Your choices have been saved.</source>
+        <translation>Zvawasarudza zvachengetedzwa.</translation>
+    </message>
+    <message>
+        <source>Some of your choices could not be saved. The page shows what is stored now.</source>
+        <translation>Zvimwe zvawasarudza hazvina kugona kuchengetedzwa. Peji rinoratidza zvakachengetedzwa izvozvi.</translation>
+    </message>
+    <message>
+        <source>No kinds of notification</source>
+        <translation>Hapana marudzi ezviziviso</translation>
+    </message>
+    <message>
+        <source>This site sends no notifications at the moment.</source>
+        <translation>Saiti iyi haisi kutumira zviziviso parizvino.</translation>
+    </message>
+    <message>
+        <source>Nothing to switch at the moment: this site sends every kind of notification only to the list.</source>
+        <translation>Hapana chekuchinja parizvino: saiti iyi inotumira rudzi rwese rwechiziviso kurondedzero chete.</translation>
+    </message>
+    <message>
+        <source>Kind of notification</source>
+        <translation>Rudzi rwechiziviso</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Zviteshi</translation>
+    </message>
+    <message>
+        <source>Channels for %kind</source>
+        <translation>Zviteshi: %kind</translation>
+    </message>
+    <message>
+        <source>Always on</source>
+        <translation>Zvinogara zvakabatidzwa</translation>
+    </message>
+    <message>
+        <source>Not set up on this site</source>
+        <translation>Hazvina kugadzirwa pasaiti iyi</translation>
+    </message>
+    <message>
+        <source>Save my choices</source>
+        <translation>Chengetedza zvandasarudza</translation>
+    </message>
+</context>
+<context>
+    <name>kernel/usernotification</name>
+    <message>
+        <source>Notifications</source>
+        <translation>Zviziviso</translation>
+    </message>
+    <message>
+        <source>Notifications: %count new</source>
+        <translation>Zviziviso: %count zvitsva</translation>
+    </message>
+    <message>
+        <source>The content no longer exists.</source>
+        <translation>Zvirimo hazvichavepo.</translation>
+    </message>
+    <message>
+        <source>You may no longer read this content.</source>
+        <translation>Hausisina mvumo yekuverenga zvirimo izvi.</translation>
+    </message>
+    <message>
+        <source>Unknown notification</source>
+        <translation>Chiziviso chisingazivikanwi</translation>
+    </message>
+    <message>
+        <source>Notification of an unknown type</source>
+        <translation>Chiziviso chorudzi rusingazivikanwi</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Vhura</translation>
+    </message>
+    <message>
+        <source>Channels</source>
+        <translation>Zviteshi</translation>
     </message>
 </context>
 </TS>
