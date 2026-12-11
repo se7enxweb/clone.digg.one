@@ -5,6 +5,12 @@
 # with the site's name, URL, mail addresses, dashboard start page, custom login page, hidden nodes shown, regional
 # settings and view preferences.
 
+# the 6.0.15 admin's access extensions: the writing assistant, the Admin UI and the import tool
+[ExtensionSettings]
+ActiveAccessExtensions[]=expai
+ActiveAccessExtensions[]=exp_adminui
+ActiveAccessExtensions[]=sqliimport
+
 [InformationCollectionSettings]
 EmailReceiver=info@example.invalid
 
@@ -23,6 +29,7 @@ RelatedSiteAccessList[]
 RelatedSiteAccessList[]=edit
 RelatedSiteAccessList[]=clone
 ShowHiddenNodes=true
+ForceVirtualHost=true
 
 [DesignSettings]
 SiteDesign=admin4l
@@ -38,6 +45,7 @@ ContentObjectLocale=eng-US
 ShowUntranslatedObjects=enabled
 SiteLanguageList[]=eng-US
 TextTranslation=enabled
+TranslationSA[clone]=English (United States)
 
 [FileSettings]
 VarDir=var/site

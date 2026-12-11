@@ -7,4 +7,7 @@ Packer=1
 
 [Packer]
 AppendLastModifiedTime=enabled
+# as a fresh Exponential 6.0.15 install: the node server functions answer only users with the policy
+[ezjscServer_ezjscnode]
+RequirePolicy=enabled
 */ ?>

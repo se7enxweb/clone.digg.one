@@ -5,4 +5,8 @@ AvailableSiteDesignList[]
 AvailableSiteDesignList[]=digg
 AvailableSiteDesignList[]=admin2
 AvailableSiteDesignList[]=admin
+
+[NodeSettings]
+RootNode=2
+
 */ ?>
