@@ -1,0 +1,13 @@
+#?ini charset="utf-8"?
+# diggClone database connection. Copy this file to settings/override/site.ini (that name is ignored
+# by git, so your password never reaches a commit) and fill in your own values.
+
+[DatabaseSettings]
+DatabaseImplementation=ezmysqli
+Server=localhost
+Port=3306
+User=diggclone
+Password=
+Database=diggclone
+Charset=utf8mb4
+Socket=disabled
