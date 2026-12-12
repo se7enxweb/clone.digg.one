@@ -5,6 +5,12 @@ DebugOutput=disabled
 DebugByUser=disabled
 DebugByIP=disabled
 
+[Session]
+# The kernel's own session cookie name (eZSESSID, plus a digest of the siteaccess where SessionNamePerSiteAccess is
+# enabled) instead of PHP's PHPSESSID: the site.ini default SessionNameHandler=default keeps php.ini's session.name.
+# The page cache rules and the other Exponential sites expect eZSESSID*.
+SessionNameHandler=custom
+
 [TemplateSettings]
 ShowUsedTemplates=disabled
 TemplateCache=enabled
