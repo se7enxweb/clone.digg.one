@@ -267,7 +267,7 @@ the view cache rules; only the brand, the host names and the mail addresses are 
 
 | | |
 |---|---|
-| **PHP** | **8.5 recommended**; 8.0 to 8.5 supported (the kernel also runs on 7.4). Extensions: `dom`, `libxml`, `mbstring`, `pcre`, `json`, `iconv`, `reflection`, `session`, `spl`, `simplexml`, `gd` or ImageMagick, `curl`, `openssl`, `intl`, and the one of your database: `pgsql`, `mysqli` or `sqlite3` |
+| **PHP** | **8.5 recommended**; 8.0 to 8.6 supported (the kernel also runs on 7.4). Extensions: `dom`, `libxml`, `mbstring`, `pcre`, `json`, `iconv`, `reflection`, `session`, `spl`, `simplexml`, `gd` or ImageMagick, `curl`, `openssl`, `intl`, and the one of your database: `pgsql`, `mysqli` or `sqlite3` |
 | **Composer** | 2.x |
 | **Database** | **PostgreSQL recommended** (13 or later; the dump is tested on PostgreSQL 19), MariaDB 10.5 or later or MySQL 8, or SQLite 3 for a quick local try. Each has its own starter dump in `dba/`. Exponential also supports Oracle, MongoDB and Microsoft SQL Server ([database support](doc/eng-us/help/database-support.md)) |
 | **Web server** | Apache 2.4 with `mod_rewrite` (a `.htaccess` is included) or Exponential Velocity (built in); nginx and LiteSpeed are described below |
